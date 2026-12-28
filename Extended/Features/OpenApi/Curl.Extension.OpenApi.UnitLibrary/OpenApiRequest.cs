@@ -105,17 +105,21 @@ internal static class OpenApiRequest
 
     private static IReadOnlyList<string> Body(OpenApiOperation operation, OrderedDictionary<string, List<string>> values, IReadOnlyList<string> otherArguments)
     {
-        if (values.Count == 0 && operation.RequestBody is { Required: true } && !otherArguments.Any(MayGiveABody))
-        {
-            throw OpenApiFailure.Of($"operation {operation.Id} needs a request body; give its properties as name=value");
-        }
-
+        RefuseAMissingBody(operation, values.Count, otherArguments);
         if (values.Count > 0 && operation.RequestBody is null)
         {
             throw OpenApiFailure.Of($"operation {operation.Id} has no parameter or request body for {values.GetAt(0).Key}");
         }
 
         return operation.RequestBody?.Arguments(values) ?? [];
+    }
+
+    private static void RefuseAMissingBody(OpenApiOperation operation, int properties, IReadOnlyList<string> otherArguments)
+    {
+        if (properties == 0 && operation.RequestBody is { Required: true } && !otherArguments.Any(MayGiveABody))
+        {
+            throw OpenApiFailure.Of($"operation {operation.Id} needs a request body; give its properties as name=value");
+        }
     }
 
     // Errs towards yes: a wrong yes sends what was asked, a wrong no would refuse a request that has its body.
