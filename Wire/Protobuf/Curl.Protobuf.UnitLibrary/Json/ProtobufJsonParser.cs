@@ -7,7 +7,7 @@ namespace Curl.Protobuf.Json;
 /// <summary>
 /// Reads a <see cref="DynamicMessage" /> from JSON under the proto3 JSON mapping. A member is
 /// matched by the field's JSON name or its original name, a null member leaves its field
-/// unset, and a member that names no field is rejected.
+/// unset, and a member that names no field, or a second field of one oneof (EXT-331), is rejected.
 /// </summary>
 public static class ProtobufJsonParser
 {
@@ -94,6 +94,11 @@ public static class ProtobufJsonParser
             return ProtobufJsonError.None;
         }
 
+        return IsAnotherOfItsOneofSet(message, field) ? ProtobufJsonError.OneofAlreadySet : ReadValueInto(element, message, field, depth);
+    }
+
+    private static ProtobufJsonError ReadValueInto(JsonElement element, DynamicMessage message, DynamicField field, int depth)
+    {
         if (field.IsMap)
         {
             return ReadMap(element, message.Map(field), field.MessageType!, depth);
@@ -112,6 +117,9 @@ public static class ProtobufJsonParser
 
         return error;
     }
+
+    private static bool IsAnotherOfItsOneofSet(DynamicMessage message, DynamicField field) =>
+        field.Descriptor.OneofName is { } oneofName && message.GetOneofCase(oneofName) is { } set && set != field.Name;
 
     private static ProtobufJsonError ReadRepeated(JsonElement element, List<object> items, DynamicField field, int depth)
     {
