@@ -97,6 +97,54 @@ public sealed class UdpDatagramConnectorLocalBindingTests
     }
 
     [TestMethod]
+    public async Task OpenAsync_RefusedIPv4AddressWithALocalPort_BindsTheNextOnTheIPv6AnyAddress()
+    {
+        BindingOpener opener = new() { Refuses = true };
+        UdpDatagramConnector connector = new(new FakeDnsResolver(IPAddress.Loopback, IPAddress.IPv6Loopback), TimeProvider.System, endPoint => new FakeDatagramChannel(endPoint))
+        {
+            LocalBinding = new LocalBinding(null, null, null, 25900, 1),
+            BoundChannelOpener = opener,
+            MovesToNextAddressAfterRefusal = true,
+        };
+        DatagramOpenResult result = await connector.OpenAsync("collector", 514, CancellationToken.None);
+
+        await Assert.ThrowsAsync<SocketException>(async () => await result.Channel!.SendAsync(new byte[1], result.Channel!.ServerEndPoint, CancellationToken.None));
+
+        CollectionAssert.AreEqual(new[] { "bind 0.0.0.0:25900+1 to 127.0.0.1:514", "bind [::]:25900+1 to [::1]:514" }, opener.Opens);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_DeviceNameAlone_BindsTheDevice()
+    {
+        BindingOpener opener = new();
+
+        DatagramOpenResult result = await Connector(opener, new LocalBinding(null, null, "eth0", 25900, 1), [IPAddress.Parse("10.0.0.5")]).OpenAsync("collector", 514, CancellationToken.None);
+
+        Assert.IsNotNull(result.Channel, result.ErrorMessage);
+        Assert.StartsWith("device eth0 ", opener.Opens.Single());
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_MappedDestinationThatCannotBeBound_NamesWhereItWentVia()
+    {
+        UdpDatagramConnector connector = new(
+            new FakeDnsResolver(IPAddress.Loopback),
+            TimeProvider.System,
+            endPoint => new FakeDatagramChannel(endPoint),
+            connectToMappings: new ConnectToMappings(["collector:514:other:515"]))
+        {
+            LocalBinding = new LocalBinding("nosuchif", null, null, 0, 1),
+            NetworkInterfaceLookup = new Interfaces(null),
+            BoundChannelOpener = new BindingOpener(),
+        };
+
+        DatagramOpenResult result = await connector.OpenAsync("collector", 514, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.InterfaceFailed, result.ExitCode);
+        Assert.StartsWith("Failed to connect to collector:514 via other:515 after ", result.ErrorMessage!);
+    }
+
+    [TestMethod]
     public async Task OpenAsync_WithAUnixSocketNothingListensOn_FailsWithExit7AndOpensNothing()
     {
         BindingOpener opener = new();
