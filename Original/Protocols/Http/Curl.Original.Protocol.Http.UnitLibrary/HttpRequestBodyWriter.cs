@@ -334,9 +334,13 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>
     /// Gets a value indicating whether the server ended the connection before the whole of a body sent over HTTP/1.x
-    /// without waiting, or after waiting, for <c>100 Continue</c> had gone out.
+    /// without waiting, or after waiting, for <c>100 Continue</c> had gone out, and curl saw it (<see cref="MeetsEndInWrite" />).
     /// </summary>
-    internal bool IsEndedByServer => !isSent && (EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true });
+    internal bool IsEndedByServer => !isSent && !MeetsEndInWrite && IsEndSeen;
+
+    /// <summary>Gets a value indicating whether the HTTP/1.x connection was seen to end while the body was sent, or waited to be.</summary>
+    private bool IsEndSeen =>
+        EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true };
 
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
     internal bool IsBesideTheResponse => Turns is { AreTaken: true };
@@ -392,6 +396,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         StreamBody? stream = body as StreamBody;
         expectedLength = stream is null ? ((BytesBody)body).Content.Length : stream.Length;
         heldBack = null;
+        bytesSentBeforeHeldBack = BytesSent;
         trailerSource = stream?.Content as IUploadTrailerSource;
         lastChunk = null;
         sendingStream = stream;
@@ -647,7 +652,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// </summary>
     /// <exception cref="HttpTransferException">
     /// The connection failed the write (exit 55), or, after a read the writer had to wait for, the
-    /// connection reports a failure of its own when read (exit 56, <see cref="ReceiveFailureOrAsync" />).
+    /// connection reports a failure of its own when read (exit 56, <see cref="ReceiveFailureOrAsync" />), unless
+    /// <see cref="MeetsEndInWrite" />.
     /// </exception>
     private async ValueTask WriteReadPieceAsync(ReadOnlyMemory<byte> piece, bool isChunked, CancellationToken cancellationToken)
     {
@@ -655,12 +661,20 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
             await WritePieceAsync(piece, isChunked, cancellationToken).ConfigureAwait(false);
+            await ReleaseIfEndUnseenAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpTransferException failed) when (waitedOnSource && failed.ExitCode == CurlExitCode.SendError && !AnsweredWithFinal2xx)
+        catch (HttpTransferException failed) when (waitedOnSource && !MeetsEndInWrite && failed.ExitCode == CurlExitCode.SendError && !AnsweredWithFinal2xx)
         {
             throw await ReceiveFailureOrAsync(failed, cancellationToken).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// Writes the piece just held back at once when the connection ended while curl was blocked: curl writes each piece before it reads on,
+    /// so that write, and not the read of the response, meets the end.
+    /// </summary>
+    private ValueTask ReleaseIfEndUnseenAsync(CancellationToken cancellationToken) =>
+        EarlyResponseRead is { IsEndUnseen: true } ? ReleaseHeldBackAsync(cancellationToken) : ValueTask.CompletedTask;
 
     /// <summary>
     /// Gets a value indicating whether the wait for <c>100 Continue</c> was answered with a final
@@ -877,7 +891,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return new ValueTask<int>(pending);
         }
 
-        if (!RacesResponse)
+        if (!RacesResponse || BlocksBeforeHead(stream))
         {
             ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
             waitedOnSource = !plainRead.IsCompleted;
@@ -887,6 +901,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         ValueTask<int> read = StartRead(stream, buffer, reading.Token);
         waitedOnSource = !read.IsCompleted;
+        NoteBlockingRead(stream);
         if (read.IsCompleted)
         {
             reading.Dispose();
@@ -895,6 +910,32 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         return RaceResponseAsync(read.AsTask(), reading, cancellationToken);
     }
+
+    /// <summary>
+    /// Tells whether <paramref name="stream" /> blocks curl while it is read (<see cref="IRewindableUpload.BlocksWhileRead" />) and the
+    /// HTTP/1.x request head has not gone out: curl sends the two together, so the head waits for the first piece (measured, BL-7527 Notes).
+    /// </summary>
+    private bool BlocksBeforeHead(Stream stream) => !heldHead.IsEmpty && EarlyResponseRead is not null && Blocks(stream);
+
+    private static bool Blocks(Stream stream) => stream is IRewindableUpload { BlocksWhileRead: true };
+
+    /// <summary>
+    /// Has the connection met as curl meets it after the read just started: a source that blocks curl and gives nothing at once keeps it from
+    /// seeing the connection's end, so its next write does (<see cref="HttpEarlyResponseConnection.MeetsEndInWrite" />).
+    /// </summary>
+    private void NoteBlockingRead(Stream stream)
+    {
+        if (EarlyResponseRead is { } watch)
+        {
+            watch.MeetsEndInWrite = waitedOnSource && Blocks(stream);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the last read of the body blocked curl, so a write that fails after it is the transfer's failure,
+    /// exit 55, and is not tried again on a new connection (measured, BL-7527 Notes).
+    /// </summary>
+    internal bool MeetsEndInWrite => EarlyResponseRead is { MeetsEndInWrite: true };
 
     /// <summary>
     /// Starts a read of the body stream. A file is read before this returns, as curl's <c>fread</c> of it is, so its first
@@ -1287,7 +1328,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>
     /// Writes the bytes <see cref="heldBack" /> holds, if any, in one write, and goes on holding
-    /// back from empty. Bytes the response stopped, counted as sent when they were held, are counted out again.
+    /// back from empty. Bytes the response stopped or whose write fails, counted as sent when they were held, are counted out again.
     /// </summary>
     private async ValueTask ReleaseHeldBackAsync(CancellationToken cancellationToken)
     {
@@ -1298,14 +1339,22 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         byte[] bytes = [.. held];
         held.Clear();
+        long counted = BytesSent;
+        BytesSent = bytesSentBeforeHeldBack;
         await WriteToConnectionAsync(bytes, cancellationToken).ConfigureAwait(false);
         if (CutShort)
         {
-            BytesSent -= bytes.Length;
             BytesWritten -= heldBackPiece.Length;
             unsent = heldBackPiece;
+            return;
         }
+
+        BytesSent = counted;
+        bytesSentBeforeHeldBack = counted;
     }
+
+    // The body bytes, framing included, that had gone out before those the held-back pieces add.
+    private long bytesSentBeforeHeldBack;
 
     /// <summary>
     /// Writes a piece, for a chunked body with its chunk's size line and closing CRLF as
