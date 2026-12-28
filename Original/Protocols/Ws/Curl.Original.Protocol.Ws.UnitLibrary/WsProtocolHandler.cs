@@ -420,16 +420,15 @@ public sealed class WsProtocolHandler(
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
         var received = new WsReceivedReplyHeads { RefusesHead = (status, head) => RefusesHead(status, head, options, context.MaxFileSize) };
-        TransferReport ReportOfLinesReceived() => new()
+        TransferReport ReportOfLinesReceived() => WithHeadHeaders(new()
         {
             ResponseCode = received.StatusCode,
             HttpVersion = received.HttpVersion,
             Method = method,
             HeaderSize = received.Length,
             RequestSize = request.Length,
-            PseudoHeaders = HeaderLines(received.LastHead),
             Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = context.TimeProvider.GetTimestamp() },
-        };
+        }, received.LastHead);
         (WsUpgradeResponse? read, TransferResult? cutShort) = await ReadReplyHeadAsync(connection, context, connected.Started, received, ReportOfLinesReceived, authorization, connectionNumber).ConfigureAwait(false);
         if (cutShort is not null)
         {
@@ -447,16 +446,15 @@ public sealed class WsProtocolHandler(
 
         WsContentLengthCheck lengths = CheckHead(response, options, context.MaxFileSize);
         await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head[..lengths.AcceptedLength]], context.CancellationToken).ConfigureAwait(false);
-        TransferReport report = new()
+        TransferReport report = WithHeadHeaders(new()
         {
             ResponseCode = response.StatusCode,
             HttpVersion = received.HttpVersion,
             Method = method,
             HeaderSize = response.InterimHeads.Length + lengths.AcceptedLength,
             RequestSize = request.Length,
-            PseudoHeaders = HeaderLines(response.Head[..lengths.AcceptedLength]),
             Timings = connected with { RequestReady = requestReady, RequestSent = requestSent, FirstByteReceived = headReceived },
-        };
+        }, response.Head[..lengths.AcceptedLength]);
         if (response.StatusCode != SwitchingProtocols || lengths.FailureMessage is not null)
         {
             return WithoutConnection((await RefuseAsync(context, authRequest, authorization, response, lengths, connectionNumber).ConfigureAwait(false)) with { Report = report });
@@ -528,7 +526,7 @@ public sealed class WsProtocolHandler(
         ReportHead(context.Events, accepted, refusal: null, challengeLines: [], problemScheme: null, lengths.OverflowLineStarts);
         context.Events.ReportInfo(lengths.FailureMessage!);
         context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
-        report = report with { HeaderSize = response.InterimHeads.Length + accepted.Length, PseudoHeaders = HeaderLines(accepted) };
+        report = WithHeadHeaders(report with { HeaderSize = response.InterimHeads.Length + accepted.Length }, accepted);
         return TransferResult.Failure(lengths.FailureExitCode, lengths.FailureMessage!) with { Report = report };
     }
     private static void ReportCutOffLine(ITransferEvents events, WsUpgradeResponse response)
@@ -591,6 +589,7 @@ public sealed class WsProtocolHandler(
             {
                 HeaderSize = report.HeaderSize + refused.KeptStatusBytes.Length,
                 PseudoHeaders = refused.KeptStatusBytes.Length > 0 ? [] : report.PseudoHeaders,
+                ResponseHeaders = refused.KeptStatusBytes.Length > 0 ? [] : report.ResponseHeaders,
             };
             EndSentAuthorization(authorization);
             TransferResult result = await EndInReplyHeadAsync(context, refused, received.ToArray(), connectionNumber).ConfigureAwait(false);
@@ -734,6 +733,16 @@ public sealed class WsProtocolHandler(
         string name = line.Split(':', 2)[0];
         return new(name, line[name.Length..].TrimStart(':').Trim());
     }
+
+    /// <summary>
+    /// <paramref name="report" /> with the header lines of <paramref name="head" />. A <c>101</c>'s count only
+    /// towards <c>%{num_headers}</c>; those of any other head are also what <c>%header{}</c> and
+    /// <c>%{header_json}</c> show, as in curl 8.24.0 (measured, BL-7505).
+    /// </summary>
+    private static TransferReport WithHeadHeaders(TransferReport report, byte[] head) =>
+        report.ResponseCode == SwitchingProtocols
+            ? report with { PseudoHeaders = HeaderLines(head) }
+            : report with { ResponseHeaders = HeaderLines(head) };
 
     /// <summary>
     /// Takes an accepted upgrade on to the frames, or, unless <paramref name="exchangesFrames" />,

@@ -29,7 +29,7 @@ public sealed class WsStatusCodeBelow100Tests
         Assert.AreEqual(reply, headers);
         Assert.AreEqual(responseCode, result.Report!.ResponseCode);
         Assert.AreEqual(reply.Length, result.Report.HeaderSize);
-        Assert.AreEqual(headerCount, result.Report.PseudoHeaders.Count);
+        Assert.AreEqual(headerCount, result.Report.HeaderCount);
         Assert.AreEqual("closing connection #0", events.Info[^1]);
     }
 

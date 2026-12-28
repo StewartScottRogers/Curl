@@ -97,7 +97,7 @@ public sealed class WsInterimHeadTests
         Assert.AreEqual("Refused WebSocket upgrade: 200", run.Result.ErrorMessage);
         Assert.AreEqual(Head100 + Head200, run.HeaderOutput);
         Assert.AreEqual(200, run.Result.Report!.ResponseCode);
-        Assert.AreEqual(1, run.Result.Report.PseudoHeaders.Count);
+        Assert.AreEqual(1, run.Result.Report.HeaderCount);
     }
 
     private static byte[] Bytes(string text) => Encoding.Latin1.GetBytes(text);

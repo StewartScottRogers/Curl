@@ -76,7 +76,7 @@ public sealed class WsReplyHeadCutByCloseTests
         Assert.AreEqual(written, headers);
         Assert.AreEqual(responseCode, result.Report!.ResponseCode);
         Assert.AreEqual(written.Length, result.Report.HeaderSize);
-        Assert.AreEqual(headerCount, result.Report.PseudoHeaders.Count);
+        Assert.AreEqual(headerCount, result.Report.HeaderCount);
         Assert.AreEqual("shutting down connection #0", events.Info[^1]);
     }
 
@@ -95,7 +95,7 @@ public sealed class WsReplyHeadCutByCloseTests
         Assert.AreEqual("Empty reply from server", result.ErrorMessage);
         Assert.AreEqual(reply, headers);
         Assert.AreEqual(responseCode, result.Report!.ResponseCode);
-        Assert.AreEqual(headerCount, result.Report.PseudoHeaders.Count);
+        Assert.AreEqual(headerCount, result.Report.HeaderCount);
         Assert.AreEqual("shutting down connection #0", events.Info[^1]);
     }
 

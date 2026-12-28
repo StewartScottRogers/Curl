@@ -22,12 +22,15 @@ Found in BL-7456 (2026-12-27). Over ws, for a reply `200` with `X: ab` and `Cont
 
 ## Acceptance criteria
 
-- [ ] The line above prints as curl 8.24.0 prints it, measured with `Record-CurlExchange.ps1`.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] The line above prints as curl 8.24.0 prints it, measured with `Record-CurlExchange.ps1`.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Measured with curl 8.24.0 (Windows) and Record-CurlExchange.ps1: 200, 404, interim, cut, no-colon, 301 and 101 replies now print the same.
+- A 101's headers still count only towards %{num_headers}; %{header_json} shows none, as curl.
 
 ## Log
 
