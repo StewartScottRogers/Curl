@@ -24,10 +24,12 @@ SUITEB192, which negotiates AES256, accepts it.
 
 ## Acceptance criteria
 
-- [ ] Curl ends that handshake with curl's exit code and text, pinned by a unit test.
+- [x] Curl ends that handshake with curl's exit code and text, pinned by a unit test.
 - [ ] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+- curl 8.24.0 on OpenSSL 3.5.10 also refuses an ECDHE share off the suite's curve (P-384 under AES128, P-256 under AES256) the same way; built Curl on Linux matched it in all eight cases measured.
 
 ## Log
 
