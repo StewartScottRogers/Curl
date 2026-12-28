@@ -38,3 +38,4 @@ Where the datagram connector's resolve is cached was not looked into; `touches` 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 53d2beac d85d3d1d c271975f.

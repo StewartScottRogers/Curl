@@ -34,3 +34,4 @@ Found by session lane 6 on 2026-12-28 while measuring BL-7546, with a loopback l
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 53d2beac d85d3d1d c271975f.
