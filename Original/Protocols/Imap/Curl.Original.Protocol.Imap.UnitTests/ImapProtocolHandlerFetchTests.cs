@@ -274,14 +274,14 @@ public sealed class ImapProtocolHandlerFetchTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesAfterTheLiteral_FailsWithExit56()
+    public async Task ExecuteAsync_ServerClosesAfterTheLiteral_FailsWithExit56AfterLogout()
     {
         FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + SelectReply + "* 1 FETCH (BODY[] {3}\r\nabc)\r\n");
 
-        DiffSent(run, SentThroughFetch);
+        DiffSent(run, SentThroughFetch + "A004 LOGOUT\r\n");
         DiffOutput(run, "abc");
         AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
-        Assert.AreEqual(SentThroughFetch, run.Sent);
+        Assert.AreEqual(SentThroughFetch + "A004 LOGOUT\r\n", run.Sent);
         Assert.AreEqual("abc", run.Output);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
@@ -290,13 +290,13 @@ public sealed class ImapProtocolHandlerFetchTests
     [DataRow("", DisplayName = "before the SELECT completes")]
     [DataRow(SelectReply, DisplayName = "before any FETCH response")]
     [DataRow(SelectReply + "* 1 EXISTS\r\n", DisplayName = "after an untagged line")]
-    public async Task ExecuteAsync_ServerClosesBeforeTheLiteral_FailsWithExit56WithoutLogout(string replies)
+    public async Task ExecuteAsync_ServerClosesBeforeTheLiteral_FailsWithExit56AfterLogout(string replies)
     {
         FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + replies);
 
-        Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
+        Diagnostics.Assert("sent contains LOGOUT", true, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
         AssertResult(run, TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed));
-        Assert.DoesNotContain("LOGOUT", run.Sent);
+        Assert.Contains("LOGOUT", run.Sent);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
     }
 

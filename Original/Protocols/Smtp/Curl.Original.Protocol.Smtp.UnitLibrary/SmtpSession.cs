@@ -28,7 +28,8 @@ namespace Curl.Original.Protocol.Smtp;
 /// cannot be written is exit 55 (<see cref="SmtpSendFailedException" />, BL-1243).</item>
 /// <item>Once the session is open, a server response timeout, a reply line that is too long and a NUL byte
 /// still send <c>QUIT</c>, and so does <c>-m</c> passing while the end-of-data reply is awaited (STD-587); a
-/// failure before that, a server that closes and <c>-m</c> elsewhere send none. <c>QUIT</c>'s reply is read
+/// failure before that and <c>-m</c> elsewhere send none. A server that closes once the session is open is sent
+/// <c>QUIT</c> too (BL-7544). <c>QUIT</c>'s reply is read
 /// and whatever it says is ignored, as curl ignores it.</item>
 /// <item>Given an <see cref="ISaslAuthenticator" />, a session opened with <c>EHLO</c>
 /// authenticates through <see cref="SmtpSaslAuthentication" /> before anything else
