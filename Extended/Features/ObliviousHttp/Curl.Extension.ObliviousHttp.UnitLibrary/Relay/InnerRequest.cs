@@ -49,6 +49,10 @@ internal static class InnerRequest
         (context => context.Http!.Body is not null && context.PostData is null, "a form (-F)"),
         (context => context.Http!.Compressed, "a compressed response (--compressed)"),
         (context => context.Http!.HasCookieFiles, "a cookie file (-b)"),
+        // A jar would also give the relay and the keys' server cookies to send back, linking requests this protocol keeps apart (EXT-332).
+        (context => context.Http!.MaySendStoredCookies, "a cookie jar (-c)"),
+        // Following would need another encapsulated request; a redirect is never fetched around the relay (EXT-315).
+        (context => context.Http!.FollowRedirects, "a transfer that follows redirects (-L)"),
         (context => context.Credentials is not null && context.Http!.BearerToken is null && context.Http.AuthSchemes != HttpAuthSchemes.Basic, "-u credentials for a scheme other than Basic (--digest, --ntlm, --negotiate, --anyauth)"),
     ];
 
