@@ -340,7 +340,7 @@ public sealed partial class HttpProtocolHandler(
             AuthorizationFailure = authorizationFailure,
             AuthorizationInfoLines = authorizationLines.Lines,
             AuthorizationAnswersKeptDigestChallenges = answersKeptChallenges,
-            HoldsDigestNonce = options.HoldsDigestNonce || OffersDigest(options.KeptDigestChallenges),
+            HoldsDigestNonce = HoldsDigestNonceAtStart(options),
             HoldsProxyDigestNonce = options.HoldsProxyDigestNonce,
             Started = started,
             Deadline = deadline,
@@ -354,6 +354,9 @@ public sealed partial class HttpProtocolHandler(
         TransferResult result = await ExchangeOfPlanAsync(plan).ConfigureAwait(false);
         return plan.OpenedConnection ? WithFirstAuthorizationFailure(result, authRequest, authorizationLines.Lines) : result;
     }
+
+    private static bool HoldsDigestNonceAtStart(HttpRequestOptions options) =>
+        options.HoldsDigestNonce || OffersDigest(options.KeptDigestChallenges);
 
     /// <summary>
     /// Gives the options the transfer asked for, or the defaults when it asked for none.
