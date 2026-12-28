@@ -41,12 +41,14 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-338's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
 `-r` and a download's `-C` are now written as `Range` (`Content-Range` with a `-d` body, nothing for `-F`), as curl 8.24.0 sent them in 12 recorded cases; `-C` with a body writes code that sends nothing, as curl refuses it (43). Every other request setting is written or named as left out (ADR-2008); `EveryRequestSettingTests` fails on a new property that is neither. Published build: `-r 5-9` gives `Range: bytes=5-9` in both files.
+
+Full gates: GitHub run 52217934477 passed.
 
 ## Log
 

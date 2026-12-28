@@ -41,14 +41,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] STD-630's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
 Measured 2026-12-27, curl 8.24.0 (official Windows build) and the published Curl against a logging HTTP/2 TLS proxy on this computer, 27 cases: the CONNECT fields and their order are now the same in all (the review's three, User-Agent replaced, emptied and removed, -U with a Proxy-Authorization given or removed, 
 ame; and 
 ame:, Host and connection fields, TE, -H, --suppress-connect-headers). curl builds the HTTP/1.1 CONNECT and converts it, and so does Curl now. There is no HTTP/3 proxy route (--proxy-http3 is refused), and CONNECT-UDP goes over HTTP/1.x only, where the proxy headers were already sent.
+
+Full gates: GitHub run 52217934477 passed.
 
 ## Log
 
