@@ -109,7 +109,7 @@ internal sealed partial class CurlCommandRunner
         ITransferEvents teardown = EngineComposition.TracesDns(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new AsyncResolveTeardownTraceEvents(output) : output;
         ITransferEvents multi = WithMultiOrTimerEvents(options, teardown, takeConnectionId);
         ITransferEvents readers = EngineComposition.TracesRead(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new ClientReaderResetTraceEvents(multi) : multi;
-        return EngineComposition.TracesWrite(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new ClientWriterTraceEvents(readers) : readers;
+        return EngineComposition.TracesWrite(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new ClientWriterTraceEvents(readers, options.Raw) : readers;
     }
 
     /// <summary>
