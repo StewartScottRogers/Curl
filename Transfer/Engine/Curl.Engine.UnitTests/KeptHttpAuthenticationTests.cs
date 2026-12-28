@@ -6,7 +6,7 @@ namespace Curl.Engine.UnitTests;
 
 /// <summary>
 /// Pins what an easy handle keeps of its HTTP authentication from one perform to the next, each <c>--retry</c> attempt included
-/// (BL-7518, ADR-2022).
+/// (BL-7518, ADR-2024).
 /// </summary>
 [TestClass]
 public sealed class KeptHttpAuthenticationTests
