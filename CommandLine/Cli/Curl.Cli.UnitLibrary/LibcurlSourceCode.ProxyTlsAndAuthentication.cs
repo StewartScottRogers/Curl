@@ -142,10 +142,11 @@ public static partial class LibcurlSourceCode
         lines.AddRange(isWindows ? [] : OpenSslCaDirectoryAndRevocationListLines(options));
         AddStringIf(lines, "CURLOPT_PINNEDPUBLICKEY", options.PinnedPublicKey);
         AddStringIf(lines, "CURLOPT_PROXY_PINNEDPUBLICKEY", options.ProxyPinnedPublicKey);
+        lines.AddRange(isWindows ? [] : OpenSslCurveAndSignatureAlgorithmLines(options));
         AddIf(lines, options.WriteOut is not null, SetoptOn("CURLOPT_CERTINFO"));
         lines.AddRange(CertificateAndKeyLines(options, certificate, proxyCertificate));
-        lines.AddRange(VerificationAndVersionLines(options, afterReset));
-        lines.AddRange(SslOptionAndCipherLines(options));
+        lines.AddRange(VerificationAndVersionLines(options, isWindows, afterReset));
+        lines.AddRange(SslOptionAndCipherLines(options, isWindows));
         return lines;
     }
 
@@ -161,6 +162,15 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_PROXY_CAPATH", options.ProxyCaCertificateDirectory ?? options.CaCertificateDirectory);
         AddStringIf(lines, "CURLOPT_CRLFILE", options.CertificateRevocationListFile);
         AddStringIf(lines, "CURLOPT_PROXY_CRLFILE", options.ProxyCertificateRevocationListFile ?? options.CertificateRevocationListFile);
+        return lines;
+    }
+
+    /// <summary>The <c>--curves</c> and <c>--sigalgs</c> lines of curl's OpenSSL build, after the pinned keys (curl 8.24.0, BL-7503).</summary>
+    private static List<string> OpenSslCurveAndSignatureAlgorithmLines(CommandLineOptions options)
+    {
+        List<string> lines = [];
+        AddStringIf(lines, "CURLOPT_SSL_EC_CURVES", options.Curves);
+        AddStringIf(lines, "CURLOPT_SSL_SIGNATURE_ALGORITHMS", options.SignatureAlgorithms);
         return lines;
     }
 
@@ -180,7 +190,7 @@ public static partial class LibcurlSourceCode
 
     // curl 8.23.0 writes the server verification (peer 1L, host 1L, or 0L with -k) after every curl_easy_reset,
     // that is in every transfer after the first; the first transfer writes it only for -k.
-    private static List<string> VerificationAndVersionLines(CommandLineOptions options, bool afterReset)
+    private static List<string> VerificationAndVersionLines(CommandLineOptions options, bool isWindows, bool afterReset)
     {
         List<string> lines = [];
         string verification = options.Insecure ? "0L" : "1L";
@@ -188,6 +198,8 @@ public static partial class LibcurlSourceCode
         AddIf(lines, options.Insecure || afterReset, () => Setopt("CURLOPT_SSL_VERIFYHOST", verification));
         AddIf(lines, options.ProxyInsecure, () => Setopt("CURLOPT_PROXY_SSL_VERIFYPEER", "0L"));
         AddIf(lines, options.ProxyInsecure, () => Setopt("CURLOPT_PROXY_SSL_VERIFYHOST", "0L"));
+        AddIf(lines, !isWindows && options.RequireCertificateStatus, SetoptOn("CURLOPT_SSL_VERIFYSTATUS"));
+        AddIf(lines, !isWindows && options.DohCertificateStatus, SetoptOn("CURLOPT_DOH_SSL_VERIFYSTATUS"));
         lines.AddRange(VersionLines(options));
         return lines;
     }
@@ -200,7 +212,7 @@ public static partial class LibcurlSourceCode
         return lines;
     }
 
-    private static List<string> SslOptionAndCipherLines(CommandLineOptions options)
+    private static List<string> SslOptionAndCipherLines(CommandLineOptions options, bool isWindows)
     {
         List<string> lines = [];
         uint sslOptions = Bits(options.AllowBeast, 1) | Bits(options.SkipRevocationCheck, 2) | Bits(options.RevocationCheckBestEffort, 8)
@@ -210,8 +222,19 @@ public static partial class LibcurlSourceCode
         AddIf(lines, proxySslOptions != 0, () => SetoptBitmask("CURLOPT_PROXY_SSL_OPTIONS", proxySslOptions, SslOptionNames));
         AddStringIf(lines, "CURLOPT_SSL_CIPHER_LIST", options.Ciphers);
         AddStringIf(lines, "CURLOPT_PROXY_SSL_CIPHER_LIST", options.ProxyCiphers);
+        lines.AddRange(isWindows ? [] : OpenSslTls13CipherAndEngineLines(options));
         lines.AddRange(UseSslLines(options));
         AddIf(lines, !options.UseAlpn, () => Setopt("CURLOPT_SSL_ENABLE_ALPN", "0L"));
+        return lines;
+    }
+
+    /// <summary>The <c>--tls13-ciphers</c>, <c>--proxy-tls13-ciphers</c> and <c>--engine</c> lines of curl's OpenSSL build, after the cipher lists (curl 8.24.0, BL-7503).</summary>
+    private static List<string> OpenSslTls13CipherAndEngineLines(CommandLineOptions options)
+    {
+        List<string> lines = [];
+        AddStringIf(lines, "CURLOPT_TLS13_CIPHERS", options.Tls13Ciphers);
+        AddStringIf(lines, "CURLOPT_PROXY_TLS13_CIPHERS", options.ProxyTls13Ciphers);
+        AddStringIf(lines, "CURLOPT_SSLENGINE", options.Engine);
         return lines;
     }
 

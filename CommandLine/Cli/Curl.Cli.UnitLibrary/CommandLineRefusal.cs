@@ -115,6 +115,9 @@ public sealed class CommandLineRefusal
     /// </summary>
     internal string Reason { get; }
 
+    /// <summary>Gets a value indicating whether this is <see cref="NoUrlSpecified" />, after which curl still writes the <c>--libcurl</c> file.</summary>
+    public bool IsNoUrlSpecified => StandardErrorLines.Contains(NoUrlSpecifiedLine);
+
     /// <summary>Refuses an option name that is not in the option table.</summary>
     /// <param name="spelledOption">The whole argument as typed.</param>
     /// <returns>A refusal reading <c>is unknown</c>.</returns>

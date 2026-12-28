@@ -42,7 +42,12 @@ public static partial class LibcurlSourceCode
         List<string> lines = [.. UngeneratableOptionHeaderLines];
         AddRangeIf(lines, options.Trace != TraceKind.None, DebugCallbackLines);
         lines.AddRange(StandardUngeneratableOptionLines);
-        AddIf(lines, options.MultipathTcp, "  CURLOPT_OPENSOCKETFUNCTION was set to a function pointer");
+        if (options.MultipathTcp)
+        {
+            // curl 8.24.0 lists it before the last standard line, CURLOPT_STDERR.
+            lines.Insert(lines.Count - 1, "  CURLOPT_OPENSOCKETFUNCTION was set to a function pointer");
+        }
+
         AddRangeIf(lines, options.IpTypeOfService != 0 || options.VlanPriority != 0, SocketOptionCallbackLines);
         lines.AddRange(UngeneratableOptionFooterLines);
         return lines;
@@ -85,8 +90,8 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// The SSH lines, after the FTP lines: the private and public key files, the host key hashes,
-    /// <c>--compressed-ssh</c> and the known-hosts file. curl 8.24.0 writes them for every scheme, and the
-    /// known-hosts file only when no host key hash was given (measured, STD-564).
+    /// <c>--compressed-ssh</c> and the known-hosts file. curl 8.24.0 writes them for every scheme; which
+    /// known-hosts file, if any, is <see cref="LibcurlTransfer.SshKnownHostsFile" />'s to say.
     /// </summary>
     private static List<string> SshLines(LibcurlTransfer transfer)
     {
@@ -97,7 +102,7 @@ public static partial class LibcurlSourceCode
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_MD5", options.SshHostPublicKeyMd5);
         AddStringIf(lines, "CURLOPT_SSH_HOST_PUBLIC_KEY_SHA256", options.SshHostPublicKeySha256);
         AddIf(lines, options.SshCompression, SetoptOn("CURLOPT_SSH_COMPRESSION"));
-        AddStringIf(lines, "CURLOPT_SSH_KNOWNHOSTS", options.SshHostPublicKeyMd5 is null && options.SshHostPublicKeySha256 is null ? transfer.SshKnownHostsFile : null);
+        AddStringIf(lines, "CURLOPT_SSH_KNOWNHOSTS", transfer.SshKnownHostsFile);
         return lines;
     }
 
@@ -168,11 +173,14 @@ public static partial class LibcurlSourceCode
         return lines;
     }
 
-    /// <summary>The schemes a <c>--proto</c> set allows, lowercase, sorted and joined by commas as curl writes them.</summary>
+    /// <summary>
+    /// curl's schemes a <c>--proto</c> set allows, lowercase, sorted and joined by commas as curl writes them: an
+    /// extension's scheme is not libcurl's, so it is left out (BL-7503).
+    /// </summary>
     private static string? ProtocolList(IReadOnlySet<string>? schemes) =>
         schemes is null
             ? null
-            : string.Join(",", schemes.Select(scheme => scheme.ToLowerInvariant()).Order(StringComparer.Ordinal));
+            : string.Join(",", schemes.Select(scheme => scheme.ToLowerInvariant()).Where(CommandLineProtocolSet.KnownSchemes.Contains).Order(StringComparer.Ordinal));
 
     /// <summary>
     /// The <c>--upload-flags</c> line, the last of <c>misc_setopts</c>: written whenever the flags are not

@@ -241,6 +241,38 @@ public sealed class CurlCommandRunnerSshOptionTests
     }
 
     [TestMethod]
+    [DataRow("--hostpubmd5", "0123456789abcdef0123456789abcdef")]
+    [DataRow("--hostpubsha256", "c2hh")]
+    public async Task RunAsync_LibcurlWithAHostKeyHashAndNoKnownHostsFile_WritesNoKnownHostsLine(string option, string hash)
+    {
+        await RunAsync(["-s", option, hash, "--libcurl", "-", "sftp://h/f"]);
+
+        Assert.DoesNotContain("KNOWNHOSTS", Encoding.UTF8.GetString(standardOutput.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlWithAHostKeyHashAndAKnownHostsFileThere_WritesItsLine()
+    {
+        // curl 8.24.0 finds the file whether or not a hash was given (measured, BL-7503).
+        environment["HOME"] = "home";
+        dataFiles.Files["home/.ssh/known_hosts"] = [];
+
+        await RunAsync(["-s", "--hostpubsha256", "c2hh", "--libcurl", "-", "sftp://h/f"]);
+
+        Assert.Contains("  curl_easy_setopt(curl, CURLOPT_SSH_KNOWNHOSTS, \"home/.ssh/known_hosts\");\n", Encoding.UTF8.GetString(standardOutput.ToArray()));
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlWithoutAUrl_StillWritesTheSourceWithNoTransfer()
+    {
+        int exitCode = await RunAsync(["--libcurl", "-", "-k"]);
+
+        Assert.AreEqual(2, exitCode);
+        Assert.Contains("  curl = curl_easy_init();\n  curl_easy_cleanup(curl);\n  curl = NULL;\n", Lf(Encoding.UTF8.GetString(standardOutput.ToArray())));
+        Assert.Contains("curl: (2) no URL specified", StandardErrorText);
+    }
+
+    [TestMethod]
     public async Task RunAsync_LibcurlUnderInsecure_WritesNoKnownHostsLine()
     {
         environment["HOME"] = "home";
