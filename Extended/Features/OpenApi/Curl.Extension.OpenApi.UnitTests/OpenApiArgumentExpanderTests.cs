@@ -91,6 +91,28 @@ public sealed class OpenApiArgumentExpanderTests
     }
 
     [TestMethod]
+    [DataRow("""{ "required": true, """, true)]
+    [DataRow("""{ "required": false, """, false)]
+    [DataRow("{ ", false)]
+    public void ArgumentsFor_PostWithoutBodyValues_FailsOnlyWhenTheBodyIsRequired(string requestBodyStart, bool fails)
+    {
+        string description = """{ "openapi": "3.1.0", "servers": [{ "url": "http://h" }], "paths": { "/p": { "post": { "operationId": "add", "requestBody": """
+            + requestBodyStart + """ "content": { "application/json": {} } } } } } }""";
+        ClaimedArguments claimed = new("d.json", [new(OpenApiOptions.Operation, "add")], []);
+        OpenApiArgumentExpander expander = new();
+
+        if (fails)
+        {
+            Assert.ThrowsExactly<ArgumentExpansionException>(() => expander.ArgumentsFor(claimed, ContextOf(("d.json", description))));
+            Assert.HasCount(3, expander.ArgumentsFor(claimed with { OtherArguments = ["-d"] }, ContextOf(("d.json", description))));
+        }
+        else
+        {
+            Assert.HasCount(3, expander.ArgumentsFor(claimed, ContextOf(("d.json", description))));
+        }
+    }
+
+    [TestMethod]
     public void ArgumentsFor_WithoutOperation_FailsWithExit2()
     {
         ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => new OpenApiArgumentExpander().ArgumentsFor(new ClaimedArguments("pets.json", [], []), ContextOf(("pets.json", PetStore))));
