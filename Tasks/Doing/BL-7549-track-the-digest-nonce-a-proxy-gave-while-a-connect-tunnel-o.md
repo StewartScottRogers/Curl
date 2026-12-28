@@ -34,3 +34,4 @@ Found by session lane 3 on 2026-12-28 during BL-7542 and BL-7448, measured with 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
