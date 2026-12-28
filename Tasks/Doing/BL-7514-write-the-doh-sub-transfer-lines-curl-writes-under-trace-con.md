@@ -27,6 +27,9 @@ Found in the BL-7454 follow-up: for one look-up curl 8.24.0 writes about 147 [Do
 
 ## Notes
 
+Measured 2026-12-28 with `curlimages/curl:8.24.0`, DoH over https on this computer, `--trace-config network`, one look-up: curl 177 `[DoH]` lines, Curl 122 (was 68). The DoH connector now writes the happy-eyeballs and TCP filter lines, and OpenSSL's `TLSv1.3 (...)` message lines are unprefixed as curl's are. What is left: OpenSSL's `ossl_connect` / BIO / would-block lines (ADR-2018), poll lines (ADR-2001), `local address` at the socket's opening (ADR-2018), and the order of the `not open enough` lines. The first criterion is left unticked: the new test pins the HAPPY-EYEBALLS and TCP lines (existing tests pin the DNS lines), not every `[DoH]` line.
+
+
 ## Log
 
 - 2026-12-27: Created.
