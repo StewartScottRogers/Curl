@@ -19,7 +19,7 @@ namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
 internal sealed class GcsProtocolHandler(IConnector connector, Func<string, string?> environment) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append | RequestOptions.Cookie;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["gs"];

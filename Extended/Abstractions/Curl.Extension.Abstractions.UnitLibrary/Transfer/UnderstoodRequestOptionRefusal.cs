@@ -19,6 +19,7 @@ public static class UnderstoodRequestOptionRefusal
         (RequestOptions.TimeCondition, "-z/--time-cond", context => context.TimeCondition is not null),
         (RequestOptions.Append, "-a/--append", context => context.Append && context.Upload is not null),
         (RequestOptions.Quote, "-Q/--quote", context => context.QuoteCommands.Count > 0),
+        (RequestOptions.Cookie, "-b/--cookie", context => context.Http?.CookieStrings is not null),
     ];
 
     /// <summary>Refuses the first option the transfer carries that is not among <paramref name="understood" />.</summary>

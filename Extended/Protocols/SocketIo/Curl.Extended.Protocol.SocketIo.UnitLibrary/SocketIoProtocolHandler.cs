@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.SocketIo;
 public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
 
     private const string SecureScheme = "socketios";
 

@@ -12,7 +12,7 @@ public sealed class RequestOptionDeclarationTests
 {
     private const RequestOptions Sent = RequestOptions.Data | RequestOptions.UploadFile;
 
-    private const RequestOptions Headed = Sent | RequestOptions.Header;
+    private const RequestOptions Headed = Sent | RequestOptions.Header | RequestOptions.Cookie;
 
     private const RequestOptions Storage = Headed | RequestOptions.Form | RequestOptions.Head | RequestOptions.Method | RequestOptions.TimeCondition | RequestOptions.Append;
 
@@ -25,7 +25,7 @@ public sealed class RequestOptionDeclarationTests
         ["coap"] = Sent | RequestOptions.Method,
         ["dns"] = RequestOptions.None,
         ["gs"] = Storage,
-        ["grpc"] = Headed,
+        ["grpc"] = Sent | RequestOptions.Header,
         ["kafka"] = Sent,
         ["mcp"] = RequestOptions.Data | RequestOptions.Header,
         ["memcached"] = Sent,
@@ -41,7 +41,7 @@ public sealed class RequestOptionDeclarationTests
         ["syslog"] = Sent,
         ["webtransport"] = Headed,
         ["xmpp"] = Sent,
-        [string.Empty] = Sent, // the curl-proto helper, whose schemes are those of the programs found
+        [string.Empty] = Headed, // the curl-proto helper, whose schemes are those of the programs found
     };
 
     [TestMethod]
@@ -88,6 +88,7 @@ public sealed class RequestOptionDeclarationTests
         yield return (RequestOptions.Head, new() { Url = url, Output = Stream.Null, NoBody = true });
         yield return (RequestOptions.Method, new() { Url = url, Output = Stream.Null, Http = new() { CustomMethod = "DELETE" } });
         yield return (RequestOptions.Header, new() { Url = url, Output = Stream.Null, Http = new() { Headers = ["X-A: b"] } });
+        yield return (RequestOptions.Cookie, new() { Url = url, Output = Stream.Null, Http = new() { CookieStrings = "c=d" } });
         yield return (RequestOptions.Quote, new() { Url = url, Output = Stream.Null, QuoteCommands = ["noop"] });
     }
 }
