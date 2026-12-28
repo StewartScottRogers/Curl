@@ -12,6 +12,16 @@ internal sealed partial class ServerCertificateVerification
 {
     private static readonly (CurlExitCode ExitCode, string Message) RootCurlDoesNotImportRefusal = (CurlExitCode.PeerFailedVerification, UnableToGetLocalIssuerRefusal);
 
+    // OpenSSL refuses the root before it reads a revocation list, as it has no such certificate to verify from.
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) StoreRootOrRevocationListVerdict(
+        PeerVerification observed,
+        X509Chain? chain,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        CertificateRevocationListFile? revocationLists) =>
+        EndsAtARootCurlDoesNotImport(chain, anchorsBesideSystemStore)
+            ? (observed with { VerifyResult = OpenSslVerifyResult.Unspecified }, RootCurlDoesNotImportRefusal)
+            : RevocationListVerdict(observed, chain, anchorsBesideSystemStore, revocationLists);
+
     private bool EndsAtARootCurlDoesNotImport(X509Chain? chain, X509Certificate2Collection anchorsBesideSystemStore) =>
         IsOverQuic
         && (matchesSchannelBuild || TrustsOwnRootsBesideTheWindowsStores)
