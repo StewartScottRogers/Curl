@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary]
+touches: [Documentation/Planning/Decisions/ADR-0143-4-and-6-filter-resolved-names-and-leave-address-literals-alone.md, Documentation/Planning/Decisions/ADR-0968-tftp-under-a-family-choice-filters-an-ip-literal-as-tcp-does.md, Documentation/Planning/Decisions/ADR-1507-tcpconnector-keeps-the-system-resolvers-second-failed-look-up-and-no-doh-one.md, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionProxyTests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd381Tests.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpMasqueRequest.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpHttpProxyTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/AddressFamilyFilter.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.DirectConnect.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ResolveFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Transfer/Networking/Curl.Networking.UnitTests/Cgr186Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd638Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/HttpProxyTunnelTests.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.OpenUdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.AddressFamily.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.DnsCache.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorLocalBindingTests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorTests.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -48,14 +48,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-638's acceptance check holds on the platforms it names.
-- [ ] STD-645's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-638's acceptance check holds on the platforms it names.
+- [x] STD-645's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 13379fb415, d588c205c2, session lane 6, 2026-12-27; ADR-0143 confirmed for every platform, ADR-0968 superseded, ADR-1507 noted.
+- STD-638: off Windows the family filter was also applied to numeric addresses, as curl 8.18.0 did. curl 8.24.0 dials them whatever `-4` or `-6` says, so the platform setting is gone. The finding's commands exit 0 on Linux.
+- STD-645: `User-Agent` now follows `Capsule-Protocol`. The header order matched curl 8.24.0 for plain, authenticated, HTTP/1.0-proxy, `-A`, IPv6 and HTTP/3 requests.
+- The whole gate run and the tests on Windows and Linux passed on GitHub (run 52241201508). Networking's client certificate alert tests ran there only, because of BL-7521.
 
 ## Log
 

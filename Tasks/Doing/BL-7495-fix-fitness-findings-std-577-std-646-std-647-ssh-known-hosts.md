@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/SshHostKeyChecker.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary]
+touches: [Documentation/Planning/Decisions/ADR-0213-ssh-host-keys-are-checked-as-curl-s-libssh2-build-checks-them-and-a-refusal-is-exit-60.md, Documentation/Planning/Decisions/ADR-2016-known-hosts-line-ends-follow-the-platform-and-windows-keeps-comparing-hostpubmd5.md, Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpSession.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshProtocolHandlerTests.PlatformReference.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/SshHostKeyChecker.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.ByteOrderMark.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.LineEnds.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.VerboseLines.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -58,15 +58,21 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-577's acceptance check holds on the platforms it names.
-- [ ] STD-646's acceptance check holds on the platforms it names.
-- [ ] STD-647's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-577's acceptance check holds on the platforms it names.
+- [x] STD-646's acceptance check holds on the platforms it names.
+- [x] STD-647's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 8a7f322ca9, 749c0c0c2f, session lane 6, 2026-12-27; ADR-2016, which amends ADR-0213.
+- STD-577: the CR of a CRLF line was dropped on every platform. It is now dropped on Windows only, where curl reads the file in text mode; elsewhere it stays part of the key, which then does not match (exit 60). Five forms of line end gave the same answer as curl 8.24.0 on Linux.
+- STD-646: the first `-v` line was written before the default key was looked for. It now names the key found.
+- STD-647: kept as it is and recorded in ADR-2016. The Schannel build of curl 8.24.0 (WinCNG, the reference of ADR-1641) compares `--hostpubmd5`: right value exit 0, wrong value exit 60. Only the official LibreSSL build answers `MD5 fingerprint not available`.
+- The whole gate run and the tests on Windows and Linux passed on GitHub (run 52241201508).
 
 ## Log
 

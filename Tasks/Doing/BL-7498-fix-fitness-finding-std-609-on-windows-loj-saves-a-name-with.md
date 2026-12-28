@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/RedirectLocationFileName.cs]
+touches: [Documentation/Planning/Decisions/ADR-1574-windows-fails-a-j-name-holding-a-non-utf-8-byte-as-curl-8-23-0-does.md, Documentation/Planning/Decisions/ADR-1850-a-j-name-from-location-is-read-as-utf-8-as-a-content-disposition-name-is.md, Hosts/Curl/Curl.Console.UnitTests/Cgr051Tests.cs, Hosts/Curl/Curl.Console.UnitTests/DeferredOutputFileStreamOpenUnderNameTests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd609CodePageTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console/RemoteHeaderNameStream.cs, Hosts/Curl/Curl.Console/WindowsAnsiCodePage.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -38,13 +38,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-609's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] STD-609's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 522c69ba34, session lane 6, 2026-12-27; ADR-1850 amended, ADR-1574 superseded.
+- Cause: each byte that is not UTF-8 was kept as a lone surrogate, which is right on Linux only. On Windows a whole name that is not valid UTF-8 is now read in the ANSI code page, as curl 8.24.0's file call does. Names from both Location and Content-Disposition are covered.
+- Run on Windows with the finding's names: no surrogate in the saved names.
+- The whole gate run and the tests on Windows and Linux passed on GitHub (run 52241201508).
 
 ## Log
 
