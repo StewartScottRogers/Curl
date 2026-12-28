@@ -257,8 +257,8 @@ public static partial class CommandLineOptionTable
         CommandLineOption.FlagThatCanRefuse("tlsv1.3", null, (options, spelledOption) => SetMinimumTlsVersion(options, SslProtocols.Tls13, spelledOption)),
         CommandLineOption.Value("tls-max", null, SetMaximumTlsVersion),
         CommandLineOption.Flag("proxy-tlsv1", null, options => options.ProxyMinimumTlsVersion = ObsoleteTlsProtocols.Tls10),
-        CommandLineOption.Value("proto", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, allowed => options.AllowedProtocols = allowed)),
-        CommandLineOption.Value("proto-redir", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, allowed => options.AllowedRedirectProtocols = allowed)),
+        CommandLineOption.Value("proto", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, forRedirects: false, allowed => options.AllowedProtocols = allowed)),
+        CommandLineOption.Value("proto-redir", null, (options, value, spelledOption, _, _) => SetAllowedProtocols(options, value, spelledOption, forRedirects: true, allowed => options.AllowedRedirectProtocols = allowed)),
         CommandLineOption.Value("proto-default", null, SetDefaultProtocol),
         CommandLineOption.Text("ciphers", null, (options, ciphers) => options.Ciphers = ciphers),
         CommandLineOption.Text("tls13-ciphers", null, (options, ciphers) => options.Tls13Ciphers = ciphers),
@@ -1335,9 +1335,9 @@ public static partial class CommandLineOptionTable
     /// not know and with <see cref="CommandLineRefusal.BadlyUsedHere"/> a value that allows no scheme, as curl
     /// 8.22.0 does (BL-2143).
     /// </summary>
-    private static CommandLineRefusal? SetAllowedProtocols(CommandLineOptions options, string value, string spelledOption, Action<IReadOnlySet<string>> set)
+    private static CommandLineRefusal? SetAllowedProtocols(CommandLineOptions options, string value, string spelledOption, bool forRedirects, Action<IReadOnlySet<string>> set)
     {
-        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, options.ExtensionSchemes, out string? unrecognizedName);
+        IReadOnlySet<string>? allowed = CommandLineProtocolSet.Read(value, options.ExtensionSchemes, forRedirects, out string? unrecognizedName);
         if (unrecognizedName is not null)
         {
             return CommandLineRefusal.UnrecognizedProtocol(spelledOption, unrecognizedName, options.ErrorsHidden);
