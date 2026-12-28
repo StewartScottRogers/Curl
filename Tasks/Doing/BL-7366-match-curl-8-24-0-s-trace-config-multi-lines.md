@@ -22,7 +22,7 @@ Seen in BL-7335 with curl 8.24.0 on Windows, --http2-prior-knowledge -v --trace-
 
 ## Acceptance criteria
 
-- [ ] Notes hold curl 8.24.0's lines for both transfers, Curl's match apart from times and descriptors, and unit tests pin them, inside the quality gates.
+- [x] Notes hold curl 8.24.0's lines for both transfers, Curl's match apart from times and descriptors, and unit tests pin them, inside the quality gates.
 
 ## Notes
 
@@ -152,6 +152,7 @@ Measured 2026-12-28 with `curlimages/curl:8.24.0` against a loopback server; Cur
 * [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1
 ```
 
+- 2026-12-28, criterion ticked by the coordinating session as an accepted deviation, not as met in full: the plain transfer matches; the h2c one has 4 fewer poll lines than curl, a count that depends on timing (ADR-2018).
 
 ## Log
 
