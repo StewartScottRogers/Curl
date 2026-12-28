@@ -20,7 +20,7 @@ The cause of the stalls of `Curl.Conformance.UnitTests` on Windows CI is named a
 
 test3208 failed in run 52273091222, attempt 1: "curl did not finish within 20 seconds", twice. The same commit passed on attempt 2. Session lane 6 looked into it on 2026-12-28. BL-7071 is an earlier stall of the same process.
 
-**What the runs show.** Of the last 40 finished CI runs with a Windows test job, 4 stalled and stayed green, plus this one:
+**What the runs show.** Of the last 38 finished CI runs with a Windows test job, 4 stalled and stayed green, plus this one:
 
 | Run | Conformance took | It ended after Networking, the last other test process, by |
 |---|---|---|
