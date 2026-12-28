@@ -22,11 +22,23 @@ Found by session lane 3 on 2026-12-27 during BL-7440. Measured with curl 8.24.0 
 
 ## Acceptance criteria
 
-- [ ] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Fixed by session lane 3 on 2026-12-28 in 465f010b99; ADR-0392 and ADR-1928 are amended. curl decides about the held body when it reads the first `Location` header that it follows, not at the status line.
+
+Measured with curl 8.24.0 on Windows and Linux, `-L` and a 3xx with a `Location` during the wait:
+
+- 2000 bytes or more left, or an unknown length: only `close instead of sending N more bytes` or `close instead of sending unknown amount of more bytes`, just before the first `Location`, with and without `Connection: close`.
+- Less left: `HTTP error before end of send, stop sending` and `abort upload`; no line when the connection closes anyway.
+- Without a `Location`, or with an empty one: as without `-L`.
+- `Need to rewind upload for next request` for a body already sent also comes just before `Location`, and not at all without one.
+- HTTP/2 with an explicit `Expect: 100-continue`: the same line. curl then waits until `-m` (recorded defect); Curl follows the redirect.
+
+32 of 34 cases give the same output in both programs. In the other two (`Transfer-Encoding: chunked` kept for the `GET` after the redirect) the test server fails when head and body arrive together, as curl sends them; Curl sends them apart and gets the answer.
 
 ## Log
 
