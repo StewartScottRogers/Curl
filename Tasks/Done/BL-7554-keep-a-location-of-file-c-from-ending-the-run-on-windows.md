@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRedirectLocation.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7554 — Keep a Location of file://c| from ending the run on Windows
 
@@ -38,3 +38,4 @@ Pushed as b1e91f100e (pull request 527 for master). Measured against curl 8.24.0
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: c8639d06 fe7c80ea 40307d67 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52369837824 passed
