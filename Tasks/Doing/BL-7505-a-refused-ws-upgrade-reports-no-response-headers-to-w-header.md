@@ -32,3 +32,4 @@ Found in BL-7456 (2026-12-27). Over ws, for a reply `200` with `X: ab` and `Cont
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 60e4bc7b 1d8582bd c271975f 5b435bc9.

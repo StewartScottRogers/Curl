@@ -32,3 +32,4 @@ Found while working BL-7464 (2026-12-27): `HttpCacheTransferHook.Answered` build
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 273a88d1 1d8582bd c271975f 5b435bc9.
