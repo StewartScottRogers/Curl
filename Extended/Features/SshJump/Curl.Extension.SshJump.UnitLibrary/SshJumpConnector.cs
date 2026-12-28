@@ -23,7 +23,8 @@ namespace Curl.Extension.SshJump;
 /// hands none, a TLS target is refused as not built in.
 /// </param>
 /// <param name="routing">What <c>--connect-to</c> and <c>--resolve</c> ask for; with <see langword="null" />, neither was given.</param>
-internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConnector, SshJumpServices services, ITlsProvider? tlsProvider = null, SshJumpHostKeyTrust? hostKeyTrust = null, TunnelRouting? routing = null) : IConnector
+/// <param name="timeProvider">The clock a close of the tunnel waits on; <see cref="TimeProvider.System" /> when <see langword="null" />.</param>
+internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConnector, SshJumpServices services, ITlsProvider? tlsProvider = null, SshJumpHostKeyTrust? hostKeyTrust = null, TunnelRouting? routing = null, TimeProvider? timeProvider = null) : IConnector
 {
     /// <inheritdoc />
     public IReadOnlyList<string> HttpOverTlsApplicationProtocols => curlConnector.HttpOverTlsApplicationProtocols;
@@ -76,7 +77,7 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
         SshJumpConnection tunnel;
         try
         {
-            tunnel = new SshJumpConnection(await SshJumpSession.OpenChannelAsync(jumpConnection, jumpHost, target, services, hostKeyTrust ?? new SshJumpHostKeyTrust(), cancellationToken).ConfigureAwait(false), jumpConnection);
+            tunnel = new SshJumpConnection(await SshJumpSession.OpenChannelAsync(jumpConnection, jumpHost, target, services, hostKeyTrust ?? new SshJumpHostKeyTrust(), cancellationToken).ConfigureAwait(false), jumpConnection, timeProvider ?? TimeProvider.System);
         }
         catch (Exception exception) when (IsJumpHostFailure(exception))
         {
