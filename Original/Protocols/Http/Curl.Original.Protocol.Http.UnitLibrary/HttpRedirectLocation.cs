@@ -274,7 +274,14 @@ internal static class HttpRedirectLocation
     /// backslash or the end.
     /// </summary>
     private static bool StartsWithDriveLetter(ReadOnlySpan<char> text) =>
-        text.Length >= 2 && char.IsAsciiLetter(text[0]) && text[1] is ':' or '|' && (text.Length == 2 || text[2] is '/' or '\\');
+        StartsWithLetterAndDriveSeparator(text) && (text.Length == 2 || IsSlash(text[2]));
+
+    private static bool StartsWithLetterAndDriveSeparator(ReadOnlySpan<char> text) =>
+        text.Length >= 2 && char.IsAsciiLetter(text[0]) && IsDriveSeparator(text[1]);
+
+    private static bool IsDriveSeparator(char character) => character is ':' or '|';
+
+    private static bool IsSlash(char character) => character is '/' or '\\';
     /// <summary>
     /// Splits a reference into its path, its query with the <c>?</c>, and its fragment with the
     /// <c>#</c>; a part that is absent is empty.
