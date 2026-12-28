@@ -32,3 +32,4 @@ Found while fixing BL-7465 (ADR-2005). Curl has no SASL NTLM mechanism. Git for 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d168ff27 5ccb8876 aa16e487.
+- 2026-12-27: Doing -> Deferred. Nothing to build: curl 8.24.0 has no SASL NTLM and Curl removed it on purpose (ADR-1641, ADR-1643). BL-7465 matrix: all 320 rows that differ from the official 8.24.0 pass --ntlm (exit 2 there, the HTTP-only extension accepts it here); rows where a server offers NTLM match. Revisit only if Stewart asks for SASL NTLM as an extension; ADR-1641 says mail gets none.
