@@ -5,7 +5,7 @@ priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Message/SyslogUploadLineReader.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client/SyslogProtocolHandler.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Url/SyslogQuery.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Tls/SyslogTlsTransport.cs]
+touches: [Extended/Protocols/Syslog, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests, Protocols/Abstractions, Hosts/Curl/Curl.Console/RateLimitedUploadStream.cs, Hosts/Curl/Curl.Console/RewindableRateLimitedUploadStream.cs, Hosts/Curl/Curl.Console.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-27
 completed:
@@ -68,16 +68,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-321's acceptance check holds on the platforms it names.
-- [ ] EXT-322's acceptance check holds on the platforms it names.
-- [ ] EXT-325's acceptance check holds on the platforms it names.
-- [ ] EXT-326's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] EXT-321's acceptance check holds on the platforms it names.
+- [x] EXT-322's acceptance check holds on the platforms it names.
+- [x] EXT-325's acceptance check holds on the platforms it names.
+- [x] EXT-326's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- EXT-321: the engine's ReadCountingStream hid that standard input was read; it now forwards that (IRewindableUpload.HasBeenRead). A pipe retry ends 65; a redirected file is rewound and sent whole.
+- EXT-322: each frame is reported as sent data and the upload bytes to the meter. EXT-325: + is a space in every query value but time. EXT-326: fixed by BL-7466, which moved the handshake into the connector.
+- Checked on Windows and Linux against servers on this computer: pipe retry (slow and 1.4 MB), meter, trace, the two --url-query cases, time_appconnect above time_connect.
 
 ## Log
 
