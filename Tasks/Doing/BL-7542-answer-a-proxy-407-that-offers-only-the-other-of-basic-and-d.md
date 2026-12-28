@@ -33,3 +33,4 @@ Also, on Windows: `--create-dirs --etag-save f/x/h -w ...` where `f` is a file e
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.

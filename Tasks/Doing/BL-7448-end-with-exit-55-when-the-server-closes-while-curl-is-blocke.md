@@ -36,3 +36,4 @@ source that stays silent keeps curl from ever noticing that the server has gone.
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: eed73218 b10e1f0a c271975f.

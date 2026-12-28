@@ -31,3 +31,4 @@ Left over from BL-6989 (ADR-1692): `--retry` now keeps them, but `--remove-on-er
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 5e5ec570 c271975f efc6e1b7.
