@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary, Hosts/Curl/Curl.Console, Original/Protocols/File/Curl.Original.Protocol.File.UnitLibrary/FileProtocolHandler.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7502 — Fix fitness findings STD-639, STD-640, STD-648: empty url lines in .curlrc, --retry-all-errors before a connection, and conn_id of a file
 
@@ -64,7 +64,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -78,3 +78,4 @@ Commit 76405af97a; the whole CI run passed before the last rebase (run 522487040
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 9a9e89dc f1cf89e9 bc16dbbb 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52255259873 passed
