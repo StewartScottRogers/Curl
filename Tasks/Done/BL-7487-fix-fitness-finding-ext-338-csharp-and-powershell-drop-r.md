@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CodeGeneration/Curl.Extension.CodeGeneration.UnitLibrary/GeneratedRequest.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7487 — Fix fitness finding EXT-338: --csharp and --powershell drop -r
 
@@ -54,3 +54,4 @@ Full gates: GitHub run 52217934477 passed.
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 332f54de 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52222367028 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary/ImapSession.cs, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpSession.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7496 — Fix fitness findings STD-580, STD-649: IMAP and SMTP timeout texts after a literal or the message data
 
@@ -67,3 +67,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d445bf88 198db052 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52222367028 passed
