@@ -244,7 +244,7 @@ internal static class CurlUrlHost
     }
 
     /// <summary>The punycode of <paramref name="name" /> (<see cref="ToPunycode" />) when it is still a usable host name (<see cref="IsAllowedAfterIdnConversion" />), else <see langword="null" />.</summary>
-    private static string? ToUsablePunycode(string name)
+    internal static string? ToUsablePunycode(string name)
     {
         string? converted = ToPunycode(name);
 

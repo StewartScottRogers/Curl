@@ -14,7 +14,8 @@ internal static partial class EngineComposition
     /// The SOCKS proxy the connector reaches an HTTP or HTTPS proxy through: the <c>--preproxy</c>
     /// value, with no scheme as SOCKS4 as curl 8.21.0 reads it (BL-614), or <see langword="null" />
     /// when it is absent, empty, does not parse or is not a SOCKS proxy. The last three fail each
-    /// transfer in <see cref="TransferProxySelection" /> before anything connects.
+    /// transfer in <see cref="TransferProxySelection" /> before anything connects, as does a name IDNA cannot
+    /// convert; any other name is its Punycode (BL-7406).
     /// </summary>
     /// <param name="proxy">The option group's proxy options.</param>
     /// <returns>The pre-proxy, or <see langword="null" />.</returns>
@@ -22,8 +23,11 @@ internal static partial class EngineComposition
         !string.IsNullOrEmpty(proxy.PreProxy)
         && ProxyUrlParser.TryParse(proxy.PreProxy, ProxyKind.Socks4, out ProxyEndpoint? preProxy, out _)
         && preProxy.Kind is not (ProxyKind.Http or ProxyKind.Https)
-            ? preProxy
+            ? InPunycode(preProxy)
             : null;
+
+    /// <summary>The proxy named in Punycode, or as given when IDNA cannot convert its name.</summary>
+    private static ProxyEndpoint InPunycode(ProxyEndpoint proxy) => proxy.WithHost(CurlUrl.ToIdnHost(proxy.Host) ?? proxy.Host);
 
     /// <summary>
     /// The HAProxy PROXY protocol v1 line the TCP connector sends first on each connection:

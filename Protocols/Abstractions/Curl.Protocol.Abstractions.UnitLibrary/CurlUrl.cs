@@ -170,6 +170,21 @@ public sealed record CurlUrl
         CurlUrlHost.LocaleRejectsNonAsciiNameOn(isWindows, getEnvironmentVariable);
 
     /// <summary>
+    /// Converts a host or proxy <paramref name="name" /> to the form curl resolves and names in its connect lines:
+    /// Punycode, so <c>bücher.example</c> is <c>xn--bcher-kva.example</c> (BL-7406). An ASCII name or an address is
+    /// itself.
+    /// </summary>
+    /// <param name="name">The name, already percent-decoded.</param>
+    /// <returns>The ASCII name, or <see langword="null" /> when IDNA cannot convert it, which curl refuses with exit 3.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="name" /> is <see langword="null" />.</exception>
+    public static string? ToIdnHost(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        return System.Text.Ascii.IsValid(name) ? name : CurlUrlHost.ToUsablePunycode(name);
+    }
+
+    /// <summary>
     /// Parses <paramref name="text" /> as curl 8.21.0 parses the URL of a transfer.
     /// </summary>
     /// <param name="text">The URL as typed.</param>

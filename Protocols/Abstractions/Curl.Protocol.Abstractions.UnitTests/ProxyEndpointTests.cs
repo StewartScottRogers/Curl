@@ -13,6 +13,22 @@ public sealed class ProxyEndpointTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public void WithHost_ChangesNothingButTheHost()
+    {
+        ProxyEndpoint proxy = new(ProxyKind.Socks5, "bücher.example", 1080, new System.Net.NetworkCredential("u", "p"))
+        {
+            UnixSocketPath = "/s",
+            SendsNoCustomConnectHeaders = true,
+            WithholdsCredentialConnectHeaders = true,
+        };
+
+        ProxyEndpoint renamed = proxy.WithHost("xn--bcher-kva.example");
+
+        Assert.AreEqual("xn--bcher-kva.example", renamed.Host);
+        Assert.AreEqual(proxy, renamed.WithHost(proxy.Host));
+    }
+
+    [TestMethod]
     public void Constructor_WithValidValues_RoundTripsEveryValue()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
