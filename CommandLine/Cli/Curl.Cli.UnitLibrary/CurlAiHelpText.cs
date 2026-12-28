@@ -213,13 +213,24 @@ public static class CurlAiHelpText
         lines.AddRange(ReferenceBuildRefusalLines(longName));
         lines.AddRange([string.Empty, CurlManualMarkdown.Escape(entry.Description) + "."]);
         lines.AddRange(CurlManualMarkdown.TryGetOptionMarkdown(longName, out IReadOnlyList<string> manual) ? [string.Empty, .. manual] : []);
-        lines.AddRange(longName == "no-clobber" ? [string.Empty, NoClobberNamingLine] : []);
+        lines.AddRange(LinesBeyondTheManual.TryGetValue(longName, out string? beyondTheManual) ? [string.Empty, beyondTheManual] : []);
         return lines;
     }
 
     /// <summary>What curl 8.23.0 does under <c>--no-clobber</c>, beyond what the manual text above it says (BL-6192).</summary>
     private const string NoClobberNamingLine =
         "Beyond the manual text, as curl 8.23.0 does: a taken name gets a dash and a number before its last extension (`a.txt` becomes `a-1.txt`, `x.tar.gz` becomes `x.tar-1.gz`); a name with no extension, or only a leading dot, gets a dot and the number after it (`noext.1`, `.hidden.1`); a dot in a directory part is not an extension; numbers up to 9999 are tried, after which no file is created. A taken name is an existing file or, off Windows, a directory (Windows fails with exit 23 at a directory).";
+
+    /// <summary>What <c>--remove-on-error</c> does to the messages an extension's broker does not send again (BL-7091, ADR-2028).</summary>
+    private const string RemoveOnErrorMessagesLine =
+        "Beyond the manual text: the file is deleted with everything in it, also messages a subscription (`stomp`, `mqtt5`, `amqp`, `amqp1`, `nats` and the like, see `--ai-help extensions`) already acknowledged and `--retry` kept. The broker does not send those again, so they are lost: leave `--remove-on-error` out, or write to standard output, to keep them. A subscription that `--max-time` ends counts as failed (exit 28).";
+
+    /// <summary>The line an option's section ends with where the manual text leaves something out, by long name.</summary>
+    private static readonly Dictionary<string, string> LinesBeyondTheManual = new(StringComparer.Ordinal)
+    {
+        ["no-clobber"] = NoClobberNamingLine,
+        ["remove-on-error"] = RemoveOnErrorMessagesLine,
+    };
 
     /// <summary>The lines saying which reference builds refuse the option for want of a feature, when any do.</summary>
     private static IEnumerable<string> ReferenceBuildRefusalLines(string longName)

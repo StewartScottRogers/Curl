@@ -692,7 +692,8 @@ Under `--remove-on-error` a transfer that fails deletes the output file it opene
 <file>`, wrapped as a note is; a file that cannot be deleted (`NUL` included) gets `Warning:
 Failed removing: <file>` unless `-s`. Off Windows a path that is not a regular file
 (`/dev/null`, as `NativeRegularFileTest`'s `stat` tells) is not deleted and gets `Warning:
-Skipping removal; not a regular file: <file>` unless `-s` (ADR-0332, BL-752 Notes). `--remove-on-error` beside `-C` is refused while parsing,
+Skipping removal; not a regular file: <file>` unless `-s` (ADR-0332, BL-752 Notes). Messages a handler declared unrepeatable go with the
+file (ADR-2028). `--remove-on-error` beside `-C` is refused while parsing,
 as in curl 8.21.0 (BL-494 Notes).
 
 A URL paired with `--out-null` (or `--no-out-null`, which curl 8.21.0 treats the same) sends its
