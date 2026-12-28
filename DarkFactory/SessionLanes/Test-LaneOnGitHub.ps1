@@ -3,7 +3,7 @@
 # build slots are taken. The files tested are exactly those of the worktree's HEAD, on the branch lane-check/lane-<n>; each check is
 # added on top of the last, so nothing is ever force-pushed. The repository is public, and so is what this sends.
 # Usage: pwsh -NoProfile -File Test-LaneOnGitHub.ps1 -Lane <n>
-# It prints the run's result and ends with exit code 0 only when the whole run passed.
+# At most two lanes are checked at a time; the others wait here. It prints the run's result and ends with exit code 0 only when the whole run passed.
 param([Parameter(Mandatory)][ValidateRange(1, 99)][int]$Lane)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'SessionLanePaths.ps1')
@@ -13,6 +13,17 @@ $open = @(git -C $tree status --porcelain -- . ':(exclude)handoff')   # handoff/
 if ($open) { throw "$tree has uncommitted changes, which would not be tested. Commit them first: $($open -join ', ')" }
 $branch = "lane-check/lane-$Lane"
 $ErrorActionPreference = 'Continue'   # git reports progress on stderr, which Windows PowerShell takes for an error
+# Lane checks share GitHub's computers with the runs on work/dark-factory that close tasks. More than two at once kept
+# finished tasks waiting for hours on 2026-12-27, so this waits for its turn.
+$slug = Get-RepositorySlug
+$end = [DateTime]::UtcNow.AddHours(3)
+while ($true) {
+    $json = gh run list -R $slug --workflow CI --limit 60 --json headBranch,status
+    $others = if ($LASTEXITCODE) { $null } else { @(($json | ConvertFrom-Json) | Where-Object { $_.status -ne 'completed' -and $_.headBranch -like 'lane-check/*' -and $_.headBranch -ne $branch }) }
+    if ($null -ne $others -and $others.Count -lt 2) { break }
+    if ([DateTime]::UtcNow -gt $end) { throw 'Two other lane checks were still running after 3 hours.' }
+    Start-Sleep -Seconds 60
+}
 git -C $tree fetch -q origin work/dark-factory
 if ($LASTEXITCODE) { throw 'Fetching work/dark-factory failed.' }
 $base = "$(git -C $tree rev-parse FETCH_HEAD)".Trim()

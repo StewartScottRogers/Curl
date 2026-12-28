@@ -65,7 +65,7 @@ Stewart manages the lanes from the board page, so it must show what you are doin
 4. `dotnet format <changed project> --verify-no-changes` is clean for files you touched.
    Points 2 and 3 may run on GitHub's computers instead, which is quicker when the build slots here are taken: commit, rebase, then run
    `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Test-LaneOnGitHub.ps1 -Lane <n>` in the background, not through the limiter. It runs every
-   fast test on Windows and Linux and all four gates in about 15 to 40 minutes. Point 1 and point 4 still run here first. Push when it ends
+   fast test on Windows and Linux and all four gates in about 15 to 40 minutes. At most two lanes are checked at a time, so measure the gates of your changed libraries here first. Point 1 and point 4 still run here first. Push when it ends
    with `PASSED`; a rebase after it that brings in changes to your projects or what they use needs a new check.
 5. `git status` shows only your files, and `git show --stat HEAD` after committing shows the code, not just the task file.
 
