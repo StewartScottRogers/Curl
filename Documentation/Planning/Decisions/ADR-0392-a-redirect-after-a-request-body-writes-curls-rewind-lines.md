@@ -37,3 +37,12 @@ hop's reset line in `Curl.Console`'s `ClientReaderResetTraceEvents`.
 
 - Writing the `[READ]` lines in the HTTP library: it does not see the hop's end or the
   `Issue another request` line, which `Curl.Core` writes, so it could not place two of the three.
+
+## Amendment, 2026-12-28 (BL-7516): the line comes before the first `Location` header
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Linux and Windows (BL-7516 Notes):
+
+- curl decides at the `Location` header, not at the status line: `Need to rewind upload for next request` comes just before that header, wherever it stands
+  among the others, and not at all for a `3xx` without a `Location` or with an empty one. `HttpProtocolHandler` now writes it from the head reader's
+  `HeaderReceived`, and `StatusLineReported` is gone. "Any `3xx` under `-L`" above no longer holds.
+- While the body still waits for `100 Continue`, curl writes `close instead of sending N more bytes` there instead, and nothing with fewer than 2000 bytes left.
