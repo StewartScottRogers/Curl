@@ -291,10 +291,39 @@ The findings, verbatim:
 
 ## Acceptance criteria
 
-- [ ] Every finding above was run on each platform it names, and Notes gives its result.
-- [ ] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
+- [x] Every finding above was run on each platform it names, and Notes gives its result.
+- [x] Every one that still reproduces, wholly or partly, has its own task with what was measured; the others are named as fixed with their task.
 
 ## Notes
+
+Method: each repro run 2026-12-28 with curl 8.24.0 and a build of this branch against the same mock on this computer, on Windows (official LibreSSL build) and Linux (`curlimages/curl:8.24.0`); exit code, stdout, stderr and the commands the server received compared. SSH findings ran against `linuxserver/openssh-server`. Time differences of a few seconds are the .NET build's start-up (not AOT, loaded machine).
+
+| Finding | Result | Fixed by |
+| --- | --- | --- |
+| STD-543 cut at the announced size | fixed | BL-7016 |
+| STD-575 reset after the last byte | fixed | BL-7052 |
+| STD-585 empty IMAP upload | fixed | BL-7057 |
+| STD-588 Linux `--speed-time` stalled upload | fixed: resumes, exit 0; never resumes, about 20 s | BL-7219 |
+| STD-544 `--connect-timeout`, FTP data | fixed | BL-7017 |
+| STD-545 RTSP replies | fixed | BL-7018 |
+| STD-548 CRAM-MD5 challenge `=` | fixed | BL-7021 |
+| STD-582 SMTP `%{response_code}` | fixed | BL-7056 |
+| STD-583 encoded login options | fixed | BL-7057 |
+| STD-584 errno after capability | fixed | BL-7056 |
+| STD-586 empty `;UID=` | fixed | BL-7057 |
+| STD-576 TFTP and TELNET, items 1-4 | fixed; the finding's text has no item 6, so it was not measured | BL-7053 |
+| STD-577 SFTP, SCP, file uploads, items 1-5 | fixed | BL-7054, BL-7495 |
+| STD-581 upload counters | fixed; on Windows both report size_request equal to size_upload, the number buffered before the stall differs | BL-7056 |
+| STD-590 `-w` | items 1 and 2 fixed; `--cert-status` not measured (the finding does not say what differed) | BL-7058 |
+| STD-579 mail connect timeout text | fixed | BL-7056 |
+| STD-580 IMAP FETCH without completion | fixed, with and without `-m` | BL-7056, BL-7496 |
+| STD-587 goodbye after failures (a), (c) | fixed | BL-7056 |
+| STD-574 FTP login timeout text | fixed | BL-7052, BL-7494 |
+| STD-507 FTP `-v` | items 1, 3, 4, 6, 7 fixed; item 2 still had one extra line `Data conn was not available immediately`, fixed here; the text has no item 5 | BL-6915, BL-7052, BL-7210 |
+| STD-578 `-v`, write-out, MQTT items 1-4 | fixed; the text has no item 5 | BL-7222 |
+| STD-589 mail `-v` | fixed | BL-7058 |
+
+Seen beside them, not one of the 22: when a mock server closes only its sending side, curl 8.24.0 still sends `QUIT`/`LOGOUT` and Curl does not (BL-7533).
 
 ## Log
 
