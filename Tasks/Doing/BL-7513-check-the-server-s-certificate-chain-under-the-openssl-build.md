@@ -30,3 +30,4 @@ BL-7460 (amendment to ADR-0817) matches the ClientHello only. In Suite B mode Op
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: aed29f5b aa16e487.

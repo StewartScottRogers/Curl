@@ -36,3 +36,4 @@ now that 8.24.0 is the reference. A scheme that is offered must also be checkabl
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 10101846 e85cb926 c271975f.

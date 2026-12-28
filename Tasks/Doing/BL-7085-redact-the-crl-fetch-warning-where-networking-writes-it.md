@@ -31,3 +31,4 @@ Reported by the lane that fixed BL-6994 (ADR-1689): only the log sink redacts th
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 38afafd2 c271975f efc6e1b7.
