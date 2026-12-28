@@ -11,8 +11,11 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 /// <c>CONNECT</c>'s <c>login</c> and <c>passcode</c>. The exchange itself is <see cref="StompClientFlow"/>.
 /// </summary>
 /// <param name="connector">Opens the connection to the server.</param>
-internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>The port <c>stomp://</c> connects to when the URL names none.</summary>
     internal const int DefaultPort = 61613;
 

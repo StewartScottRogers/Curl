@@ -72,3 +72,15 @@ behave as TCP's do. With `--unix-socket` curl connects the stream socket and the
 exit 7 `Failed to connect to ...`. `UdpDatagramConnector` does the same. An unknown interface name under a short `-m`
 ends 28 in curl because resolving it as a host name outlasts `-m`, the same path TCP takes. The Kerberos and DNS
 queries made on the side take no local end (`WithoutLocalEnd`), as before. HTTP/3, CONNECT-UDP and DoH are unchanged.
+
+## Request options an extended scheme does not understand (EXT-312, EXT-324)
+
+This extends ADR-1557 and ADR-1765 to every extended scheme. Each extension handler names the request options it
+understands (`IDeclaresRequestOptions`); composition refuses any other with exit 4,
+`<scheme>:// does not support <option>`, before the handler runs, so nothing is connected
+(`UnderstoodRequestOptionRefusal`). The options are `-d`/`--json`, `-F`, `-T`, `-I`, `-X`, `-H`, `-z`, `-a` with `-T`
+and `-Q`; a handler that has its own refusal text for one declares it understood. `-b`, `-A` and `-e` are left as they
+were: they change neither the data nor the operation, `.curlrc` and `Curl.Api` set them for every URL, and the storage
+schemes refuse them themselves (ADR-1557). Headers an extension hook added and the two lines `--json` adds do not count
+as `-H`. A queue's `-I` is refused: none of AMQP or STOMP is asked to look without taking. `memcached` given data for a
+command that takes none is exit 4; missing data stays exit 2.

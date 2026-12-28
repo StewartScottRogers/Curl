@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using System.Xml.Linq;
 using Curl.Protocol.Abstractions;
 
@@ -12,8 +13,11 @@ namespace Curl.Extended.Protocol.Xmpp.Client;
 /// <param name="connector">Opens the connection to the server.</param>
 /// <param name="tlsProvider">Secures the connection after STARTTLS.</param>
 /// <param name="createClientNonce">Gives a fresh SCRAM client nonce.</param>
-internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tlsProvider, Func<string> createClientNonce) : IProtocolHandler
+internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tlsProvider, Func<string> createClientNonce) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>Creates the handler with random SCRAM client nonces.</summary>
     /// <param name="connector">Opens the connection to the server.</param>
     /// <param name="tlsProvider">Secures the connection after STARTTLS.</param>

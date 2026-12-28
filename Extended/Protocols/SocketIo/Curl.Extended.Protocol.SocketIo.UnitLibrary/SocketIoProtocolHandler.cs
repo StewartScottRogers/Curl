@@ -12,8 +12,11 @@ namespace Curl.Extended.Protocol.SocketIo;
 /// </summary>
 /// <param name="connector">Opens the connection, with TLS for <c>socketios</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>
-public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource) : IProtocolHandler
+public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+
     private const string SecureScheme = "socketios";
 
     private const int KeyLength = 16;

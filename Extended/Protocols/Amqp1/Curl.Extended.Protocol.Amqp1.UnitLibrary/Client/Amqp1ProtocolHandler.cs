@@ -10,8 +10,11 @@ namespace Curl.Extended.Protocol.Amqp1.Client;
 /// valid UTF-8 once decoded ends with exit 3 before anything is connected (ADR-1429). <c>--user</c>
 /// authenticates with SASL PLAIN, otherwise ANONYMOUS. The exchange itself is <see cref="Amqp1ClientFlow"/>.
 /// </summary>
-public sealed class Amqp1ProtocolHandler : IProtocolHandler
+public sealed class Amqp1ProtocolHandler : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     private const string SecureScheme = "amqp1s";
 
     private const int DefaultPort = 5672;
