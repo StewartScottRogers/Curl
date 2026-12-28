@@ -46,3 +46,4 @@ Seen by session lane 3 on 2026-12-24 during BL-7276 on Windows with `--http3-onl
 - 2026-12-24: Created.
 - 2026-12-24: Backlog -> Doing. Criteria at claim: 40a139c8 ffe7d0a7 c271975f.
 - 2026-12-24: Doing -> Backlog. Put back so that BL-7361, an upload that never ends, is done first. Measurements and the draft are in Notes.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 40a139c8 ffe7d0a7 c271975f.

@@ -40,3 +40,4 @@ For commands 1 and 2 curl 8.24.0's -v lines in order are: Trying 127.0.0.1 (twic
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: e41729b2.

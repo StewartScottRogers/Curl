@@ -35,3 +35,4 @@ right, and for a `telnet` transfer ended by `-m` both print 1. `%{size_header}` 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: b14b87e5 c1c60e77 722cb6df c271975f efc6e1b7.
