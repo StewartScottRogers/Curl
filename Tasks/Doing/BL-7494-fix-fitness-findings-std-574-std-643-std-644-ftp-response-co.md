@@ -58,15 +58,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-574's acceptance check holds on the platforms it names.
-- [ ] STD-643's acceptance check holds on the platforms it names.
-- [ ] STD-644's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-574's acceptance check holds on the platforms it names.
+- [x] STD-643's acceptance check holds on the platforms it names.
+- [x] STD-644's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Fixed in 46bd051fda and 8fb6734a5c. Cause: an unread reply left the previous reply code in %{response_code}; SITE NAMEFMT 1
+asked for a second PWD on any 2xx instead of 250; a 227 reply's six numbers were only sought at the start of a number; several
+-v end lines differed. Measured against curl 8.24.0 on Windows and on Linux (byo-curl, identical). No ADR needed: the change
+follows curl. CI run 52234041125 passed.
 
 ## Log
 

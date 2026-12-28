@@ -48,14 +48,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-650's acceptance check holds on the platforms it names.
-- [ ] STD-651's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-650's acceptance check holds on the platforms it names.
+- [x] STD-651's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Fixed in bcfa3b248d. Cause: Transfer-Encoding was not read, so Content-Length gave a chunked reply a body; a refused head's
+report dropped its header lines, and the head-too-large failure dropped status and size too. Measured against curl 8.24.0 on
+Windows and on Linux (byo-curl, identical). CI run 52234041125 passed.
 
 ## Log
 

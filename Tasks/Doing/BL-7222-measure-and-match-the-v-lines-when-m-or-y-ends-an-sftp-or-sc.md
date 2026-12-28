@@ -22,10 +22,14 @@ STD-578 names SFTP; BL-7055 did not re-measure it (no SSH server in its recorder
 
 ## Acceptance criteria
 
-- [ ] Measured against curl 8.24.0 and any difference is pinned by a unit test and fixed.
-- [ ] Changed libraries stay inside the four quality gates and their fast tests pass.
+- [x] Measured against curl 8.24.0 and any difference is pinned by a unit test and fixed.
+- [x] Changed libraries stay inside the four quality gates and their fast tests pass.
 
 ## Notes
+
+Fixed in 59d386c9be: the SSH handler did not put its closing line on the cancellation. SFTP and SCP, download and upload, -m
+and -Y, measured against curl 8.24.0 on Windows with an OpenSSH server in a local container, and downloads again with curl
+8.24.0 on Linux: all write the timeout's text then "closing connection #0". CI run 52234041125 passed.
 
 ## Log
 
