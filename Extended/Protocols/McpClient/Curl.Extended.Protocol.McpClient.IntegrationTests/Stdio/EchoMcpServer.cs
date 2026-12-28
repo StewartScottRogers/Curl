@@ -9,7 +9,7 @@ namespace Curl.Extended.Protocol.McpClient.Stdio;
 /// Started with <see cref="ExitOnEndOfInputArgument"/> it exits when its standard input closes;
 /// started without it, it keeps running after end of input until it is killed.
 /// </summary>
-internal sealed class EchoMcpServer : IDisposable
+internal sealed class EchoMcpServer : IAsyncDisposable
 {
     /// <summary>The argument that makes the server exit when its standard input closes.</summary>
     public const string ExitOnEndOfInputArgument = "exit-on-end-of-input";
@@ -96,5 +96,21 @@ internal sealed class EchoMcpServer : IDisposable
     }
 
     /// <inheritdoc/>
-    public void Dispose() => Directory.Delete(directory, recursive: true);
+    public async ValueTask DisposeAsync()
+    {
+        // Windows can hold a server's assembly for a moment after its process has exited (BL-7370), so a
+        // refused delete is tried again for up to half a minute before it fails.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Delete(directory, recursive: true);
+                return;
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException && attempt < 150)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(200));
+            }
+        }
+    }
 }
