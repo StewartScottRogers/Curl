@@ -213,12 +213,14 @@ internal sealed class ImapSession(
     }
 
     private static bool IsFollowedByLogout(Exception failure) =>
-        failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException { HoldsNulByte: true };
+        failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException { HoldsNulByte: true }
+            or ImapResponseMissingException;
 
-    /// <summary>The result of a server response timeout, a response line that is too long, or a response curl refuses.</summary>
+    /// <summary>The result of a server response timeout, a response line that is too long, a response curl refuses, or a server that closed.</summary>
     private static TransferResult TransferFailureOf(Exception failure) => failure switch
     {
         ServerResponseTimeoutException => TransferResult.Failure(CurlExitCode.OperationTimedOut, failure.Message),
+        ImapResponseMissingException => TransferResult.Failure(CurlExitCode.RecvError, failure.Message),
         InvalidDataException => TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge),
         _ => TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message),
     };
@@ -1085,10 +1087,14 @@ internal sealed class ImapSession(
 
     private async ValueTask ExchangeLogoutAsync()
     {
-        await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
         try
         {
+            await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
             await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false);
+        }
+        catch (ImapSendFailedException)
+        {
+            // A server that closed may refuse the LOGOUT; the transfer's own result stands (BL-7544).
         }
         catch (InvalidDataException)
         {
