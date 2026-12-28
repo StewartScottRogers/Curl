@@ -335,7 +335,7 @@ public sealed class SshJumpConnectorTests
     private static byte[] Join(params byte[][] parts) => [.. parts.SelectMany(part => part)];
 
     /// <summary>A temporary <c>HOME</c> whose <c>.ssh/known_hosts</c> trusts the conformance server's host key for one host.</summary>
-    private sealed class KnownHosts : IDisposable
+    internal sealed class KnownHosts : IDisposable
     {
         private readonly string home = Directory.CreateTempSubdirectory("ssh-jump-").FullName;
 
