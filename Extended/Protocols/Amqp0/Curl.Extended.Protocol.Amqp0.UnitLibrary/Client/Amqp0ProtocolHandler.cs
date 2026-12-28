@@ -10,8 +10,11 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 /// guest/guest without it. The exchange itself is <see cref="Amqp0ClientFlow"/>.
 /// </summary>
 /// <param name="connector">Makes the TCP or TLS connection.</param>
-public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandler
+public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     private const string SecureScheme = "amqps";
 
     private const int DefaultPort = 5672;

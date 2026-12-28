@@ -1,6 +1,7 @@
 using Curl.Extended.Protocol.Syslog.Message;
 using Curl.Extended.Protocol.Syslog.Transport;
 using Curl.Extended.Protocol.Syslog.Url;
+using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
@@ -13,8 +14,11 @@ namespace Curl.Extended.Protocol.Syslog.Client;
 /// </summary>
 /// <param name="services">Curl's connection services.</param>
 /// <param name="hostName">Gives this computer's host name, for a URL with no <c>host</c> key.</param>
-internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler
+internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [SyslogUrl.Scheme, SyslogUrl.SecureScheme];
 
