@@ -55,3 +55,4 @@ It normally takes about 2 minutes and ends first. In a stalled run it gets going
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: d9589109 2d5ad08c c271975f.

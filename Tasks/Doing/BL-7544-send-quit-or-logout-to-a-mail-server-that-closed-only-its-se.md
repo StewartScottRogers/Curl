@@ -30,3 +30,4 @@ Found by BL-7210. With a mock that half-closes at MAIL, RCPT or end-of-data (SMT
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: d564fb6d c271975f.

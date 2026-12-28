@@ -30,3 +30,4 @@ Found by BL-7531. `TcpConnector.Http2ProxyTunnel.cs` writes curl 8.18.0's lines.
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 467c24b3 c271975f.
