@@ -33,6 +33,8 @@ Found by session lane 3 on 2026-12-28 during BL-7502, all measured with curl 8.2
 
 ## Notes
 
+- 2026-12-28, session lane 6: the first point (`Bad hostname`) and the third (the variable's line before a refusal) were done by BL-7407. The second (`a%00@` in the proxy) and the fourth (`-U` with a NUL byte) remain.
+
 ## Log
 
 - 2026-12-28: Created.
