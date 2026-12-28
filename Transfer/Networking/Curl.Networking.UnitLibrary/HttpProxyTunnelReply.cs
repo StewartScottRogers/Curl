@@ -95,6 +95,13 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
     }
 
     /// <summary>
+    /// Gets a value indicating whether the reply drew curl's <c>authproblem</c>, which ends the tunnel
+    /// (<see cref="ConnectTunnelVerboseLines.DrawsAuthenticationProblem" />); set once the reply is judged against what the
+    /// CONNECT sent.
+    /// </summary>
+    public bool DrewAuthenticationProblem { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the body is <c>Transfer-Encoding: chunked</c>, so it ends
     /// with its last chunk and trailer rather than after <see cref="ContentLength" /> bytes.
     /// </summary>

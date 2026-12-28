@@ -85,17 +85,14 @@ public sealed partial class TcpConnector
     {
         events.ReportInfo($"CONNECT Response Status {fields[0].Value}");
         events.ReportInfo($"Response Headers ({fields.Count - 1} total):");
-        var refusedScheme = fields[0].Value == "407"
-            ? ConnectTunnelVerboseLines.RefusedScheme(proxyAuthorization, DigestStaleChallenge.IsOfferedIn([.. fields.Select(field => field.Value)]))
-            : null;
+        var refusedSchemes = fields[0].Value == "407"
+            ? ConnectTunnelVerboseLines.RefusedSchemes(proxyAuthorization, DigestStaleChallenge.IsOfferedIn([.. fields.Select(field => field.Value)]))
+            : [];
         foreach (var field in fields.Skip(1))
         {
             var line = $"{field.Name}: {field.Value}";
             events.ReportInfo($"  {line}");
-            if (refusedScheme is not null)
-            {
-                ConnectTunnelVerboseLines.ReportProblemLines(events, line, refusedScheme);
-            }
+            ConnectTunnelVerboseLines.ReportProblemLines(events, line, refusedSchemes);
         }
     }
 

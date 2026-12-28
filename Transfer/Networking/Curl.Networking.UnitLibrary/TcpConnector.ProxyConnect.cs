@@ -110,6 +110,7 @@ public sealed partial class TcpConnector
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastStatusReply = new StrongBox<(int StatusCode, int HeaderCount)>();
+        var holdsDigestNonce = new StrongBox<bool>();
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -117,7 +118,7 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastStatusReply = lastStatusReply },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastStatusReply = lastStatusReply, HoldsDigestNonce = holdsDigestNonce },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);

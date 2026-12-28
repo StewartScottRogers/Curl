@@ -3,9 +3,9 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Networking;
 
 /// <summary>
-/// Works out which Basic or Digest scheme a <c>407</c> offers that a CONNECT has not yet been
-/// answered with, so <c>--proxy-anyauth</c> goes on to it as curl 8.23.0 does after a Digest
-/// answer draws a second <c>407</c> that offers Basic (upstream test2824, BL-6263).
+/// Works out which of Basic and Digest a <c>407</c> offers, so <c>--proxy-anyauth</c> goes on from one to
+/// the other as curl does after a Digest answer draws a second <c>407</c> that offers Basic (upstream test2824,
+/// BL-6263), and the reverse (curl 8.24.0, BL-7549).
 /// </summary>
 internal static class ProxyAuthSchemeRetry
 {
@@ -30,13 +30,12 @@ internal static class ProxyAuthSchemeRetry
     }
 
     /// <summary>
-    /// Gets the Basic and Digest schemes the challenges offer that are allowed and not yet tried.
+    /// Gets which of Basic and Digest the challenges offer and the proxy options allow.
     /// </summary>
     /// <param name="challenges">The <c>407</c>'s <c>Proxy-Authenticate</c> values, verbatim.</param>
     /// <param name="allowed">The schemes <c>--proxy-anyauth</c> or the proxy options allow.</param>
-    /// <param name="tried">The schemes this CONNECT exchange has already answered with.</param>
-    /// <returns>The schemes left to try; <see cref="HttpAuthSchemes.None" /> when none.</returns>
-    internal static HttpAuthSchemes UntriedOffered(IReadOnlyList<string> challenges, HttpAuthSchemes allowed, HttpAuthSchemes tried)
+    /// <returns>The schemes; <see cref="HttpAuthSchemes.None" /> when none.</returns>
+    internal static HttpAuthSchemes AllowedOffered(IReadOnlyList<string> challenges, HttpAuthSchemes allowed)
     {
         var offered = HttpAuthSchemes.None;
         foreach (var challenge in challenges)
@@ -50,7 +49,7 @@ internal static class ProxyAuthSchemeRetry
             }
         }
 
-        return offered & allowed & ~tried & (HttpAuthSchemes.Basic | HttpAuthSchemes.Digest);
+        return offered & allowed;
     }
 
     private static bool StartsWithScheme(string element, string scheme) =>

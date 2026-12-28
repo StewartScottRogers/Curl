@@ -105,6 +105,26 @@ public sealed class HttpBlockedUploadOnADeadConnectionTests
         Assert.AreEqual(2, pipe.ReadCount);
     }
 
+    [TestMethod]
+    [DataRow(true, "Timeout was reached", "operation aborted by callback", DisplayName = "curl gives up the read, off Windows")]
+    [DataRow(false, "Operation timed out after 3000 milliseconds with 0 bytes received", "Operation timed out after 3000 milliseconds with 0 bytes received", DisplayName = "curl does not")]
+    public async Task ExecuteAsync_MaxTimePassesWhileThePipeIsSilent_SaysWhatEndedIt(bool readGivesUp, string message, string infoLine)
+    {
+        FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
+        RecordingTransferEvents events = new();
+        Pipe pipe = new(blocks: true) { WaitsInReadThatMaxTimeAborts = readGivesUp };
+        pipe.Give("one");
+        (Task<TransferResult> transfer, _) = Start(pipe, reused: false, time, events);
+        await pipe.WaitsAsync(2).WaitAsync(NeverArrives);
+        time.Advance(TimeSpan.FromSeconds(3));
+
+        TransferResult result = await transfer.WaitAsync(NeverArrives);
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        CollectionAssert.Contains(events.Info, infoLine);
+    }
+
     private void EndTheConnection(bool resets)
     {
         server.WriteFailure = new IOException("Connection reset by peer");
@@ -120,7 +140,7 @@ public sealed class HttpBlockedUploadOnADeadConnectionTests
         }
     }
 
-    private (Task<TransferResult> Transfer, QueueConnector Connector) Start(Pipe pipe, bool reused)
+    private (Task<TransferResult> Transfer, QueueConnector Connector) Start(Pipe pipe, bool reused, FakeTimeProvider? time = null, RecordingTransferEvents? events = null)
     {
         QueueConnector connector = new(
             ConnectResult.Connected(server, null, isReused: reused, connectionNumber: 0),
@@ -130,6 +150,9 @@ public sealed class HttpBlockedUploadOnADeadConnectionTests
             Url = CurlUrl.Parse("http://example.com/a"),
             Output = new MemoryStream(),
             Upload = pipe,
+            TimeProvider = time ?? TimeProvider.System,
+            MaxTime = time is null ? null : TimeSpan.FromSeconds(3),
+            Events = events ?? new RecordingTransferEvents(),
             Http = new HttpRequestOptions { Headers = ["Expect:"] },
         };
         return (new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(context).AsTask(), connector);
@@ -149,6 +172,8 @@ public sealed class HttpBlockedUploadOnADeadConnectionTests
         public int ReadCount => pieces.ReadCount;
 
         public bool BlocksWhileRead => blocks;
+
+        public bool WaitsInReadThatMaxTimeAborts { get; init; }
 
         public void Give(string piece) => pieces.Push(Encoding.ASCII.GetBytes(piece));
 

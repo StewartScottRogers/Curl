@@ -24,10 +24,11 @@ internal static class ProxyConnectClosure
     /// <param name="reply">The reply as read.</param>
     /// <param name="request">The CONNECT's request head as sent.</param>
     /// <param name="authorization">The <c>Proxy-Authorization</c> value curl itself sent, or <see langword="null" />.</param>
+    /// <param name="holdsDigestNonce">Whether an earlier CONNECT for this tunnel was answered with Digest.</param>
     /// <returns>The judged reply.</returns>
-    internal static HttpProxyTunnelReply Judge(HttpProxyTunnelReply reply, ReadOnlySpan<byte> request, string? authorization)
+    internal static HttpProxyTunnelReply Judge(HttpProxyTunnelReply reply, ReadOnlySpan<byte> request, string? authorization, bool holdsDigestNonce = false)
     {
-        if (reply.StatusCode != 407 || !CarriesProxyAuthorization(request) || !LeavesASchemeAvailable(reply.ProxyAuthenticate, authorization))
+        if (reply.StatusCode != 407 || !CarriesProxyAuthorization(request) || !LeavesASchemeAvailable(reply.ProxyAuthenticate, authorization, holdsDigestNonce))
         {
             return reply;
         }
@@ -49,15 +50,15 @@ internal static class ProxyConnectClosure
 
     // curl goes through the challenges in order: one it knows makes its scheme available, and one that draws the
     // "authentication problem" line leaves none.
-    private static bool LeavesASchemeAvailable(IReadOnlyList<string> proxyAuthenticate, string? authorization)
+    private static bool LeavesASchemeAvailable(IReadOnlyList<string> proxyAuthenticate, string? authorization, bool holdsDigestNonce)
     {
-        var refusedScheme = ConnectTunnelVerboseLines.RefusedScheme(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate));
+        var refusedSchemes = ConnectTunnelVerboseLines.RefusedSchemes(authorization, DigestStaleChallenge.IsOfferedIn(proxyAuthenticate), holdsDigestNonce);
         var available = false;
         foreach (var challenge in proxyAuthenticate.SelectMany(value => value.Split(',')))
         {
             if (Array.Find(_knownSchemes, scheme => ConnectTunnelVerboseLines.Offers(challenge.Trim(), scheme)) is { } offered)
             {
-                available = offered != refusedScheme;
+                available = !refusedSchemes.Contains(offered);
             }
         }
 

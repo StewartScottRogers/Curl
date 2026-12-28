@@ -41,3 +41,13 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windo
 - That a nonce is held is itself kept: the proxy's for every later hop and attempt, the server's for those to the same scheme, host and port. Before, only
   the answer last sent was kept, so a nonce followed by a Basic answer was forgotten and curl's end with the 401 was missed.
 - A request that sent no answer, though an earlier hop picked a scheme, lets the next challenge be answered with any scheme allowed.
+
+## Amendment, 2026-12-28 (BL-7549): the CONNECT tunnel, and hops that change between a forward proxy and a tunnel
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows and Linux (BL-7549 Notes).
+
+- A tunnel's 407s follow the forward proxy's rule. It used to try each of Basic and Digest once; it now follows the proxy as often as that changes, and
+  ends with exit 7 when the scheme sent is offered again, or Digest without `stale=true` while the proxy's nonce is held, whatever else is offered.
+- A forward-proxy hop followed by a tunnel, or the reverse, still starts the second hop without `Proxy-Authorization` and answers its 407. curl sends the
+  last answer at once, also a Basic one to another proxy, and gives up when that proxy refuses it. Curl needs one more request there, and succeeds where curl
+  ends with the 407. No credential goes to a target or another proxy, so this stays as it is.

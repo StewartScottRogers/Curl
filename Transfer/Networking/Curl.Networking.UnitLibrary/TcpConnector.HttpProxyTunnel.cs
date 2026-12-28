@@ -108,7 +108,6 @@ public sealed partial class TcpConnector
         var connection = dialed.Connection;
         var log = new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog);
         var answersChallenge = tunnel.AuthorizationAnswersChallenge;
-        var triedSchemes = ProxyAuthSchemeRetry.SchemeSent(proxyAuthorization);
         var resendsOnSameConnection = false;
         while (true)
         {
@@ -122,7 +121,7 @@ public sealed partial class TcpConnector
             }
 
             var (answer, onThisConnection, failure) = exception is null
-                ? await AnswerProxyChallengeCarryingReplyAsync(dialed, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false)
+                ? await AnswerProxyChallengeCarryingReplyAsync(dialed, reply, tunnel, proxyAuthorization, answersChallenge, negotiate, cancellationToken).ConfigureAwait(false)
                 : (null, false, null);
             if (failure is not null)
             {
@@ -134,14 +133,13 @@ public sealed partial class TcpConnector
 
             if (!onThisConnection)
             {
-                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
+                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
             }
 
             proxyAuthorization = answer;
             answersChallenge = true;
             // Only a refusal that gave its body no length leaves the next read's reset worded as an aborted CONNECT (STD-494, STD-555).
             resendsOnSameConnection = !reply.HasBodyLength;
-            triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
         }
     }
 
@@ -168,13 +166,12 @@ public sealed partial class TcpConnector
         TunnelRequest tunnel,
         string? proxyAuthorization,
         bool answersChallenge,
-        HttpAuthSchemes triedSchemes,
         ProxyNegotiateStep? negotiate,
         CancellationToken cancellationToken)
     {
         try
         {
-            return await AnswerProxyChallengeAsync(dialed.Connection, reply, tunnel, proxyAuthorization, answersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false);
+            return await AnswerProxyChallengeAsync(dialed.Connection, reply, tunnel, proxyAuthorization, answersChallenge, negotiate, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException canceled)
         {
@@ -196,7 +193,6 @@ public sealed partial class TcpConnector
         IPEndPoint? localEndPoint,
         IPEndPoint? remoteEndPoint,
         HttpProxyTunnelReply reply,
-        string? proxyAuthorization,
         ExceptionDispatchInfo? exception,
         string? redialAuthorization,
         string? firstSspiFailure,
@@ -207,7 +203,7 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, proxyAuthorization, firstSspiFailure, target, headBytes, lastStatusReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastStatusReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint), null) : (null, redialAuthorization);
     }
 
     /// <summary>
@@ -242,7 +238,10 @@ public sealed partial class TcpConnector
 
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
-            reply = ProxyConnectClosure.Judge(reply, request, proxyAuthorization);
+            reply = ProxyConnectClosure.Judge(reply, request, proxyAuthorization, tunnel.HoldsDigestNonce.Value) with
+            {
+                DrewAuthenticationProblem = DrawsAuthenticationProblem(reply, tunnel, proxyAuthorization),
+            };
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
             tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)
@@ -251,7 +250,7 @@ public sealed partial class TcpConnector
             }
 
             var negotiate = await StepProxyNegotiateAsync(reply, tunnel, proxyAuthorization, answersChallenge, cancellationToken).ConfigureAwait(false);
-            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate), negotiate is null ? null : () => negotiate.Lines.ReportTo(tunnel.AuthenticatorEvents));
+            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, RefusedSchemes(reply, tunnel, proxyAuthorization), reply.StatusCode, forConnectUdp: false, negotiate is null ? null : () => negotiate.Lines.ReportTo(tunnel.AuthenticatorEvents));
             ConnectTunnelVerboseLines.ReportReplyFailure(events, reply);
             trace.ReportResponse(events, reply.OpensTunnel);
             if (tunnel.HeadOutput is { } headOutput && storedHead.Length > 0)
@@ -266,6 +265,14 @@ public sealed partial class TcpConnector
             return (default, ExceptionDispatchInfo.Capture(exception), null);
         }
     }
+
+    private static bool DrawsAuthenticationProblem(HttpProxyTunnelReply reply, TunnelRequest tunnel, string? sentAuthorization) =>
+        ConnectTunnelVerboseLines.DrawsAuthenticationProblem(reply.StatusCode, reply.ProxyAuthenticate, sentAuthorization, tunnel.HoldsDigestNonce.Value);
+
+    private static IReadOnlyList<string> RefusedSchemes(HttpProxyTunnelReply reply, TunnelRequest tunnel, string? sentAuthorization) =>
+        reply.StatusCode == 407
+            ? ConnectTunnelVerboseLines.RefusedSchemes(sentAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate), tunnel.HoldsDigestNonce.Value)
+            : [];
 
     // curl 8.23.0 refuses a CONNECT reply's header line with no colon only for a transfer of the HTTP
     // family (http, https, ws, wss), exit 43; for any other scheme it skips the line and keeps the
