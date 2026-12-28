@@ -74,7 +74,7 @@ internal static partial class EngineComposition
     {
         DnsServerResolverOptions options = new(network.DnsServers, network.DnsInterface, network.DnsLocalIPv4, network.DnsLocalIPv6);
         return options.IsAnyGiven
-            ? datagramConnector is null ? new DnsServerResolver(options, timeProvider) : new DnsServerResolver(options, timeProvider, datagramConnector)
+            ? datagramConnector is null ? new DnsServerResolver(options, timeProvider) : new DnsServerResolver(options, timeProvider, WithoutLocalEndOf(datagramConnector))
             : null;
     }
 
@@ -299,5 +299,5 @@ internal static partial class EngineComposition
     internal static IDnsResolver DnsServerVariableResolverOf(EasyNetworkOptions network, string? dnsServer, IDnsResolver dnsResolver, IDatagramConnector datagramConnector, TimeProvider? timeProvider = null) =>
         string.IsNullOrEmpty(dnsServer)
             ? dnsResolver
-            : new DnsServerResolver(new DnsServerResolverOptions(dnsServer, null, null, null, AddressFamilyOf(network)), timeProvider ?? TimeProvider.System, datagramConnector);
+            : new DnsServerResolver(new DnsServerResolverOptions(dnsServer, null, null, null, AddressFamilyOf(network)), timeProvider ?? TimeProvider.System, WithoutLocalEndOf(datagramConnector));
 }

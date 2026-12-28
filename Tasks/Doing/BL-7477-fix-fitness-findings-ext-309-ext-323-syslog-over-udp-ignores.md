@@ -57,6 +57,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- tftp:// measured against curl 8.24.0 on Windows and Linux, 22 cases each, download and upload (--interface, --local-port, --unix-socket): equal, after making an accepting Unix socket fail as curl does (7 "bind() failed; Invalid arguments" on Windows, 55 "Socket is connected" on Linux). On Linux an unknown bare interface name under -m 3 ends 28 in curl and 45 in Curl: curl's host lookup of the name outlasts -m, the same path as TCP. Kerberos and --dns-servers queries take no local end.
+
 - Cause: UdpDatagramConnector was never given LocalBinding or UnixSocket, and the syslog UDP transport did not refuse port 0. ADR-2006.
 - The binding seam is LocallyBoundUdpChannel, shared with QuicDialer; every datagram user of UdpDatagramConnector gets it (BL-7479 needs no new seam; TFTP now binds too).
 - Checked with the published binary on Windows and Linux: --local-port and a port range, --interface by address (IPv4, IPv6), by name (lo), a bad name and an absent address (45), port 0 (7), --unix-socket (7). Windows adapter names end 45, as they do over TCP and with curl 8.24.0.

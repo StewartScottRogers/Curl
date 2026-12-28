@@ -63,3 +63,12 @@ keeps `+`, its zone's sign. This changes ADR-1971's percent-decoding alone. Each
 as sent data, in its transport's framing, and the upload's bytes to the progress meter. Standard input that was already
 read and cannot rewind, as a `--retry` finds it, ends with exit 65 rather than sending what is left. `%{time_appconnect}`
 needed no change of its own: the handshake now runs inside the connector (above), which times it.
+
+## `tftp://` is curl's own, so it does what curl 8.24.0 does
+
+Measured on Windows and Linux, downloads and uploads: `--interface`, `--local-port` (one port, a range, a port in use)
+behave as TCP's do. With `--unix-socket` curl connects the stream socket and then cannot send datagrams: exit 7
+`bind() failed; Invalid arguments` on Windows, exit 55 `Socket is connected` on Linux; a socket nothing listens on is
+exit 7 `Failed to connect to ...`. `UdpDatagramConnector` does the same. An unknown interface name under a short `-m`
+ends 28 in curl because resolving it as a host name outlasts `-m`, the same path TCP takes. The Kerberos and DNS
+queries made on the side take no local end (`WithoutLocalEnd`), as before. HTTP/3, CONNECT-UDP and DoH are unchanged.
