@@ -41,6 +41,15 @@ public sealed class ImapProtocolHandlerFetchTests
     private const string SentThroughFetch = SentThroughSelect + "A003 UID FETCH 1 BODY[]\r\n";
 
     [TestMethod]
+    public async Task ExecuteAsync_SelectRefused_ReportsTheCountersResetAndTheTransferDone()
+    {
+        // curl 8.24.0 draws two zero rows for a refused SELECT (measured, BL-7508).
+        FetchRun run = await RunAsync(Host + "INBOX;UID=1", Opening + "A003 NO none\r\n" + LogoutReply);
+
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_MailboxAndUid_SelectsFetchesWritesTheLiteralAndLogsOut()
     {
         // Measured: INBOX;UID=1, stdout the 100 message bytes, exit 0.
@@ -52,7 +61,9 @@ public sealed class ImapProtocolHandlerFetchTests
         Assert.AreEqual(SentThroughFetch + "A004 LOGOUT\r\n", run.Sent);
         Assert.AreEqual(Message, run.Output);
         Assert.AreEqual(TransferResult.Success(100), run.Result);
-        CollectionAssert.AreEqual(new[] { "started", "down 100/100" }, run.Progress.Reports);
+        // The literal arrives with its response line, which curl 8.24.0's meter does not count (BL-7508).
+        CollectionAssert.AreEqual(new[] { "started" }, run.Progress.Reports);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]

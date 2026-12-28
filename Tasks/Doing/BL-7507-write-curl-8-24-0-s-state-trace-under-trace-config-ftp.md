@@ -26,13 +26,17 @@ after a `--max-filesize` stop, writes no `[PASS] done, result=67` line when the 
 
 ## Acceptance criteria
 
-- [ ] A download, an upload, `-I`, a listing, a quote, a reused connection, an active transfer and a failed login, each measured with curl 8.24.0, give the same trace.
-- [ ] The tests in `FtpProtocolHandlerStateTraceTests` pin the new trace.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] A download, an upload, `-I`, a listing, a quote, a reused connection, an active transfer and a failed login, each measured with curl 8.24.0, give the same trace.
+- [x] The tests in `FtpProtocolHandlerStateTraceTests` pin the new trace.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured 2026-12-28 with the official 8.24.0 Windows build (`Record-CurlExchange.ps1 -Ftp`) and compared line by line with Curl. Same, apart from: the would-block `recv(...) -> 81, 0` lines (not written, ADR-2018); in an active upload, curl writes "150" before "Data conn was not available immediately" where Curl writes it after (which arrives first is timing).
+- A resumed download stops at its size without reading the end and names the close; a whole download reads the end (`recv -> 0, 0`) and closes silently.
+- Also changed, outside `touches`: `FtpDataConnectEvents.cs` (the `ftp_domore_pollset()` note went).
 
 ## Log
 

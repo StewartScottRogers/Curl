@@ -35,7 +35,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
 
     private static readonly string[] ConnectPhase =
     [
-        "* [FTP] [STOP] setup connection -> 0",
+        "* [FTP] setup connection -> 0",
         "* [FTP] [STOP] -> [WAIT220]",
         "< 220 Recorder ready",
         "> USER anonymous",
@@ -62,19 +62,31 @@ public sealed class FtpProtocolHandlerStateTraceTests
         "* [FTP] [PASV] -> [STOP]",
         "* [FTP] [STOP] DO phase is complete2",
         "*   Trying 127.0.0.1:53990...",
-        "* [FTP] [STOP] ftp_domore_pollset()",
         "[data connection opened]",
     ];
 
     private static readonly string[] TransferEnd =
     [
         "* Remembering we are in directory \"\"",
-        "* [FTP] [STOP] closing DATA connection",
         "* [FTP] getftpresponse start",
         "< 226 Transfer complete",
         "* [FTP] getftpresponse -> result=0, nread=23, ftpcode=226",
         "* [FTP] [STOP] done, result=0",
         "* Connection #0 to host 127.0.0.1:47162 left intact",
+    ];
+
+    private static readonly string[] DownloadData =
+    [
+        "* [FTP] recv(len=102400) -> 0, 6",
+        "[6 bytes data]",
+        "* [FTP] recv(len=102400) -> 0, 0",
+        "[0 bytes data]",
+    ];
+
+    private static readonly string[] UploadData =
+    [
+        "* [FTP] send(len=2, eos=1) -> 0, 2",
+        "[2 bytes sent]",
     ];
 
     private static readonly string[] ActiveAccept =
@@ -98,21 +110,19 @@ public sealed class FtpProtocolHandlerStateTraceTests
             .. ConnectPhase,
             "> TYPE I",
             "* [FTP] [STOP] -> [RETR_TYPE]",
-            "* [FTP] [RETR_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> SIZE a.txt",
             "* [FTP] [RETR_TYPE] -> [RETR_SIZE]",
-            "* [FTP] [RETR_SIZE] ftp_domore_pollset()",
             "< 213 6",
             "* [FTP] [RETR_SIZE] ftp_state_retr()",
             "> RETR a.txt",
             "* [FTP] [RETR_SIZE] -> [RETR]",
-            "* [FTP] [RETR] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* Maxdownload = -1",
             "* Getting file with size: 6",
             "* [FTP] ftp_initiate_transfer()",
             "* [FTP] [RETR] -> [STOP]",
+            .. DownloadData,
             .. TransferEnd,
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', events.Transcript));
@@ -135,14 +145,13 @@ public sealed class FtpProtocolHandlerStateTraceTests
             .. ConnectPhase,
             "> TYPE I",
             "* [FTP] [STOP] -> [STOR_TYPE]",
-            "* [FTP] [STOR_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> STOR b.txt",
             "* [FTP] [STOR_TYPE] -> [STOR]",
-            "* [FTP] [STOR] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* [FTP] ftp_initiate_transfer()",
             "* [FTP] [STOR] -> [STOP]",
+            .. UploadData,
             "* upload completely sent off: 2 bytes",
             .. TransferEnd,
         ];
@@ -163,15 +172,14 @@ public sealed class FtpProtocolHandlerStateTraceTests
             .. ConnectPhase,
             "> TYPE A",
             "* [FTP] [STOP] -> [LIST_TYPE]",
-            "* [FTP] [LIST_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> LIST",
             "* [FTP] [LIST_TYPE] -> [LIST]",
-            "* [FTP] [LIST] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* Maxdownload = -1",
             "* [FTP] ftp_initiate_transfer()",
             "* [FTP] [LIST] -> [STOP]",
+            .. DownloadData,
             .. TransferEnd,
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', events.Transcript));
@@ -194,10 +202,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
 
         int appe = events.Transcript.IndexOf("> APPE b.txt");
         diagnostics.Act("APPE line index", appe);
-        diagnostics.Diff("lines after APPE", "* [FTP] [STOR_TYPE] -> [STOR]\n* [FTP] [STOR] ftp_domore_pollset()", string.Join('\n', events.Transcript.Skip(appe + 1).Take(2)));
-        CollectionAssert.AreEqual(
-            new[] { "* [FTP] [STOR_TYPE] -> [STOR]", "* [FTP] [STOR] ftp_domore_pollset()" },
-            events.Transcript.Skip(appe + 1).Take(2).ToArray());
+        Assert.AreEqual("* [FTP] [STOR_TYPE] -> [STOR]", events.Transcript[appe + 1]);
     }
 
     [TestMethod]
@@ -271,11 +276,10 @@ public sealed class FtpProtocolHandlerStateTraceTests
 
         string[] expected =
         [
-            "* [FTP] [STOP] setup connection -> 0",
+            "* [FTP] setup connection -> 0",
             "* [FTP] [STOP] -> [WAIT220]",
             "< 500 Go away",
             "* Got a 500 ftp-server response when 220 was expected",
-            "* [FTP] [WAIT220] done, result=8",
             "* closing connection #0",
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', events.Transcript));
@@ -310,23 +314,20 @@ public sealed class FtpProtocolHandlerStateTraceTests
             .. ActiveDoPhase("EPRT |1|127.0.0.1|60355|", "200 EPRT command successful"),
             "> TYPE I",
             "* [FTP] [STOP] -> [RETR_TYPE]",
-            "* [FTP] [RETR_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> SIZE a.txt",
             "* [FTP] [RETR_TYPE] -> [RETR_SIZE]",
-            "* [FTP] [RETR_SIZE] ftp_domore_pollset()",
             "< 213 6",
             "* [FTP] [RETR_SIZE] ftp_state_retr()",
             "> RETR a.txt",
             "* [FTP] [RETR_SIZE] -> [RETR]",
-            "* [FTP] [RETR] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* Maxdownload = -1",
             "* Getting file with size: 6",
             "* Data conn was not available immediately",
             "* [FTP] [RETR] -> [STOP]",
-            "* [FTP] [STOP] ftp_domore_pollset()",
             .. ActiveAccept,
+            .. DownloadData,
             .. TransferEnd,
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', events.Transcript));
@@ -348,10 +349,10 @@ public sealed class FtpProtocolHandlerStateTraceTests
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', events.Transcript.Take(expected.Length).ToArray()));
         CollectionAssert.AreEqual(expected, events.Transcript.Take(expected.Length).ToArray());
         int notAvailable = events.Transcript.IndexOf("* Data conn was not available immediately");
-        string[] accept = ["* [FTP] [RETR] -> [STOP]", "* [FTP] [STOP] ftp_domore_pollset()", .. ActiveAccept];
+        string[] accept = ["* [FTP] [RETR] -> [STOP]", .. ActiveAccept];
         CollectionAssert.AreEqual(
             accept,
-            events.Transcript.Skip(notAvailable + 1).Take(2 + ActiveAccept.Length).ToArray());
+            events.Transcript.Skip(notAvailable + 1).Take(1 + ActiveAccept.Length).ToArray());
     }
 
     [TestMethod]
@@ -370,16 +371,14 @@ public sealed class FtpProtocolHandlerStateTraceTests
             .. ActiveDoPhase("EPRT |1|127.0.0.1|60355|", "200 EPRT command successful"),
             "> TYPE I",
             "* [FTP] [STOP] -> [STOR_TYPE]",
-            "* [FTP] [STOR_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> STOR u.txt",
             "* [FTP] [STOR_TYPE] -> [STOR]",
-            "* [FTP] [STOR] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* [FTP] [STOR] -> [STOP]",
             "* Data conn was not available immediately",
-            "* [FTP] [STOP] ftp_domore_pollset()",
             .. ActiveAccept,
+            .. UploadData,
             "* upload completely sent off: 2 bytes",
             .. TransferEnd,
         ];
@@ -415,7 +414,6 @@ public sealed class FtpProtocolHandlerStateTraceTests
         [
             "> RETR a.txt",
             "* [FTP] [RETR_SIZE] -> [RETR]",
-            "* [FTP] [RETR] ftp_domore_pollset()",
             "< 550 No such file",
             "* [FTP] [RETR] closing DATA connection",
             "* [FTP] [RETR] done, result=0",
@@ -469,11 +467,9 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "* Instructs server to resume from offset 2",
             "> REST 2",
             "* [FTP] [RETR_SIZE] -> [RETR_REST]",
-            "* [FTP] [RETR_REST] ftp_domore_pollset()",
             "< 350 Restarting at 2",
             "> RETR a.txt",
             "* [FTP] [RETR_REST] -> [RETR]",
-            "* [FTP] [RETR] ftp_domore_pollset()",
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', Slice(events, "< 213 6", expected.Length)));
         CollectionAssert.AreEqual(expected, Slice(events, "< 213 6", expected.Length));
@@ -628,27 +624,23 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "< 229 Entering Extended Passive Mode (|||53990|)",
             "* [FTP] [PASV] -> [STOP]",
             "* [FTP] [STOP] DO phase is complete2",
-            "* [FTP] [STOP] ftp_domore_pollset()",
             "> TYPE I",
             "* [FTP] [STOP] -> [RETR_TYPE]",
-            "* [FTP] [RETR_TYPE] ftp_domore_pollset()",
             "< 200 Type set",
             "> HELP",
             "* [FTP] [RETR_TYPE] -> [RETR_PREQUOTE]",
-            "* [FTP] [RETR_PREQUOTE] ftp_domore_pollset()",
             "< 214 ok",
             "> SIZE a.txt",
             "* [FTP] [RETR_PREQUOTE] -> [RETR_SIZE]",
-            "* [FTP] [RETR_SIZE] ftp_domore_pollset()",
             "< 213 6",
             "* [FTP] [RETR_SIZE] ftp_state_retr()",
             "> RETR a.txt",
             "* [FTP] [RETR_SIZE] -> [RETR]",
-            "* [FTP] [RETR] ftp_domore_pollset()",
             "< 150 Opening BINARY mode data connection",
             "* [FTP] ftp_initiate_transfer()",
             "* [FTP] [RETR] -> [STOP]",
-            "* [FTP] [STOP] closing DATA connection",
+            "* [FTP] recv(len=102400) -> 0, 6",
+            "* [FTP] recv(len=102400) -> 0, 0",
             "* [FTP] getftpresponse start",
             "< 226 Transfer complete",
             "* [FTP] getftpresponse -> result=0, nread=23, ftpcode=226",
@@ -807,7 +799,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_TracedRefusedPass_WritesDoneWithTheExitCode()
+    public async Task ExecuteAsync_TracedRefusedPass_WritesNoDoneLine()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
 
@@ -815,7 +807,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
         TraceRecordingEvents events = await RunAsync(diagnostics, "/a.txt", "220 Recorder ready\r\n331 Password required\r\n530 no\r\n", _ => { });
 
         diagnostics.Diff("transcript", "< 530 no\n* [FTP] [PASS] done, result=67", string.Join('\n', FtpLinesFrom(events, "< 530 no")));
-        CollectionAssert.AreEqual(new[] { "< 530 no", "* [FTP] [PASS] done, result=67" }, FtpLinesFrom(events, "< 530 no"));
+        CollectionAssert.AreEqual(new[] { "< 530 no" }, FtpLinesFrom(events, "< 530 no"));
     }
 
     [TestMethod]
@@ -842,7 +834,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             LoggedIn + "502 Command not implemented\r\n",
             context => context.QuoteCommands.Add("NOOP"));
 
-        string[] expected = ["< 502 Command not implemented", "* [FTP] [QUOTE] DO phase failed", "* [FTP] [QUOTE] done, result=21"];
+        string[] expected = ["< 502 Command not implemented", "* [FTP] [QUOTE] DO phase failed", "* [FTP] FTP ended with bad error code", "* [FTP] [QUOTE] done, result=21"];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', FtpLinesFrom(events, "< 502 Command not implemented")));
         CollectionAssert.AreEqual(expected, FtpLinesFrom(events, "< 502 Command not implemented"));
     }
@@ -902,6 +894,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "* [FTP] getftpresponse start",
             "< 502 Command not implemented",
             "* [FTP] getftpresponse -> result=0, nread=29, ftpcode=502",
+            "* QUOT string not accepted: NOOP",
             "* [FTP] [STOP] done, result=21",
             "* shutting down connection #0",
         ];
@@ -928,7 +921,6 @@ public sealed class FtpProtocolHandlerStateTraceTests
         [
             "> SIZE a.txt",
             "* [FTP] [STOR_TYPE] -> [STOR_SIZE]",
-            "* [FTP] [STOR_SIZE] ftp_domore_pollset()",
             "< 213 6",
             "> APPE a.txt",
             "* [FTP] [STOR_SIZE] -> [STOR]",
@@ -940,6 +932,83 @@ public sealed class FtpProtocolHandlerStateTraceTests
     /// <summary>The lines from <paramref name="first" /> on, <paramref name="count" /> of them.</summary>
     private static string[] Slice(TraceRecordingEvents events, string first, int count) =>
         [.. events.Transcript.Skip(events.Transcript.IndexOf(first)).Take(count)];
+
+    [TestMethod]
+    public async Task ExecuteAsync_TracedHeadersOnly_EntersTheStatesWithoutTheTransferPrefix()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl -sS --trace-config ftp -v -I ftp://127.0.0.1:P/a.txt (curl 8.24.0, BL-7507)
+        TraceRecordingEvents events = await RunAsync(diagnostics,
+            "/a.txt",
+            LoggedIn + "213 20200101000000\r\n200 Type set\r\n213 6\r\n350 Restarting at 0\r\n" + Bye,
+            context =>
+            {
+                context.NoBody = true;
+                context.RemoteTime = true;
+            });
+
+        string[] expected =
+        [
+            "* [FTP] [STOP] -> [MDTM]",
+            "* [FTP] [MDTM] -> [TYPE]",
+            "* [FTP] [TYPE] -> [SIZE]",
+            "* [FTP] [SIZE] -> [REST]",
+            "* [FTP] [REST] -> [RETR_PREQUOTE]",
+            "* [FTP] [RETR_PREQUOTE] -> [STOP]",
+            "* [FTP] [STOP] DO phase is complete2",
+            "* [FTP] [STOP] done, result=0",
+        ];
+        string[] actual = events.Transcript.Where(line => line.StartsWith("* [FTP] [", StringComparison.Ordinal)
+            && (line.Contains(" -> [", StringComparison.Ordinal) || line.Contains("complete2", StringComparison.Ordinal) || line.Contains("done", StringComparison.Ordinal))
+            && events.Transcript.IndexOf(line) >= events.Transcript.IndexOf("* [FTP] [STOP] DO phase starts")).ToArray();
+        diagnostics.Diff("state lines", string.Join('\n', expected), string.Join('\n', actual));
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TracedResumedDownloadStoppingAtItsSize_NamesTheDataConnectionsClose()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl -sS --trace-config ftp -v -C 2 ftp://127.0.0.1:P/a.txt (curl 8.24.0, BL-7507)
+        TraceRecordingEvents events = await RunAsync(diagnostics,
+            "/a.txt",
+            LoggedIn + Epsv + "200 Type set\r\n213 8\r\n350 Restarting at 2\r\n" + Opened + Complete + Bye,
+            context => context.ResumeFrom = 2);
+
+        int close = events.Transcript.IndexOf("* [FTP] [STOP] closing DATA connection");
+        diagnostics.Act("close line index", close);
+        Assert.AreEqual("* [FTP] getftpresponse start", events.Transcript[close + 1]);
+        CollectionAssert.DoesNotContain(events.Transcript, "* [FTP] recv(len=102400) -> 0, 0");
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TracedReusedConnectionWithTheTypeSet_EntersTheTypeStateWithoutSendingType()
+    {
+        var diagnostics = TestDiagnostics.For(TestContext);
+
+        // curl -sS --trace-config ftp -v ftp://127.0.0.1:P/a.txt ftp://127.0.0.1:P/b.txt (curl 8.24.0, BL-7507)
+        string retrieved = Epsv + "200 Type set\r\n213 6\r\n" + Opened + Complete;
+        string again = Epsv + "213 6\r\n" + Opened + Complete;
+        var control = new KeepingConnection(new ScriptedConnection(Encoding.Latin1.GetBytes(LoggedIn + retrieved + again + Bye)));
+        var events = new TraceRecordingEvents();
+        foreach ((string path, bool reused) in new[] { ("/a.txt", false), ("/b.txt", true) })
+        {
+            var connector = new QueuedConnector(
+                ConnectResult.Connected(control, null, isReused: reused),
+                ConnectResult.Connected(new ScriptedConnection("hello\n"u8.ToArray())));
+            var context = MutableContext.Build(
+                new TransferContext { Url = CurlUrl.Parse($"ftp://127.0.0.1:{ControlPort}{path}"), Output = new MemoryStream() },
+                mutable => mutable.Events = events);
+            await new FtpProtocolHandler(connector) { TracesStateMachine = true }.ExecuteAsync(context);
+        }
+
+        diagnostics.Act("transcript lines", events.Transcript.Count);
+        int size = events.Transcript.IndexOf("> SIZE b.txt");
+        Assert.AreEqual("* [FTP] [STOP] -> [RETR_TYPE]", events.Transcript[size - 1]);
+        CollectionAssert.DoesNotContain(events.Transcript.Skip(size).ToArray(), "> TYPE I");
+    }
 
     /// <summary>The <c>[FTP]</c>, command and reply lines from <paramref name="first" /> on, the other <c>-v</c> lines left out.</summary>
     private static string[] FtpLinesFrom(TraceRecordingEvents events, string first) =>
@@ -1016,7 +1085,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
 
     /// <summary>
     /// Records the info lines (<c>* </c>), commands (<c>&gt; </c>) and replies (<c>&lt; </c>)
-    /// without their line ends, and each connection opened, in order; data is left out.
+    /// without their line ends, each connection opened and the size of each piece of data, in order.
     /// </summary>
     private sealed class TraceRecordingEvents : ITransferEvents
     {
@@ -1050,12 +1119,8 @@ public sealed class FtpProtocolHandlerStateTraceTests
 
         public void ReportResponseHeader(ReadOnlySpan<byte> bytes) => Transcript.Add("< " + Encoding.Latin1.GetString(bytes).TrimEnd('\r', '\n'));
 
-        public void ReportDataSent(ReadOnlySpan<byte> bytes)
-        {
-        }
+        public void ReportDataSent(ReadOnlySpan<byte> bytes) => Transcript.Add($"[{bytes.Length} bytes sent]");
 
-        public void ReportDataReceived(ReadOnlySpan<byte> bytes)
-        {
-        }
+        public void ReportDataReceived(ReadOnlySpan<byte> bytes) => Transcript.Add($"[{bytes.Length} bytes data]");
     }
 }

@@ -26,14 +26,19 @@ three after it.
 
 ## Acceptance criteria
 
-- [ ] A finished and a refused transfer of each of the three schemes, measured with curl 8.24.0, draw the same rows.
-- [ ] The SMTP `VRFY` byte count matches curl's.
+- [x] A finished and a refused transfer of each of the three schemes, measured with curl 8.24.0, draw the same rows.
+- [x] The SMTP `VRFY` byte count matches curl's.
 - [ ] The place of FTP's last rows under `-v` matches curl's.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured 2026-12-28 with curl 8.24.0 (`Record-CurlExchange.ps1 -Pop3/-Imap/-Smtp`): POP3, IMAP and SMTP, finished and refused, draw the same rows, apart from the number of final rows of an SMTP upload (curl 4, Curl 3 after the two zero rows), a poll count (ADR-2018).
+- POP3 no longer reports the transfer started a second time at the body, which drew a second meter line.
+- curl counts in its meter neither a `VRFY` reply nor an IMAP literal that arrives with its response line; `%{size_download}` counts both, as before.
+- Not imitated: the place of FTP's last rows under `-v`. curl draws two of the three from its transfer loop before "Remembering we are in directory"; that is its loop count (ADR-2018), so the third criterion stays unticked.
 
 ## Log
 

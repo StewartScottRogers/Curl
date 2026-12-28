@@ -225,6 +225,7 @@ internal sealed class SmtpCommandTransfer(
     private async ValueTask<TransferResult?> ExchangeAsync(string command, bool recipientCommand)
     {
         await channel.SendAsync(command).ConfigureAwait(false);
+        ReportTransferPhaseCounters();
         channel.Trace.CommandSent("COMMAND");
         SmtpReply reply = await channel.ReadReplyAsync(WriteAsync).ConfigureAwait(false) ?? throw new SmtpReplyMissingException(channel.LastReadFailure);
         responseCode = reply.Code;
@@ -236,6 +237,18 @@ internal sealed class SmtpCommandTransfer(
         await WriteAsync(reply.FinalLine).ConfigureAwait(false);
         return null;
     }
+
+    // Once per transfer, after its first command, as curl 8.24.0's meter shows it (measured, BL-7508).
+    private void ReportTransferPhaseCounters()
+    {
+        if (!countersReset)
+        {
+            countersReset = true;
+            context.Progress.ReportCountersReset();
+        }
+    }
+
+    private bool countersReset;
 
     private async ValueTask WriteAsync(string line)
     {
@@ -262,8 +275,8 @@ internal sealed class SmtpCommandTransfer(
             throw new SmtpOutputWriteFailedException(bytes.Length, exception);
         }
 
+        // curl 8.24.0's meter counts none of a command's reply, though %{size_download} does (measured, BL-7508).
         written += bytes.Length;
-        context.Progress.ReportDownloaded(written, null);
         if (exceeds)
         {
             throw new SmtpMaxFileSizeExceededException(limit!.Value, written);

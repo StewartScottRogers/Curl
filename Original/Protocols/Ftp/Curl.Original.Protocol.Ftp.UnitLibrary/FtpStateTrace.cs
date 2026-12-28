@@ -4,7 +4,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Ftp;
 
 /// <summary>
-/// Writes curl 8.21.0's <c>--trace-config ftp</c> lines, <c>[FTP] ...</c>, as the session
+/// Writes curl 8.24.0's <c>--trace-config ftp</c> lines, <c>[FTP] ...</c>, as the session
 /// steps through what curl's FTP state machine calls its states (BL-1162): each state change
 /// as <c>[FROM] -&gt; [TO]</c> and each note as <c>[STATE] note</c>, through the transfer's
 /// <see cref="ITransferEvents.ReportInfo" /> so they fall among the <c>-v</c> lines where curl's do.
@@ -16,7 +16,8 @@ namespace Curl.Original.Protocol.Ftp;
 /// active-mode download and upload with <c>EPRT</c> and <c>PORT</c> (BL-1196 Notes), and for
 /// <c>CWD</c>, <c>MDTM</c>, <c>REST</c>, <c>AUTH</c>, <c>PBSZ</c>, <c>PROT</c>, <c>CCC</c>,
 /// <c>SYST</c>, <c>ACCT</c>, quotes, a refused <c>EPSV</c> and the end of a failed transfer
-/// (BL-1197 Notes), and for <c>PRET</c>, <c>SITE NAMEFMT 1</c> and <c>MKD</c> (BL-1199 Notes).
+/// (BL-1197 Notes), and for <c>PRET</c>, <c>SITE NAMEFMT 1</c> and <c>MKD</c> (BL-1199 Notes), and all of
+/// them again against curl 8.24.0 (BL-7507 Notes). Its would-block <c>recv</c> lines are not written (ADR-2018).
 /// </remarks>
 internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
 {
@@ -60,6 +61,15 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     /// <summary>Whether the DO phase completed and the data connection has not been closed since.</summary>
     private bool dataConnectionOpen;
 
+    /// <summary>Whether a DO phase has been reached; before it curl writes no <c>done</c> line.</summary>
+    private bool connected;
+
+    /// <summary>Whether a resumed download stopped at its announced size.</summary>
+    private bool stoppedAtSize;
+
+    /// <summary>Whether only the headers are asked for, whose states carry no transfer prefix.</summary>
+    private bool headersOnly;
+
     /// <summary>Whether the <c>done</c> line has been written.</summary>
     private bool ended;
 
@@ -70,7 +80,7 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     private string transfer = "RETR";
 
     /// <summary>Writes the line curl writes as it sets the connection up, before it connects.</summary>
-    public void SetupConnection() => Note("setup connection -> 0");
+    public void SetupConnection() => Write("setup connection -> 0");
 
     /// <summary>Writes the change to waiting for the greeting, once the control connection is open.</summary>
     public void AwaitingGreeting() => Enter("WAIT220");
@@ -130,9 +140,7 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     }
 
     /// <summary>
-    /// Writes the note curl writes while it waits for the reply to the command just sent: once
-    /// per DO phase, after its first command, that the data connection is awaited, and in a
-    /// transfer state the DO_MORE phase's poll.
+    /// Writes, once per DO phase and after its first command, that the data connection is awaited.
     /// </summary>
     public void AwaitingReply()
     {
@@ -141,15 +149,12 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
             performNoteDue = false;
             Note("perform, awaiting DATA connect");
         }
-        else if (state.StartsWith(transfer, StringComparison.Ordinal))
-        {
-            Note("ftp_domore_pollset()");
-        }
     }
 
     /// <summary>Writes the end of the connect phase: back to <c>STOP</c>, and the phase done.</summary>
     public void ConnectPhaseDone()
     {
+        connected = true;
         Enter(Stop);
         Note("protocol connect phase DONE");
         Write("connected");
@@ -160,6 +165,8 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     public void DoPhaseStarts(string transferVerb)
     {
         transfer = transferVerb;
+        connected = true;
+        headersOnly = false;
         performNoteDue = true;
         doPhaseRunning = true;
         Note("DO phase starts");
@@ -174,16 +181,6 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
         Note("ftp_state_use_port(), opened socket");
         Write("ftp_port_bind_socket(), socket bound to port 0");
         Write("ftp_port_listen(), listening on port");
-    }
-
-    /// <summary>
-    /// Writes the DO_MORE phase's poll while the server's active-mode data connection is
-    /// awaited, leaving the transfer state for <c>STOP</c> first unless already left (BL-1196).
-    /// </summary>
-    public void AcceptPending()
-    {
-        LeaveTransferState();
-        Note("ftp_domore_pollset()");
     }
 
     /// <summary>
@@ -216,9 +213,6 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
     /// </summary>
     public void EpsvRefused() => Note("closing DATA connection");
 
-    /// <summary>Writes the DO_MORE phase's poll while the data connection is still connecting.</summary>
-    public void DataConnectionPending() => Note("ftp_domore_pollset()");
-
     /// <summary>Writes the note curl writes before it sends <c>RETR</c> for a file.</summary>
     public void RetrieveNext() => Note("ftp_state_retr()");
 
@@ -232,8 +226,61 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
         LeaveTransferState();
     }
 
-    /// <summary>Writes the close of the data connection and the start of reading the end-of-transfer reply.</summary>
-    public void ClosingDataConnection()
+    /// <summary>
+    /// Writes that only the headers are asked for, so <c>TYPE</c>, <c>SIZE</c> and <c>REST</c> enter states of
+    /// their own names rather than the transfer's.
+    /// </summary>
+    public void OnlyHeadersAsked() => headersOnly = true;
+
+    /// <summary>Writes the end of a headers-only DO phase: through <c>RETR_PREQUOTE</c> to <c>STOP</c>.</summary>
+    public void HeadersDone()
+    {
+        Enter("RETR_PREQUOTE");
+        doPhaseRunning = false;
+        Enter(Stop);
+        Note("DO phase is complete2");
+    }
+
+    /// <summary>
+    /// Writes the state <c>TYPE</c> enters when the connection has that type already and no <c>TYPE</c> is sent.
+    /// </summary>
+    public void TypeAlreadySet() => Enter(StateOfTransferStep("TYPE"));
+
+    /// <summary>Writes one read of the data connection, or its end as a read of no bytes.</summary>
+    /// <param name="requested">The bytes asked for.</param>
+    /// <param name="read">The bytes read.</param>
+    public void DataRead(int requested, int read) =>
+        Write(string.Create(CultureInfo.InvariantCulture, $"recv(len={requested}) -> 0, {read}"));
+
+    /// <summary>Writes one write to the data connection.</summary>
+    /// <param name="length">The bytes written.</param>
+    /// <param name="endOfStream">Whether they are the upload's last.</param>
+    public void DataWritten(int length, bool endOfStream) =>
+        Write(string.Create(CultureInfo.InvariantCulture, $"send(len={length}, eos={(endOfStream ? 1 : 0)}) -> 0, {length}"));
+
+    /// <summary>
+    /// Notes that a resumed download stopped at its announced size, without reading the data connection's end.
+    /// </summary>
+    public void ResumedDownloadStoppedAtSize() => stoppedAtSize = true;
+
+    /// <summary>
+    /// Writes the start of reading the end-of-transfer reply. The data connection closes silently, except
+    /// after <see cref="ResumedDownloadStoppedAtSize" />, when curl names the close.
+    /// </summary>
+    public void ReadingTransferReply()
+    {
+        if (stoppedAtSize)
+        {
+            CloseDataConnection();
+        }
+
+        dataConnectionOpen = false;
+        stoppedAtSize = false;
+        Write("getftpresponse start");
+    }
+
+    /// <summary>Writes the close of the data connection of an aborted download and the start of reading <c>ABOR</c>'s reply.</summary>
+    public void ClosingAbortedDataConnection()
     {
         CloseDataConnection();
         Write("getftpresponse start");
@@ -246,29 +293,52 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
 
     /// <summary>
     /// Writes the end of the transfer, once: for a failure in the DO phase that the phase
-    /// failed, the close of a data connection still open, and curl's <c>done</c> line with the
-    /// result <c>ftp_done</c> keeps.
+    /// failed, for a failure that spoils the control connection that the session ended with a
+    /// bad error code, the close of a data connection still open, and curl's <c>done</c> line
+    /// with the result <c>ftp_done</c> keeps. A transfer that never reached a DO phase writes nothing.
     /// </summary>
     /// <param name="exitCode">How the transfer ended.</param>
     public void Ended(CurlExitCode exitCode)
     {
-        if (ended)
+        if (ended || !connected)
         {
             return;
         }
 
-        ended = true;
         if (doPhaseRunning && exitCode != CurlExitCode.Ok)
         {
             Note("DO phase failed");
         }
 
+        int result = Array.IndexOf(ConnectionKeptFailures, exitCode) >= 0 ? 0 : (int)exitCode;
+        if (result != 0)
+        {
+            Write("FTP ended with bad error code");
+        }
+
+        Done(result);
+    }
+
+    /// <summary>
+    /// Writes the end of a transfer whose quote after it was refused: exit 21, with no bad error code line,
+    /// as curl sends that quote from within <c>ftp_done</c>.
+    /// </summary>
+    public void EndedOnRefusedPostQuote()
+    {
+        if (!ended)
+        {
+            Done((int)CurlExitCode.QuoteError);
+        }
+    }
+
+    private void Done(int result)
+    {
+        ended = true;
         if (dataConnectionOpen)
         {
             CloseDataConnection();
         }
 
-        int result = Array.IndexOf(ConnectionKeptFailures, exitCode) >= 0 ? 0 : (int)exitCode;
         Note(string.Create(CultureInfo.InvariantCulture, $"done, result={result}"));
     }
 
@@ -321,11 +391,13 @@ internal sealed class FtpStateTrace(ITransferEvents events, bool enabled)
 
         if (TransferSteps.Contains(verb))
         {
-            return transfer + "_" + verb;
+            return StateOfTransferStep(verb);
         }
 
         return TransferCommands.Contains(verb) ? transfer : null;
     }
+
+    private string StateOfTransferStep(string verb) => headersOnly ? verb : transfer + "_" + verb;
 
     /// <summary>Writes the change to <paramref name="next" />; curl writes none when the state stays the same.</summary>
     private void Enter(string next)

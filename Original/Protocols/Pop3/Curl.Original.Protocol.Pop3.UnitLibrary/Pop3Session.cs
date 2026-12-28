@@ -324,6 +324,7 @@ internal sealed class Pop3Session(
         }
 
         await channel.SendAsync(command.Line).ConfigureAwait(false);
+        context.Progress.ReportCountersReset();
         Pop3Response response = await channel.ReadResponseAsync().ConfigureAwait(false);
         if (!response.IsOk)
         {
@@ -345,7 +346,6 @@ internal sealed class Pop3Session(
     /// <returns>A success carrying how many body bytes were written, exit 63 or exit 23.</returns>
     private async ValueTask<TransferResult> ReceiveBodyAsync()
     {
-        context.Progress.ReportTransferStarted();
         context.Progress.ReportDataPhaseBegan();
         var decoder = new Pop3BodyDecoder();
         var pieces = new Pop3BodyPieces();
