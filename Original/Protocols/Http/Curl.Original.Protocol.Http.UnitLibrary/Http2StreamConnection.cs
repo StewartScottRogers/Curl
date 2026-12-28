@@ -696,11 +696,14 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
 
-    /// <summary>Takes a frame for a read of the response, letting the upload beside it go on meanwhile.</summary>
+    /// <summary>
+    /// Takes a frame for a read of the response, letting the upload beside it go on meanwhile. While DATA waits for window
+    /// (<see cref="DataRefusedAtFrame" />) a frame read since ends the wait at once, until the upload has tried again.
+    /// </summary>
     private ValueTask ReceiveForReadAsync(int framesSeen, CancellationToken cancellationToken)
     {
         ValueTask receive = ReceiveFrameAsync(framesSeen, cancellationToken, cancellationToken);
-        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask()) : receive;
+        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask(), DataRefusedAtFrame is not null) : receive;
     }
 
     /// <summary>The size of the chunks curl reads its upload in, whose first one it counts as uploaded even when the response ends before all of it goes out.</summary>
