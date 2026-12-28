@@ -135,6 +135,26 @@ public sealed class HandBuiltCertificateVerifierTests
         Diagnostics.Assert("exception", nameof(ArgumentNullException), exception.GetType().Name);
     }
 
+    // -k still reports the chain's verdict, to -v and %{ssl_verify_result}: curl 8.24.0's OpenSSL build gives 18 (ADR-2003).
+    [TestMethod]
+    public void Verify_ASelfSignedCertificateUnderInsecure_AcceptsItAndStillReportsVerifyResult18()
+    {
+        using var certificate = SelfSignedLocalhostCertificate();
+        var verifier = Verifier(new TlsClientOptions(Insecure: true));
+        Diagnostics.Arrange("options", "Insecure: true");
+        Diagnostics.Arrange("chain", "self-signed P-256 CN=localhost");
+
+        var verdict = verifier.Verify(new ServerCertificateChain([certificate.RawData], "localhost", null));
+
+        Diagnostics.Act("accepted", verdict.IsAccepted);
+        Diagnostics.Act("observed verify result", verifier.Observed.VerifyResult);
+        Diagnostics.Assert("accepted", true, verdict.IsAccepted);
+        Diagnostics.Assert("observed verify result", 18L, verifier.Observed.VerifyResult);
+        Assert.IsTrue(verdict.IsAccepted);
+        Assert.IsFalse(verifier.Observed.Verified);
+        Assert.AreEqual(18L, verifier.Observed.VerifyResult);
+    }
+
     private static X509Certificate2 SelfSignedLocalhostCertificate()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
