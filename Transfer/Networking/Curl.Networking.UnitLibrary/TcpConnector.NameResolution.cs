@@ -93,9 +93,9 @@ public sealed partial class TcpConnector
         }
 
         var (addresses, failure) = lookedUp;
-        var answered = IsLocalhost(host) ? addresses : AddressFamilyFilter.Dialable(host, addresses, addressFamily, !FiltersAddressLiterals);
+        var answered = IsLocalhost(host) ? addresses : AddressFamilyFilter.Dialable(host, addresses, addressFamily);
         CacheLookUp(new DnsCacheEntry(host, port, answered), cacheKey, failure, target.Events);
-        var dialable = AddressFamilyFilter.Dialable(host, answered, addressFamily, !FiltersAddressLiterals);
+        var dialable = AddressFamilyFilter.Dialable(host, answered, addressFamily);
         LogResolution(log, host, port, dialable, fromCache: false, resolveStarted);
         return (new DnsResolution(dialable, failure), false);
     }
@@ -123,8 +123,7 @@ public sealed partial class TcpConnector
     /// counting it in the cache when the count decides. A <see cref="DnsServerResolver" />'s, curl's
     /// c-ares path, is kept at once (ADR-0499, BL-2262). The system resolver's is kept from the second
     /// one for its host and port, so curl 8.22.0's third transfer says <c>Negative DNS entry</c>
-    /// (ADR-1505, BL-6153); an IP address literal that <c>-4</c> or <c>-6</c> left nothing of is not
-    /// counted. A <see cref="DohDnsResolver" />'s is kept at once when the DoH server answered with no
+    /// (ADR-1505, BL-6153). A <see cref="DohDnsResolver" />'s is kept at once when the DoH server answered with no
     /// address (<see cref="DnsLookupFailure.DohNoAddress" />, ADR-1512, BL-6160) and not otherwise.
     /// Never kept: a look-up that failed on its own configuration (exit 43), which asked nothing, and
     /// one through an <see cref="IDohUrlDnsResolver" />, which sends nothing.
@@ -135,8 +134,7 @@ public sealed partial class TcpConnector
             DnsServerResolver => true,
             DohDnsResolver => failure == DnsLookupFailure.DohNoAddress,
             IDohUrlDnsResolver => false,
-            _ => !AddressFamilyFilter.IsRefusedLiteral(host, addressFamily, !FiltersAddressLiterals)
-                && _dnsCache.CountFailedLookUp(cacheKey) >= SystemResolverFailedLookUpsBeforeNegativeEntry,
+            _ => _dnsCache.CountFailedLookUp(cacheKey) >= SystemResolverFailedLookUpsBeforeNegativeEntry,
         };
 
     /// <summary>
@@ -219,7 +217,7 @@ public sealed partial class TcpConnector
 
     private IReadOnlyList<IPAddress> AnswerFromCache(string host, DnsCacheEntry cached, ITransferEvents events, ITransferEvents failureEvents)
     {
-        var dialable = AddressFamilyFilter.Dialable(host, cached.Addresses, addressFamily, !FiltersAddressLiterals);
+        var dialable = AddressFamilyFilter.Dialable(host, cached.Addresses, addressFamily);
         if (dialable.Count == 0)
         {
             failureEvents.ReportInfo("Negative DNS entry");

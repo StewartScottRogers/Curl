@@ -27,11 +27,11 @@ public sealed class TftpHttpProxyTests
     private static readonly byte[] ExpectedRequest = Encoding.ASCII.GetBytes(
         "GET http://127.0.0.1:18331/.well-known/masque/udp/example.com/69/ HTTP/1.1\r\n" +
         "Host: 127.0.0.1:18331\r\n" +
-        "User-Agent: curl/8.24.0\r\n" +
         "Proxy-Connection: Keep-Alive\r\n" +
         "Connection: Upgrade\r\n" +
         "Upgrade: connect-udp\r\n" +
         "Capsule-Protocol: ?1\r\n" +
+        "User-Agent: curl/8.24.0\r\n" +
         "\r\n");
 
     [TestMethod]
@@ -66,11 +66,11 @@ public sealed class TftpHttpProxyTests
         Assert.AreEqual(
             "GET http://127.0.0.1:18345/.well-known/masque/udp/example.com/69/ HTTP/1.0\r\n" +
             "Host: 127.0.0.1:18345\r\n" +
-            "User-Agent: curl/8.24.0\r\n" +
             "Proxy-Connection: Keep-Alive\r\n" +
             "Connection: Upgrade\r\n" +
             "Upgrade: connect-udp\r\n" +
             "Capsule-Protocol: ?1\r\n" +
+            "User-Agent: curl/8.24.0\r\n" +
             "\r\n",
             Encoding.ASCII.GetString(connection.Written));
     }
@@ -89,12 +89,12 @@ public sealed class TftpHttpProxyTests
         Assert.AreEqual(
             "GET http://127.0.0.1:18345/.well-known/masque/udp/%3A%3A1/70/ HTTP/1.1\r\n" +
             "Host: 127.0.0.1:18345\r\n" +
-            "Proxy-Authorization: Basic dTpw\r\n" +
-            "User-Agent: X/1\r\n" +
             "Proxy-Connection: Keep-Alive\r\n" +
             "Connection: Upgrade\r\n" +
             "Upgrade: connect-udp\r\n" +
+            "Proxy-Authorization: Basic dTpw\r\n" +
             "Capsule-Protocol: ?1\r\n" +
+            "User-Agent: X/1\r\n" +
             "\r\n",
             Encoding.ASCII.GetString(connection.Written));
     }
@@ -370,11 +370,11 @@ public sealed class TftpHttpProxyTests
         Assert.AreEqual(
             "GET https://127.0.0.1:18398/.well-known/masque/udp/example.com/69/ HTTP/1.1\r\n" +
             "Host: 127.0.0.1:18398\r\n" +
-            "User-Agent: curl/8.24.0\r\n" +
             "Proxy-Connection: Keep-Alive\r\n" +
             "Connection: Upgrade\r\n" +
             "Upgrade: connect-udp\r\n" +
             "Capsule-Protocol: ?1\r\n" +
+            "User-Agent: curl/8.24.0\r\n" +
             "\r\n",
             Encoding.ASCII.GetString(connection.Written));
         Diagnostics.Assert("proxy connect target", new ConnectTarget("127.0.0.1", 18398, UseTls: true) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, proxyConnector.Targets.Single() with { Events = NoTransferEvents.Instance });
