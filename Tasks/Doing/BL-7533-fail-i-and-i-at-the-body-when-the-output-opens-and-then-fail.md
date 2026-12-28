@@ -41,3 +41,4 @@ Idea: mark the header writes that go to the body output in `TransferContextFacto
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 40b39355 0176a918 d85d3d1d c271975f.
