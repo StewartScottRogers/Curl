@@ -18,7 +18,7 @@ public sealed class FitnessStd523Tests
     private const string HeaderBeforeStatus = "process_pending_input: nghttp2_session_mem_recv() returned -902:The user callback function failed";
     private const string MissingCloseNotify = "Unexpected TLS EOF (missing close_notify)";
 
-    private static readonly IReadOnlyList<HeaderField> ConnectFields = Http2ProxyTunnelConnection.ConnectHeaderFields("bad.test:443", null, null);
+    private static readonly IReadOnlyList<HeaderField> ConnectFields = Http2ConnectFields.Of("bad.test");
 
     private static readonly Http2Frame Opened = TcpConnectorTests.StatusHeaders(1, "200");
 

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using System.Text;
 
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
@@ -21,6 +22,9 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
 {
     /// <summary>curl's text for exit 56 when it has no message of its own for the failure.</summary>
     internal const string ReceiveFailed = "Failure when receiving data from the peer";
+
+    // HTTP/1.1 fields an HTTP/2 request does not carry (RFC 9113 section 8.2.2); :authority stands for Host.
+    private static readonly string[] ConnectionFieldNames = ["host", "connection", "proxy-connection", "keep-alive", "transfer-encoding", "upgrade"];
 
     // curl fails the header callback for a field that comes before :status, and prints nghttp2's return code and words.
     private const string HeaderBeforeStatus = "process_pending_input: nghttp2_session_mem_recv() returned -902:The user callback function failed";
@@ -61,30 +65,50 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     public nint? SocketHandle => _proxyConnection.SocketHandle;
 
     /// <summary>
-    /// Gets the CONNECT request's header fields: <c>:method</c> and <c>:authority</c> only, no
-    /// <c>:scheme</c> or <c>:path</c> (RFC 9113 section 8.5), then <c>proxy-authorization</c>
-    /// when there is one and <c>user-agent</c> when there is one, as curl 8.18.0 sent them
-    /// (measured, BL-1413 Notes).
+    /// Gets the CONNECT request's header fields: <c>:method</c> and <c>:authority</c> only, no <c>:scheme</c> or
+    /// <c>:path</c> (RFC 9113 section 8.5), then the headers of the HTTP/1.1 CONNECT
+    /// (<see cref="HttpProxyTunnel.BuildConnectRequest" />) in its order, <c>--proxy-header</c> values among them, as curl
+    /// 8.24.0 turns that request into an HTTP/2 one (measured, STD-630): names in lower case, values without the blanks
+    /// around them, no <c>Host</c> or other connection field, and <c>TE</c> only as <c>trailers</c> when it names that.
     /// </summary>
-    /// <param name="authority">The target as <c>host:port</c>.</param>
+    /// <param name="host">The host the tunnel reaches.</param>
+    /// <param name="port">The port the tunnel reaches.</param>
+    /// <param name="proxy">The proxy.</param>
+    /// <param name="options">The <c>User-Agent</c> and the <c>--proxy-header</c> values.</param>
     /// <param name="proxyAuthorization">The <c>Proxy-Authorization</c> value, or <see langword="null" />.</param>
-    /// <param name="userAgent">The <c>User-Agent</c> value, or <see langword="null" />.</param>
     /// <returns>The header fields in the order they are sent.</returns>
-    internal static IReadOnlyList<HeaderField> ConnectHeaderFields(string authority, string? proxyAuthorization, string? userAgent)
+    internal static IReadOnlyList<HeaderField> ConnectHeaderFields(string host, int port, ProxyEndpoint proxy, HttpProxyTunnelOptions options, string? proxyAuthorization)
     {
-        List<HeaderField> fields = [new(":method", "CONNECT"), new(":authority", authority)];
-        if (proxyAuthorization is not null)
-        {
-            fields.Add(new("proxy-authorization", proxyAuthorization));
-        }
-
-        if (userAgent is not null)
-        {
-            fields.Add(new("user-agent", userAgent));
-        }
-
-        return fields;
+        var request = Encoding.Latin1.GetString(HttpProxyTunnel.BuildConnectRequest(host, port, proxy, options, proxyAuthorization));
+        return
+        [
+            new(":method", "CONNECT"),
+            new(":authority", HttpProxyTunnel.FormatAuthority(host, port)),
+            .. request.Split("\r\n").Skip(1).Select(Http2FieldOf).OfType<HeaderField>(),
+        ];
     }
+
+    // One line of the HTTP/1.1 CONNECT as an HTTP/2 field; null for a line HTTP/2 does not carry, the empty last ones among them.
+    private static HeaderField? Http2FieldOf(string line)
+    {
+        var colon = line.IndexOf(':', StringComparison.Ordinal);
+        if (colon < 0)
+        {
+            return null;
+        }
+
+        var name = new string([.. line[..colon].TrimEnd(' ', '\t').Select(character => char.IsAsciiLetterUpper(character) ? (char)(character + 32) : character)]);
+        var value = line[(colon + 1)..].Trim(' ', '\t');
+        if (name == "te")
+        {
+            return NamesTrailers(value) ? new HeaderField(name, "trailers") : null;
+        }
+
+        return ConnectionFieldNames.Contains(name) ? null : new HeaderField(name, value);
+    }
+
+    private static bool NamesTrailers(string value) =>
+        value.Split(',').Any(token => token.Trim(' ', '\t').Equals("trailers", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Sends the HTTP/2 preface and the CONNECT on stream 1 of <paramref name="proxyConnection" />,
