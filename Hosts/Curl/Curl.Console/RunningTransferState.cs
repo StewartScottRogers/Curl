@@ -287,7 +287,7 @@ internal sealed class RunningTransferState(
     }
 
     /// <summary>
-    /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFileOpenFailureTransferEvents" /> asks
+    /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFailureTransferEvents" /> asks
     /// whether it could be opened; <see langword="null" /> when the body goes elsewhere.
     /// </summary>
     internal DeferredOutputFileStream? OutputFile { get; set; }

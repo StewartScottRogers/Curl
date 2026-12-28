@@ -635,10 +635,14 @@ passes `DiskWriteOutFileOpener`, which opens each file shared for writing (trunc
 appended for `%output{>>file}`), in text mode on Windows, and refuses one it cannot open;
 a runner given none uses `RefusingWriteOutFileOpener`, which opens none.
 
-A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, which
-models curl's 4096-byte stdio buffer: a failed standard output is reported as
-`curl: Failed writing body` (exit 23) while the body fits the buffer, and as the
-handler's own `(23)` write failure once it would not. A flush that asks for confirmed delivery
+A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, and one with `-o` through
+`DeferredOutputFileStream`. Both ask `FailedOutputStdioBuffer`, which models curl's 4096-byte stdio
+buffer, once the output has failed (ADR-2014, BL-7533): a body that fits the buffer is reported at the end
+as `curl: Failed writing body` (for a file `curl: curl: (23) Failed writing body`), exit 23, and one that does
+not as the handler's own `(23)` write failure, whose `returned M` is the room the buffer had left. Under `-N` a body
+that fits fails too, as `client returned ERROR on write of N bytes`. A `-i` or `-I` header line of an `http`,
+`https`, `rtsp` or `file` transfer, which the engine marks with `IncludedHeaderLineStream`, never fails an open output; its loss shows when the
+output is closed. A flush that asks for confirmed delivery
 (`OutputDeliveryConfirmation`, which `stomp` makes before it acknowledges a message, ADR-1688) is
 the exception: there that stream throws once standard output has failed, and
 `DeferredOutputFileStream` throws once a flush of the `-o` file has failed.

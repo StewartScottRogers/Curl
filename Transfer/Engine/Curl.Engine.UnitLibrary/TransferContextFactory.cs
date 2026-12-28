@@ -721,7 +721,8 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// </param>
     /// <returns>
     /// <paramref name="dumpHeaderOutput" /> without <c>-i</c> (or an FTP <c>CURLOPT_NOBODY</c>), or for a WebSocket URL;
-    /// otherwise <paramref name="output" /> (as a <see cref="StyledHeaderStream" /> when
+    /// otherwise <paramref name="output" /> (through an <see cref="IncludedHeaderLineStream" /> for a scheme
+    /// <see cref="IgnoresFailedHeaderLines" /> names, and a <see cref="StyledHeaderStream" /> when
     /// <paramref name="bodyHeaderStyles" /> is given) when there is no <c>-D</c>, or a
     /// <see cref="HeaderLineTeeStream" /> writing each line to both.
     /// </returns>
@@ -732,9 +733,18 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             return dumpHeaderOutput;
         }
 
-        Stream headerLinesOutput = bodyHeaderStyles is null ? output : new StyledHeaderStream(output, bodyHeaderStyles);
+        Stream lineOutput = IgnoresFailedHeaderLines(url) ? new IncludedHeaderLineStream(output) : output;
+        Stream headerLinesOutput = bodyHeaderStyles is null ? lineOutput : new StyledHeaderStream(lineOutput, bodyHeaderStyles);
         return dumpHeaderOutput is null ? headerLinesOutput : new HeaderLineTeeStream(dumpHeaderOutput, headerLinesOutput);
     }
+
+    /// <summary>
+    /// Whether curl's tool writes the URL's <c>-i</c> lines in its header callback, which ignores a failed write, as it does
+    /// for these schemes; every other scheme's come through the body callback, which fails the transfer.
+    /// </summary>
+    /// <param name="url">The URL to transfer.</param>
+    /// <returns><see langword="true" /> for <c>http</c>, <c>https</c>, <c>rtsp</c> and <c>file</c>.</returns>
+    private static bool IgnoresFailedHeaderLines(CurlUrl url) => url.Scheme is "http" or "https" or "rtsp" or "file";
 
     /// <summary>
     /// Whether a transfer's header lines go to its body output: under <c>CURLOPT_HEADER</c>, or under

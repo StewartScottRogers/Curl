@@ -126,20 +126,20 @@ public sealed class DeferredOutputFileStreamTests
     }
 
     [TestMethod]
-    public async Task WriteAsync_OpenFileWhoseWriteFails_ReturnsATaskFaultedWithTheIOException()
+    public async Task WriteAsync_OpenFileWhoseWriteFails_ReturnsAFaultedTaskWhenTheStdioBufferCannotHoldTheWrite()
     {
         fileSystem.WriteFailingPaths.Add("x");
         using DeferredOutputFileStream stream = new(fileSystem, "x", FileWriteMode.Truncate);
         Diagnostics.Arrange("file", "x, opened before the transfer, whose writes fail");
-        Diagnostics.Arrange("write", "7 bytes");
+        Diagnostics.Arrange("write", $"{FailedOutputStdioBuffer.Size} bytes");
 
         Assert.IsTrue(await stream.TryOpenNowAsync());
-        ValueTask write = stream.WriteAsync(new byte[7].AsMemory());
+        ValueTask write = stream.WriteAsync(new byte[FailedOutputStdioBuffer.Size].AsMemory());
         Diagnostics.Act("task faulted", write.IsFaulted);
 
         Diagnostics.Assert("task faulted", true, write.IsFaulted);
         Assert.IsTrue(write.IsFaulted);
-        await Assert.ThrowsExactlyAsync<IOException>(() => write.AsTask());
+        await Assert.ThrowsExactlyAsync<OutputWriteFailedException>(() => write.AsTask());
     }
 
     [TestMethod]
@@ -352,15 +352,16 @@ public sealed class DeferredOutputFileStreamTests
     {
         using DeferredOutputFileStream stream = OverFileClosedByItsFirstFlush();
         Diagnostics.Arrange("file", "a raw-byte name whose first flush fails and closes it");
-        Diagnostics.Arrange("writes", $"5 bytes, then {DeferredOutputFileStream.StdioBufferSize} bytes");
+        Diagnostics.Arrange("writes", $"5 bytes, then {FailedOutputStdioBuffer.Size} bytes");
 
         await stream.WriteAsync(new byte[5].AsMemory());
-        ValueTask write = stream.WriteAsync(new byte[DeferredOutputFileStream.StdioBufferSize].AsMemory());
+        ValueTask write = stream.WriteAsync(new byte[FailedOutputStdioBuffer.Size].AsMemory());
         Diagnostics.Act("task faulted", write.IsFaulted);
 
         Diagnostics.Assert("task faulted", true, write.IsFaulted);
         Assert.IsTrue(write.IsFaulted);
-        await Assert.ThrowsExactlyAsync<IOException>(() => write.AsTask());
+        OutputWriteFailedException failure = await Assert.ThrowsExactlyAsync<OutputWriteFailedException>(() => write.AsTask());
+        Assert.AreEqual(FailedOutputStdioBuffer.Size - 5, failure.BytesAccepted);
     }
 
     /// <summary>

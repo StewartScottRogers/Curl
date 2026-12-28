@@ -92,14 +92,35 @@ public sealed class TransferContextFactoryConnectReplyHeadTests
         Assert.IsTrue(writesHeads);
     }
 
+    [TestMethod]
+    [DataRow("https://example.com/", true)]
+    [DataRow("http://example.com/", true)]
+    [DataRow("rtsp://example.com/", true)]
+    [DataRow("file:///dir/x", true)]
+    [DataRow("imap://example.com/", false)]
+    [DataRow("ftp://example.com/", false)]
+    public void Create_Include_MarksTheHeaderLinesCurlsHeaderCallbackWrites(string url, bool expected)
+    {
+        using MemoryStream output = new();
+
+        TransferContext context = ContextOf(["--include", url], null, null, url, output);
+
+        Assert.AreEqual(expected, context.HeaderOutput is IncludedHeaderLineStream);
+        Assert.AreEqual(!expected, ReferenceEquals(output, context.HeaderOutput));
+    }
+
     private static bool WritesConnectReplyHeads(string[] arguments, ProxyEndpoint proxy, Stream? headerOutput, string url = Url)
     {
-        using MemoryStream standardInput = new();
         using MemoryStream output = new();
+        return ContextOf(arguments, proxy, headerOutput, url, output).Events is IConnectReplyHeadWritingEvents;
+    }
+
+    private static TransferContext ContextOf(string[] arguments, ProxyEndpoint? proxy, Stream? headerOutput, string url, Stream output)
+    {
+        using MemoryStream standardInput = new();
         CommandLineOptions options = CommandLineParser.Parse(arguments, _ => true).Options!;
 
-        TransferContext context = new TransferContextFactory(standardInput)
+        return new TransferContextFactory(standardInput)
             .Create(EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.BehaviourOf(options), EasyOptionsFromCommandLine.TransferOf(options), EasyOptionsFromCommandLine.ProtocolOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options), EasyOptionsFromCommandLine.NetworkOf(options), CurlUrl.Parse(url), output, null, null, headerOutput, proxy: proxy);
-        return context.Events is IConnectReplyHeadWritingEvents;
     }
 }
