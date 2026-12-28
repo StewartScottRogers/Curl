@@ -85,8 +85,8 @@ public sealed class MemcachedProtocolHandlerTests
     [DataRow("memcached://cache", null, CurlExitCode.UrlMalformat)]
     [DataRow("memcached://cache/set/", "x", CurlExitCode.UrlMalformat)]
     [DataRow("memcached://cache/set/k", null, CurlExitCode.FailedInit)]
-    [DataRow("memcached://cache/get/k", "x", CurlExitCode.NotBuiltIn)]
-    [DataRow("memcached://cache/get/k", "", CurlExitCode.NotBuiltIn)]
+    [DataRow("memcached://cache/get/k", "x", CurlExitCode.FailedInit)]
+    [DataRow("memcached://cache/get/k", "", CurlExitCode.FailedInit)]
     public async Task A_bad_URL_or_wrong_data_ends_before_connecting(string url, string? data, CurlExitCode exitCode)
     {
         var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(string.Empty)));

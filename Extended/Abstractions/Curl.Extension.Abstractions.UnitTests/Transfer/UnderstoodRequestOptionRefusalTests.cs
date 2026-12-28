@@ -27,6 +27,7 @@ public sealed class UnderstoodRequestOptionRefusalTests
             (new() { Url = Url, Output = Stream.Null, TimeCondition = new TimeCondition(DateTimeOffset.UnixEpoch, TimeConditionKind.IfModifiedSince) }, "-z/--time-cond"),
             (new() { Url = Url, Output = Stream.Null, Append = true, Upload = Stream.Null }, "-a/--append"),
             (new() { Url = Url, Output = Stream.Null, QuoteCommands = ["noop"] }, "-Q/--quote"),
+            (Plain(new() { CookieStrings = "c=d" }), "-b/--cookie"),
         ];
 
         foreach ((TransferContext context, string name) in cases)
