@@ -31,7 +31,7 @@ BL-7073 had already written the tunnel's lines for 8.24.0. Two were missing: `Pr
 
 - Linux: every `-v` line of a 200 and a 407 answer (Basic, Digest, anyauth, stale) equals curl 8.24.0's against a local h2 proxy.
 - Windows: equal too, except the `Proxy certificate:` lines, which the official 8.24.0 build (LibreSSL) writes and the Schannel build Curl matches does not.
-- Not part of this task and not looked into: in the 200 case the reference curl ends with exit 28 against this mock and Curl with exit 0, on both platforms. It may be the mock.
+- The 200 case's exit 28 (curl) against exit 0 (Curl) was the stand-in: it ended the data stream on the proxy side only, and curl waits for the stream to close. Envoy 1.31 closes it (`RST_STREAM`, no error), and through Envoy both exit 0 on Windows and Linux, as they do against the corrected stand-in.
 
 ## Log
 
