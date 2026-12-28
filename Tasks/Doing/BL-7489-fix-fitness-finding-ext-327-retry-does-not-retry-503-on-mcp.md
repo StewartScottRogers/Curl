@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- Lane 2: the fix is in the three protocols (report AnsweredOverHttp, status and headers on a refused status, including the SignalR and Socket.IO upgrades) and TransferRetrier (exit 8 counts when AnsweredOverHttp); wider than `touches`. Retry counts are pinned by unit tests, not by a server run.
+
 ## Log
 
 - 2026-12-27: Created.

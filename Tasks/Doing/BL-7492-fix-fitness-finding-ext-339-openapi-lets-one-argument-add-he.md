@@ -47,6 +47,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- Lane 2: fixed in the OpenAPI extension; BL-7512's check covers WithRequestHeaders, not the -H arguments this expander writes, so the refusal is here. ADR-2011. ClaimedArguments gained OtherArguments (outside `touches`) so a required body given with -d, --json or -T still passes. Also: a blank header value is sent as `name;`, and allowReserved encodes # [ ] & = +.
+
 ## Log
 
 - 2026-12-27: Created.

@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- Lane 2: MlDsaPathCheck finds issuers by name. An issuer out of date is now refused, also under -k (ADR-2012). The finding's openssl s_server repro was not run here: Windows Schannel does not complete an ML-DSA handshake; hook unit tests cover the orders.
+
 ## Log
 
 - 2026-12-27: Created.

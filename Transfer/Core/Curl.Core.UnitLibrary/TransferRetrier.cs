@@ -177,7 +177,7 @@ public sealed class TransferRetrier(Func<ITransferContext, ValueTask<TransferRes
 
     private static TransferRetryReason? ProtocolErrorReason(CurlUrl url, TransferResult result)
     {
-        if (result.ExitCode is CurlExitCode.Ok or CurlExitCode.HttpReturnedError || IsRefusalOverHttp(result))
+        if (IsJudgedByHttpStatus(result))
         {
             return IsTransientHttpError(url, result.Report) ? TransferRetryReason.HttpError : null;
         }
@@ -186,8 +186,9 @@ public sealed class TransferRetrier(Func<ITransferContext, ValueTask<TransferRes
     }
 
     // mcp and signalr end a refused HTTP status with exit 8, not 22 (EXT-327).
-    private static bool IsRefusalOverHttp(TransferResult result) =>
-        result.ExitCode == CurlExitCode.WeirdServerReply && result.Report is { AnsweredOverHttp: true };
+    private static bool IsJudgedByHttpStatus(TransferResult result) =>
+        result.ExitCode is CurlExitCode.Ok or CurlExitCode.HttpReturnedError
+        || (result.ExitCode == CurlExitCode.WeirdServerReply && result.Report is { AnsweredOverHttp: true });
 
     private static bool IsTransientFtpError(CurlUrl url, TransferReport? report) =>
         report is not null

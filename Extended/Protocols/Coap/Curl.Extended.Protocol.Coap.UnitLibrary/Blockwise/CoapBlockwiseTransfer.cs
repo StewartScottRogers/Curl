@@ -103,8 +103,7 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
         while (BlockOf(response, CoapOptionNumber.Block2) is { } block && response.Code.Class == responseClass)
         {
             RefuseAnotherRepresentation(response, block, etag);
-            repeats = Append(body, block, response.Payload) ? 0 : repeats + 1;
-            RefuseARepeatingServer(block, repeats);
+            repeats = Join(body, block, response.Payload, repeats);
             if (!block.More && repeats == 0)
             {
                 return response with { Payload = body.ToArray() };
@@ -114,12 +113,16 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
             response = await ExchangeAsync(request, [block2], [], stop).ConfigureAwait(false);
         }
 
-        if (body.Length > 0)
-        {
-            DownloadStoppedEarly = $"CoAP server answered {response.Code} {DifferenceFromABlock(response)} after {body.Length} bytes: the download is incomplete";
-        }
-
+        NoteAnEarlyStop(response, body.Length);
         return response;
+    }
+
+    private void NoteAnEarlyStop(CoapMessage response, long joined)
+    {
+        if (joined > 0)
+        {
+            DownloadStoppedEarly = $"CoAP server answered {response.Code} {DifferenceFromABlock(response)} after {joined} bytes: the download is incomplete";
+        }
     }
 
     /// <summary>Says why an answer to a later block request is not the next block: it has no Block2, or it has one but another response class.</summary>
@@ -134,13 +137,18 @@ internal sealed class CoapBlockwiseTransfer(Func<CoapMessage, CancellationToken,
         }
     }
 
-    // One repeat is asked past; a server that goes on repeating would be asked for the same block for ever (EXT-329).
-    private static void RefuseARepeatingServer(CoapBlockValue block, int repeats)
+    // Gives how many answers in a row have now added nothing. One is asked past; a server that goes on repeating would
+    // be asked for the same block for ever (EXT-329).
+    private static int Join(MemoryStream body, CoapBlockValue block, byte[] payload, int repeats)
     {
-        if (repeats > 1)
+        if (Append(body, block, payload))
         {
-            throw new CoapException(CurlExitCode.RecvError, $"CoAP server sent block {block.Number} again in place of the next block");
+            return 0;
         }
+
+        return repeats == 0
+            ? 1
+            : throw new CoapException(CurlExitCode.RecvError, $"CoAP server sent block {block.Number} again in place of the next block");
     }
 
     /// <summary>Writes the part of a block's payload not yet in <paramref name="body" />, so a repeated block is written once.</summary>
