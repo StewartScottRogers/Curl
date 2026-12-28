@@ -5,7 +5,7 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Console;
 
 [TestClass]
-public sealed class OutputFileOpenFailureTransferEventsTests
+public sealed class OutputFailureTransferEventsTests
 {
     private const string HandlersLine = "Failure writing output to destination, passed 12 returned 0";
 
@@ -17,7 +17,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     {
         RunningTransferState state = await StateWithFailedOpenAsync();
 
-        new OutputFileOpenFailureTransferEvents(inner, state, warnings, 80).ReportInfo(HandlersLine);
+        new OutputFailureTransferEvents(inner, state, warnings, 80).ReportInfo(HandlersLine);
 
         CollectionAssert.AreEqual(new[] { "Info client returned ERROR on write of 12 bytes" }, inner.Calls);
         Assert.AreEqual("Warning: Failed to open the file nodir/x: No such file or directory" + Environment.NewLine, Encoding.UTF8.GetString(warnings.ToArray()));
@@ -29,7 +29,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
         const string path = "averyveryverylongdirectoryname/anotherlongdirectoryname/file.txt";
         RunningTransferState state = await StateWithFailedOpenAsync(path);
 
-        new OutputFileOpenFailureTransferEvents(inner, state, warnings, 40).ReportInfo(HandlersLine);
+        new OutputFailureTransferEvents(inner, state, warnings, 40).ReportInfo(HandlersLine);
 
         string[] expected =
         [
@@ -45,7 +45,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     public async Task ReportInfo_WarningAlreadyWritten_WritesItOnlyOnce()
     {
         RunningTransferState state = await StateWithFailedOpenAsync();
-        var events = new OutputFileOpenFailureTransferEvents(inner, state, warnings, 80);
+        var events = new OutputFailureTransferEvents(inner, state, warnings, 80);
 
         events.ReportInfo(HandlersLine);
         events.ReportInfo(HandlersLine);
@@ -59,7 +59,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     {
         RunningTransferState state = await StateWithFailedOpenAsync();
 
-        new OutputFileOpenFailureTransferEvents(inner, state, null, 80).ReportInfo(HandlersLine);
+        new OutputFailureTransferEvents(inner, state, null, 80).ReportInfo(HandlersLine);
 
         CollectionAssert.AreEqual(new[] { "Info client returned ERROR on write of 12 bytes" }, inner.Calls);
         Assert.AreEqual(0, warnings.Length);
@@ -68,9 +68,40 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     [TestMethod]
     public void ReportInfo_NoOutputFile_PassesTheLineOn()
     {
-        new OutputFileOpenFailureTransferEvents(inner, NewState(), warnings, 80).ReportInfo(HandlersLine);
+        new OutputFailureTransferEvents(inner, NewState(), warnings, 80).ReportInfo(HandlersLine);
 
         CollectionAssert.AreEqual(new[] { "Info " + HandlersLine }, inner.Calls);
+    }
+
+    [TestMethod]
+    [DataRow(true, "Info client returned ERROR on write of 12 bytes")]
+    [DataRow(false, "Info " + HandlersLine)]
+    public async Task ReportInfo_OutputFull_SaysClientReturnedErrorOnlyWhenAFlushFailedUnderNoBuffer(bool noBuffer, string expected)
+    {
+        StandardOutputFailureDeferringStream standardOutput = new(new FullStream()) { StdioBuffer = { IsUnbuffered = noBuffer } };
+        await WriteIgnoringFailureAsync(standardOutput);
+        RunningTransferState toStandardOutput = new(0, Array.Empty<CommandLineOptions>(), CancellationToken.None, standardOutput, standardOutput);
+        DeferredOutputFileStream file = new(new InMemoryFileSystem(), "out\uDC80", FileWriteMode.Truncate, openUnderRawBytes: (_, _, _) => FileOpenResult.Opened(new FullStream(), 0, null)) { StdioBuffer = { IsUnbuffered = noBuffer } };
+        await WriteIgnoringFailureAsync(file);
+        RunningTransferState toFile = NewState();
+        toFile.OutputFile = file;
+
+        new OutputFailureTransferEvents(inner, toStandardOutput, warnings, 80).ReportInfo(HandlersLine);
+        new OutputFailureTransferEvents(inner, toFile, warnings, 80).ReportInfo(HandlersLine);
+
+        CollectionAssert.AreEqual(new[] { expected, expected }, inner.Calls);
+        Assert.AreEqual(0, warnings.Length);
+    }
+
+    private static async Task WriteIgnoringFailureAsync(Stream output)
+    {
+        try
+        {
+            await output.WriteAsync(new byte[12].AsMemory());
+        }
+        catch (OutputWriteFailedException)
+        {
+        }
     }
 
     [TestMethod]
@@ -78,7 +109,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     {
         RunningTransferState state = await StateWithFailedOpenAsync();
 
-        new OutputFileOpenFailureTransferEvents(inner, state, warnings, 80).ReportInfo("closing connection #0");
+        new OutputFailureTransferEvents(inner, state, warnings, 80).ReportInfo("closing connection #0");
 
         CollectionAssert.AreEqual(new[] { "Info closing connection #0" }, inner.Calls);
     }
@@ -86,7 +117,7 @@ public sealed class OutputFileOpenFailureTransferEventsTests
     [TestMethod]
     public void EveryOtherEvent_IsPassedOn()
     {
-        var events = new OutputFileOpenFailureTransferEvents(inner, NewState(), warnings, 80);
+        var events = new OutputFailureTransferEvents(inner, NewState(), warnings, 80);
         byte[] bytes = [7];
 
         events.ReportConnectionOpened(default!);

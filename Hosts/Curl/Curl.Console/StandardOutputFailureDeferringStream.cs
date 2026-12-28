@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -33,6 +34,11 @@ namespace Curl.Console;
 /// never disposes it.
 /// </para>
 /// <para>
+/// A <c>-i</c> or <c>-I</c> header line (<see cref="IncludedHeaderLineStream" />) that fails only sets
+/// <see cref="HasWriteFailed" />, however long it is: curl 8.24.0 ignores that failure, and a line the buffer has no room
+/// for leaves the buffer empty (BL-7533).
+/// </para>
+/// <para>
 /// The one flush that does throw is one that asks for confirmed delivery
 /// (<see cref="OutputDeliveryConfirmation" />), which a handler makes before it acknowledges a
 /// message: once standard output has failed it throws, so the message is not acknowledged (ADR-1688).
@@ -40,29 +46,20 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Stream
 {
-    /// <summary>
-    /// The size of curl 8.21.0's standard-output stdio buffer on Windows, measured as the
-    /// smallest body whose write to a closed standard output fails at once.
-    /// </summary>
-    internal const int StdioBufferSize = 4096;
+    /// <summary>The size of curl's standard-output stdio buffer (<see cref="FailedOutputStdioBuffer.Size" />).</summary>
+    internal const int StdioBufferSize = FailedOutputStdioBuffer.Size;
 
     /// <summary>
-    /// The bytes writes have offered since standard output failed, the write that failed included:
-    /// what curl's stdio buffer would hold. Reaching <see cref="StdioBufferSize" /> makes writes throw.
+    /// Gets what curl's stdio buffer of the output would hold once it has failed, which decides what each later write and
+    /// the end of the transfer report (BL-7533).
     /// </summary>
-    private long bytesOfferedSinceFailure;
+    internal FailedOutputStdioBuffer StdioBuffer { get; } = new();
 
     /// <summary>
     /// Gets a value indicating whether a write or flush to standard output has failed since
     /// the stream was created or <see cref="ClearWriteFailure" /> was last called.
     /// </summary>
-    internal bool HasWriteFailed { get; private set; }
-
-    /// <summary>Whether the transfer is under <c>-N</c>, so curl's stdio holds nothing back.</summary>
-    internal bool IsUnbuffered { get; set; }
-
-    /// <summary>The length of the first write offered once standard output had failed.</summary>
-    internal int FirstFailedWriteLength { get; private set; }
+    internal bool HasWriteFailed => StdioBuffer.HasFailed;
 
     /// <inheritdoc />
     public override bool CanRead => false;
@@ -87,11 +84,7 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
     /// Forgets any write failure, so the next transfer starts with an empty buffer, as curl's
     /// does after the flush that ends each transfer.
     /// </summary>
-    internal void ClearWriteFailure()
-    {
-        HasWriteFailed = false;
-        bytesOfferedSinceFailure = 0;
-    }
+    internal void ClearWriteFailure() => StdioBuffer.Clear();
 
     /// <inheritdoc />
     public override void Flush()
@@ -102,7 +95,7 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
         }
         catch (IOException)
         {
-            HasWriteFailed = true;
+            StdioBuffer.MarkFailed();
         }
     }
 
@@ -118,7 +111,7 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
         }
         catch (IOException)
         {
-            HasWriteFailed = true;
+            StdioBuffer.MarkFailed();
         }
 
         if (HasWriteFailed && OutputDeliveryConfirmation.IsRequested)
@@ -154,7 +147,7 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
             }
             catch (IOException)
             {
-                HasWriteFailed = true;
+                StdioBuffer.MarkFailed();
             }
         }
 
@@ -184,7 +177,7 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
             }
             catch (IOException)
             {
-                HasWriteFailed = true;
+                StdioBuffer.MarkFailed();
             }
         }
 
@@ -198,23 +191,13 @@ internal sealed class StandardOutputFailureDeferringStream(Stream inner) : Strea
     /// <param name="count">The size of the write.</param>
     /// <exception cref="OutputWriteFailedException">
     /// The buffer would be full, so curl's write would fail, having accepted what room the
-    /// buffer had left; a write with nothing absorbed before it accepts nothing.
+    /// buffer had left; a write with nothing absorbed before it accepts nothing. Under <c>-N</c> any body write fails.
     /// </exception>
     private void AbsorbIntoStdioBuffer(int count)
     {
-        long offeredBefore = bytesOfferedSinceFailure;
-        if (offeredBefore == 0)
+        if (StdioBuffer.FailureOfWrite(count, IncludedHeaderLineStream.IsWriting) is { } failure)
         {
-            FirstFailedWriteLength = count;
-        }
-
-        bytesOfferedSinceFailure += count;
-
-        if (bytesOfferedSinceFailure >= StdioBufferSize)
-        {
-            int bytesAccepted = offeredBefore == 0 ? 0 : (int)Math.Max(0, StdioBufferSize - offeredBefore);
-
-            throw new OutputWriteFailedException(bytesAccepted, "Standard output is closed or its reader has gone.");
+            throw failure;
         }
     }
 }
