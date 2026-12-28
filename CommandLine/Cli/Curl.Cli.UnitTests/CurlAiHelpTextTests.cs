@@ -83,6 +83,16 @@ public sealed class CurlAiHelpTextTests
     }
 
     [TestMethod]
+    [DataRow("remove-on-error", "already acknowledged and `--retry` kept. The broker does not send those again, so they are lost")]
+    [DataRow("no-clobber", "`a.txt` becomes `a-1.txt`")]
+    public void TryGetMarkdown_OptionWhoseManualTextLeavesSomethingOut_EndsItsSectionWithIt(string longName, string expected)
+    {
+        string section = WrittenOptionSection(WrittenMarkdown("output"), longName);
+
+        Assert.Contains(expected, section, StringComparison.Ordinal);
+    }
+
+    [TestMethod]
     public void TryGetMarkdown_OptionSection_GivesItsFactsSummaryAndManualText()
     {
         string section = WrittenOptionSection(WrittenMarkdown("http"), "data");
