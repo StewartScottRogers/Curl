@@ -1952,3 +1952,4 @@ Each option and the specific reason it lost.
 | [2028](ADR-2028-remove-on-error-deletes-messages-already-acknowledged-with-the-file.md) | `--remove-on-error` deletes the `-o` file with the messages a subscription already acknowledged, as the user asked; `--ai-help` says so; completes ADR-1692 (BL-7091) | Accepted | 2026-12-28 |
 | [2029](ADR-2029-a-wireguard-close-waits-only-while-the-peer-answers.md) | A --wireguard close waits only while the peer answers | Accepted | 2026-12-28 |
 | [2031](ADR-2031-an-ssh-jump-close-waits-only-briefly-for-the-jump-host.md) | An --ssh-jump close waits only briefly for the jump host | Accepted | 2026-12-28 |
+| [2019](ADR-2019-a-timed-out-connect-is-worded-from-the-phase-it-was-in.md) | The connector tells the phase a connect is in, and the HTTP handler words a time limit from it at once; adds to ADR-1460 (BL-7551) | Accepted | 2026-12-28 |

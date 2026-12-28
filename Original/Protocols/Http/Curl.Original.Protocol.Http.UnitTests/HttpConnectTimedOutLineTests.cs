@@ -128,10 +128,9 @@ public sealed class HttpConnectTimedOutLineTests
         // "* Resolving timed out after 426 milliseconds", "* closing connection #1",
         // "curl: (28) Resolving timed out after 426 milliseconds".
         var canceled = new OperationCanceledException();
-        canceled.Data[ConnectCancellationKeys.ArrivedWhileResolving] = true;
         canceled.Data[ConnectCancellationKeys.ConnectionNumberTaker] = (Func<long>)(() => 1);
 
-        (TransferResult result, RecordingTransferEvents events) = await HopEndedByMaxTimeAsync(canceled);
+        (TransferResult result, RecordingTransferEvents events) = await HopEndedByMaxTimeAsync(canceled, ConnectPhase.ResolvingName);
 
         Diagnostics.Assert("error message", "Resolving timed out after 1000 milliseconds", result.ErrorMessage);
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
@@ -167,13 +166,13 @@ public sealed class HttpConnectTimedOutLineTests
 
     // A redirect hop's connect: -m 3 started 2 s before the request, and passes 1 s into the connect.
     private static async Task<(TransferResult Result, RecordingTransferEvents Events)> HopEndedByMaxTimeAsync(
-        OperationCanceledException canceled)
+        OperationCanceledException canceled, ConnectPhase phase = ConnectPhase.Dialling)
     {
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         long operationStarted = time.GetTimestamp();
         time.Advance(TimeSpan.FromSeconds(2));
         RecordingTransferEvents events = new();
-        LateConnector connector = new();
+        LateConnector connector = new() { Phase = phase };
 
         Task<TransferResult> transfer = TransferAsync(connector, time, events, operationStarted);
         await connector.Started;

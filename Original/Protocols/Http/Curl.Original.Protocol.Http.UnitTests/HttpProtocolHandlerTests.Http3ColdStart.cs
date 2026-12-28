@@ -79,6 +79,8 @@ public sealed partial class HttpProtocolHandlerTests
         await connector.QuicStarted;
         await time.TimerCreatedAsync(RaceConnectTimeout);
         time.Advance(RaceConnectTimeout);
+        await time.TimerCreatedAsync(HttpTransferDeadline.ConnectorUnwindGrace);
+        time.Advance(HttpTransferDeadline.ConnectorUnwindGrace);
         TransferResult result = await transfer;
 
         Diagnostics.Assert("exit code", CurlExitCode.OperationTimedOut, result.ExitCode);

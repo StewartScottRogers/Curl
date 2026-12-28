@@ -23,6 +23,7 @@ public sealed partial class TcpConnector
         }
 
         ConnectResult secured;
+        target.ReportPhase(ConnectPhase.HandshakingOverTcp);
         try
         {
             secured = await AuthenticateTracingRecordsAsync(dialed, target, sessionPeer, cancellationToken).ConfigureAwait(false);

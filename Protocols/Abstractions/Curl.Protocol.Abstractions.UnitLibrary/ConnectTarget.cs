@@ -249,6 +249,12 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public TcpConnectProgress? TcpConnectProgress { get; init; }
 
     /// <summary>
+    /// Gets where the connector reports the phase this target's connect is in, or <see langword="null" />, the default,
+    /// when nobody asks. The HTTP handler sets one on every connect it holds to a time limit (ADR-2019).
+    /// </summary>
+    public ConnectPhaseProgress? PhaseProgress { get; init; }
+
+    /// <summary>
     /// Gets when the <c>--http3</c> race this connect is the second attempt of started, a timestamp of the transfer's
     /// clock, or <see langword="null" />, the default, for any other connect. The connector then counts its
     /// <c>Failed to connect to</c> line from it and writes no DNS cache lines, the first attempt having reported the
@@ -333,6 +339,10 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// result is the same either way; the caller decides the transfer's exit code.
     /// </remarks>
     public bool FailsOnHttpErrorStatus { get; init; }
+
+    /// <summary>Tells <see cref="PhaseProgress" />, when there is one, that this target's connect has entered <paramref name="phase" />.</summary>
+    /// <param name="phase">The phase.</param>
+    public void ReportPhase(ConnectPhase phase) => PhaseProgress?.ReportEntered(phase);
 
     private static string RequireHost(string host)
     {

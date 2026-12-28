@@ -41,7 +41,8 @@ internal sealed class ScriptedConnector(IEnumerable<byte[]> reads) : IConnector
 
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
-        Targets.Add(target);
+        // Every connect has a phase progress of its own, so it is left out for tests that compare whole targets.
+        Targets.Add(target with { PhaseProgress = null });
         if (ReportsTheAlpnOffer)
         {
             target.Events.ReportTlsHandshake(new TlsHandshakeEvent
