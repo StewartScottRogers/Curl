@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpConnector.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/Tunnel/WireGuardConnector.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7255 — Offer HTTP/2 to an https:// proxy under --ssh-jump and --wireguard when --proxy-http2 is given
 
@@ -38,3 +38,4 @@ each connector's `.UnitTests` project pins it. CI passed on the pre-rebase commi
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 994ec1c7 444116a5 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52298016426 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Http2ProxyTunnel.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-28
 ---
 # BL-7073 — Match curl 8.24.0's -v lines and late-close text for --proxy-http2
 
@@ -44,3 +44,4 @@ after the target's handshake.
 
 - 2026-12-22: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: ce92f3e2 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52298016426 passed
