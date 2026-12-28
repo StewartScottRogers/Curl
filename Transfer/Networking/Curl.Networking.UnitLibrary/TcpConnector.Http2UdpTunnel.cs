@@ -26,7 +26,7 @@ public sealed partial class TcpConnector
         (int StatusCode, Http2ProxyTunnelConnection? Tunnel) opened;
         try
         {
-            opened = await Http2ProxyTunnelConnection.OpenAsync(connection, headerFields, fields => replyFields = fields, cancellationToken).ConfigureAwait(false);
+            opened = await Http2ProxyTunnelConnection.OpenAsync(connection, headerFields, fields => replyFields = fields, reportGoAway: null, cancellationToken).ConfigureAwait(false);
         }
         catch (Http2ProxyConnectFailedException failure)
         {
