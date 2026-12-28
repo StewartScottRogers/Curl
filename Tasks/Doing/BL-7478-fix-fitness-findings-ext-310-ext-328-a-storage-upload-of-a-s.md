@@ -5,7 +5,7 @@ priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3Operations.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary]
+touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/StartLengthUpload.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer/StartLengthUploadTests.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/ShrunkUploadTests.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt252Tests.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/ShrunkUploadTests.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/ShrunkUploadTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -48,14 +48,24 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-310's acceptance check holds on the platforms it names.
-- [ ] EXT-328's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-310's acceptance check holds on the platforms it names.
+- [x] EXT-328's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 7481dbb0e5, session lane 6, 2026-12-27; ADR-2004. Both findings still reproduced against a loopback stand-in store.
+- Cause: the body was read to the end of the file and its length taken from what was read. `StartLengthUpload` holds it to the length at the start:
+  a file that shrinks ends with exit 26 and curl's own message, one that grows is stored as it was at the start.
+- Nothing is made final: a file that fits one part, block or request sends nothing at all; S3 gets AbortMultipartUpload, `az` no block list, and
+  `abfs` deletes the file it created (by ETag). An existing `abfs` file over 8 MiB is still lost, because Path Create replaces it first.
+- Only a `CompleteMultipartUploadResult` completes an S3 upload: exit 8 for anything else, exit 22 for an `Error` as before.
+- Run end to end with s3, gs, az and abfs on Windows, and s3, gs and abfs on Linux, single request and in parts. MinIO, Azurite and floci-az were not used.
+- `-T -` has no length to hold to, and `-C` is refused on these uploads (exit 4), as before.
+- The end-to-end runs came before a last restructuring for the coverage and complexity gates; the final code is covered by the unit tests and the full check on GitHub.
 
 ## Log
 

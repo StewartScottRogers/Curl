@@ -5,7 +5,7 @@ priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitLibrary/ContentDigestTransferHook.cs]
+touches: [Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitLibrary, Extended/Features/ContentDigest/Curl.Extension.ContentDigest.UnitTests/UndeliveredContentTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -39,13 +39,21 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-318's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-318's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in e9b7bca250, session lane 6, 2026-12-27; ADR-2004. Both cases still ended with exit 56 on Windows.
+- Cause: the hook compared the digest with an empty body whenever curl left the content out. It is not judged now for a redirect `-L`
+  follows, a 416 to a `-C` download that is complete, or a whole answer as long as the `-C` offset, which curl does not read (a third case, found here).
+- A wrong digest still ends with exit 56: on the last response of a chain, without `-L`, on a resumed part, on an empty answer and on a 416 to a request with a body.
+- `Repr-Digest` covers the whole representation, so a 206 that is only a part cannot be judged by it; a 206 whose `Content-Range` is all of it now is.
+- Run end to end on Windows and Linux.
+- The end-to-end runs came before a last restructuring for the coverage and complexity gates; the final code is covered by the unit tests and the full check on GitHub.
 
 ## Log
 
