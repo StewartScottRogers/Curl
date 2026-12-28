@@ -5,7 +5,7 @@ priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Sync]
+touches: [Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/CLAUDE.md, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Transfer/WebDavSyncTransferHook.cs, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/WebDavToolsExtension.cs, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/Transfer/WebDavSyncTransferHookTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
 completed:
@@ -38,13 +38,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-341's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-341's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Done in 6b4028a219, session lane 6, 2026-12-27; ADR-2004, which amends ADR-1164. A unit test pinned the old success; it now expects exit 23.
+- Cause: a refused member was written to the output and then forgotten. The sync now remembers every refusal in the tree, copies the rest, and ends with
+  exit 23 and a message naming the first ten; standard output names them all. A download that fails, or a case collision, still ends the sync with its own message.
+- Run end to end on Windows with the finding's five names: `dot` copied, the other four named, exit 23.
+- The whole gate run and the tests on Windows and Linux passed on GitHub (run 52212735766; its Windows job on a second try, after ws case 2708 timed out on a stalled machine).
 
 ## Log
 
