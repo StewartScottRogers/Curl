@@ -11,7 +11,7 @@ public sealed partial class HttpProtocolHandler
     /// new 401 offers, so with <c>--anyauth</c> a server that asks for Basic first and for Digest
     /// next gets both answers, within a transfer, after a redirect and in a <c>--retry</c> attempt.
     /// It ends the transfer when the 401 offers the refused scheme again, or offers Digest without
-    /// <c>stale=true</c> while a nonce is held (measured, BL-7518 Notes, ADR-2022).
+    /// <c>stale=true</c> while a nonce is held (measured, BL-7518 Notes, ADR-2024).
     /// </summary>
     private static bool AnswersWithTheOtherScheme(HttpRequestPlan plan, HttpResponseHead head)
     {

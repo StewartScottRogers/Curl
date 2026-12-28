@@ -42,4 +42,4 @@ the old nonce on (`nc=00000002`); no upstream case needs that yet.
 
 ## Amendment, 2026-12-28 (BL-7518)
 
-ADR-2022 gives the kept challenges to the tool's `--retry` attempts too, as a part of `KeptHttpAuthentication`.
+ADR-2024 gives the kept challenges to the tool's `--retry` attempts too, as a part of `KeptHttpAuthentication`.
