@@ -381,6 +381,9 @@ public sealed class WireGuardConnectorTests
         CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "https" }).ToArray());
         CollectionAssert.AreEqual(new[] { "h2" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "HTTPS", ApplicationProtocols = ["h2"] }).ToArray());
         Assert.IsEmpty(connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 993, true) { PoolScheme = "imaps" }));
+        ConnectTarget proxy = new("10.0.0.1", 443, true) { IsForwardProxy = true, PoolScheme = "http" };
+        CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(proxy).ToArray());
+        CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, connector.ApplicationProtocolsFor(proxy with { ApplicationProtocols = ["h2", "http/1.1"] }).ToArray());
     }
 
     [TestMethod]

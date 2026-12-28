@@ -106,15 +106,18 @@ internal sealed class WireGuardConnector(
     }
 
     /// <summary>
-    /// Gives what the handshake for <paramref name="target" /> offers through ALPN: the target's own list or else
-    /// <see cref="HttpOverTlsApplicationProtocols" /> for an <c>https</c> pool scheme, and nothing for any other.
+    /// Gives what the handshake for <paramref name="target" /> offers through ALPN: for an <c>https://</c> forward
+    /// proxy the target's own list or else <c>http/1.1</c> (BL-7255); for an origin the target's own list or else
+    /// <see cref="HttpOverTlsApplicationProtocols" /> under an <c>https</c> pool scheme, and nothing for any other.
     /// </summary>
     /// <param name="target">The target whose handshake is about to run.</param>
     /// <returns>The protocols to offer, in preference order.</returns>
     internal IReadOnlyList<string> ApplicationProtocolsFor(ConnectTarget target) =>
-        string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
-            ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
-            : [];
+        target.IsForwardProxy
+            ? target.ApplicationProtocols ?? Http11Only
+            : string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
+                ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
+                : [];
 
     private static string ProxyRefusal(ConnectTarget target, ProxyEndpoint proxy) =>
         $"--wireguard cannot go through the proxy {proxy.Host}:{proxy.Port}, so {target.Host} port {target.Port} is not connected to";

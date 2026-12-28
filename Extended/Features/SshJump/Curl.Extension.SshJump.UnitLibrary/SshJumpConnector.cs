@@ -80,13 +80,19 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
 
     /// <summary>
     /// Gives what the handshake for <paramref name="target" /> offers through ALPN, as curl's <c>TcpConnector</c>
-    /// chooses it for an origin: the target's own list or else <see cref="HttpOverTlsApplicationProtocols" /> for an
-    /// <c>https</c> pool scheme, and nothing for any other TLS scheme.
+    /// chooses it: for an <c>https://</c> forward proxy the target's own list or else <c>http/1.1</c> (BL-7255); for
+    /// an origin the target's own list or else <see cref="HttpOverTlsApplicationProtocols" /> under an <c>https</c>
+    /// pool scheme, and nothing for any other TLS scheme.
     /// </summary>
     /// <param name="target">The target whose handshake is about to run.</param>
     /// <returns>The protocols to offer, in preference order.</returns>
     internal IReadOnlyList<string> ApplicationProtocolsFor(ConnectTarget target) =>
-        string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
-            ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
-            : [];
+        target.IsForwardProxy
+            ? target.ApplicationProtocols ?? Http11Only
+            : string.Equals(target.PoolScheme, "https", StringComparison.OrdinalIgnoreCase)
+                ? target.ApplicationProtocols ?? HttpOverTlsApplicationProtocols
+                : [];
+
+    // What curl offers an https:// forward proxy unless the target names its own list (h2 first under --proxy-http2).
+    private static readonly string[] Http11Only = ["http/1.1"];
 }
