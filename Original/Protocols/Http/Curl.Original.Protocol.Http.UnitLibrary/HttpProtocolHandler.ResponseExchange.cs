@@ -104,7 +104,7 @@ public sealed partial class HttpProtocolHandler
             ThrowIfFailingBeforeBody(fail, actedOn, headReader.EndedAtEmptyLine);
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
             ReportAuthRetryRewind(plan, actedOn, retry, upload, sending, responseConnection);
-            SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);
+            SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection, discardsBody);
             ReportUploadStopped(plan, actedOn, upload, retry, discardsBody);
             bool isStoppedAtHead = upload.CutShort;
             ReportIgnoredBody(plan, actedOn, upload, discardsBody);
