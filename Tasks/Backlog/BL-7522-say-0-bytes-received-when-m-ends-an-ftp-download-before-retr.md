@@ -1,0 +1,33 @@
+---
+id: BL-7522
+title: Say 0 bytes received when -m ends an FTP download before RETR is answered
+priority: Low
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests]
+requirement: none
+created: 2026-12-27
+completed:
+---
+# BL-7522 — Say 0 bytes received when -m ends an FTP download before RETR is answered
+
+## Goal
+
+An FTP download that -m ends while the RETR reply is still awaited fails with curl 8.24.0's message text.
+
+## Context
+
+Found while fixing BL-7494 with a loopback server that answers SIZE with 213 26 and RETR with junk, `-sS -m 3`. curl 8.24.0 (Windows and Linux) says `Operation timed out after N milliseconds with 0 bytes received`; Curl says `... with 0 out of 26 bytes received`. Not part of STD-574's acceptance check.
+
+## Acceptance criteria
+
+- [ ] With RETR unanswered, -m ends the download with `with 0 bytes received`, pinned by a unit test in the FTP `.UnitTests` project.
+- [ ] A timeout after data has arrived keeps the message curl 8.24.0 gives, measured and pinned.
+- [ ] The FTP library stays inside the four quality gates and its fast tests pass.
+
+## Notes
+
+## Log
+
+- 2026-12-27: Created.
