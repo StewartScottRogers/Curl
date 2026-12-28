@@ -97,6 +97,13 @@ public sealed record TransferReport
     public int InformationalHeaderCount { get; init; }
 
     /// <summary>
+    /// Gets how many of the <see cref="ResponseHeaders" /> the header output failed to take: the one whose write ended
+    /// the transfer, or zero. <c>%{header_json}</c> and <c>%header{}</c> show it, but <c>%{num_headers}</c> does not
+    /// count it, as curl 8.24.0 (BL-7419).
+    /// </summary>
+    public int UnwrittenHeaderCount { get; init; }
+
+    /// <summary>
     /// Gets the <see cref="HeaderCount" /> of the response a <c>-L</c> chain followed, set when the followed
     /// hop fails with no response; zero otherwise. Those headers are not in <see cref="ResponseHeaders" />, so
     /// <c>%{header_json}</c> and <c>%header{}</c> show none, but <c>%{num_headers}</c> still counts them, as
@@ -107,11 +114,11 @@ public sealed record TransferReport
     /// <summary>
     /// Gets how many headers <c>%{num_headers}</c> prints: <see cref="TrailerCount" /> when above zero;
     /// otherwise the <see cref="ResponseHeaders" />, <see cref="PseudoHeaders" />,
-    /// <see cref="ConnectReplyHeaderCount" /> and <see cref="InformationalHeaderCount" /> together, or
-    /// <see cref="FollowedHeaderCount" /> when those come to zero.
+    /// <see cref="ConnectReplyHeaderCount" /> and <see cref="InformationalHeaderCount" /> together, less the
+    /// <see cref="UnwrittenHeaderCount" />, or <see cref="FollowedHeaderCount" /> when those come to zero.
     /// </summary>
     public int HeaderCount => TrailerCount > 0 ? TrailerCount : OwnOrFollowedHeaderCount(
-        ResponseHeaders.Count + PseudoHeaders.Count + ConnectReplyHeaderCount + InformationalHeaderCount);
+        ResponseHeaders.Count + PseudoHeaders.Count + ConnectReplyHeaderCount + InformationalHeaderCount - UnwrittenHeaderCount);
 
     /// <summary>
     /// Gets every header of every response before the last one in a <c>-L</c> chain, hop by

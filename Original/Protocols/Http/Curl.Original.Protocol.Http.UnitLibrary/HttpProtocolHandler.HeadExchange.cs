@@ -37,7 +37,7 @@ public sealed partial class HttpProtocolHandler
             (stopped, linesRead) = (failure, failure.HeadBytesBeforeFailure);
         }
 
-        await WriteHeadersAsync(headerOutput, linesRead[headReader.InterimBytesWritten..], writing).ConfigureAwait(false);
+        await WriteHeadersAsync(headerOutput, linesRead[headReader.HeadBytesWritten..], writing).ConfigureAwait(false);
         throw stopped;
     }
 

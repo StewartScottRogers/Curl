@@ -49,6 +49,25 @@ internal sealed class HttpResponseHead(
     internal bool EndsCleanlyAtClose { get; set; }
 
     /// <summary>
+    /// Gets whether the last of <see cref="Headers" /> is one the header output failed to take
+    /// (<see cref="WrittenUpTo" />).
+    /// </summary>
+    internal bool HasUnwrittenHeader { get; private init; }
+
+    /// <summary>
+    /// Gives the head as curl knows it when the header output fails the line that begins after
+    /// <paramref name="length" /> bytes: the bytes before that line and the headers up to and including it, since curl
+    /// stores a header before it writes it (BL-7419).
+    /// </summary>
+    /// <param name="length">How many of <see cref="HeadBytes" /> were written.</param>
+    /// <returns>The head's written part.</returns>
+    internal HttpResponseHead WrittenUpTo(int length) =>
+        new(StatusLine, [.. Headers.Where(header => header.LineStart <= length)], HeadBytes[..length], ReadOnlyMemory<byte>.Empty)
+        {
+            HasUnwrittenHeader = Headers.Any(header => header.LineStart == length),
+        };
+
+    /// <summary>
     /// Cuts the head short before one of its headers: the head as curl 8.21.0 has read and
     /// written it when it refuses that header (measured, BL-412 Notes), with the headers and
     /// head lines before it, no line ending the head, and no body.
