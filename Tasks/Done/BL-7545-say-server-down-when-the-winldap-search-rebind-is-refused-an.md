@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7545 — Say Server Down when the WinLDAP search rebind is refused and the connection stays open, as curl 8.24.0 does
 
@@ -32,3 +32,6 @@ Found by BL-7423. `LdapProtocolHandler.SearchOnNewConnectionAsync` said `Unavail
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: fbecace0.
+- 2026-12-28: Doing -> Backlog. Criterion made more exact after the claim; claimed again to close.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: f2b609b2.
+- 2026-12-28: Doing -> Done. CI run 52356499357 passed

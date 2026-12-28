@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs]
 requirement: none
 created: 2026-12-25
-completed:
+completed: 2026-12-28
 ---
 # BL-7389 — Word a reset under -k as curl does on Windows when the server asked for no client certificate
 
@@ -64,3 +64,4 @@ Read in the code, not proven: the text is the one for a server that refused a cl
 - 2026-12-27: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
 - 2026-12-27: Doing -> Backlog. No code change in this run. Left: the TLS 1.2 refusal status (curl SEC_E_DECRYPT_FAILURE) and --cert with a late reset (curl reset, Curl aborted); both need a certificate measurement harness, and the wording should not be guessed without it.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52356499357 passed
