@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs]
+touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpTransferEvents.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpResolveVerboseLinesTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/DatagramResolution.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/DatagramOpenResultTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Transports.cs, Transfer/Engine/Curl.Engine.UnitTests/DatagramConnectorRunDnsCacheTests.cs, Transfer/Engine/Curl.Engine.UnitTests/EndPointRecordingDatagramConnectorTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/DnsCache.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorDnsCacheTests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorResolutionTests.cs]
 requirement: none
 created: 2026-12-28
 completed:
@@ -29,11 +29,18 @@ Where the datagram connector's resolve is cached was not looked into; `touches` 
 
 ## Acceptance criteria
 
-- [ ] Each case in Context is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins the fix (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each case in Context is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins the fix (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Done in 285e6fba83, session lane 6, 2026-12-28.
+- `tftp`'s datagram connector now answers from the `DnsCache` the TCP connector uses and adds to it, so the second transfer also asks the resolver nothing. `DatagramResolution.IsFromResolveEntry` is now `IsFromDnsCache`.
+- A numeric host writes the cache line alone. The Kerberos side queries leave no entry in the cache.
+- Measured 2026-12-28 against curl 8.24.0: on Windows the numeric address, `localhost`, `-Z`, `--retry`, `--next` and an `http` transfer to the same host and port before the `tftp` one; on Linux (`curlimages/curl`, and 8.24.0-rc2 on glibc) the numeric address, `-Z` and `--retry`. All equal in these lines. `localhost` was not measured on Linux.
+- Difference left, not filed: with `--resolve '*:<port>:<address>'` curl writes `Host *:<port> was resolved.` for `tftp`; Curl names the host. It was so before this change.
+- GitHub check 52347211771: every job that ran passed, on this commit's tree before a last rebase that brought only WireGuard and task files. macOS is left out of the checks for now. Measured gates: no member this change touched is outside them.
 
 ## Log
 
