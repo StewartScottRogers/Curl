@@ -34,6 +34,10 @@ internal sealed record TestCertificate
 
     internal bool TrailingByte { get; init; }
 
+    internal DateTimeOffset NotBefore { get; init; } = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    internal DateTimeOffset NotAfter { get; init; } = new(2036, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     /// <summary>Gives a key pair of <paramref name="parameterSet" /> from a seed of <paramref name="seedByte" />.</summary>
     internal static MlDsa KeyPair(MlDsaParameterSet parameterSet, byte seedByte)
     {
@@ -69,8 +73,8 @@ internal sealed record TestCertificate
             WriteName(writer, Issuer);
             using (writer.PushSequence())
             {
-                writer.WriteUtcTime(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
-                writer.WriteUtcTime(new DateTimeOffset(2036, 1, 1, 0, 0, 0, TimeSpan.Zero));
+                writer.WriteUtcTime(NotBefore);
+                writer.WriteGeneralizedTime(NotAfter);
             }
 
             WriteName(writer, Subject);
