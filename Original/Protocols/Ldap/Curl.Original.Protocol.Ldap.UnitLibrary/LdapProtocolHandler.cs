@@ -465,9 +465,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             : null;
     /// <summary>
     /// What WinLDAP does when the server closed the connection under a search: it connects again, binds with the same
-    /// credentials and searches again. <paramref name="lost" /> (<c>Server Down</c>) stands when no connection opens; a
-    /// rebind that is not a success, or a second search the server closes on, is <c>Unavailable</c> (measured, BL-7359). A rebind
-    /// unanswered for 30 seconds leaves <paramref name="lost" /> (measured, BL-7409).
+    /// credentials and searches again. <paramref name="lost" /> (<c>Server Down</c>) stands when no connection opens, and
+    /// when the rebind is refused, whatever its resultCode (measured, BL-7545). A rebind the server closes on, or a second
+    /// search it closes on, is <c>Unavailable</c> (measured, BL-7359). A rebind unanswered for 30 seconds leaves
+    /// <paramref name="lost" /> (measured, BL-7409).
     /// </summary>
     private async ValueTask<TransferResult> SearchOnNewConnectionAsync(LdapExchange lostExchange, ITransferContext context, LdapSearchParameters search, TransferResult lost)
     {
@@ -490,7 +491,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
                     TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
                     result = exchange.ServerClosed ? result : searched;
                 }
-                else if (rebound.Status == LdapBindReplyStatus.TimedOut)
+                else if (rebound.Status is LdapBindReplyStatus.Answered or LdapBindReplyStatus.TimedOut)
                 {
                     result = lost;
                 }
