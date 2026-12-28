@@ -96,7 +96,8 @@ public sealed record ClientHelloProfile(
 
     /// <summary>
     /// The hello of Ubuntu's curl 8.18.0 with OpenSSL 3.5.5: used over TCP on Linux and
-    /// macOS, and for QUIC there.
+    /// macOS, and for QUIC there. Its <c>signature_algorithms</c> follow OpenSSL 3.5, as curl 8.24.0's
+    /// official Linux image sends them (ADR-2023).
     /// </summary>
     public static ClientHelloProfile OpenSsl { get; } = new(
         Tls10Version,
