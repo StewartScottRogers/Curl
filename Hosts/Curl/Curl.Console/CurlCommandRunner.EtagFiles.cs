@@ -29,7 +29,7 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <returns>
-    /// <see langword="null" /> when the transfer goes ahead; <see cref="CannotCreateDirectoryFailure" /> when a
+    /// <see langword="null" /> when the transfer goes ahead; <see cref="CannotCreateEtagDirectoryFailure" /> when a
     /// <c>--create-dirs</c> directory of the save file cannot be made, or <see cref="EtagSaveFileSkippedTransfer" />
     /// when the save file cannot be created.
     /// </returns>
@@ -49,7 +49,7 @@ internal sealed partial class CurlCommandRunner
     /// up its <c>--etag-compare</c> and <c>--etag-save</c> files, as curl 8.22.0 does while it sets the batch up: so
     /// their warnings come before any transfer is performed, and a transfer of an abandoned batch has its
     /// <c>If-None-Match</c> line (measured 2026-11-29, BL-6143). A transfer skipped for its <c>--etag-save</c> file
-    /// is not held.
+    /// is not held, and one whose <c>--etag-save</c> directory cannot be made ends the run.
     /// </summary>
     /// <param name="run">The run.</param>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
@@ -63,20 +63,22 @@ internal sealed partial class CurlCommandRunner
         CommandLineOptions options,
         UrlTransfer transfer,
         RunningTransferState state) =>
-        !await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false)
-        && await HoldInFirstBatchAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+        await SkipsAtEtagSetupAsync(dispatch, options, transfer, state).ConfigureAwait(false)
+            ? state.EtagDirectoryCouldNotBeMade
+            : await HoldInFirstBatchAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
 
     /// <summary>
     /// Sets up a <c>-Z</c> transfer's <c>--etag-compare</c> and <c>--etag-save</c> files before it starts, so one
     /// skipped for its save file is known before the next group is set up. A transfer set up already, in the first
     /// batch, and one refused before its ETag files are reached (<see cref="ReachesEtagFiles" />) are left as they
-    /// are.
+    /// are. One whose <c>--create-dirs</c> directory cannot be made ends the run
+    /// (<see cref="RecordParallelRunEndAsync" />), as it does without <c>-Z</c>.
     /// </summary>
     /// <param name="dispatch">The option group's dispatch.</param>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
     /// <param name="state">The transfer's state, which keeps how the setup ended.</param>
-    /// <returns><see langword="true" /> when the transfer is skipped (<see cref="NotesSkippedTransfer" />).</returns>
+    /// <returns><see langword="true" /> when the transfer is skipped (<see cref="NotesSkippedTransfer" />) or ended the run (<see cref="RunningTransferState.EtagDirectoryCouldNotBeMade" />).</returns>
     private async Task<bool> SkipsAtEtagSetupAsync(
         TransferDispatch dispatch,
         CommandLineOptions options,
@@ -92,6 +94,13 @@ internal sealed partial class CurlCommandRunner
         runningTransfer.Value = state;
         TransferResult? failure = await SetUpEtagFilesAsync(options).ConfigureAwait(false);
         state.EtagFilesSetUpBeforeStart = Task.FromResult(failure);
+        if (ReferenceEquals(failure, CannotCreateEtagDirectoryFailure))
+        {
+            state.EtagDirectoryCouldNotBeMade = true;
+            await RecordParallelRunEndAsync(CannotCreateEtagDirectoryFailure).ConfigureAwait(false);
+            return true;
+        }
+
         return NotesSkippedTransfer(options, transfer, failure);
     }
 
@@ -204,7 +213,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="options">The transfer's option group.</param>
     /// <param name="saveFile">The <c>--etag-save</c> value.</param>
     /// <returns>
-    /// <see langword="null" /> when the transfer goes ahead; otherwise <see cref="CannotCreateDirectoryFailure" />
+    /// <see langword="null" /> when the transfer goes ahead; otherwise <see cref="CannotCreateEtagDirectoryFailure" />
     /// or <see cref="EtagSaveFileSkippedTransfer" />.
     /// </returns>
     private async Task<TransferResult?> PrepareEtagSaveFileAsync(CommandLineOptions options, string saveFile)
@@ -218,7 +227,9 @@ internal sealed partial class CurlCommandRunner
         if (options.CreateDirectories
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, saveFile, runsOnWindows) is { } failure)
         {
-            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+            await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+            anyTransferReported = true;
+            return CannotCreateEtagDirectoryFailure;
         }
 
         if (await CreateEtagSaveFileAsync(saveFile).ConfigureAwait(false) is not { } created)

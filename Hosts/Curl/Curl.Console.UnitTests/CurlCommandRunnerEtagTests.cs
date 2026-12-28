@@ -192,13 +192,11 @@ public sealed class CurlCommandRunnerEtagTests
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
         Diagnostics.Assert(
             "stderr",
-            "curl: Error creating directory cd\ncurl: (23) Failed writing received data to disk/application\n",
+            "curl: Error creating directory cd\n",
             StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));
         Diagnostics.Assert("transfers started", 0, http.Contexts.Count);
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual(
-            "curl: Error creating directory cd" + NewLine + "curl: (23) Failed writing received data to disk/application" + NewLine,
-            StandardErrorText);
+        Assert.AreEqual("curl: Error creating directory cd" + NewLine, StandardErrorText);
         Assert.IsEmpty(http.Contexts);
     }
 
