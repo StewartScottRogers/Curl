@@ -1,5 +1,5 @@
 ---
-id: BL-7534
+id: BL-7543
 title: Write curl 8.24.0's -v lines for an HTTP/2 proxy tunnel
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7534 — Write curl 8.24.0's -v lines for an HTTP/2 proxy tunnel
+# BL-7543 — Write curl 8.24.0's -v lines for an HTTP/2 proxy tunnel
 
 ## Goal
 

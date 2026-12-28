@@ -1,5 +1,5 @@
 ---
-id: BL-7533
+id: BL-7542
 title: Send QUIT or LOGOUT to a mail server that closed only its sending side
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7533 — Send QUIT or LOGOUT to a mail server that closed only its sending side
+# BL-7542 — Send QUIT or LOGOUT to a mail server that closed only its sending side
 
 ## Goal
 
