@@ -48,6 +48,9 @@ internal class RateLimitedUploadStream(Stream inner, long bytesPerSecond, TimePr
     public virtual bool HasBeenRead => inner is IRewindableUpload { HasBeenRead: true };
 
     /// <inheritdoc />
+    public bool BlocksWhileRead => inner is IRewindableUpload { BlocksWhileRead: true };
+
+    /// <inheritdoc />
     public override bool CanRead => inner.CanRead;
 
     /// <inheritdoc />

@@ -121,3 +121,8 @@ tasks' Notes).
   did not see it.
 - A read of the source that cannot be cancelled, as standard input's, is left behind when the response ends the upload or the server ends the connection. curl does this for
   `-T .` on Windows. Elsewhere, and for `-T -`, curl is blocked in that read; Curl ends without waiting for input it would not send.
+
+## Amendment, 2026-12-28 (BL-7527): an unanswered end does not end the wait for `-T -`
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). ADR-2021 replaces the last sentence above for a server that ends the connection
+without an answer: Curl then waits for the pipe, as curl does, and fails in the write, exit 55. A response still ends the wait at once.
