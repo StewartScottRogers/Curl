@@ -121,7 +121,8 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// or the exit 55 of a handshake that expired inside a CONNECT-UDP tunnel (BL-7422, ADR-1987),
     /// has reported it, so that result is returned; otherwise the failure is curl's
     /// <c>Connection timeout after N ms</c> when the connect timeout ended it, <c>Connection timed out after N milliseconds</c> when <c>-m</c> did, or <c>Resolving timed out after N
-    /// milliseconds</c> when the connector says the name was still being resolved, N counted from
+    /// milliseconds</c> when the name was still being resolved, as the connector had told the target's
+    /// <see cref="ConnectTarget.PhaseProgress" /> when the limit passed (ADR-2019), N counted from
     /// the start of this request, also reported once on the target's events as a <c>-v</c> line,
     /// with the connection number the connector offers (<see cref="ConnectCancellationKeys" />,
     /// ADR-1460, ADR-1462).
@@ -139,7 +140,7 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// <returns>The connector's result, or the exit 28 failure.</returns>
     /// <exception cref="OperationCanceledException">The transfer was cancelled.</exception>
     internal ValueTask<ConnectResult> ConnectAsync(IConnector connector, ConnectTarget target, CancellationToken abandoned = default, FirstRaceAttempt? firstAttempt = null) =>
-        WithinConnectTimeoutAsync(token => connector.ConnectAsync(target, token), target.Events, abandoned, firstAttempt);
+        WithinConnectTimeoutAsync((watched, token) => connector.ConnectAsync(watched, token), target, abandoned, firstAttempt);
 
     /// <summary>The attempt of an <c>--http3</c> race that started first.</summary>
     /// <param name="Connect">The attempt.</param>
@@ -172,23 +173,24 @@ internal sealed class HttpTransferDeadline : IDisposable
         CancellationToken abandoned = default,
         FirstRaceAttempt? firstAttempt = null) =>
         WithinConnectTimeoutAsync(
-            token => connector.ConnectMultiplexedSessionAsync(target, openSession, token),
-            target.Events,
+            (watched, token) => connector.ConnectMultiplexedSessionAsync(watched, openSession, token),
+            target,
             abandoned,
             firstAttempt);
 
     private async ValueTask<ConnectResult> WithinConnectTimeoutAsync(
-        Func<CancellationToken, ValueTask<ConnectResult>> connectAsync,
-        ITransferEvents events,
+        Func<ConnectTarget, CancellationToken, ValueTask<ConnectResult>> connectAsync,
+        ConnectTarget target,
         CancellationToken abandoned,
         FirstRaceAttempt? firstAttempt)
     {
         using CancellationTokenSource connectElapsed = firstAttempt is null ? new(connectTimeout, timeProvider) : new();
         using CancellationTokenSource connect = CancellationTokenSource.CreateLinkedTokenSource(Token, connectElapsed.Token, abandoned);
-        Task<ConnectResult> connecting = connectAsync(connect.Token).AsTask();
+        LimitedConnect limited = new(new ConnectPhaseProgress(), target.Events, connectElapsed, firstAttempt?.Started ?? timeProvider.GetTimestamp(), abandoned);
+        Task<ConnectResult> connecting = connectAsync(target with { PhaseProgress = limited.Progress }, connect.Token).AsTask();
         Task<ConnectResult> ended = firstAttempt is null || connecting.IsCompleted
-            ? UntilTheLimitAsync(connecting, connectElapsed, events, abandoned)
-            : UntilTheRacesLimitAsync(connecting, connectElapsed, events, abandoned, firstAttempt);
+            ? UntilTheLimitAsync(connecting, limited)
+            : UntilTheRacesLimitAsync(connecting, limited, firstAttempt);
         await ((Task)ended).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (!connecting.IsCompleted)
         {
@@ -199,27 +201,26 @@ internal sealed class HttpTransferDeadline : IDisposable
         return await ended.ConfigureAwait(false);
     }
 
-    private async Task<ConnectResult> UntilTheRacesLimitAsync(
-        Task<ConnectResult> connecting,
-        CancellationTokenSource connectElapsed,
-        ITransferEvents events,
-        CancellationToken abandoned,
-        FirstRaceAttempt firstAttempt)
+    /// <summary>A connect held to the time limits.</summary>
+    /// <param name="Progress">Where the connector tells its phase.</param>
+    /// <param name="Events">Where the connect's <c>-v</c> lines go.</param>
+    /// <param name="ConnectElapsed">Cancelled when the connect timeout passes.</param>
+    /// <param name="ConnectTimeoutStarted">When the connect timeout began, a timestamp of the transfer's clock.</param>
+    /// <param name="Abandoned">Cancelled when the connect has lost a race.</param>
+    private sealed record LimitedConnect(ConnectPhaseProgress Progress, ITransferEvents Events, CancellationTokenSource ConnectElapsed, long ConnectTimeoutStarted, CancellationToken Abandoned);
+
+    private async Task<ConnectResult> UntilTheRacesLimitAsync(Task<ConnectResult> connecting, LimitedConnect limited, FirstRaceAttempt firstAttempt)
     {
         using CancellationTokenSource connectEnded = new();
-        Task limitWait = CancelAtTheRacesLimitAsync(connectElapsed, firstAttempt, connectEnded.Token);
-        Task<ConnectResult> ended = UntilTheLimitAsync(connecting, connectElapsed, events, abandoned);
+        Task limitWait = CancelAtTheRacesLimitAsync(limited.ConnectElapsed, firstAttempt, connectEnded.Token);
+        Task<ConnectResult> ended = UntilTheLimitAsync(connecting, limited);
         await ((Task)ended).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await connectEnded.CancelAsync().ConfigureAwait(false);
         await limitWait.ConfigureAwait(false);
         return await ended.ConfigureAwait(false);
     }
 
-    private async Task<ConnectResult> UntilTheLimitAsync(
-        Task<ConnectResult> connecting,
-        CancellationTokenSource connectElapsed,
-        ITransferEvents events,
-        CancellationToken abandoned)
+    private async Task<ConnectResult> UntilTheLimitAsync(Task<ConnectResult> connecting, LimitedConnect limited)
     {
         bool isHandedOver = false;
         try
@@ -228,16 +229,18 @@ internal sealed class HttpTransferDeadline : IDisposable
             // An abandoned connect (its own token) is awaited here until it ends, so the race disposes what it opens.
             // At the limit, or when the transfer is cancelled, the connect is left running: DisposeLateConnectionAsync
             // disposes the connection it may still open and observes its fault.
-            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(Token, connectElapsed.Token);
+            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(Token, limited.ConnectElapsed.Token);
             ConnectResult result = await connecting.WaitAsync(limit.Token).ConfigureAwait(false);
             isHandedOver = true;
             return result;
         }
         catch (OperationCanceledException) when (EndedByLimit)
         {
+            // Worded now, from the limit that passed and the phase it passed in, not from what the connector answers (ADR-2019).
+            string message = TimedOutMessage(limited.Progress.Phase, IsEndedByConnectTimeout(limited));
             (ConnectResult? timedOutByConnector, ConnectTimings? timings, IDictionary? carried) =
                 await WhatTheEndedConnectLeftAsync(connecting).ConfigureAwait(false);
-            return timedOutByConnector ?? TimedOut(timings, carried, events, abandoned.IsCancellationRequested, connectElapsed.IsCancellationRequested);
+            return timedOutByConnector ?? TimedOut(message, timings, carried, limited);
         }
         finally
         {
@@ -264,30 +267,41 @@ internal sealed class HttpTransferDeadline : IDisposable
 
     // The exit 28 failure for a connect the connector did not report. An abandoned connect lost a race, so it gets
     // no -v line and takes no connection number.
-    // The connect timeout ending it before the TCP connection opened prints curl 8.24.0's "Connection timeout after N ms"; -m, or the connect timeout ending a handshake over an open connection, prints "Connection timed out after N milliseconds".
-    private ConnectResult TimedOut(ConnectTimings? timings, IDictionary? carried, ITransferEvents events, bool isAbandoned, bool endedByConnectTimeout)
+    private static ConnectResult TimedOut(string message, ConnectTimings? timings, IDictionary? carried, LimitedConnect limited)
     {
-        string message = TimedOutMessage(carried, endedByConnectTimeout);
-
         long connectionNumber = 0;
-        if (!isAbandoned)
+        if (!limited.Abandoned.IsCancellationRequested)
         {
-            events.ReportInfo(message);
+            limited.Events.ReportInfo(message);
             connectionNumber = TakeConnectionNumber(carried);
         }
 
         return ConnectResult.Failed(CurlExitCode.OperationTimedOut, message, timings, connectionNumber);
     }
 
-    private string TimedOutMessage(IDictionary? carried, bool endedByConnectTimeout) =>
-        carried?[ConnectCancellationKeys.ArrivedWhileResolving] is true
-            ? HttpTransferMessages.ResolvingTimedOut(ElapsedMilliseconds)
-            : endedByConnectTimeout && !IsTcpConnected(carried)
-                ? HttpTransferMessages.ConnectionTimeout(ElapsedMilliseconds)
-                : HttpTransferMessages.ConnectionTimedOut(ElapsedMilliseconds);
-    // curl prints "Connection timeout after N ms" only while the TCP connect is pending; once the connection is open, as in a TLS handshake, it is "Connection timed out after N milliseconds" (BL-6861).
-    private static bool IsTcpConnected(IDictionary? carried) =>
-        carried?[ConnectResult.TcpConnectedOnCancellationKey] is ConnectResult { IsTcpConnectedBeforeFailure: true };
+    // When both limits have passed by the time a late timer is heard, the one that ran out first ended the connect.
+    private bool IsEndedByConnectTimeout(LimitedConnect limited) =>
+        limited.ConnectElapsed.IsCancellationRequested && !HasMaxTimeRunOutBeforeTheConnectTimeout(limited.ConnectTimeoutStarted);
+
+    private bool HasMaxTimeRunOutBeforeTheConnectTimeout(long connectTimeoutStarted) =>
+        maxTime is { } limit && limit - timeProvider.GetElapsedTime(operationStartedAt, connectTimeoutStarted) < connectTimeout;
+
+    // curl 8.24.0's words. --connect-timeout has its own for a pending TCP connect (lib/cf-ip-happy.c, BL-6861), which a
+    // resolve over HTTPS counts as (STD-498), and for a CONNECT whose reply is awaited (STD-558); the others are multi.c's.
+    private string TimedOutMessage(ConnectPhase phase, bool isEndedByConnectTimeout) =>
+        isEndedByConnectTimeout ? ConnectTimeoutMessage(phase) : MaxTimeMessage(phase);
+
+    private string ConnectTimeoutMessage(ConnectPhase phase) => phase switch
+    {
+        ConnectPhase.ResolvingName => HttpTransferMessages.ResolvingTimedOut(ElapsedMilliseconds),
+        ConnectPhase.AwaitingConnectReply => HttpTransferMessages.ProxyConnectTimedOut,
+        ConnectPhase.HandshakingOverTcp => HttpTransferMessages.ConnectionTimedOut(ElapsedMilliseconds),
+        _ => HttpTransferMessages.ConnectionTimeout(ElapsedMilliseconds),
+    };
+
+    private string MaxTimeMessage(ConnectPhase phase) => phase is ConnectPhase.ResolvingName or ConnectPhase.ResolvingNameOverHttps
+        ? HttpTransferMessages.ResolvingTimedOut(ElapsedMilliseconds)
+        : HttpTransferMessages.ConnectionTimedOut(ElapsedMilliseconds);
 
     private static long TakeConnectionNumber(IDictionary? carried) =>
         carried?[ConnectCancellationKeys.ConnectionNumberTaker] is Func<long> take ? take() : 0;
@@ -297,12 +311,12 @@ internal sealed class HttpTransferDeadline : IDisposable
     /// reported, so the <c>-v</c> line and <c>curl: (28)</c> carry one N (ADR-1460); else the timings it took before
     /// the limit, so the failure still reports the name lookup it did (STD-145), and what its cancellation carried
     /// under <see cref="ConnectCancellationKeys" />.
-    /// A connector that honours its token finishes within <see cref="ConnectorUnwindGrace" />; one that does not leaves nothing.
+    /// A connector that honours its token finishes within <see cref="ConnectorUnwindGrace" />; one that does not leaves nothing,
+    /// so its failure has no name lookup time and connection number 0. The failure's words never depend on it (ADR-2019).
     /// </summary>
-    private static async ValueTask<(ConnectResult? TimedOutByConnector, ConnectTimings? Timings, IDictionary? Carried)> WhatTheEndedConnectLeftAsync(Task<ConnectResult> connecting)
+    private async ValueTask<(ConnectResult? TimedOutByConnector, ConnectTimings? Timings, IDictionary? Carried)> WhatTheEndedConnectLeftAsync(Task<ConnectResult> connecting)
     {
-        // Real time on purpose: the limit has passed on the transfer's clock already, and this only waits for the connector's cancellation to unwind.
-        await Task.WhenAny(connecting, Task.Delay(ConnectorUnwindGrace, TimeProvider.System)).ConfigureAwait(false);
+        await ((Task)connecting).WaitAsync(ConnectorUnwindGrace, timeProvider).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         if (!connecting.IsCompleted)
         {
             return default;
@@ -331,7 +345,8 @@ internal sealed class HttpTransferDeadline : IDisposable
         ended.ExitCode == CurlExitCode.OperationTimedOut
         || (ended.ExitCode == CurlExitCode.SendError && ended.ErrorMessage == TunnelHandshakeExpired);
 
-    private static readonly TimeSpan ConnectorUnwindGrace = TimeSpan.FromMilliseconds(100);
+    /// <summary>How long a connect that a limit ended has, on the transfer's clock, to say what it left behind.</summary>
+    internal static readonly TimeSpan ConnectorUnwindGrace = TimeSpan.FromMilliseconds(100);
 
     internal static async Task DisposeLateConnectionAsync(Task<ConnectResult> connecting)
     {

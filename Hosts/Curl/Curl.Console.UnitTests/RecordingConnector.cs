@@ -15,7 +15,8 @@ internal sealed class RecordingConnector(CurlExitCode exitCode, string message) 
 
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
-        Targets.Add(target);
+        // Every connect has a phase progress of its own, so it is left out for tests that compare whole targets.
+        Targets.Add(target with { PhaseProgress = null });
         WritesOnConnect?.Invoke(target.DiagnosticLog);
 
         return ValueTask.FromResult(ConnectResult.Failed(exitCode, message));

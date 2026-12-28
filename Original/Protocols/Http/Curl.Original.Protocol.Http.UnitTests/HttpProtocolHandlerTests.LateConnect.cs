@@ -27,6 +27,8 @@ public sealed partial class HttpProtocolHandlerTests
         Task<TransferResult> transfer = new HttpProtocolHandler(connector, new SilentAuthenticator()).ExecuteAsync(context).AsTask();
         await connector.Started;
         time.Advance(TimeSpan.FromSeconds(1));
+        await time.TimerCreatedAsync(HttpTransferDeadline.ConnectorUnwindGrace);
+        time.Advance(HttpTransferDeadline.ConnectorUnwindGrace);
         TransferResult result = await transfer;
         connector.Finish(ConnectResult.Connected(lateConnection));
         await lateConnection.Disposed;

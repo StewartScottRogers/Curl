@@ -55,6 +55,7 @@ public sealed partial class TcpConnector
 
         var race = new AddressFamilyRace(AttemptDialer(target), timeProvider, HappyEyeballsTimeout, target.Events, new NetworkDiagnosticLog(target.DiagnosticLog), trace, AsksForUdpTunnel(target), target.SocketOpener);
         target.TcpConnectProgress?.ReportConnecting();
+        target.ReportPhase(ConnectPhase.Dialling);
         var (dialed, remoteEndPoint, lastError, lastBindFailure) = await race.DialAsync(addresses, port, cancellationToken).ConfigureAwait(false);
         return dialed is null
             ? (null, lastError, lastBindFailure)
