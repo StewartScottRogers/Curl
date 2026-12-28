@@ -24,12 +24,17 @@ still write the line at TCP connect. Where curl writes theirs was not measured.
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 was measured for each of the three, for a successful and a refused login, and the result is in Notes.
-- [ ] Curl writes the line where curl does, pinned by a unit test per corrected protocol, or Notes say it already does.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] curl 8.24.0 was measured for each of the three, for a successful and a refused login, and the result is in Notes.
+- [x] Curl writes the line where curl does, pinned by a unit test per corrected protocol, or Notes say it already does.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+No code change: Curl already writes the line where curl does. Measured 2026-12-28 with curl 8.24.0 on Windows and Linux against
+`Record-CurlExchange.ps1 -Imap`, `-Pop3` and `-Smtp` on this computer, `-v -u u:p`, login accepted (exit 0) and refused (exit 67):
+in all twelve runs `* Established connection to ...` follows `*   Trying ...` directly, before the protocol's greeting exchange, and
+is written for a refused login too. FTP alone holds it until after the login (ADR-1766). Curl on Windows gave the same lines.
 
 ## Log
 
