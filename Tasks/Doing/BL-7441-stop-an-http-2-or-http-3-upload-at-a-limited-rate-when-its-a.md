@@ -45,6 +45,8 @@ Measured with curl 8.24.0 on Windows (LibreSSL) and in a Linux container, `-sSv 
 
 Left as it was, on Windows only: after a reset curl also writes `Failed receiving HTTP2 data: 56(...)` and `Send failure: Connection was reset`, and after a GOAWAY and a time-out `closing connection #0` for `left intact`. With `-T -` curl on Windows blocks in its own read of standard input, so it takes the answer only after the body, and reports the stop after all of it.
 
+Also fixed: an HTTP/2 upload held up by the window after an early 2xx (BL-7428's code) could hang, about 1 in 700 runs under load. A window update made each read of the response complete at once, so the reads kept their turn and the upload never got it (`HttpUploadTurns.AwaitResponseAsync`). None of 120000 runs hung after the fix.
+
 Tests: `HttpLimitRateStreamResponseTests`. Its time-limit case found that a cancelled wait looped for ever over HTTP/2; the wait now ends with the cancellation.
 
 ## Log
