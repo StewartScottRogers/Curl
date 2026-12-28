@@ -1,4 +1,5 @@
 using Curl.Cli;
+using Curl.Core;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 using Libcurl.Misc.ErrorText;
@@ -30,25 +31,28 @@ internal sealed partial class CurlCommandRunner
             return CurlExitCode.FailedInit;
         }
 
-        return await RefusedHttpSignatureSetupAsync(options).ConfigureAwait(false);
+        return await RefusedHttpSignatureSetupAsync(options, index).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// Refuses the URL when the <c>--httpsig-*</c> options fail curl 8.22.0's setup checks
+    /// Refuses an HTTP or HTTPS URL, and no other (BL-7519), when the <c>--httpsig-*</c> options fail curl's setup checks
     /// (<see cref="HttpSignatureSetup.Of" />): the check's line, written as curl's <c>errorf</c>
     /// writes it, then, unless the exit code is 43, <c>curl: (N)</c> with libcurl's text for the code - neither under <c>-s</c> without <c>-S</c> -
-    /// nothing sent, and the run ends with the check's exit code (BL-2182, BL-7205).
+    /// nothing sent, the <c>--libcurl</c> source stopped at those options, and the run ends with the check's exit code
+    /// (BL-2182, BL-7205).
     /// </summary>
     /// <param name="options">The option group.</param>
-    /// <returns>The exit code, or <see langword="null" /> when the checks pass.</returns>
-    private async Task<CurlExitCode?> RefusedHttpSignatureSetupAsync(CommandLineOptions options)
+    /// <param name="index">The URL's index in the group.</param>
+    /// <returns>The exit code, or <see langword="null" /> when the URL is not refused.</returns>
+    private async Task<CurlExitCode?> RefusedHttpSignatureSetupAsync(CommandLineOptions options, int index)
     {
         HttpSignatureSetup setup = HttpSignatureSetup.Of(EasyOptionsFromCommandLine.AuthenticationOf(options));
-        if (setup.ErrorLine is not { } line)
+        if (setup.ErrorLine is not { } line || !IsHttpUrl(options, options.Urls[index]))
         {
             return null;
         }
 
+        RecordRefusedLibcurlTransfer(options, options.Urls[index]);
         if (ShowsErrors(options))
         {
             // A check libcurl itself fails (exit 43) keeps its own line alone; the tool's checks (exit 2 and 26) add one.
@@ -58,6 +62,12 @@ internal sealed partial class CurlCommandRunner
 
         await RecordParallelRunEndAsync(TransferResult.Failure(setup.ExitCode, CurlEasyErrorText.Of(setup.ExitCode))).ConfigureAwait(false);
         return setup.ExitCode;
+    }
+
+    private static bool IsHttpUrl(CommandLineOptions options, string url)
+    {
+        string withScheme = UrlSchemeGuesser.AddScheme(url, options.DefaultProtocol);
+        return withScheme.StartsWith("http:", StringComparison.OrdinalIgnoreCase) || withScheme.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

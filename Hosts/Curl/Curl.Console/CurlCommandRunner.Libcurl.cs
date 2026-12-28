@@ -1,5 +1,6 @@
 using System.Text;
 using Curl.Cli;
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -28,11 +29,32 @@ internal sealed partial class CurlCommandRunner
             int index = Running.LibcurlTransferIndex ?? libcurlTransfers.Count;
             Running.LibcurlTransferIndex = index;
             // Nothing of it is written until its URL, remote name and ETag files pass their checks.
-            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SshKnownHostsFile = knownHostsFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
+            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SshKnownHostsFile = knownHostsFile, HttpSignatureKeyFileText = LibcurlHttpSignatureKeyFileTextOf(options), SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
             libcurlTransfers.RemoveRange(index, Math.Min(1, libcurlTransfers.Count - index));
             libcurlTransfers.Insert(index, entry);
         }
     }
+
+    /// <summary>
+    /// Adds to the <c>--libcurl</c> source a transfer refused while its options are set, before it runs: the source
+    /// stops where setting it fails. Nothing without <c>--libcurl</c>.
+    /// </summary>
+    private void RecordRefusedLibcurlTransfer(CommandLineOptions options, string givenUrl)
+    {
+        if (options.LibcurlFile is null)
+        {
+            return;
+        }
+
+        lock (libcurlTransfers)
+        {
+            libcurlTransfers.Add(new(options, givenUrl) { SshKnownHostsFile = LibcurlKnownHostsFileOf(options), HttpSignatureKeyFileText = LibcurlHttpSignatureKeyFileTextOf(options) });
+        }
+    }
+
+    /// <summary>The key read from the file <c>--httpsig-key @file</c> names, or <see langword="null" />.</summary>
+    private static string? LibcurlHttpSignatureKeyFileTextOf(CommandLineOptions options) =>
+        options.HttpSignatureKey is ['@', ..] ? HttpSignatureSetup.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)).Settings?.Key : null;
 
     /// <summary>
     /// The known-hosts file curl 8.24.0's tool sets: none with <c>-k</c>; else the one named or one found; else
