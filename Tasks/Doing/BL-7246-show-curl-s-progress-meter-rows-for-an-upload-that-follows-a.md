@@ -27,11 +27,14 @@ Exit codes, bodies and requests are the same. Measure again before pinning: the 
 
 ## Acceptance criteria
 
-- [ ] Both cases above show curl 8.24.0's rows, apart from times and speeds.
-- [ ] Focused unit tests pin both.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both cases above show curl 8.24.0's rows, apart from times and speeds.
+- [x] Focused unit tests pin both.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured again 2026-12-28 with curl 8.24.0: a followed redirect already matched (curl 8.24.0 also starts a new meter line between the requests).
+- The exit 65 case now ends its hop as a redirect does, so the rows hold the bytes sent (`100 25`, chunk framing included; curl shows 20 then 25). The timer row between them is a matter of when the clock ticks (ADR-2018).
 
 ## Log
 
