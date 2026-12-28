@@ -1,3 +1,4 @@
+using Curl.Extension.Abstractions;
 using System.Buffers.Binary;
 using System.Net;
 using System.Text;
@@ -21,8 +22,11 @@ namespace Curl.Extended.Protocol.DnsQuery.Client;
 /// <param name="services">Curl's connection services, which the transports open their connections through.</param>
 /// <param name="systemDnsServers">Lists the system's DNS servers.</param>
 /// <param name="randomBytes">Gives the given number of random bytes, for the message ID of a transport that does not query with ID 0.</param>
-internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, Func<IReadOnlyList<IPEndPoint>> systemDnsServers, Func<int, byte[]> randomBytes) : IProtocolHandler
+internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, Func<IReadOnlyList<IPEndPoint>> systemDnsServers, Func<int, byte[]> randomBytes) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.None;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [DnsQueryRequest.Scheme];
 

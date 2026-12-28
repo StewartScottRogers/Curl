@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.Nats;
 /// <param name="newInbox">Gives a fresh reply subject for a request.</param>
 /// <param name="tlsProvider">Starts TLS over the plain connection for <c>natss</c>; without one the connector opens TLS from the first byte.</param>
 /// <param name="timeProvider">Times how long a server may stay silent before it is taken for a <c>handshake_first</c> one; the system clock when absent.</param>
-public sealed class NatsProtocolHandler(IConnector connector, Func<string> newInbox, ITlsProvider? tlsProvider = null, TimeProvider? timeProvider = null) : IProtocolHandler
+public sealed class NatsProtocolHandler(IConnector connector, Func<string> newInbox, ITlsProvider? tlsProvider = null, TimeProvider? timeProvider = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>How long a <c>natss</c> server may stay silent after the connection opens before the client starts TLS, taking it for a <c>handshake_first</c> server.</summary>
     public static readonly TimeSpan SilenceMeansHandshakeFirst = TimeSpan.FromSeconds(2);
 

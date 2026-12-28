@@ -33,8 +33,11 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy and the UDP relay through a SOCKS5 one; <see langword="null" /> for none,
 /// and every proxied transfer is then refused.
 /// </param>
-internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler
+internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method;
+
     /// <summary>ACK_TIMEOUT (RFC 7252 section 4.8).</summary>
     public static readonly TimeSpan AcknowledgementTimeout = TimeSpan.FromSeconds(2);
 
