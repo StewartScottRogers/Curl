@@ -104,6 +104,13 @@ public sealed record Tls12ClientSettings
     /// and an empty handshake record is refused under TLS 1.3 (ADR-1997).
     /// </summary>
     public bool AppliesOpenSslRecordRules { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an ECDSA suite holds the server's key and its ECDHE share to one curve, as OpenSSL's
+    /// Suite B mode does: <c>ECDHE-ECDSA-AES128-GCM-SHA256</c> to P-256 and <c>ECDHE-ECDSA-AES256-GCM-SHA384</c> to P-384.
+    /// Another curve is <c>illegal_parameter</c> with <see cref="TlsReadFault.WrongCurve" /> (BL-7541).
+    /// </summary>
+    public bool HoldsCurvesToSuiteB { get; init; }
     /// <summary>
     /// Gets a value indicating whether a <see cref="RequestOcspStatus" /> check that does not find the response good leaves the
     /// handshake to finish, with the outcome in the handshake's <c>CertificateStatus</c> for the caller to refuse once it is
