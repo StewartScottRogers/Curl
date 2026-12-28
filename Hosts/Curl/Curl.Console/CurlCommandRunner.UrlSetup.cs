@@ -1,8 +1,8 @@
-using Libcurl.Misc.ErrorText;
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
+using Libcurl.Misc.ErrorText;
 using EasyHttpOptions = Curl.Api.Options.Http.EasyHttpOptions;
 
 namespace Curl.Console;
