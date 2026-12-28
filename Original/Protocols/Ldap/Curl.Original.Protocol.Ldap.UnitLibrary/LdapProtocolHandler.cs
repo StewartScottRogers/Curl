@@ -436,7 +436,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             TransferResult result = bindFailure ?? await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
             if (bindFailure is null && ReconnectsForTheSearch(context, exchange))
             {
-                result = await SearchOnNewConnectionAsync(context, search, result).ConfigureAwait(false);
+                result = await SearchOnNewConnectionAsync(exchange, context, search, result).ConfigureAwait(false);
             }
 
             return new LdapSearchOutcome(
@@ -469,7 +469,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// rebind that is not a success, or a second search the server closes on, is <c>Unavailable</c> (measured, BL-7359). A rebind
     /// unanswered for 30 seconds leaves <paramref name="lost" /> (measured, BL-7409).
     /// </summary>
-    private async ValueTask<TransferResult> SearchOnNewConnectionAsync(ITransferContext context, LdapSearchParameters search, TransferResult lost)
+    private async ValueTask<TransferResult> SearchOnNewConnectionAsync(LdapExchange lostExchange, ITransferContext context, LdapSearchParameters search, TransferResult lost)
     {
         ConnectResult again = await ConnectAgainAsync(context, context.CancellationToken).ConfigureAwait(false);
         if (again.Connection is not { } connection)
@@ -483,6 +483,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog)) { TimeProvider = context.TimeProvider };
             await using (exchange.ConfigureAwait(false))
             {
+                exchange.CarryOnMessageIdsOf(lostExchange);
                 LdapBindReply rebound = await exchange.BindWithinWinLdapWaitAsync(LdapBind.LdapVersion3, context.Credentials!.UserName, context.Credentials.Password, context.CancellationToken).ConfigureAwait(false);
                 if (rebound.IsSuccess)
                 {
