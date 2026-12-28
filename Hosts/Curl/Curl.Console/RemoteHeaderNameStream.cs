@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Unicode;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -20,10 +22,11 @@ namespace Curl.Console;
 /// <see langword="null" /> when the name names no file (on Windows, one the sanitizing leaves empty), so the
 /// file keeps the name the URL gave it (BL-6893).
 /// </param>
-/// <param name="fileNameEncoding">
-/// The encoding the <c>Content-Disposition</c> and <c>Location</c> names' bytes are read in; <see langword="null" />
-/// for the platform's, as <see cref="ContentDispositionFileName.FileNameEncoding" /> gives it (UTF-8
-/// that keeps each byte outside a valid sequence as that raw byte, on every platform; ADR-0977, ADR-1542).
+/// <param name="ansiCodePage">
+/// On Windows, the code page a <c>Content-Disposition</c> or <c>Location</c> name that is not valid UTF-8 is read
+/// in, as curl 8.24.0's official Windows build reads it (<see cref="WindowsAnsiCodePage" />, ADR-1850);
+/// <see langword="null" />, the default, elsewhere, where the file gets the name's raw bytes
+/// (<see cref="ContentDispositionFileName.FileNameEncoding" />, ADR-0977).
 /// </param>
 /// <remarks>
 /// <para>
@@ -44,13 +47,10 @@ internal sealed class RemoteHeaderNameStream(
     DeferredOutputFileStream output,
     Stream? headerOutput,
     Func<string, string?> pathOf,
-    System.Text.Encoding? fileNameEncoding = null) : Stream, IConnectReplyHeadMarking
+    Encoding? ansiCodePage = null) : Stream, IConnectReplyHeadMarking
 {
     /// <summary>The start of a status line.</summary>
     private static ReadOnlySpan<byte> StatusLinePrefix => "HTTP/"u8;
-
-    /// <summary>The encoding a header's name bytes are read in.</summary>
-    private System.Text.Encoding NameEncoding => fileNameEncoding ?? ContentDispositionFileName.FileNameEncoding;
 
     /// <summary>The first digit of the latest status line's code (2 for 200); 0 before any status line.</summary>
     private int statusClass;
@@ -242,7 +242,24 @@ internal sealed class RemoteHeaderNameStream(
     private string? ContentDispositionNameOf(byte[] line) =>
         output.NamedByContentDisposition || statusClass is not (2 or 3)
             ? null
-            : ContentDispositionFileName.Find(line, NameEncoding);
+            : Readable(ContentDispositionFileName.Find(line, ContentDispositionFileName.FileNameEncoding));
+
+    /// <summary>
+    /// Reads a name whose bytes are not valid UTF-8 again in the ANSI code page, when there is one, the whole name
+    /// and not only the bytes UTF-8 could not read, as curl does.
+    /// </summary>
+    /// <param name="name">The name a header gives, read as UTF-8 with its other bytes escaped.</param>
+    /// <returns>The name to use.</returns>
+    private string? Readable(string? name)
+    {
+        if (ansiCodePage is null || name is null)
+        {
+            return name;
+        }
+
+        byte[] bytes = ContentDispositionFileName.FileNameEncoding.GetBytes(name);
+        return Utf8.IsValid(bytes) ? name : ansiCodePage.GetString(bytes);
+    }
 
     /// <summary>
     /// Names the output file, with or without <c>-L</c> (curl 8.23.0, STD-307), after a 3xx response's <c>Location</c>
@@ -255,7 +272,7 @@ internal sealed class RemoteHeaderNameStream(
     /// <exception cref="IOException">The output file is already open.</exception>
     private bool RenamesAfterLocation(byte[] line)
     {
-        if (output.NamedByContentDisposition || statusClass != 3 || RedirectLocationFileName.Find(line, NameEncoding) is not { } redirected)
+        if (output.NamedByContentDisposition || statusClass != 3 || Readable(RedirectLocationFileName.Find(line, ContentDispositionFileName.FileNameEncoding)) is not { } redirected)
         {
             return false;
         }
