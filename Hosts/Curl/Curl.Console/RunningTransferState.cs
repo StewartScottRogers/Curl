@@ -85,6 +85,9 @@ internal sealed class RunningTransferState(
     /// </summary>
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
+    /// <summary>Gets or sets a value indicating whether the <c>--create-dirs</c> directory of the transfer's <c>--etag-save</c> file could not be made, which ended the run (BL-7542).</summary>
+    internal bool EtagDirectoryCouldNotBeMade { get; set; }
+
     /// <summary>Gets or sets whether <c>-C</c> past zero beside a request body refused the transfer, so <c>-w</c> prints <c>%{method}</c> <c>GET</c> (BL-7205).</summary>
     internal bool RefusedBeforeItsMethodWasSet { get; set; }
 
