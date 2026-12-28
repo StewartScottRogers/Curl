@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="resumeFrom">The resolved <c>-C</c> offset, or <see langword="null" />.</param>
     /// <returns>The stream, not yet opened.</returns>
     private DeferredOutputFileStream CreateOutputFileStream(CommandLineOptions options, string path, long? resumeFrom) =>
-        new(fileSystem, path, resumeFrom is > 0 ? FileWriteMode.Append : FileWriteMode.Truncate, options.Clobber, OutputPaths.OpenUnderRawBytes, maxNoClobberNumber, OperatingSystem.IsWindows(), numbersPastDirectories: !runsOnWindows);
+        new(fileSystem, path, resumeFrom is > 0 ? FileWriteMode.Append : FileWriteMode.Truncate, options.Clobber, OutputPaths.OpenUnderRawBytes, maxNoClobberNumber, numbersPastDirectories: !runsOnWindows);
 
     /// <summary>
     /// Gives the wrapper that puts a <see cref="RemoteHeaderNameStream" /> in front of the
@@ -122,7 +122,7 @@ internal sealed partial class CurlCommandRunner
         OutputFileTarget target,
         DeferredOutputFileStream output) =>
         target.TakesContentDispositionName
-            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, name))
+            ? chosen => new RemoteHeaderNameStream(output, chosen, name => RemoteHeaderNamePath(options, name), runsOnWindows ? WindowsAnsiCodePage.Active : null)
             : null;
 
     /// <summary>

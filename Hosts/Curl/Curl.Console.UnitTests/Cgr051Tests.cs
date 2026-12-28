@@ -61,7 +61,7 @@ public sealed class Cgr051Tests
     {
         InMemoryFileSystem files = new();
         DeferredOutputFileStream output = new(files, "j", FileWriteMode.Truncate);
-        RemoteHeaderNameStream stream = new(output, null, name => name, fileNameEncoding: Windows1252);
+        RemoteHeaderNameStream stream = new(output, null, name => name, ansiCodePage: Windows1252);
         byte[] head = [.. "HTTP/1.1 200 OK\r\n"u8, .. HeaderLine([0x63, 0x61, 0x66, 0xE9]), .. "\r\n"u8];
         Diagnostics.Bytes("header", head);
 
