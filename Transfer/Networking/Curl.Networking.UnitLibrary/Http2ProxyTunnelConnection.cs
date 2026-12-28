@@ -87,6 +87,23 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
             .. request.Split("\r\n").Skip(1).Select(Http2FieldOf).OfType<HeaderField>(),
         ];
     }
+    /// <summary>
+    /// Gets an extended CONNECT's header fields for a CONNECT-UDP tunnel to <paramref name="host" />:<paramref name="port" />
+    /// (RFC 9298), in curl 8.24.0's order: <c>:method</c>, <c>:scheme</c>, the proxy as <c>:authority</c>, the
+    /// well-known <c>:path</c>, <c>:protocol</c> and <c>capsule-protocol</c>, with no <c>user-agent</c>, then the
+    /// pre-emptive <c>proxy-authorization</c> when there is one (measured, BL-7049).
+    /// </summary>
+    internal static IReadOnlyList<HeaderField> ConnectUdpHeaderFields(string host, int port, ProxyEndpoint proxy, string? proxyAuthorization) =>
+    [
+        new(":method", "CONNECT"),
+        new(":scheme", "https"),
+        new(":authority", HttpProxyTunnel.FormatAuthority(proxy.Host, proxy.Port)),
+        new(":path", HttpProxyTunnel.ConnectUdpPath(host, port)),
+        new(":protocol", "connect-udp"),
+        new("capsule-protocol", "?1"),
+        .. proxyAuthorization is null ? [] : new HeaderField[] { new("proxy-authorization", proxyAuthorization) },
+    ];
+
 
     // One line of the HTTP/1.1 CONNECT as an HTTP/2 field; null for a line HTTP/2 does not carry, the empty last ones among them.
     private static HeaderField? Http2FieldOf(string line)
@@ -110,12 +127,20 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     private static bool NamesTrailers(string value) =>
         value.Split(',').Any(token => token.Trim(' ', '\t').Equals("trailers", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>Sends the request and reads the reply as <see cref="OpenAsync(IConnection, IReadOnlyList{HeaderField}, Action{IReadOnlyList{HeaderField}}, CancellationToken)" /> does, reporting no reply fields.</summary>
+    internal static ValueTask<(int StatusCode, Http2ProxyTunnelConnection? Tunnel)> OpenAsync(
+        IConnection proxyConnection,
+        IReadOnlyList<HeaderField> headerFields,
+        CancellationToken cancellationToken) =>
+        OpenAsync(proxyConnection, headerFields, reportReplyFields: null, cancellationToken);
+
     /// <summary>
     /// Sends the HTTP/2 preface and the CONNECT on stream 1 of <paramref name="proxyConnection" />,
     /// then reads the proxy's final status.
     /// </summary>
     /// <param name="proxyConnection">The proxy's TLS connection, which agreed on <c>h2</c>.</param>
-    /// <param name="headerFields">The CONNECT's header fields (<see cref="ConnectHeaderFields" />).</param>
+    /// <param name="headerFields">The CONNECT's header fields (<see cref="ConnectHeaderFields" /> or <see cref="ConnectUdpHeaderFields" />).</param>
+    /// <param name="reportReplyFields">Takes the final reply's header fields, <c>:status</c> first; <see langword="null" /> to drop them.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>
     /// The proxy's status code, <c>0</c> when it closed the connection before one, and the
@@ -128,12 +153,13 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     internal static async ValueTask<(int StatusCode, Http2ProxyTunnelConnection? Tunnel)> OpenAsync(
         IConnection proxyConnection,
         IReadOnlyList<HeaderField> headerFields,
+        Action<IReadOnlyList<HeaderField>>? reportReplyFields,
         CancellationToken cancellationToken)
     {
         var frames = new Http2TunnelFrameConnection(proxyConnection);
         var http2 = new Http2Connection(new ConnectionStream(frames));
         var streamId = await SendConnectAsync(proxyConnection, frames, http2, headerFields, cancellationToken).ConfigureAwait(false);
-        var statusCode = await ReadConnectStatusAsync(frames, http2, cancellationToken).ConfigureAwait(false);
+        var statusCode = await ReadConnectStatusAsync(frames, http2, reportReplyFields, cancellationToken).ConfigureAwait(false);
         return statusCode is >= 200 and < 300
             ? (statusCode, new Http2ProxyTunnelConnection(proxyConnection, frames, http2, streamId))
             : (statusCode, null);
@@ -161,11 +187,11 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     }
 
     /// <summary>Reads the CONNECT's final status, turning every way the proxy can end the exchange without one into curl's failure.</summary>
-    private static async ValueTask<int> ReadConnectStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, CancellationToken cancellationToken)
+    private static async ValueTask<int> ReadConnectStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, Action<IReadOnlyList<HeaderField>>? reportReplyFields, CancellationToken cancellationToken)
     {
         try
         {
-            return await ReadFinalStatusAsync(frames, http2, cancellationToken).ConfigureAwait(false);
+            return await ReadFinalStatusAsync(frames, http2, reportReplyFields, cancellationToken).ConfigureAwait(false);
         }
         catch (EndOfStreamException)
         {
@@ -187,7 +213,7 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     /// block so the HPACK table stays in step.
     /// </summary>
     /// <returns>The status, or <c>0</c> when the proxy closed the connection between frames.</returns>
-    private static async ValueTask<int> ReadFinalStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, CancellationToken cancellationToken)
+    private static async ValueTask<int> ReadFinalStatusAsync(Http2TunnelFrameConnection frames, Http2Connection http2, Action<IReadOnlyList<HeaderField>>? reportReplyFields, CancellationToken cancellationToken)
     {
         var decoder = new HpackDecoder();
         var isFirstBlock = true;
@@ -202,9 +228,11 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
             await frames.LastSend.ConfigureAwait(false);
             if (frame is { Type: Http2FrameType.Headers })
             {
-                var statusCode = StatusOf(decoder.Decode(frame.Content.Span), isFirstBlock);
+                var fields = decoder.Decode(frame.Content.Span);
+                var statusCode = StatusOf(fields, isFirstBlock);
                 if (statusCode >= 200)
                 {
+                    reportReplyFields?.Invoke(fields);
                     return statusCode;
                 }
 

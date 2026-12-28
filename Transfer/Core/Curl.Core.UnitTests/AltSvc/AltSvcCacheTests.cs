@@ -328,14 +328,27 @@ public sealed class AltSvcCacheTests
     }
 
     [TestMethod]
-    public void Find_EntryExpiringThisSecond_StillMatches()
+    public void Find_EntryExpiringThisSecond_IsExpired()
+    {
+        FakeTimeProvider clock = new(new DateTimeOffset(2026, 9, 29, 5, 21, 46, TimeSpan.Zero));
+        AltSvcCache cache = new(clock);
+        Apply(cache, "h2=\":1\"; ma=0", AltSvcAlpn.H1, "a.example", 443);
+
+        var entry = cache.Find(AltSvcAlpn.H1, "a.example", 443, AnyAlpn);
+
+        Assert.IsNull(entry);
+        Assert.IsEmpty(cache.Entries);
+    }
+
+    [TestMethod]
+    public void Find_EntryExpiringNextSecond_StillMatches()
     {
         FakeTimeProvider clock = new(new DateTimeOffset(2026, 9, 29, 5, 21, 46, TimeSpan.Zero));
         Diagnostics.Arrange("clock", clock.GetUtcNow().ToString("u", CultureInfo.InvariantCulture));
         AltSvcCache cache = new(clock);
         Apply(cache, "h2=\":1\"; ma=10", AltSvcAlpn.H1, "a.example", 443);
-        clock.Advance(TimeSpan.FromSeconds(10.9));
-        Diagnostics.Arrange("clock advanced (s)", 10.9);
+        clock.Advance(TimeSpan.FromSeconds(9.9));
+        Diagnostics.Arrange("clock advanced (s)", 9.9);
 
         var entry = cache.Find(AltSvcAlpn.H1, "a.example", 443, AnyAlpn);
 

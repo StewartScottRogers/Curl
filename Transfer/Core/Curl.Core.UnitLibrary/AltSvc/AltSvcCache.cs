@@ -167,7 +167,8 @@ public sealed class AltSvcCache(TimeProvider timeProvider, IDiagnosticLog? diagn
         while (index < entries.Count)
         {
             AltSvcEntry entry = entries[index];
-            if (entry.Expires.ToUnixTimeSeconds() < now)
+            // An entry whose expiry is the current second has expired, so ma=0 is never used (curl 8.24.0, measured, BL-7049).
+            if (entry.Expires.ToUnixTimeSeconds() <= now)
             {
                 entries.RemoveAt(index);
                 continue;

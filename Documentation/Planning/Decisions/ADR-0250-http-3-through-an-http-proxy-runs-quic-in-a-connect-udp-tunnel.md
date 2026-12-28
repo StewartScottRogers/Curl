@@ -46,7 +46,8 @@ requests, replies and `-v` lines are in BL-942's Notes.
    CONNECT-UDP request sends only the pre-emptive `Proxy-Authorization` (a `407` is the
    tunnel's exit 7, with no challenge answered); HTTP/3 behind `--preproxy` is refused (ADR-1720);
    an HTTPS proxy that negotiates `h2` still gets HTTP/1.1, since the proxy handshake offers
-   only `http/1.1`, as for CONNECT (ADR-0190).
+   only `http/1.1`, as for CONNECT (ADR-0190). **Amended by ADR-2015:** under `--proxy-http2` an `h2` proxy gets an
+   extended CONNECT.
 
 ## Consequences
 

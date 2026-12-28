@@ -199,13 +199,14 @@ public sealed partial class TcpConnector
             return (null, MultiplexedConnectResult.Failed(failed!.ExitCode, failed.ErrorMessage!), null);
         }
 
-        var (connection, tlsFailure) = await SecureUdpTunnelProxyAsync(dialed, target, proxy, cancellationToken).ConfigureAwait(false);
+        var (connection, speaksHttp2, tlsFailure) = await SecureUdpTunnelProxyAsync(dialed, target, proxy, cancellationToken).ConfigureAwait(false);
         if (connection is null)
         {
             return (null, tlsFailure, null);
         }
 
-        var (replyFailure, redialAuthorization) = await RequestUdpTunnelAsync(connection, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+        var (tunnelConnection, replyFailure, redialAuthorization) = await RequestTunnelOverProxyAsync(connection, speaksHttp2, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+
         if (replyFailure is not null || redialAuthorization is not null)
         {
             return (null, replyFailure, redialAuthorization);
@@ -213,7 +214,27 @@ public sealed partial class TcpConnector
 
         // A pre-proxy behind a Unix domain socket has no address of its own; it is on this machine.
         var remoteEndPoint = dialed.RemoteEndPoint ?? new IPEndPoint(IPAddress.Loopback, route.FirstHop.Port);
-        return (new UdpTunnel(new CapsuleDatagramChannel(connection, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply, reportInfo: target.Events.ReportInfo), remoteEndPoint, request.NameResolved), null, null);
+        return (new UdpTunnel(new CapsuleDatagramChannel(tunnelConnection!, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply, reportInfo: target.Events.ReportInfo), remoteEndPoint, request.NameResolved), null, null);
+    }
+
+    // The CONNECT-UDP on the proxy's connection: an extended CONNECT on HTTP/2, else the HTTP/1.1 upgrade request. The
+    // connection that carries the capsules, or the failure, or the Proxy-Authorization to dial again with.
+    private async ValueTask<(IConnection? Tunnel, MultiplexedConnectResult? Failure, string? RedialAuthorization)> RequestTunnelOverProxyAsync(
+        IConnection connection,
+        bool speaksHttp2,
+        TunnelRequest request,
+        ProxyRoute route,
+        string? proxyAuthorization,
+        CancellationToken cancellationToken)
+    {
+        if (speaksHttp2)
+        {
+            var (tunnel, failure) = await OpenHttp2UdpTunnelAsync(connection, request, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+            return (tunnel, failure, null);
+        }
+
+        var (replyFailure, redialAuthorization) = await RequestUdpTunnelAsync(connection, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+        return (connection, replyFailure, redialAuthorization);
     }
 
     /// <summary>
@@ -224,7 +245,7 @@ public sealed partial class TcpConnector
     /// the tunnel filter first, after the HTTPS proxy's SSL filter, as for a CONNECT tunnel
     /// (measured through an HTTP proxy, BL-1320 Notes).
     /// </summary>
-    private async ValueTask<(IConnection? Connection, MultiplexedConnectResult? Failure)> SecureUdpTunnelProxyAsync(
+    private async ValueTask<(IConnection? Connection, bool SpeaksHttp2, MultiplexedConnectResult? Failure)> SecureUdpTunnelProxyAsync(
         DialedSocket dialed,
         ConnectTarget target,
         ProxyEndpoint proxy,
@@ -234,21 +255,21 @@ public sealed partial class TcpConnector
         {
             ReportSetupFilterAdded(target.Events, HttpProxyTunnelFilterAddedLine);
             target.Events.ReportInfo("CONNECT-UDP: no ALPN negotiated");
-            return (dialed.Connection, null);
+            return (dialed.Connection, false, null);
         }
 
         ReportSetupFilterAdded(target.Events, HttpsProxySslFilterAddedLine);
         ReportSetupFilterAdded(target.Events, HttpProxyTunnelFilterAddedLine);
-        var secured = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, proxy.Host, target, TlsSessionPeerOfProxy(proxy, dialed), isProxy: true, applicationProtocols: HttpApplicationProtocols.Http11Only, cancellationToken).ConfigureAwait(false);
+        var secured = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, proxy.Host, target, TlsSessionPeerOfProxy(proxy, dialed), isProxy: true, applicationProtocols: _proxyTunnelOptions.ProxyHttp2 ? HttpApplicationProtocols.H2ThenHttp11 : HttpApplicationProtocols.Http11Only, cancellationToken).ConfigureAwait(false);
         if (secured.Connection is null)
         {
-            return (null, MultiplexedConnectResult.Failed(secured.ExitCode, secured.ErrorMessage!));
+            return (null, false, MultiplexedConnectResult.Failed(secured.ExitCode, secured.ErrorMessage!));
         }
 
         target.Events.ReportInfo(secured.ApplicationProtocol is { } agreed
             ? $"CONNECT-UDP: '{agreed}' negotiated"
             : "CONNECT-UDP: no ALPN negotiated");
-        return (secured.Connection, null);
+        return (secured.Connection, secured.ApplicationProtocol == Http2ApplicationProtocol, null);
     }
 
     private void ReportSetupFilterAdded(ITransferEvents events, string addedLine)
