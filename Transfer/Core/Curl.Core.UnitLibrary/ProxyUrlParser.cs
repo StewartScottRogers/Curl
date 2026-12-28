@@ -36,14 +36,13 @@ namespace Curl.Core;
 /// <c>Unsupported proxy scheme for '&lt;text&gt;'</c>; port 0 is kept, and the connect to it
 /// fails with exit 7 and the line curl prints for that attempt (BL-3172). An empty port
 /// after <c>host:</c> is the default port when the text names a scheme and a port error
-/// when it does not. Every case was measured against curl 8.21.0 on 2026-09-26.
+/// when it does not. Every case was measured against curl 8.21.0 on 2026-09-26. A space or a control character
+/// is refused by the part that holds it, as in a transfer's URL: <c>Bad user</c>, <c>Bad password</c>, the port's
+/// reason, <c>Bad hostname</c>, <c>Bad fragment</c>, <c>Bad query</c>, <c>Bad path</c> (curl 8.24.0, BL-7407).
 /// </para>
 /// </remarks>
 public static class ProxyUrlParser
 {
-    /// <summary>The reason curl gives for a space or control character anywhere in the text.</summary>
-    public const string MalformedReason = "Malformed input to a URL function";
-
     /// <summary>The reason curl gives for four or more slashes after the scheme.</summary>
     public const string SlashesReason = "Unsupported number of slashes following scheme";
 
@@ -71,7 +70,7 @@ public static class ProxyUrlParser
             ["socks5h"] = (ProxyKind.Socks5Hostname, 1080),
         }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    private const string ForbiddenHostCharacters = " \r\n\t/:#?!@{}[]\\$'\"^`*<>=;,+&()%|";
+    private const string ForbiddenHostCharacters = "/:#?!@{}[]\\$'\"^`*<>=;,+&()%|";
 
     /// <summary>Parses <paramref name="proxyText" /> into the proxy to connect to.</summary>
     /// <param name="proxyText">The proxy text; never empty, since empty text means no proxy.</param>
@@ -144,16 +143,14 @@ public static class ProxyUrlParser
             ? Uri.UnescapeDataString(path)
             : null;
 
+    /// <summary>Whether <paramref name="part" /> holds a control character or a space, which no part of the text may.</summary>
+    private static bool HasBlank(string part) => part.AsSpan().ContainsAnyInRange('\0', ' ') || part.Contains('\x7F', StringComparison.Ordinal);
+
     private static string? ReadParts(string text, out string? scheme, out (string Host, int? Port, NetworkCredential? Credential) parts, out string path)
     {
         parts = default;
         scheme = null;
         path = string.Empty;
-        if (text.AsSpan().ContainsAnyInRange('\0', ' ') || text.Contains('\x7F', StringComparison.Ordinal))
-        {
-            return MalformedReason;
-        }
-
         if (SplitScheme(text, out scheme, out string rest) is { } slashesReason)
         {
             return slashesReason;
@@ -161,8 +158,29 @@ public static class ProxyUrlParser
 
         int authorityEnd = rest.AsSpan().IndexOfAny('/', '?', '#');
         string authority = authorityEnd >= 0 ? rest[..authorityEnd] : rest;
-        path = PathOf(rest, authorityEnd);
-        return ReadAuthority(authority, scheme is not null, out parts);
+        string tail = authorityEnd >= 0 ? rest[authorityEnd..] : string.Empty;
+        path = PathOf(tail);
+        return ReadAuthority(authority, scheme is not null, out parts) ?? BlankTailReason(tail, path);
+    }
+
+    /// <summary>
+    /// Why curl refuses a space or a control character after the authority: it reads the fragment first, then the
+    /// query, then the path; <see langword="null" /> when none holds one.
+    /// </summary>
+    private static string? BlankTailReason(string tail, string path)
+    {
+        if (!HasBlank(tail))
+        {
+            return null;
+        }
+
+        int hash = tail.IndexOf('#', StringComparison.Ordinal);
+        if (hash >= 0 && HasBlank(tail[hash..]))
+        {
+            return CurlUrlRejection.BadFragment.ToCurlMessage();
+        }
+
+        return (HasBlank(path) ? CurlUrlRejection.BadPath : CurlUrlRejection.BadQuery).ToCurlMessage();
     }
 
     /// <summary>
@@ -186,12 +204,11 @@ public static class ProxyUrlParser
         return slashes > 3 ? SlashesReason : null;
     }
 
-    /// <summary>The path after the authority ending at <paramref name="authorityEnd" />: up to its query or fragment.</summary>
-    private static string PathOf(string rest, int authorityEnd)
+    /// <summary>The path at the start of <paramref name="tail" />, the text after the authority: up to its query or fragment.</summary>
+    private static string PathOf(string tail)
     {
-        string afterAuthority = authorityEnd >= 0 ? rest[authorityEnd..] : string.Empty;
-        int end = afterAuthority.AsSpan().IndexOfAny('?', '#');
-        return end >= 0 ? afterAuthority[..end] : afterAuthority;
+        int end = tail.AsSpan().IndexOfAny('?', '#');
+        return end >= 0 ? tail[..end] : tail;
     }
 
     private static string? ReadAuthority(string authority, bool hasScheme, out (string Host, int? Port, NetworkCredential? Credential) parts)
@@ -201,6 +218,11 @@ public static class ProxyUrlParser
         int at = authority.IndexOf('@', StringComparison.Ordinal);
         if (at >= 0)
         {
+            if (BlankCredentialReason(authority[..at]) is { } blankReason)
+            {
+                return blankReason;
+            }
+
             credential = ReadCredential(authority[..at]);
             authority = authority[(at + 1)..];
         }
@@ -227,6 +249,18 @@ public static class ProxyUrlParser
         }
 
         return ReadPort(portText, hasScheme, out port) ?? (host.Length == 0 ? NoHostReason : null);
+    }
+
+    /// <summary>Why curl refuses a space or a control character in the user or the password; <see langword="null" /> for neither.</summary>
+    private static string? BlankCredentialReason(string userInformation)
+    {
+        if (!HasBlank(userInformation))
+        {
+            return null;
+        }
+
+        string user = userInformation.Split(':', 2)[0];
+        return (HasBlank(user) ? CurlUrlRejection.BadUser : CurlUrlRejection.BadPassword).ToCurlMessage();
     }
 
     private static NetworkCredential? ReadCredential(string userInformation)
@@ -325,7 +359,7 @@ public static class ProxyUrlParser
             host = address.ToString();
         }
 
-        return host.AsSpan().ContainsAny(ForbiddenHostCharacters) ? BadHostnameReason : null;
+        return HasBlank(host) || host.AsSpan().ContainsAny(ForbiddenHostCharacters) ? BadHostnameReason : null;
     }
 
     private static bool TryKind(string? scheme, ProxyKind kindWithoutScheme, out (ProxyKind Kind, int DefaultPort) kind)
