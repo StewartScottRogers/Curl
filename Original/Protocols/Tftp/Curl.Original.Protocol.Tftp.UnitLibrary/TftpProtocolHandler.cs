@@ -83,9 +83,9 @@ namespace Curl.Original.Protocol.Tftp;
 /// <paramref name="socksProxyConnector" /> and closing it unused: a name that does not resolve
 /// is exit 5 <c>Could not resolve proxy: name</c> (measured with curl 8.22.0, BL-6103), and
 /// any other failed open is returned with the connector's code and message. Otherwise the
-/// transfer ends with exit 97 <c>Send failure: Socket is not connected</c>: curl 8.21.0's
-/// Schannel build tries to send the SOCKS greeting on the unconnected UDP socket (ADR-0096;
-/// measured by BL-398). Before exit 97's lines <see cref="ReportSocksProxyResolve" /> reports the
+/// transfer ends with exit 97 <c>Send failure: Socket is not connected</c> on Windows and
+/// <c>Send failure: Destination address required</c> elsewhere: curl tries to send the SOCKS
+/// greeting on the unconnected UDP socket (ADR-0096; measured by BL-398 and BL-7546). Before exit 97's lines <see cref="ReportSocksProxyResolve" /> reports the
 /// proxy's resolve and DNS cache lines (ADR-1498). Both failures report their <c>-v</c> lines to
 /// <see cref="ITransferContext.Events" /> and mark the report as having used a proxy; exit 97's
 /// report also times the proxy's name lookup and the transfer's end (measured with curl 8.22.0,
@@ -117,8 +117,17 @@ public sealed class TftpProtocolHandler(
     /// <summary>The port a <c>tftp://</c> URL that names none is sent to.</summary>
     private const int DefaultPort = 69;
 
-    /// <summary>What curl 8.21.0's Schannel build reports for a <c>tftp://</c> URL through a SOCKS proxy (measured by BL-398).</summary>
-    private const string SocksProxyFailureMessage = "Send failure: Socket is not connected";
+    /// <summary>What curl reports on Windows for a <c>tftp://</c> URL through a SOCKS proxy (measured by BL-398).</summary>
+    private const string WindowsSocksProxyFailureMessage = "Send failure: Socket is not connected";
+
+    /// <summary>What curl 8.24.0 reports for it elsewhere, <c>EDESTADDRREQ</c> (measured on Linux with glibc and musl, BL-7546).</summary>
+    private const string PosixSocksProxyFailureMessage = "Send failure: Destination address required";
+
+    /// <summary>What curl 8.24.0 reports when <c>--connect-timeout</c> passes before the HTTP proxy has answered (BL-7546).</summary>
+    private const string ProxyReplyTimedOutMessage = "Proxy CONNECT aborted due to timeout";
+
+    /// <summary>The key the engine reads a cancelled transfer's closing <c>-v</c> line from, spelled as <c>TransferPerformer.CancelledClosingLineDataKey</c> spells it.</summary>
+    private const string CancelledClosingLineDataKey = "Curl.Engine.ClosingConnectionLine";
 
     /// <summary>The most characters curl's error buffer holds of a message (ADR-0072).</summary>
     private const int LongestErrorMessage = 255;
@@ -139,6 +148,15 @@ public sealed class TftpProtocolHandler(
     /// </summary>
     public Func<string, int, ITransferEvents, CancellationToken, ValueTask> ReportSocksProxyResolve { get; init; } =
         static (_, _, _, _) => ValueTask.CompletedTask;
+
+    /// <summary>
+    /// Gets a value indicating whether the failed send of a SOCKS greeting is worded as curl words it on
+    /// Windows. The default is the platform's.
+    /// </summary>
+    internal bool WordsSocksFailureAsOnWindows { get; init; } = OperatingSystem.IsWindows();
+
+    private string SocksProxyFailureMessage =>
+        WordsSocksFailureAsOnWindows ? WindowsSocksProxyFailureMessage : PosixSocksProxyFailureMessage;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
@@ -253,25 +271,48 @@ public sealed class TftpProtocolHandler(
 
         events.Resolved(opened.Resolution);
         events.Connected(context.Url.IdnHost, channel.ServerEndPoint);
+        var limits = new TftpTimeLimits(context, startTimestamp);
         TransferResult result;
         await using (channel.ConfigureAwait(false))
         {
-            result = context.Upload is { } upload
-                ? await UploadAsync(context, channel, upload, startTimestamp, file).ConfigureAwait(false)
-                : await new TftpDownload(context, channel, startTimestamp).RunAsync(file).ConfigureAwait(false);
+            try
+            {
+                result = context.Upload is { } upload
+                    ? await UploadAsync(context, channel, upload, startTimestamp, limits, file).ConfigureAwait(false)
+                    : await new TftpDownload(context, channel, startTimestamp, limits).RunAsync(file).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                // -Y ended the transfer: the engine writes its text and then this line, as curl 8.24.0 does (BL-7546).
+                cancelled.Data[CancelledClosingLineDataKey] = TftpTransferEvents.ShuttingDownLine(opened.ConnectionNumber);
+                throw;
+            }
         }
 
-        events.ShuttingDown(opened.ConnectionNumber);
+        ReportConnectionEnd(events, limits, opened.ConnectionNumber);
         return result;
+    }
+
+    // curl 8.24.0 drops the connection when -m ends the transfer, and shuts it down after any other end (BL-7546).
+    private static void ReportConnectionEnd(TftpTransferEvents events, TftpTimeLimits limits, long connectionNumber)
+    {
+        if (limits.HasEndedAtMaxTime)
+        {
+            events.Closing(connectionNumber);
+        }
+        else
+        {
+            events.ShuttingDown(connectionNumber);
+        }
     }
 
     // Uploads the stream, declaring its length before --crlf converts it, as curl does.
     private static ValueTask<TransferResult> UploadAsync(
-        ITransferContext context, IDatagramChannel channel, Stream upload, long startTimestamp, TftpRequestFile file)
+        ITransferContext context, IDatagramChannel channel, Stream upload, long startTimestamp, TftpTimeLimits limits, TftpRequestFile file)
     {
         var declaredSize = upload.CanSeek ? upload.Length - upload.Position : 0;
         var sent = context.ConvertLineEndings ? new CrlfUploadStream(upload) : upload;
-        return new TftpUpload(context, channel, sent, declaredSize, startTimestamp).RunAsync(file);
+        return new TftpUpload(context, channel, sent, declaredSize, startTimestamp, limits).RunAsync(file);
     }
 
     // Notes curl's lines for a name that did not resolve, naming the destination the connector
@@ -328,7 +369,8 @@ public sealed class TftpProtocolHandler(
         return result;
     }
 
-    // Asks the proxy for a CONNECT-UDP tunnel to the server and reads its reply.
+    // Asks the proxy for a CONNECT-UDP tunnel to the server and reads its reply, for as long as the connect timeout
+    // leaves; when -m ends the wait instead, the engine writes its text and then the closing line (BL-7546).
     private async ValueTask<TransferResult> RequestUdpTunnelAsync(
         ITransferContext context, ProxyEndpoint proxy, int port, long startTimestamp, ConnectResult connected, IConnection connection)
     {
@@ -336,11 +378,27 @@ public sealed class TftpProtocolHandler(
         {
             var request = TftpMasqueRequest.Build(
                 context.Url.IdnHost, port, proxy, context.Http?.UserAgent, proxyCredentialEncoding);
-            var events = new TftpMasqueEvents(context.Events, context.Url.IdnHost, proxy, new TftpTimeLimits(context, startTimestamp).RequestSchedule());
+            var limits = new TftpTimeLimits(context, startTimestamp);
+            var events = new TftpMasqueEvents(context.Events, context.Url.IdnHost, proxy, limits.RequestSchedule());
             events.TunnelRequested(connected.ApplicationProtocol, TftpMasqueRequest.FormatAuthority(context.Url.IdnHost, port), request);
-            await connection.WriteAsync(request, context.CancellationToken).ConfigureAwait(false);
-            await connection.FlushAsync(context.CancellationToken).ConfigureAwait(false);
-            return await TftpMasqueReply.ReadAsync(connection, events, context.CancellationToken).ConfigureAwait(false);
+            using var deadline = new CancellationTokenSource(limits.ConnectTimeLeft(), context.TimeProvider);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.CancellationToken, deadline.Token);
+            try
+            {
+                await connection.WriteAsync(request, linked.Token).ConfigureAwait(false);
+                await connection.FlushAsync(linked.Token).ConfigureAwait(false);
+                return await TftpMasqueReply.ReadAsync(connection, events, linked.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!context.CancellationToken.IsCancellationRequested)
+            {
+                events.Failed(ProxyReplyTimedOutMessage);
+                return TransferResult.Failure(CurlExitCode.OperationTimedOut, ProxyReplyTimedOutMessage);
+            }
+            catch (OperationCanceledException cancelled)
+            {
+                cancelled.Data[CancelledClosingLineDataKey] = TftpTransferEvents.ClosingLine(connected.ConnectionNumber);
+                throw;
+            }
         }
     }
 }

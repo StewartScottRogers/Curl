@@ -103,6 +103,9 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   and opcode 7 later is taken as a timeout. An ACK as a download's first reply, and DATA at
   any time during an upload, end the transfer with exit 71 `TFTP: Illegal operation` and no
   `-v` line, as curl 8.24.0 does (STD-576).
+- The last `-v` line is `shutting down connection #N`, after a success, a failure, the retries running
+  out or `-Y` ending the transfer, but `closing connection #N` when `-m` ended it, after the exit 28
+  message as a line of its own (`HasEndedAtMaxTime`, measured with curl 8.24.0, BL-7546).
 - `%{size_download}` or `%{size_upload}` holds the bytes moved however the transfer ended.
 - Through an HTTP or HTTPS proxy (`ITransferContext.Proxy` of kind `Http`, `Http10` or
   `Https`), no datagram is sent: the optional `IConnector` connects to the proxy (TLS for
@@ -112,7 +115,8 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   (`TftpMasqueReply`): `101` or `2xx` is exit 7 `bind() failed; Invalid arguments`, any
   other status exit 7 `CONNECT-UDP tunnel failed, response N` (0 for a first line that is
   not a status line), a close before the header block ends exit 56
-  `Proxy CONNECT aborted`. `-v` shows curl 8.22.0's lines (`TftpMasqueEvents`, BL-6223): the
+  `Proxy CONNECT aborted`. The connect timeout, 300 s by default, passing before the reply ends is
+  exit 28 `Proxy CONNECT aborted due to timeout` (BL-7546). `-v` shows curl 8.22.0's lines (`TftpMasqueEvents`, BL-6223): the
   ALPN line, `Establishing HTTP proxy UDP tunnel to host:port`, the request and reply heads,
   `CONNECT-UDP tunnel failed, response N` or, after a tunnel that opens, `CONNECT-UDP phase
   completed ...`, `Established connection ...`, `set timeouts for state 0 ...` and the bind
@@ -127,8 +131,8 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   `socksProxyConnector` (else the handler's own) and closed unused. A name that does not
   resolve ends with exit 5 `Could not resolve proxy: <name>` (ADR-1483, measured by
   BL-6103), any other failed open with the connector's code and message, and otherwise the
-  transfer ends with exit 97 `Send failure: Socket is not connected` (ADR-0096; measured
-  by BL-398). Both failures report curl 8.22.0's `-v` lines (`NameNotResolved`,
+  transfer ends with exit 97 `Send failure: Socket is not connected` on Windows and `Send failure:
+  Destination address required` elsewhere (ADR-0096; measured by BL-398 and BL-7546). Both failures report curl 8.22.0's `-v` lines (`NameNotResolved`,
   `SocksGreetingNotSent`) and a report marked `UsedProxy`; exit 97's also times the proxy's
   name lookup and the end (BL-6124). Before exit 97's lines the handler's
   `ReportSocksProxyResolve` writes the proxy's `Host <name>:<port> was resolved.`, `IPv6:`,

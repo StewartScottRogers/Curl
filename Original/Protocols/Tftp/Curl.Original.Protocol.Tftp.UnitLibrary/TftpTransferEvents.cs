@@ -216,8 +216,19 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>Reports <c>closing connection #N</c>.</summary>
     /// <param name="connectionNumber">curl's number for the connection.</param>
-    internal void Closing(long connectionNumber) =>
-        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}"));
+    internal void Closing(long connectionNumber) => events.ReportInfo(ClosingLine(connectionNumber));
+
+    /// <summary>Gets <c>closing connection #N</c>, curl's line for a connection it drops.</summary>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ClosingLine(long connectionNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");
+
+    /// <summary>Gets <c>shutting down connection #N</c>, curl's line for a connection it ends in order.</summary>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ShuttingDownLine(long connectionNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"shutting down connection #{connectionNumber}");
 
     /// <summary>
     /// Reports the message curl 8.21.0 notes when it refuses to send a request, such as
@@ -252,5 +263,5 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>Reports <c>shutting down connection #N</c>, N the number the channel was opened with (BL-969).</summary>
     /// <param name="connectionNumber">curl's number for the transfer's connection.</param>
-    public void ShuttingDown(long connectionNumber) => events.ReportInfo($"shutting down connection #{connectionNumber}");
+    public void ShuttingDown(long connectionNumber) => events.ReportInfo(ShuttingDownLine(connectionNumber));
 }
