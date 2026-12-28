@@ -1,20 +1,20 @@
 ---
-id: BL-7491
-title: Fix fitness finding EXT-334: --mldsa-verify refuses a chain with an extra or out-of-order certificate
+id: BL-7490
+title: Fix fitness finding EXT-329: a CoAP server that repeats block 0 makes the download loop
 priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitLibrary]
+touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Blockwise/CoapBlockwiseTransfer.cs]
 requirement: none
 created: 2026-12-27
 completed:
 ---
-# BL-7491 — Fix fitness finding EXT-334: --mldsa-verify refuses a chain with an extra or out-of-order certificate
+# BL-7490 — Fix fitness finding EXT-329: a CoAP server that repeats block 0 makes the download loop
 
 ## Goal
 
-EXT-334 from the outside fitness review of 2026-12-27T1135 no longer reproduce: Curl behaves as each acceptance check states.
+EXT-329 from the outside fitness review of 2026-12-27T1135 no longer reproduce: Curl behaves as each acceptance check states.
 
 ## Context
 
@@ -24,21 +24,21 @@ Check first that it still reproduces on the current branch, which has fixes the 
 
 The findings, verbatim:
 
-### EXT-334 [Low] (new): `--mldsa-verify` refuses a valid chain that holds an extra or out-of-order certificate
+### EXT-329 [Low] (new): A CoAP server that answers block 0 again and again makes the download loop with no error
 
-- Confidence: Confirmed (Linux, twice)
-- Protocol/area: `--mldsa-verify`
-- Repro: ML-DSA-65 root, intermediate and localhost leaf, plus a second unrelated self-signed certificate. `openssl s_server -accept 27404 -cert leaf.pem -key leaf.key -cert_chain extra-then-int.pem -www`, so the server sends leaf, unrelated, intermediate. `curl --cacert root.pem --mldsa-verify https://localhost:27404/`
-- Expected: 200, as without the option. RFC 8446 section 4.4.2: implementations SHOULD handle extraneous certificates and any order after the end-entity certificate.
-- Actual: `curl: (60) --mldsa-verify: certificate 0's issuer name is not the subject of the certificate after it`. Without `--mldsa-verify`: 200. The same happens when the server's chain repeats the leaf.
-- Likely location: `Extended/Features/MlDsaCertificates` chain check (takes the next certificate as the issuer).
-- Acceptance check: the repro returns 200; with a different root in `--cacert` it still exits 60.
+- Confidence: Confirmed (mock, Windows, twice)
+- Protocol/area: coap block-wise GET
+- Repro: UDP mock answering every request (any Block2 number) with 2.05, Block2 num=0 M=1 SZX=0 and 16 bytes. `curl -sS -m 5 coap://127.0.0.1:P/x`
+- Expected: exit 56 at once, as for a short or skipped block (`CoAP server sent block 2 out of order or short`).
+- Actual: 45,013 requests in 5 s, nothing written, exit 28; without -m it does not end.
+- Likely location: CoapBlockwiseTransfer: a lower block number is treated as something to ask again, with no limit.
+- Acceptance check: exit 56 without -m.
 
 The `touches` above are the review's likely source files, or the nearest match where it named none; widen them if the real cause sits elsewhere.
 
 ## Acceptance criteria
 
-- [ ] EXT-334's acceptance check holds on the platforms it names.
+- [ ] EXT-329's acceptance check holds on the platforms it names.
 - [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -49,3 +49,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: b5fe8319 1f86c427 722cb6df c271975f 5b435bc9.
