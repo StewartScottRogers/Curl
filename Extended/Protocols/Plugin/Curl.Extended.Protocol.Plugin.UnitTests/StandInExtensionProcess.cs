@@ -12,6 +12,8 @@ internal sealed class StandInExtensionProcess(string reply, int exitStatus = 0) 
 
     public Stream StandardOutput { get; } = new MemoryStream(Encoding.UTF8.GetBytes(reply));
 
+    public Stream? StandardError { get; init; }
+
     public bool IsKilled { get; private set; }
 
     public bool IsDisposed { get; private set; }
