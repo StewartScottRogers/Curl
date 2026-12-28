@@ -1,5 +1,5 @@
 ---
-id: BL-7531
+id: BL-7532
 title: Load --engine only for a TLS connection off Windows, as curl's OpenSSL build does
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7531 — Load --engine only for a TLS connection off Windows, as curl's OpenSSL build does
+# BL-7532 — Load --engine only for a TLS connection off Windows, as curl's OpenSSL build does
 
 ## Goal
 
