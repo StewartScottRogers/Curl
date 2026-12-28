@@ -26,3 +26,9 @@ verification URIs to the terminal raw (EXT-314).
 ## Consequences
 
 A server that issues tokens outside RFC 6749 is refused.
+
+## Amendment, 2026-12-27 (BL-7512)
+
+Every header or bearer token an extension adds is checked for CR, LF and NUL between the last hook and curl's handler, and around each request signer (`ExtensionHeaderRefusal`): the transfer fails with exit 8 and nothing is sent. A header the user gave is left as curl leaves it. One place, so a new extension is covered without asking.
+
+Decided by Claude under Stewart's delegation.
