@@ -81,8 +81,9 @@ public static class StoredResponseEncoding
 
         var bodyLength = reader.ReadInt32();
         var body = reader.ReadBytes(bodyLength);
+        // A body cut short leaves nothing for this read, which then fails.
         var redirectUrl = reader.ReadString();
-        var isWhole = body.Length == bodyLength && stream.Position == stream.Length;
+        var isWhole = stream.Position == stream.Length;
         return isWhole
             ? new StoredResponse(statusLine, statusCode, headers, body, requestTime, responseTime) { RedirectUrl = redirectUrl.Length == 0 ? null : redirectUrl }
             : null;
