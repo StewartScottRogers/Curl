@@ -5,6 +5,7 @@ using Curl.Extended.Protocol.Syslog.Client;
 using Curl.Extended.Protocol.Syslog.Transport;
 using Curl.Extended.Protocol.Syslog.UnitTests.Transport;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Syslog.UnitTests.Client;
@@ -56,7 +57,9 @@ public sealed class SyslogProtocolHandlerTests
     {
         FakeSyslogNetwork network = new();
 
-        TransferResult result = await ExecuteAsync(network, new SyslogContext(Context(data: null, upload: "one\n\ntwo\n"), "TCP"));
+        // As the composition gives a -T: the upload held to its length around the --syslog-transport context, which must still be found (BL-7511).
+        ITransferContext given = new SyslogContext(Context(data: null), "TCP").WithUpload(new MemoryStream("one\n\ntwo\n"u8.ToArray()));
+        TransferResult result = await ExecuteAsync(network, given);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(

@@ -7,6 +7,7 @@ using Curl.Extended.Protocol.Coap.Observe;
 using Curl.Extended.Protocol.Coap.Secure;
 using Curl.Extended.Protocol.Coap.Wire;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Coap.Client;
@@ -199,7 +200,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         context.Progress.ReportTransferStarted();
         var exchange = new CoapExchange(channel, context.TimeProvider);
         TimeSpan initialTimeout = InitialTimeoutOf(randomBytes(1)[0]);
-        if (context is CoapObserveContext)
+        if (context.FindContext<CoapObserveContext>() is not null)
         {
             CoapMessage registration = CoapObservation.RegistrationOf(request);
             return await ObserveAsync(context, channel, registration, exchange.RunAsync(registration, initialTimeout, context.CancellationToken), output).ConfigureAwait(false);

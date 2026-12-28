@@ -134,7 +134,7 @@ internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandl
     /// </summary>
     private static (GrpcProtoMethod? Method, byte[]? Request) FromProtoFile(ITransferContext context, GrpcMethodPath target, ReadOnlyMemory<byte>? body)
     {
-        if (context is not GrpcProtoContext proto)
+        if (context.FindContext<GrpcProtoContext>() is not { } proto)
         {
             return (null, null);
         }

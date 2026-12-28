@@ -15,6 +15,8 @@ runs through a program named `curl-proto-<scheme>` on `PATH`, git's remote-helpe
   `ProtocolHandlerServices.ProcessStarter`, `CreateHandler` reads `PATH` and `PATHEXT` through it and starts helpers
   through `ExtensionHelperProcessStarter` (ADR-1184).
 
+An upload that cannot be read to its end, such as a file that shrank, ends the helper with its input still open: end of input would tell it the upload was whole (ADR-2004).
+
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in `Curl.Extended.Protocol.Plugin.UnitTests`.
 
 A transfer with a selected proxy (exit 97) or credentials from -u, --netrc or --netrc-file that the URL does not itself write (exit 4) is refused before a helper runs, because the helper protocol cannot carry either (ADR-1552, EXT-169). A helper's command-line argument is the URL without its password; the whole URL goes only on its standard input (ADR-1597, EXT-200).
