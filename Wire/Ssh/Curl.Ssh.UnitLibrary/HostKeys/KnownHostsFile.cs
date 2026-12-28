@@ -22,8 +22,9 @@ namespace Curl.Ssh.HostKeys;
 /// <para>
 /// The first line libssh2 cannot parse (no key, or fewer than 20 characters after the
 /// names, or a hashed name whose base64 is broken) ends the reading: entries before it
-/// stay and every line after it is dropped. A line's trailing CR is removed, as the
-/// Windows build's text-mode read removes it.
+/// stay and every line after it is dropped. On Windows a CR LF line end reads as LF, as curl's
+/// text-mode <c>fopen</c> reads it; elsewhere the CR stays, so it is part of a key that ends its
+/// line, which then does not match (curl 8.24.0, STD-577, ADR-2012).
 /// </para>
 /// </remarks>
 internal sealed class KnownHostsFile
@@ -62,7 +63,7 @@ internal sealed class KnownHostsFile
     internal IReadOnlyList<KnownHostsEntry> Entries => entries;
 
     /// <summary>
-    /// Reads a known-hosts file's text.
+    /// Reads a known-hosts file's text, each line ending at its LF: a CR before it is part of the line.
     /// </summary>
     /// <param name="text">The file's content.</param>
     /// <returns>The entries up to the first line that cannot be parsed.</returns>
@@ -71,7 +72,7 @@ internal sealed class KnownHostsFile
         List<KnownHostsEntry> entries = [];
         foreach (string line in text.Split('\n'))
         {
-            if (!TryReadLine(line.EndsWith('\r') ? line[..^1] : line, entries))
+            if (!TryReadLine(line, entries))
             {
                 return new KnownHostsFile(entries, readFailed: true);
             }
@@ -87,9 +88,10 @@ internal sealed class KnownHostsFile
     /// </summary>
     /// <param name="fileSystem">Where the file is opened.</param>
     /// <param name="path">The file's path, from <see cref="SshOptions.KnownHostsPath" />.</param>
+    /// <param name="readsInTextMode">Whether a CR LF line end reads as LF, as C's text mode does on Windows and nowhere else.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The file's entries.</returns>
-    internal static async ValueTask<KnownHostsFile> LoadAsync(IFileSystem fileSystem, string path, CancellationToken cancellationToken)
+    internal static async ValueTask<KnownHostsFile> LoadAsync(IFileSystem fileSystem, string path, bool readsInTextMode, CancellationToken cancellationToken)
     {
         FileOpenResult opened = await fileSystem.OpenForReadAsync(path, cancellationToken).ConfigureAwait(false);
         if (opened.Content is not { } content)
@@ -100,7 +102,8 @@ internal sealed class KnownHostsFile
         await using (content.ConfigureAwait(false))
         {
             using StreamReader reader = new(content, Utf8WithoutMark, detectEncodingFromByteOrderMarks: false);
-            return Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
+            string text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+            return Parse(readsInTextMode ? text.Replace("\r\n", "\n", StringComparison.Ordinal) : text);
         }
     }
 
