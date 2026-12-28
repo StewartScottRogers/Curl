@@ -1,5 +1,5 @@
 ---
-id: BL-7542
+id: BL-7545
 title: Say Server Down when the WinLDAP search rebind is refused and the connection stays open, as curl 8.24.0 does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7542 — Say Server Down when the WinLDAP search rebind is refused and the connection stays open, as curl 8.24.0 does
+# BL-7545 — Say Server Down when the WinLDAP search rebind is refused and the connection stays open, as curl 8.24.0 does
 
 ## Goal
 
