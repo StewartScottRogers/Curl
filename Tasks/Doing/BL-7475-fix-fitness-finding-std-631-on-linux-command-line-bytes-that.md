@@ -43,13 +43,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-631's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] STD-631's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- 2026-12-27: Fixed off Windows: non-UTF-8 command-line and environment bytes reach file names and the wire (ADR-2007). Linux, curl 8.24.0: every option in the review's list, as file name or value, gives the same exit, files and request bytes. The one difference seen, --libcurl's SSH_KNOWNHOSTS line, appears with a plain UTF-8 path too.
 
 ## Log
 

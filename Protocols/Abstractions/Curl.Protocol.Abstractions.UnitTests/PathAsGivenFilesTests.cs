@@ -27,6 +27,10 @@ public sealed class PathAsGivenFilesTests
         Assert.AreEqual(expected, new PathAsGivenFiles(passesToKernel, new FakeCalls()).NeedsKernel(path));
 
     [TestMethod]
+    public void NeedsKernel_APathHoldingANonUtf8Byte_OffWindows_Std631() =>
+        Assert.IsTrue(new PathAsGivenFiles(true, new FakeCalls()).NeedsKernel("a\uDCE9b"));
+
+    [TestMethod]
     public void WriteAppendReadAndProbe_ThroughTheKernel_PassThePathAsItsBytes_Std633()
     {
         FakeCalls calls = new();
@@ -67,6 +71,10 @@ public sealed class PathAsGivenFilesTests
     [DataRow(1, typeof(UnauthorizedAccessException))]
     [DataRow(20, typeof(IOException))]
     [DataRow(40, typeof(IOException))]
+    [DataRow(5, typeof(IOException))]
+    [DataRow(14, typeof(IOException))]
+    [DataRow(100, typeof(IOException))]
+    [DataRow(13, typeof(UnauthorizedAccessException))]
     public void Open_WhenTheKernelRefuses_FailsAsFileStreamDoes(int errno, Type expected)
     {
         PathAsGivenFiles files = new(true, new FakeCalls { OpenErrno = errno });

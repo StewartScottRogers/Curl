@@ -514,7 +514,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
     // UnixCreateMode reads as null where it was never set, and only Unix gets here.
     private FileStream OpenAsGiven(string path, FileStreamOptions options) =>
-        PathFiles.Open(path, options.Mode, options.Access, OperatingSystem.IsWindows() ? null : options.UnixCreateMode);
+#pragma warning disable CA1416 // Only the setter is Unix's: on Windows the getter reads the null never set.
+        PathFiles.Open(path, options.Mode, options.Access, options.UnixCreateMode);
+#pragma warning restore CA1416
 
     /// <summary>
     /// The result of an open that threw; for a directory it carries the directory's
