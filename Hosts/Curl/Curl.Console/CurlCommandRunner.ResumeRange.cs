@@ -56,12 +56,39 @@ internal sealed partial class CurlCommandRunner
 
         if (existing.Content is not { } content)
         {
-            return null;
+            return await UnopenableResumeOffsetAsync(outputFile, existing.Status).ConfigureAwait(false);
         }
 
         await content.DisposeAsync().ConfigureAwait(false);
         UpdateLibcurlTransfer(entry => entry with { OutputFileSize = existing.Length });
 
         return existing.Length;
+    }
+
+    /// <summary>
+    /// Gives <c>-C -</c>'s offset for an output file that cannot be opened for reading. Off Windows curl asks <c>stat</c>
+    /// for its size and then opens it for appending, so a directory or a mode-000 file ends in <c>curl: cannot open</c>
+    /// and exit 23 with no request (curl 8.24.0, measured, BL-7194); any offset past zero takes that path.
+    /// </summary>
+    /// <param name="outputFile">The file.</param>
+    /// <param name="status">Why it could not be opened for reading.</param>
+    /// <returns>1 when it cannot be opened for appending either; otherwise <see langword="null" />.</returns>
+    private async Task<long?> UnopenableResumeOffsetAsync(string outputFile, FileAccessStatus status)
+    {
+        if (runsOnWindows || status is not (FileAccessStatus.IsDirectory or FileAccessStatus.AccessDenied))
+        {
+            return null;
+        }
+
+        FileOpenResult appendable = await fileSystem
+            .OpenForWriteAsync(outputFile, FileWriteMode.Append, DeferredOutputFileStream.CreateMode, CancellationToken.None)
+            .ConfigureAwait(false);
+        if (appendable.Content is not { } content)
+        {
+            return 1;
+        }
+
+        await content.DisposeAsync().ConfigureAwait(false);
+        return null;
     }
 }

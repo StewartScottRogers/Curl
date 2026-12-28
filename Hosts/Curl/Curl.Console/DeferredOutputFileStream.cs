@@ -287,7 +287,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// (BL-1289) and wait on no thread-pool hop (BL-1675).
     /// </remarks>
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
-        file is { } open ? WriteToOpenFile(open, buffer, cancellationToken) : WriteBeforeOpenAsync(buffer, cancellationToken);
+        file is { } open ? WriteToAlreadyOpenFile(open, buffer, cancellationToken) : WriteBeforeOpenAsync(buffer, cancellationToken);
 
     /// <summary>
     /// Writes <paramref name="buffer" /> to the open file synchronously, as curl's <c>fwrite</c>
@@ -383,6 +383,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             holdsHead = false;
         }
     }
+
+    // Header lines that reach a -J file the body has already opened, trailers, are dropped unless Content-Disposition
+    // named the file: curl 8.24.0 buffers them for a file name that never comes (measured, BL-7194).
+    private ValueTask WriteToAlreadyOpenFile(Stream open, ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) =>
+        holdsHead ? ValueTask.CompletedTask : WriteToOpenFile(open, buffer, cancellationToken);
 
     private ValueTask WriteBeforeOpenAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {

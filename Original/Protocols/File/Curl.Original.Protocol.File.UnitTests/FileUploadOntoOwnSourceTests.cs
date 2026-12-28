@@ -62,6 +62,22 @@ public sealed class FileUploadOntoOwnSourceTests
         Assert.AreEqual("HELLO\n", Encoding.ASCII.GetString(fileSystem.WrittenBytes(OsPath("/dir/d.txt"))));
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_SourceThatGrowsWhileSent_SendsOnlyTheMeasuredLength()
+    {
+        var fileSystem = new FakeFileSystem();
+
+        var result = await UploadAsync("file:///dir/d.txt", new GrownAfterSizedStream("abcdefABCDEF", 6), fileSystem);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("abcdef", Encoding.ASCII.GetString(fileSystem.WrittenBytes(OsPath("/dir/d.txt"))));
+    }
+
+    private sealed class GrownAfterSizedStream(string content, long sizedLength) : MemoryStream(Encoding.ASCII.GetBytes(content))
+    {
+        public override long Length => sizedLength;
+    }
+
     private static string OsPath(string path) => path.Replace('/', Path.DirectorySeparatorChar);
 
     private static async Task<TransferResult> UploadAsync(string url, Stream upload, FakeFileSystem? fileSystem = null)

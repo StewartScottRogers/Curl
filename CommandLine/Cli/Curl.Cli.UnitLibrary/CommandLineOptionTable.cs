@@ -135,7 +135,7 @@ public static partial class CommandLineOptionTable
         CommandLineOption.Text("preproxy", null, (options, proxy) => options.PreProxy = proxy),
         CommandLineOption.NegatableFlag("socks5-basic", null, (options, on) => options.Socks5BasicAuth = on),
         CommandLineOption.NegatableFlag("socks5-gssapi", null, (options, on) => options.Socks5GssapiAuth = on),
-        CommandLineOption.Value("socks5-gssapi-service", null, AcceptingEmpty((options, service) => options.Socks5GssapiServiceName = service)),
+        CommandLineOption.Text("socks5-gssapi-service", null, (options, service) => options.Socks5GssapiServiceName = service),
         CommandLineOption.NegatableFlag("socks5-gssapi-nec", null, (options, on) => options.Socks5GssapiNec = on),
         CommandLineOption.NegatableFlag("haproxy-protocol", null, (options, on) => options.HaproxyProtocol = on),
         CommandLineOption.Text("haproxy-clientip", null, (options, address) => options.HaproxyClientIp = address),

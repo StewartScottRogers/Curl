@@ -449,6 +449,7 @@ public sealed class CommandLineOptions
     /// <param name="list">The option's value, possibly empty.</param>
     internal void ApplyTraceConfig(string list)
     {
+        globals.TraceConfigGiven = true;
         string[] tokens = list.Split(',');
         for (int index = 0; index < tokens.Length; index++)
         {
@@ -2168,8 +2169,7 @@ public sealed class CommandLineOptions
         if (!on || FirstOptionOfArgument)
         {
             Verbosity = 0;
-            TraceTime = false;
-            TraceIds = false;
+            ForgetTraceTimeAndIds(forced: !on);
             RemoveVerbosityTraceComponents();
         }
 
@@ -2179,11 +2179,23 @@ public sealed class CommandLineOptions
             TraceFile = null;
             globals.TraceConfigIds = false;
             globals.TraceConfigTime = false;
+            globals.TraceConfigGiven = false;
             ClearTraceComponents();
             return;
         }
 
         RaiseVerbosity();
+    }
+
+    // A first -v takes --trace-time and --trace-ids back only while no --trace-config has been given, even one naming nothing
+    // (curl 8.24.0, measured, BL-7194); --no-verbose always takes them back.
+    private void ForgetTraceTimeAndIds(bool forced)
+    {
+        if (forced || !globals.TraceConfigGiven)
+        {
+            TraceTime = false;
+            TraceIds = false;
+        }
     }
 
     /// <summary>
@@ -2457,7 +2469,8 @@ public sealed class CommandLineOptions
     /// with <see cref="CommandLineWarning.MoreOutputOptionsThanUrls"/>.
     /// </summary>
     internal bool HasMoreOutputOptionsThanUrls =>
-        urlOutputs.Exists(output => output.HasOutputOption && output.Url is null);
+        urlOutputs.Exists(output => output.HasOutputOption && output.Url is null)
+        || uploadFiles.Count > urlOutputs.Count(output => output.Url is not null);
 
     private UrlOutput AddUrlOutput()
     {

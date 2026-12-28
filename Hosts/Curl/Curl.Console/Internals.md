@@ -115,7 +115,8 @@ URL starting with `/` gets no guessed scheme, so it is rejected with `No host pr
 (BL-371, BL-444 and BL-3173 Notes).
 
 Before each transfer connects, `--etag-compare` reads its file through the `IFileSystem` (every CR
-and LF dropped; `""` for a missing or empty file, after `Warning: Failed to open <file>: <reason>`)
+and LF dropped; `""` for an empty file, and for a missing one after `Warning: Failed to open <file>: <reason>`;
+no line for a file that holds line ends alone, BL-7194)
 and adds an `If-None-Match` line to its option group, sent after every `-H` and `--json` header;
 the lines pile up, one per transfer of the group, as curl's do (under `-Z` each transfer of the
 first batch sets both ETag files up as it is held, so an abandoned one has its line in the

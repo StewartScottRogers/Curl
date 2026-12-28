@@ -1,3 +1,4 @@
+using Libcurl.Misc.ErrorText;
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
@@ -101,19 +102,46 @@ internal sealed partial class CurlCommandRunner
         dispatch.LoadResolveEntries(eventsBeforeConnecting);
         TraceTransferStart(options, eventsBeforeConnecting);
         ReportAppliedDefaultProtocol(options, givenUrl, eventsBeforeConnecting);
-        if (await transferPerformer.LoadCookieFilesAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), transferUrl, fileSystem, standardInput, eventsBeforeConnecting).ConfigureAwait(false) is { } cookieFileFailure)
+        (TransferResult? unreadStateFile, transferUrl) = await LoadStateFilesAsync(dispatch, options, transferUrl, eventsBeforeConnecting).ConfigureAwait(false);
+        if (unreadStateFile is not null)
         {
-            return (cookieFileFailure, transferUrl);
+            return (unreadStateFile, transferUrl);
         }
 
-        EasyHttpOptions http = EasyOptionsFromCommandLine.HttpOf(options);
-        await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
-        transferUrl = await TransferPerformer.SwitchToHttpsForHstsAsync(Hsts, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), http, transferUrl, fileSystem, eventsBeforeConnecting).ConfigureAwait(false);
         Running.TransferId = transfer.TransferId;
         Running.RequestUrl = WriteOutRequestUrl(options, transferUrl, givenUrl);
         TransferResult result = await TransferWithHeaderOutputAsync(dispatch, options, transfer, transferUrl, uploadFile)
             .ConfigureAwait(false);
         return (result, transferUrl);
+    }
+
+    /// <summary>
+    /// Reads the <c>-b</c>, <c>--alt-svc</c> and <c>--hsts</c> files before a transfer connects. One that opens but cannot
+    /// be read, such as a file whose bytes another process has locked, fails the transfer with exit 26 and no request,
+    /// as curl 8.24.0 does (measured, BL-7194).
+    /// </summary>
+    /// <param name="dispatch">The option group's dispatch.</param>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="transferUrl">The URL to transfer.</param>
+    /// <param name="events">Where the files' <c>-v</c> lines go.</param>
+    /// <returns>The failure, or <see langword="null" />, and the URL to transfer, after any HSTS switch.</returns>
+    private async Task<(TransferResult? Failure, string TransferUrl)> LoadStateFilesAsync(TransferDispatch dispatch, CommandLineOptions options, string transferUrl, ITransferEvents events)
+    {
+        try
+        {
+            if (await transferPerformer.LoadCookieFilesAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), transferUrl, fileSystem, standardInput, events).ConfigureAwait(false) is { } cookieFileFailure)
+            {
+                return (cookieFileFailure, transferUrl);
+            }
+
+            EasyHttpOptions http = EasyOptionsFromCommandLine.HttpOf(options);
+            await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
+            return (null, await TransferPerformer.SwitchToHttpsForHstsAsync(Hsts, EasyOptionsFromCommandLine.TransferSettingsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), http, transferUrl, fileSystem, events).ConfigureAwait(false));
+        }
+        catch (IOException)
+        {
+            return (TransferResult.Failure(CurlExitCode.ReadError, CurlEasyErrorText.Of(CurlExitCode.ReadError)), transferUrl);
+        }
     }
 
     /// <summary>

@@ -51,6 +51,12 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
 
     public HashSet<string> UnreadablePaths { get; } = [];
 
+    /// <summary>Paths whose read opens fail with a given status.</summary>
+    public Dictionary<string, FileAccessStatus> UnopenablePaths { get; } = [];
+
+    /// <summary>Paths that open for reading and then fail every read, as a locked file does.</summary>
+    public HashSet<string> ReadFailingPaths { get; } = [];
+
     public HashSet<string> UnwritablePaths { get; } = [];
 
     public HashSet<string> WriteFailingPaths { get; } = [];
@@ -82,6 +88,16 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
     public ValueTask<FileOpenResult> OpenForReadAsync(string path, CancellationToken cancellationToken)
     {
         ReadPaths.Add(path);
+        if (UnopenablePaths.TryGetValue(path, out FileAccessStatus refusal))
+        {
+            return ValueTask.FromResult(FileOpenResult.Failed(refusal));
+        }
+
+        if (ReadFailingPaths.Contains(path))
+        {
+            return ValueTask.FromResult(FileOpenResult.Opened(new FailingReadStream(), 8, null));
+        }
+
         if (UnreadablePaths.Contains(path))
         {
             return ValueTask.FromResult(FileOpenResult.Failed(FileAccessStatus.NotFound));
@@ -143,6 +159,19 @@ internal sealed class InMemoryFileSystem : IFileSystem, IFileTimeSetter, IOutput
         AppendsToWrittenContent && Written.TryGetValue(path, out MemoryStream? written)
             ? written.ToArray()
             : ExistingContent.GetValueOrDefault(path);
+
+    private sealed class FailingReadStream : MemoryStream
+    {
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("locked");
+
+        public override int Read(Span<byte> buffer) => throw new IOException("locked");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => throw new IOException("locked");
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => throw new IOException("locked");
+
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken) => throw new IOException("locked");
+    }
 
     private sealed class UnseekableWriteStream : MemoryStream
     {

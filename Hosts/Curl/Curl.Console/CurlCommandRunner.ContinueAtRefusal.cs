@@ -35,7 +35,8 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Renders the <c>-w</c> template for a <c>-C</c> offset refused beside a request body, as curl does for a
-    /// transfer that fails at setup: the first URL's transfer failed with exit 2 (BL-5119).
+    /// transfer that fails at setup: the first URL's transfer failed with the refusal's exit code (BL-5119), its
+    /// <c>%{method}</c> <c>GET</c> (BL-7205).
     /// </summary>
     /// <param name="refusal">The refusal.</param>
     /// <param name="optionsRead">The options read before the refusal.</param>
@@ -50,6 +51,7 @@ internal sealed partial class CurlCommandRunner
         UrlGlobMatch match = UrlGlob.Unglobbed(optionsRead.Urls[0]).Expand().First();
         _ = UrlTransfer.TryCreate(optionsRead, 0, 0, transferPerformer.TakeTransferId(), match, null, runsOnWindows, out UrlTransfer? transfer, out _);
         runningTransfer.Value = NewRunningTransferState(CancellationToken.None, deferringStandardOutput, GatedDeferringStandardOutput);
+        Running.RefusedBeforeItsMethodWasSet = true;
         TransferResult result = TransferResult.Failure(refusal.ExitCode, CurlEasyErrorText.Of(refusal.ExitCode));
         bool standardOutputIsBinary = DumpsHeadersToStandardOutput(optionsRead) || (!optionsRead.UseAscii && !WritesToFile(optionsRead, 0));
         await WriteOutAsync(optionsRead, transfer!, match.Url, match.Url, result, standardOutputIsBinary).ConfigureAwait(false);

@@ -90,6 +90,9 @@ internal sealed class CommandLineGlobalState
     /// <summary><see langword="true"/> while <c>--trace-config time</c> (or <c>all</c>) is in effect, which a first <c>-v</c> does not clear.</summary>
     public bool TraceConfigTime { get; set; }
 
+    /// <summary><see langword="true"/> once <c>--trace-config</c> has been given, which keeps <c>--trace-time</c> and <c>--trace-ids</c> past a first <c>-v</c>; <c>--no-verbose</c> forgets it.</summary>
+    public bool TraceConfigGiven { get; set; }
+
     /// <summary>The trace component names <c>--trace-config</c> turned on, lower case; <c>all</c> among them for every component.</summary>
     public HashSet<string> TraceComponents { get; } = new(StringComparer.Ordinal);
 

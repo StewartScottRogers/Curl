@@ -423,7 +423,6 @@ public sealed class CurlCommandRunnerEtagTests
 
     [TestMethod]
     [DataRow("", "If-None-Match: \"\"")]
-    [DataRow("\r\n", "If-None-Match: \"\"")]
     [DataRow("\"l1\"\r\n\"l2\"\n  x  \n", "If-None-Match: \"l1\"\"l2\"  x  ")]
     public async Task RunAsync_EtagCompare_DropsEveryLineEnd(string content, string expectedHeader)
     {

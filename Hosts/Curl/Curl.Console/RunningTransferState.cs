@@ -86,6 +86,9 @@ internal sealed class RunningTransferState(
     /// </summary>
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
+    /// <summary>Gets or sets whether <c>-C</c> past zero beside a request body refused the transfer, so <c>-w</c> prints <c>%{method}</c> <c>GET</c> (BL-7205).</summary>
+    internal bool RefusedBeforeItsMethodWasSet { get; set; }
+
     /// <summary>
     /// Gets whether a file that cannot be opened, its own or another's, its own output directory that cannot be
     /// made, or a <c>-F</c> encoder curl does not have kept the transfer from being performed, so <c>-w</c> prints <c>%{conn_id}</c> -1 and no

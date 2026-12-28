@@ -115,9 +115,17 @@ internal sealed partial class CurlCommandRunner
             return;
         }
 
-        await using (content.ConfigureAwait(false))
+        // curl 8.24.0 says nothing about a file it cannot write, such as a locked one or /dev/full, and keeps the transfer's
+        // exit code (measured, BL-7194).
+        try
         {
-            await content.WriteAsync(LibcurlSourceBytes(source, runsOnWindows)).ConfigureAwait(false);
+            await using (content.ConfigureAwait(false))
+            {
+                await content.WriteAsync(LibcurlSourceBytes(source, runsOnWindows)).ConfigureAwait(false);
+            }
+        }
+        catch (IOException)
+        {
         }
     }
 

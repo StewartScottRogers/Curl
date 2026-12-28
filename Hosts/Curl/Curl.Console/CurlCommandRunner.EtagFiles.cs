@@ -120,7 +120,7 @@ internal sealed partial class CurlCommandRunner
     {
         if (options.EtagCompareFile is { } compareFile)
         {
-            string header = await ReadIfNoneMatchHeaderAsync(options, compareFile).ConfigureAwait(false);
+            string? header = await ReadIfNoneMatchHeaderAsync(options, compareFile).ConfigureAwait(false);
             Running.IfNoneMatchHeaders = AddIfNoneMatchHeader(options, header);
         }
 
@@ -131,15 +131,15 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Reads the <c>--etag-compare</c> file into the <c>If-None-Match</c> line curl 8.21.0 sends: its bytes with
-    /// every carriage return and line feed dropped, so several lines run together, or <c>""</c> when the file is
-    /// empty or cannot be opened, after <c>Warning: Failed to open &lt;file&gt;: &lt;reason&gt;</c> unless <c>-s</c>
-    /// was given (measured 2026-09-29, BL-619 Notes). The bytes are read as the platform's command-line text,
-    /// which is what the header is sent in.
+    /// every carriage return and line feed dropped, so several lines run together; <c>""</c> when the file has nothing in it or
+    /// cannot be opened, the latter after <c>Warning: Failed to open &lt;file&gt;: &lt;reason&gt;</c> unless <c>-s</c>
+    /// was given (measured 2026-09-29, BL-619 Notes); and no line at all when it holds line ends alone (BL-7194). The bytes are
+    /// read as the platform's command-line text, which is what the header is sent in.
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="compareFile">The <c>--etag-compare</c> value.</param>
-    /// <returns>The header line.</returns>
-    private async Task<string> ReadIfNoneMatchHeaderAsync(CommandLineOptions options, string compareFile)
+    /// <returns>The header line, or <see langword="null" /> when the file holds line ends alone.</returns>
+    private async Task<string?> ReadIfNoneMatchHeaderAsync(CommandLineOptions options, string compareFile)
     {
         FileOpenResult opened = await fileSystem.OpenForReadAsync(compareFile, CancellationToken.None).ConfigureAwait(false);
         if (opened.Content is not { } content)
@@ -152,22 +152,33 @@ internal sealed partial class CurlCommandRunner
         using MemoryStream read = new();
         await using (content.ConfigureAwait(false))
         {
-            await content.CopyToAsync(read).ConfigureAwait(false);
+            try
+            {
+                await content.CopyToAsync(read).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // curl 8.24.0 reads a file it cannot read, such as /proc/self/mem, as far as it can (measured, BL-7194).
+            }
         }
 
         byte[] etag = [.. read.ToArray().Where(value => value is not ((byte)'\r' or (byte)'\n'))];
-        return etag.Length == 0
-            ? EmptyIfNoneMatchHeader
-            : "If-None-Match: " + CredentialEncoding.CommandLineText.GetString(etag);
+        if (etag.Length > 0)
+        {
+            return "If-None-Match: " + CredentialEncoding.CommandLineText.GetString(etag);
+        }
+
+        // Only a file with nothing in it sends the empty entity tag; one holding line ends alone sends none (curl 8.24.0, measured, BL-7194).
+        return read.Length == 0 ? EmptyIfNoneMatchHeader : null;
     }
 
     /// <summary>
     /// Adds <paramref name="header" /> to the <c>If-None-Match</c> lines of <paramref name="options" />'s group.
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
-    /// <param name="header">The line this transfer adds.</param>
+    /// <param name="header">The line this transfer adds, or <see langword="null" /> when it adds none.</param>
     /// <returns>Every line the group has added so far, this one last.</returns>
-    private IReadOnlyList<string> AddIfNoneMatchHeader(CommandLineOptions options, string header)
+    private IReadOnlyList<string> AddIfNoneMatchHeader(CommandLineOptions options, string? header)
     {
         lock (ifNoneMatchHeadersByGroup)
         {
@@ -177,7 +188,7 @@ internal sealed partial class CurlCommandRunner
                 ifNoneMatchHeadersByGroup[options] = headers;
             }
 
-            headers.Add(header);
+            headers.AddRange(header is null ? [] : [header]);
             return [.. headers];
         }
     }
