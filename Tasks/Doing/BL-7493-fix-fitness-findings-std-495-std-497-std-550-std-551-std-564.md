@@ -81,17 +81,26 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-495's acceptance check holds on the platforms it names.
-- [ ] STD-497's acceptance check holds on the platforms it names.
-- [ ] STD-550's acceptance check holds on the platforms it names.
-- [ ] STD-551's acceptance check holds on the platforms it names.
-- [ ] STD-564's acceptance check holds on the platforms it names.
+- [x] STD-495's acceptance check holds on the platforms it names.
+- [x] STD-497's acceptance check holds on the platforms it names.
+- [x] STD-550's acceptance check holds on the platforms it names.
+- [x] STD-551's acceptance check holds on the platforms it names.
+- [x] STD-564's acceptance check holds on the platforms it names.
 - [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Session lane 5, 2026-12-27. Every repro run again; all five were already fixed, so no code changed.
+- STD-495 fixed: both lines, same as System32 curl 8.23.0 (`SchannelTrustTextTests`).
+- STD-497 fixed: both alert texts equal 8.24.0 on Linux (`HandBuiltTlsProviderTests.FitnessStd497`).
+- STD-550 fixed: `http/1.0,http/1.1` on Windows and Linux (`HttpVersionMappingTests`).
+- STD-551 fixed: `[60 25]` on Linux (`OpenSslVerifyResultTests`, `FitnessStd551Tests`).
+- STD-564 fixed for the listed lines: SETUP, TIMEVALUE_LARGE, SSH_KNOWNHOSTS, HSTS place, DNS
+  (`CurlCommandRunnerHttpsConnectTraceTests`, `LibcurlSourceCodeTransferFileTests`). `-vvv` and `--trace-config`
+  component lines still differ from 8.24.0: filed as follow-ups beside BL-7366.
 
 ## Log
 

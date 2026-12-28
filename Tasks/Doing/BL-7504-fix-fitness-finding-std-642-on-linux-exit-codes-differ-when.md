@@ -41,12 +41,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Acceptance criteria
 
 - [ ] STD-642's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Session lane 5, 2026-12-27. Matched against curl 8.24.0 (glibc): 164 of 168 cases over /dev/full, a closed pipe, a full
+4 KiB tmpfs and a read-only descriptor; the 4 left are the progress meter's average speed (timing). GitHub check PASSED.
+
+First box unticked: STD-642's expected lines for a body shorter than the stdio buffer (`-sS`, `-D -`) come from the musl
+builds; glibc curl prints what Curl prints. Kept glibc (ADR-2014). Its other rows (`-V`, `--help`, exit codes) hold.
 
 ## Log
 
