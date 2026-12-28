@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7508 — Draw curl 8.24.0's progress rows for IMAP, POP3 and SMTP
 
@@ -31,7 +31,7 @@ three after it.
 - [x] The place of FTP's last rows under `-v` matches curl's.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -46,3 +46,4 @@ three after it.
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: c3a2e8a3 8e3fc219 02e81ff9 722cb6df c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52322454290 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.ProgressMeter.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7246 — Show curl's progress meter rows for an upload that follows a redirect
 
@@ -40,3 +40,4 @@ Exit codes, bodies and requests are the same. Measure again before pinning: the 
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 58e013a0 4dcb4cdd c271975f.
+- 2026-12-28: Doing -> Done. CI run 52322454290 passed

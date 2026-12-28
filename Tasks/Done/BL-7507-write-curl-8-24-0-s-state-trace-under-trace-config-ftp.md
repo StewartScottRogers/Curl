@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpStateTrace.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FtpProtocolHandlerStateTraceTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7507 — Write curl 8.24.0's state trace under --trace-config ftp
 
@@ -30,7 +30,7 @@ after a `--max-filesize` stop, writes no `[PASS] done, result=67` line when the 
 - [x] The tests in `FtpProtocolHandlerStateTraceTests` pin the new trace.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -42,3 +42,4 @@ after a `--max-filesize` stop, writes no `[PASS] done, result=67` line when the 
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 22a10a9e f7a75e5c 722cb6df c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52322454290 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ClientWriterTraceEvents.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7540 — Write curl's chunked decoder lines under --trace-config write
 
@@ -35,3 +35,4 @@ Seen in BL-7523: for a chunked response curl writes `[WRITE] looking for transfe
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 4e999220 aa16e487.
+- 2026-12-28: Doing -> Done. CI run 52322454290 passed
