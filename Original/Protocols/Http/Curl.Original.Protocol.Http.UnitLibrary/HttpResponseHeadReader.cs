@@ -127,13 +127,6 @@ internal sealed class HttpResponseHeadReader
     internal Action<byte[]> LineReporting { get; init; } = IgnoreLine;
 
     /// <summary>
-    /// Gets what is told of each head's status line, 1xx heads' included, right after the line
-    /// is reported to <see cref="Events" />, so a redirect's <c>Need to rewind upload for next
-    /// request</c> follows it (BL-1213). By default nothing is.
-    /// </summary>
-    internal Action<HttpStatusLine>? StatusLineReported { get; init; }
-
-    /// <summary>
     /// Gets what is told of each header of every head, 1xx heads' included, once it is whole -
     /// its continuation lines folded in - just before its lines are reported to
     /// <see cref="Events" />; a header whose head fails before it is whole is never told, nor
@@ -748,14 +741,6 @@ internal sealed class HttpResponseHeadReader
     private HttpTransferException EmptyReply() =>
         new(CurlExitCode.GotNothing, HttpTransferMessages.EmptyReply) { HeadBytesBeforeFailure = builder.HeadBytesSoFar(), StatusLineBeforeFailure = headStatusLine };
 
-    /// <summary>
-    /// Gives the head of an HTTP/0.9 response <see cref="AcceptsHttp09" /> accepts, its bytes
-    /// so far the start of the body, or <see langword="null" /> when HTTP/0.9 is not accepted
-    /// or the response can still begin <c>HTTP/</c>. A HEAD request's HTTP/0.9 answer fails
-    /// with exit 8 and <c>Weird server reply</c>, as curl fails it (upstream test1144, BL-1805, BL-2005),
-    /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
-    /// </summary>
-    /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
     // The close came before a whole status line: what came of it is shown, and one cut after its carriage return is
     // curl's "Invalid response header" rather than its empty reply (measured, BL-7402).
     private HttpTransferException EndedInStatusLine()
@@ -779,9 +764,19 @@ internal sealed class HttpResponseHeadReader
     private static bool IsStatusLineCutAfterCarriageReturn(ReadOnlySpan<byte> cutLine) =>
         cutLine.StartsWith("HTTP/"u8) && cutLine[^1] == (byte)'\r';
 
+    /// <summary>
+    /// Gives the head of an HTTP/0.9 response <see cref="AcceptsHttp09" /> accepts, its bytes
+    /// so far the start of the body, or <see langword="null" /> when HTTP/0.9 is not accepted
+    /// or the response can still begin <c>HTTP/</c>. A HEAD request's HTTP/0.9 answer fails
+    /// with exit 8 and <c>Weird server reply</c>, as curl fails it (upstream test1144, BL-1805, BL-2005),
+    /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
+    /// Only a connection's first reply may be one: on a connection that answered before, curl 8.24.0 refuses it with
+    /// or without <c>--http0.9</c> (measured, BL-7529).
+    /// </summary>
+    /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
     private async ValueTask<HttpResponseHead?> ReadHttp09HeadAsync(CancellationToken cancellationToken)
     {
-        if (!AcceptsHttp09 || IsHttp2OrHttp3 || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
+        if (!AcceptsHttp09 || IsHttp2OrHttp3 || HttpVersionSeenBefore() || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -934,7 +929,6 @@ internal sealed class HttpResponseHeadReader
         }
 
         ReportLine(bytes);
-        StatusLineReported?.Invoke(statusLine);
         return statusLine;
     }
 
@@ -962,12 +956,12 @@ internal sealed class HttpResponseHeadReader
     // "Invalid response header" for a blank line (measured, BL-7403).
     private static bool BeginsAsALineEnding(byte[] bytes) => bytes is [(byte)'\r' or (byte)'\n', ..];
 
-    private static string Http09RefusalInfo(bool afterInterimHead) =>
-        afterInterimHead ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
+    private string Http09RefusalInfo(bool afterInterimHead) =>
+        afterInterimHead || HttpVersionSeenBefore() ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
 
     /// <summary>
     /// Parses a whole first line as <see cref="ParseStatusLineOrDeferCodeRefusal" /> does; when it is refused as HTTP/0.9,
-    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal (after a 1xx head, <c>Invalid status line</c>), the
+    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal (after a 1xx head and on a connection that answered before, <c>Invalid status line</c>), the
     /// line as a received header, and <c>Invalid response header</c> (STD-396, BL-6676).
     /// </summary>
     private HttpStatusLine ParseStatusLineReportingHttp09Refusal(byte[] bytes, string line, bool afterInterimHead)

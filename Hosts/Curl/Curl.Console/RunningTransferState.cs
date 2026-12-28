@@ -150,10 +150,10 @@ internal sealed class RunningTransferState(
     internal bool RefusedBeforeConnecting { get; set; }
 
     /// <summary>
-    /// Gets or sets whether curl's tool refused the URL of a transfer of a <c>-Z</c> run's first batch while it set the
+    /// Gets or sets whether curl's tool refused the URL or an option value of a transfer of a <c>-Z</c> run's first batch while it set the
     /// transfer up, which abandons the batch: this transfer alone has no <c>%{xfer_id}</c> (measured, curl 8.24.0, BL-7502).
     /// </summary>
-    internal bool UrlRefusedAtSetUp { get; set; }
+    internal bool RefusedAtSetUp { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a

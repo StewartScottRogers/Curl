@@ -293,7 +293,7 @@ public sealed partial class HttpProtocolHandler
     /// (<see cref="HttpContinueWaitConnection.StoppedStreamUpload" />) writes the same two stop
     /// lines unless a resend after a 417 answers it, and the connection stays open (measured, BL-5970 Notes).
     /// </summary>
-    private static void SettleUnsentBodyAtHead(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, IConnection responseConnection)
+    private static void SettleUnsentBodyAtHead(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, IConnection responseConnection, bool discardsBody)
     {
         if (responseConnection is not HttpContinueWaitConnection waiting)
         {
@@ -303,7 +303,7 @@ public sealed partial class HttpProtocolHandler
         if (waiting.HoldsBody)
         {
             LeaveEndedStreamsEmptyDataUnreported(waiting);
-            StopOrKeepHolding(plan, head, retry, upload, waiting);
+            StopOrKeepHolding(plan, head, retry, upload, waiting, discardsBody);
         }
         else if (waiting.StoppedStreamUpload)
         {
@@ -324,13 +324,13 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Gives up a held body that a resend or the response's status stops, and else leaves it held.
+    /// Gives up a held body that a resend, a followed redirect or the response's status stops, and else leaves it held.
     /// An authentication retry after a 401 or 407 also stops it, which shuts the connection down
     /// so the retry goes on a new one (<see cref="ReportHeldUploadAbandonedForAuthRetry" />).
     /// </summary>
-    private static void StopOrKeepHolding(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpContinueWaitConnection waiting)
+    private static void StopOrKeepHolding(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpContinueWaitConnection waiting, bool discardsBody)
     {
-        bool stops = retry is null ? StopsHeldUpload(plan, head) : AbandonsHeldUploadForAuthRetry(plan, head);
+        bool stops = retry is null ? discardsBody || StopsHeldUpload(plan, head) : AbandonsHeldUploadForAuthRetry(plan, head);
         if (stops)
         {
             upload.StopBeforeSending();

@@ -18,6 +18,9 @@ internal class ReadCountingStream(Stream inner) : Stream, IRewindableUpload
     /// <inheritdoc />
     public virtual bool HasBeenRead => inner is IRewindableUpload { HasBeenRead: true };
 
+    /// <inheritdoc />
+    public bool BlocksWhileRead => inner is IRewindableUpload { BlocksWhileRead: true };
+
     /// <summary>Wraps <paramref name="upload" />, keeping it rewindable when it is.</summary>
     internal static ReadCountingStream Over(Stream upload) =>
         upload is IUploadRewinder rewinder ? new RewindableReadCountingStream(upload, rewinder) : new ReadCountingStream(upload);

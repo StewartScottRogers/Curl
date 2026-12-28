@@ -76,7 +76,7 @@ public sealed partial class HttpProtocolHandler
             ReportInfoLines(plan.Context.Events, [.. proxyProblems.LinesBefore(proxyRequest, plan.ProxyAuthorization, statusLine, header)]);
         }
 
-        ReportInfoLines(plan.Context.Events, [.. originProblems.LinesBefore(plan.AuthRequest, plan.Authorization, statusLine, header)]);
+        ReportInfoLines(plan.Context.Events, [.. originProblems.LinesBefore(plan.AuthRequest, plan.Authorization, statusLine, header, plan.HoldsDigestNonce)]);
     }
 
     /// <summary>Reports <paramref name="line" />, or nothing when it is <see langword="null" />.</summary>

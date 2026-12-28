@@ -33,7 +33,7 @@ public sealed partial class HttpProtocolHandler
         TransferResult failed = TransferResult.Failure(failure.ExitCode, failure.Message, body.BytesWritten)
             with
         {
-            Report = WithoutFirstByteWhenHttp09Refused(WithHeadBeforeFailure(exchange.Report(body), failure), failure),
+            Report = WithoutFirstByteWhenHttp09Refused(WithHeadBeforeFailure(exchange.Report(body), failure, exchange.Head is not null), failure),
         };
         HttpAttemptOutcome outcome = FailedOutcome(plan, reusedConnection, upload, headReader, failure, failed);
         ReportEmptyReply(plan.Context.Events, failure, outcome);
@@ -114,8 +114,8 @@ public sealed partial class HttpProtocolHandler
     /// <paramref name="report" />, as libcurl 8.22.0 keeps them after a header line it refuses (BL-3195);
     /// <paramref name="report" /> itself when the head was read whole or the failure came before its status line.
     /// </summary>
-    private static TransferReport WithHeadBeforeFailure(TransferReport report, HttpTransferException failure) =>
-        WithStatusLineBeforeFailure(WithAnsweredHeaders(report, failure), failure);
+    private static TransferReport WithHeadBeforeFailure(TransferReport report, HttpTransferException failure, bool headWasRead) =>
+        WithStatusLineBeforeFailure(WithAnsweredHeaders(report, failure), failure, headWasRead);
 
     /// <summary>Puts the headers of the 401 or 407 whose challenge went unanswered on <paramref name="report" />, which curl keeps (BL-5331).</summary>
     private static TransferReport WithAnsweredHeaders(TransferReport report, HttpTransferException failure) =>
@@ -130,8 +130,8 @@ public sealed partial class HttpProtocolHandler
             ? report with { HeaderSize = report.HeaderSize + failure.HeadBytesBeforeFailure.Length }
             : report;
 
-    private static TransferReport WithStatusLineBeforeFailure(TransferReport report, HttpTransferException failure) =>
-        report.ResponseCode != 0
+    private static TransferReport WithStatusLineBeforeFailure(TransferReport report, HttpTransferException failure, bool headWasRead) =>
+        headWasRead
             ? WithReceiveErrno(report, failure)
             : failure.StatusLineBeforeFailure is not { } statusLine
             ? WithEmptyLinesBeforeHttp09Refusal(WithReceiveErrno(report, failure), failure)
@@ -141,7 +141,7 @@ public sealed partial class HttpProtocolHandler
                 HttpVersion = statusLine.Version,
                 HeaderSize = report.HeaderSize + failure.HeadBytesBeforeFailure.Length,
                 ResponseHeadersStored = Math.Max(report.ResponseHeadersStored, failure.HeadersStoredBeforeFailure),
-                ContentType = failure.ContentTypeBeforeFailure ?? report.ContentType,
+                ContentType = failure.ContentTypeBeforeFailure,
             });
 
     /// <summary>

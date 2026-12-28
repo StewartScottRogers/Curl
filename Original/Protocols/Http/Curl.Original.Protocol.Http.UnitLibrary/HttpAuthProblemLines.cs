@@ -13,8 +13,8 @@ namespace Curl.Original.Protocol.Http;
 /// <item><c>Digest authentication problem, ignoring.</c> for the head's first Digest challenge
 /// when libcurl's Digest state still holds a nonce from an earlier head of the transfer and the
 /// challenge does not carry <c>stale=true</c>: the request sent a Digest answer, or it sent any
-/// answer under several allowed schemes such as <c>--anyauth</c>, whose first request goes out
-/// without one so that an earlier 401 was read (BL-3307),
+/// answer while a nonce is held; for the proxy, under several allowed schemes such as <c>--proxy-anyauth</c>, whose first
+/// request goes out without one so that an earlier 407 was read (BL-3307),
 /// and <c>Ignoring duplicate digest auth header.</c> for each later Digest challenge of the head,
 /// whatever the request sent (measured, BL-1175 Notes).</item>
 /// </list>
@@ -37,8 +37,9 @@ internal sealed class HttpAuthProblemLines
     /// <param name="authorization">The value the request sent, or <see langword="null" /> when curl picked no scheme.</param>
     /// <param name="statusLine">The head's status line.</param>
     /// <param name="header">The header.</param>
+    /// <param name="holdsDigestNonce">Whether the transfer held a Digest nonce when it sent the request; <see langword="null" /> where that is not tracked, as for the proxy.</param>
     /// <returns>The lines, in order.</returns>
-    internal IEnumerable<string> LinesBefore(HttpAuthRequest request, string? authorization, HttpStatusLine statusLine, HttpResponseHeader header)
+    internal IEnumerable<string> LinesBefore(HttpAuthRequest request, string? authorization, HttpStatusLine statusLine, HttpResponseHeader header, bool? holdsDigestNonce = null)
     {
         if (!IsChallenge(request, statusLine, header))
         {
@@ -46,7 +47,7 @@ internal sealed class HttpAuthProblemLines
         }
 
         string? sentScheme = authorization?.Split(' ', 2)[0];
-        bool digestNonceHeld = sentScheme == Digest || (sentScheme is not null && AllowsSeveralSchemes(request));
+        bool digestNonceHeld = sentScheme == Digest || (sentScheme is not null && (holdsDigestNonce ?? AllowsSeveralSchemes(request)));
         string[] challenges = header.Value.Split(',');
         List<string> lines = [];
         for (int index = 0; index < challenges.Length; index++)

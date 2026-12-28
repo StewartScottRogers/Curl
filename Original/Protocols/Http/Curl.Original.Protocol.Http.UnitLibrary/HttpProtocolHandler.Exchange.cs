@@ -168,7 +168,7 @@ public sealed partial class HttpProtocolHandler
         /// <returns>The report.</returns>
         internal TransferReport Report(HttpResponseBodyReader body)
         {
-            TransferReport report = new()
+            TransferReport report = StatusSoFar() with
             {
                 Method = method,
                 RequestSize = RequestSizeSoFar() + HeadSizeSent() + upload.BytesSent,
@@ -200,6 +200,11 @@ public sealed partial class HttpProtocolHandler
         // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
         private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
             connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
+
+        // An attempt that gets no response leaves the status, version and content type of the challenge it answers, as curl 8.24.0's
+        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes).
+        private TransferReport StatusSoFar() =>
+            earlier is null ? new() : new() { ResponseCode = earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType };
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 
