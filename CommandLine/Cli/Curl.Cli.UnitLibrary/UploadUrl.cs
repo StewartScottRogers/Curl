@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Globalization;
 using System.Text;
 
 namespace Curl.Cli;
@@ -93,7 +94,25 @@ public static class UploadUrl
     /// </summary>
     /// <param name="name">The base name of the local file.</param>
     /// <returns>The percent-encoded name.</returns>
-    public static string EscapeBaseName(string name) => Uri.EscapeDataString(name);
+    public static string EscapeBaseName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        StringBuilder escaped = new();
+        foreach (byte octet in InvalidUtf8ByteEscape.Encoding.GetBytes(name))
+        {
+            char character = (char)octet;
+            if (char.IsAsciiLetterOrDigit(character) || "-._~".Contains(character, StringComparison.Ordinal))
+            {
+                escaped.Append(character);
+            }
+            else
+            {
+                escaped.Append(CultureInfo.InvariantCulture, $"%{octet:X2}");
+            }
+        }
+
+        return escaped.ToString();
+    }
 
     /// <summary>
     /// Offsets splitting a URL into scheme and authority, path, query and fragment.

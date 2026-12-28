@@ -94,7 +94,7 @@ internal static class TlsSessionVerificationKey
     // A certificate store path is no file, and names its certificate by thumbprint.
     private static string ClientCertificateContents(string? path) =>
         string.IsNullOrEmpty(path) ? string.Empty
-            : $":CCERT-SHA256-{(File.Exists(path) ? DigestOrNeverTheSame(path) : Unread)}";
+            : $":CCERT-SHA256-{(PathAsGivenFiles.ForProcess.FileExists(path) ? DigestOrNeverTheSame(path) : Unread)}";
 
     private static string Versions(TlsVersion minimum, TlsVersion maximum) =>
         minimum == TlsVersion.SystemDefault && maximum == TlsVersion.SystemDefault ? string.Empty : $":TLSVER-{minimum}-{maximum}";
@@ -160,7 +160,7 @@ internal static class TlsSessionVerificationKey
                 return null;
             }
 
-            using FileStream contents = File.OpenRead(path);
+            using FileStream contents = PathAsGivenFiles.ForProcess.OpenRead(path);
             return Convert.ToHexString(SHA256.HashData(contents));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)

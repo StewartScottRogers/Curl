@@ -151,7 +151,7 @@ internal sealed class PhysicalOutputPaths(
     /// <inheritdoc />
     public bool TryCreateDirectory(string path, out int errorNumber)
     {
-        if (makeDirectoryUnderRawBytes is { } makeRaw && RawByteFileName.HoldsEscapedByte(path))
+        if (makeDirectoryUnderRawBytes is { } makeRaw && RawByteFileName.GoesAsBytes(path))
         {
             return TryMakeDirectoryUnderRawBytes(makeRaw, path, out errorNumber);
         }
@@ -211,7 +211,7 @@ internal sealed class PhysicalOutputPaths(
     }
 
     /// <inheritdoc />
-    public bool Exists(string path) => rawByteFiles is { } raw && RawByteFileName.HoldsEscapedByte(path)
+    public bool Exists(string path) => rawByteFiles is { } raw && RawByteFileName.GoesAsBytes(path)
         ? raw.FileTypeOf(RawByteFileName.NullTerminatedBytes(path)) >= 0
         : HoldsAnEntry(path) && !IsDanglingLink(path);
 
@@ -277,7 +277,7 @@ internal sealed class PhysicalOutputPaths(
     /// <inheritdoc />
     public OutputFileRemoval RemoveFile(string path)
     {
-        if (rawByteFiles is { } raw && RawByteFileName.HoldsEscapedByte(path))
+        if (rawByteFiles is { } raw && RawByteFileName.GoesAsBytes(path))
         {
             return RemoveFileUnderRawBytes(raw, path);
         }

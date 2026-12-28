@@ -1,6 +1,8 @@
 using Curl.Cli;
 using Curl.Networking;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Console;
 
 /// <summary>
@@ -26,12 +28,12 @@ internal static class TlsSessionFileLines
             return [];
         }
 
-        if (!File.Exists(file))
+        if (!PathAsGivenFiles.ForProcess.FileExists(file))
         {
             return ToolNotes.AreWritten(options) ? [$"Note: SSL session file does not exist (yet?): {file}"] : [];
         }
 
-        IReadOnlyList<string> warnings = sessions.Import(File.ReadAllText(file), file);
+        IReadOnlyList<string> warnings = sessions.Import(PathAsGivenFiles.ForProcess.ReadAllText(file), file);
         return options.Silent ? [] : warnings;
     }
 
@@ -54,7 +56,7 @@ internal static class TlsSessionFileLines
         string text = sessions.Export();
         try
         {
-            File.WriteAllText(file, runsOnWindows ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text);
+            PathAsGivenFiles.ForProcess.WriteAllText(file, runsOnWindows ? text.Replace("\n", "\r\n", StringComparison.Ordinal) : text);
             return [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

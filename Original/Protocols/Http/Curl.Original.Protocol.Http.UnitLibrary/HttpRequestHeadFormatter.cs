@@ -145,7 +145,7 @@ internal static class HttpRequestHeadFormatter
         AppendHostLine(head, hostLine);
         AppendProxyAuthorization(head, proxyHeaders, proxyAuthorization);
         AppendAuthorization(head, customHeaders, authorization, options);
-        AppendUnlessOverridden(head, customHeaders, "Range", range);
+        AppendUnlessOverridden(head, customHeaders, "Range", HeadText(range, options));
         AppendUnlessOverridden(head, customHeaders, "Content-Range", framing.ContentRange);
         AppendClientHeaders(head, customHeaders, options);
         AppendProxyConnection(head, customHeaders, proxyHeaders, forwardProxy);

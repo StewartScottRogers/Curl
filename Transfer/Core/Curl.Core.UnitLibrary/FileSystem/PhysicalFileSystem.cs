@@ -124,6 +124,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
     private readonly TimeProvider renameClock;
 
+    /// <summary>How a user's path reaches the operating system (ADR-2007).</summary>
+    internal PathAsGivenFiles PathFiles { get; init; } = PathAsGivenFiles.ForProcess;
+
     [UnsupportedOSPlatformGuard("windows")]
     private readonly bool setsUnixCreateMode;
 
@@ -439,7 +442,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
         catch (Exception exception) when (FileOpenFailure.IsOpenFailure(exception))
         {
             content.Dispose();
-            File.Delete(temporaryPath);
+            PathFiles.Delete(temporaryPath);
             return FileOpenResult.Failed(FileOpenFailure.StatusFor(exception, pathIsDirectory: false), exception);
         }
 
@@ -497,7 +500,9 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
         try
         {
-            stream = new FileStream(path, options);
+            stream = PathFiles.NeedsKernel(path)
+                ? OpenAsGiven(path, options)
+                : new FileStream(path, options);
         }
         catch (Exception exception) when (FileOpenFailure.IsOpenFailure(exception))
         {
@@ -506,6 +511,10 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
 
         return FileOpenResult.Opened(stream, LengthOf(stream), LastWriteTimeUtcOf(stream));
     }
+
+    // UnixCreateMode reads as null where it was never set, and only Unix gets here.
+    private FileStream OpenAsGiven(string path, FileStreamOptions options) =>
+        PathFiles.Open(path, options.Mode, options.Access, OperatingSystem.IsWindows() ? null : options.UnixCreateMode);
 
     /// <summary>
     /// The result of an open that threw; for a directory it carries the directory's
@@ -535,7 +544,7 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// <returns>The status to report.</returns>
     private FileAccessStatus StatusOfFailedOpen(string path, Exception exception)
     {
-        FileAccessStatus status = FileOpenFailure.StatusFor(exception, Directory.Exists(path));
+        FileAccessStatus status = FileOpenFailure.StatusFor(exception, PathFiles.DirectoryExists(path));
 
         return status == FileAccessStatus.NotFound && reportsFileInPathAsNotADirectory && AParentIsAFile(path)
             ? FileAccessStatus.NotADirectory
@@ -548,11 +557,11 @@ public sealed partial class PhysicalFileSystem : IFileSystem, IDirectoryLister, 
     /// </summary>
     /// <param name="path">The operating-system path.</param>
     /// <returns><see langword="true" /> when a parent is a file.</returns>
-    private static bool AParentIsAFile(string path)
+    private bool AParentIsAFile(string path)
     {
         for (string? parent = Path.GetDirectoryName(path); !string.IsNullOrEmpty(parent); parent = Path.GetDirectoryName(parent))
         {
-            if (File.Exists(parent))
+            if (PathFiles.FileExists(parent))
             {
                 return true;
             }

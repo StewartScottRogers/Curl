@@ -21,10 +21,14 @@ internal static partial class RawCommandLineArguments
     /// <param name="arguments">The arguments .NET handed <c>Main</c>.</param>
     /// <returns>The arguments to parse.</returns>
     [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-0909: picks the platform's argv reader, which only that platform has.")]
-    internal static IReadOnlyList<string> ForCurrentPlatform(string[] arguments) =>
-        OperatingSystem.IsLinux() ? Select(arguments, ReadLinuxCommandLine())
-        : OperatingSystem.IsMacOS() ? Select(arguments, ReadMacOSArgv())
-        : arguments;
+    internal static IReadOnlyList<string> ForCurrentPlatform(string[] arguments) => Select(arguments, ReadForCurrentPlatform());
+
+    /// <summary>The process's argument vector as bytes, the program first; <see langword="null" /> where it cannot be read.</summary>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-0909: picks the platform's argv reader, which only that platform has.")]
+    internal static IReadOnlyList<byte[]>? ReadForCurrentPlatform() =>
+        OperatingSystem.IsLinux() ? ReadLinuxCommandLine()
+        : OperatingSystem.IsMacOS() ? ReadMacOSArgv()
+        : null;
 
     /// <summary>
     /// Splits the contents of <c>/proc/self/cmdline</c>, where each argument, the program path first,

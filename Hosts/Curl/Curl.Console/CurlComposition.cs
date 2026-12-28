@@ -62,7 +62,7 @@ internal static class CurlComposition
     /// <see cref="Environment.GetEnvironmentVariable(string)" /> as one delegate made once, so no call site
     /// re-checks a compiler-cached method-group delegate, whose two sides coverage counted by test order (BL-4083).
     /// </summary>
-    private static readonly Func<string, string?> ProcessEnvironmentVariable = new(Environment.GetEnvironmentVariable);
+    private static readonly Func<string, string?> ProcessEnvironmentVariable = new(EnvironmentVariableBytes.Read);
 
     /// <summary>
     /// Creates the runner that parses a command line and performs its transfers against
@@ -114,7 +114,7 @@ internal static class CurlComposition
             writeOutTimeDialect: WriteOutTimeDialectFor(OperatingSystem.IsWindows()),
             outputPaths: new PhysicalOutputPaths(),
             defaultConfigFileSearch: DefaultConfigFileSearch.ForProcess,
-            readEnvironmentVariable: name => Environment.GetEnvironmentVariable(name),
+            readEnvironmentVariable: name => EnvironmentVariableBytes.Read(name),
             terminalRendersStyles: terminalRendersStyles,
             accountHomeDirectory: AccountHomeDirectory.ForProcess,
             runConnectionCache: runConnections,

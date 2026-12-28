@@ -1,0 +1,38 @@
+using Curl.Protocol.Abstractions;
+using Microsoft.Win32.SafeHandles;
+
+namespace Curl.Cli.UnitTests;
+
+/// <summary>The kernel's path calls over .NET's files, noting each path opened.</summary>
+internal sealed class KernelPathCalls : IPathSystemCalls
+{
+    public List<string> Opened { get; } = [];
+
+    public SafeFileHandle? Open(byte[] path, int flags, int mode, out int errno)
+    {
+        Opened.Add(Text(path));
+        FileMode fileMode = (flags & 0x0080) != 0 ? FileMode.Create : (flags & 0x0020) != 0 ? FileMode.OpenOrCreate : FileMode.Open;
+        errno = 0;
+        return File.OpenHandle(Text(path), fileMode, (flags & 3) == 0 ? FileAccess.Read : FileAccess.ReadWrite);
+    }
+
+    public int FileTypeOf(byte[] path, out int errno)
+    {
+        errno = 0;
+        return Directory.Exists(Text(path)) ? 0x4000 : File.Exists(Text(path)) ? 0x8000 : -1;
+    }
+
+    public int Unlink(byte[] path)
+    {
+        File.Delete(Text(path));
+        return 0;
+    }
+
+    public int Rename(byte[] from, byte[] to)
+    {
+        File.Move(Text(from), Text(to), overwrite: true);
+        return 0;
+    }
+
+    private static string Text(byte[] path) => SurrogateEscapeUtf8.Decode(path.AsSpan(0, path.Length - 1));
+}

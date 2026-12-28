@@ -88,7 +88,6 @@ Conformance/Harness/Curl.Conformance.UnitTests/CurlTestCases/Extended/**/*.curlt
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionCatalogue.cs merge=union
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionOptionCatalogue.cs merge=union
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionDescriptionCatalogue.cs merge=union
-Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionTransferHookCatalogue.cs merge=union
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionConnectionHookCatalogue.cs merge=union
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionSchemeHookCatalogue.cs merge=union
 Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtensionResolverHookCatalogue.cs merge=union

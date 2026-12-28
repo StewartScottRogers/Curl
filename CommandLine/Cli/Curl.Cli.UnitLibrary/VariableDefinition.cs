@@ -69,7 +69,7 @@ internal static class VariableDefinition
         }
 
         return import.Imported is not null
-            ? Set(options, name, range.Cut(Encoding.UTF8.GetBytes(import.Imported)))
+            ? Set(options, name, range.Cut(InvalidUtf8ByteEscape.Encoding.GetBytes(import.Imported)))
             : ApplyContent(options, name, rest, range, source);
     }
 

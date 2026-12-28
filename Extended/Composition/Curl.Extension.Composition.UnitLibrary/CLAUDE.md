@@ -24,7 +24,7 @@ Namespace `Curl.Extension.Composition`.
   from them, or says extensions are off when `CURL_EXTENSIONS` is `0` (ADR-1008); `ExtensionListing.Schemes` gives their
   schemes, none under `CURL_EXTENSIONS=0`, for the MCP host's URL and `version` tools (ADR-1181).
 - `ExtensionTransferHookCatalogue.Entries` holds each extension's transfer hook activator (its `ITransferHook`
-  when its option was given, else `null`), one line each, also `merge=union` and a shared list file.
+  when its option was given, else `null`), one line each, in an order that matters, so it is not `merge=union`.
   `Curl.Console`'s `CurlComposition.ExtensionTransferHooksOf` passes them to `TransferHooks.ActivatedBy` for each
   option group and hands the engine `TransferHooks.Around`, or `null` when the group activated none (ADR-1007).
 - `ExtensionConnectionHookCatalogue.Entries` holds each extension's connection hook activator (its `IConnectionHook`
