@@ -62,6 +62,7 @@ public sealed class HttpRewindableUploadResendTests
         Assert.AreEqual(200, second.Report!.ResponseCode);
         Assert.EndsWith("\r\n\r\nredirected body", Encoding.ASCII.GetString(fresh.Written));
     }
+
     [TestMethod]
     public async Task ExecuteAsync_NonSeekableUploadOnADeadReusedConnection_IsNotSentAgain()
     {
@@ -75,7 +76,7 @@ public sealed class HttpRewindableUploadResendTests
         TransferResult result = await Handler(connector).ExecuteAsync(
             Context(new StreamBody(new NonSeekableStream(content), content.Length, "application/octet-stream")));
 
-        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendFailRewind, result.ExitCode);
         Assert.AreEqual(1, connector.Targets.Count);
         Assert.AreEqual(0, fresh.Written.Length);
     }

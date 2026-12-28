@@ -76,6 +76,15 @@ internal sealed class HttpResponseHeadReader
     internal bool HasReceived => lines.HasReceived;
 
     /// <summary>
+    /// Gets a value indicating whether the response has begun for curl: its first line is whole, or it is an HTTP/0.9
+    /// response. curl 8.24.0 counts a reused connection that dies before then as dead while idle, whatever part of
+    /// the status line had arrived (measured, STD-634, BL-7499).
+    /// </summary>
+    internal bool HasBegun => lines.HasReadLine || isHttp09;
+
+    private bool isHttp09;
+
+    /// <summary>
     /// Gets a value indicating whether a <c>101 Switching Protocols</c> head was read, as an
     /// interim head before an h2c upgrade's stream 1 or as the final head, after which the
     /// connection no longer speaks HTTP/1.1 and is never reused (ADR-0050).
@@ -777,6 +786,7 @@ internal sealed class HttpResponseHeadReader
             return null;
         }
 
+        isHttp09 = true;
         if (IsHeadRequest)
         {
             throw await lines.HasBytesAfterFirstLineAsync(cancellationToken).ConfigureAwait(false)
