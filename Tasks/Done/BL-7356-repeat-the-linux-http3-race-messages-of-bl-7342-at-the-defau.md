@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-28
 ---
 # BL-7356 — Repeat the Linux --http3 race messages of BL-7342 at the default 200 ms with a native build
 
@@ -48,3 +48,4 @@ For commands 1 and 2 curl 8.24.0's -v lines in order are: Trying 127.0.0.1 (twic
 
 - 2026-12-24: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: e41729b2.
+- 2026-12-28: Doing -> Done. CI run 52287684612 passed

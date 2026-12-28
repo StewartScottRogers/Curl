@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7510 — Print 0 for num_headers of a non-HTTP transfer through a proxy tunnel
 
@@ -39,3 +39,4 @@ right, and for a `telnet` transfer ended by `-m` both print 1. `%{size_header}` 
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: b14b87e5 c1c60e77 722cb6df c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52287684612 passed

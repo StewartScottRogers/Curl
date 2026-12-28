@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/AltSvc/AltSvcCache.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.UdpTunnel.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http3StreamConnection.cs]
 requirement: none
 created: 2026-12-21
-completed:
+completed: 2026-12-28
 ---
 # BL-7049 — Fix fitness findings STD-566, STD-567, STD-568: alt-svc ma=0, HTTP/3 through an HTTP/2 proxy, and HTTP/3 malformed streams
 
@@ -149,3 +149,4 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 - 2026-12-21: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 19d41ae1 efabb049 32d9487e be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52287684612 passed
