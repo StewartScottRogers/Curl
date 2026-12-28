@@ -290,6 +290,7 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
             connect.ConnectReplyHeadersStored,
             connect.ProxyConnectHeaderBytes)
             .WithProxyAuthenticatedWithNegotiate(connect.IsProxyAuthenticatedWithNegotiate)
+            .WithProxyAuthorizationSent(connect.ProxyAuthorizationSent)
             .WithTlsSessionPeer(connect.TlsSessionPeer);
 
     /// <summary>

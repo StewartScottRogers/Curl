@@ -117,7 +117,7 @@ public sealed partial class TcpConnector
             {
                 var securing = SecureOpenedTunnelAsync(dialed, trace, tunnel, reply.StatusCode, proxyAuthorization, cancellationToken);
                 var opened = await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)).ConfigureAwait(false);
-                return (opened.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization)), null);
+                return (opened.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization)).WithProxyAuthorizationSent(proxyAuthorization), null);
             }
 
             var (answer, onThisConnection, failure) = exception is null

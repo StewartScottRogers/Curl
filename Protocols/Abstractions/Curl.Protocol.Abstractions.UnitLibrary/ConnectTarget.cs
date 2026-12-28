@@ -113,6 +113,14 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public ProxyEndpoint? ForwardProxy { get; init; }
 
     /// <summary>
+    /// Gets the <c>Proxy-Authorization</c> an earlier CONNECT of this transfer opened a tunnel with
+    /// (<see cref="ConnectResult.ProxyAuthorizationSent" />): the first CONNECT sends it again, a Digest one with its nonce
+    /// counted on, without waiting for a <c>407</c>, as curl 8.24.0 does for an FTP data connection (BL-7509);
+    /// <see langword="null" />, the default, when there is none.
+    /// </summary>
+    public string? ProxyAuthorizationKept { get; init; }
+
+    /// <summary>
     /// Gets where the connector reports connection and TLS events, in the order they
     /// happen; <see cref="NoTransferEvents.Instance" />, the default, when nobody is
     /// listening.
