@@ -1,0 +1,32 @@
+---
+id: BL-7513
+title: Check the server's certificate chain under the OpenSSL build's Suite B mode as curl does
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.SecurityLevel.cs]
+requirement: none
+created: 2026-12-27
+completed:
+---
+# BL-7513 — Check the server's certificate chain under the OpenSSL build's Suite B mode as curl does
+
+## Goal
+
+Under Suite B the OpenSSL build accepts and refuses the server certificate chains curl 8.24.0 on OpenSSL 3.5.10 does.
+
+## Context
+
+BL-7460 (amendment to ADR-0817) matches the ClientHello only. In Suite B mode OpenSSL also checks the chain: P-256 or P-384 keys signed with the matching digest. Not measured yet.
+
+## Acceptance criteria
+
+- [ ] curl 8.24.0 is measured with `--ciphers SUITEB128` against an RSA chain and a P-521 chain with and without `-k`, and Curl gives the same exit codes, pinned by unit tests.
+- [ ] Changed libraries stay inside the four quality gates.
+
+## Notes
+
+## Log
+
+- 2026-12-27: Created.
