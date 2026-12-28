@@ -25,7 +25,7 @@ SUITEB192, which negotiates AES256, accepts it.
 ## Acceptance criteria
 
 - [x] Curl ends that handshake with curl's exit code and text, pinned by a unit test.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
 
