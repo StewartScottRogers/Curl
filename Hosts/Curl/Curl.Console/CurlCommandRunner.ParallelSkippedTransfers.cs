@@ -27,15 +27,24 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state,
         TransferResult firstFailure)
     {
-        // A rejected query is kept as it is: curl prints no line for the transfers it ends this way, only the one
-        // errorf wrote at set-up.
-        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || IsQueryRejection(firstFailure)
+        // The transfer curl refused at set-up is the first failure's own.
+        TransferResult skipped = KeepsItsMessage(options, firstFailure) || state.RefusedAtSetUp
             ? firstFailure
             : TransferResult.Failure(firstFailure.ExitCode, CurlEasyErrorText.Of(firstFailure.ExitCode));
         NoteSetupFailureOfSkipped(firstFailure, options, transfer, state);
         state.EndedBeforeBeingPerformed = true;
         return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
     }
+
+    private bool KeepsItsMessage(CommandLineOptions options, TransferResult firstFailure) =>
+        ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || SharesQueryRejection(options, firstFailure);
+
+    /// <summary>
+    /// Decides whether a transfer ends with the rejected query of its own option group, which is kept as it is: curl prints no line
+    /// for it, only the one it wrote at set-up. A transfer of another group gets a line of its own (curl 8.24.0, BL-7529 Notes).
+    /// </summary>
+    private bool SharesQueryRejection(CommandLineOptions options, TransferResult firstFailure) =>
+        IsQueryRejection(firstFailure) && ReferenceEquals(optionsWhoseQueryWasRejected, options);
 
     /// <summary>Records, for <c>-w</c>, the set-up failure a skipped transfer shares with the first one.</summary>
     /// <param name="firstFailure">The failure that ended the run.</param>

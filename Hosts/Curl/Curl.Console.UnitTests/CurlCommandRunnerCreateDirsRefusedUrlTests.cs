@@ -127,6 +127,22 @@ public sealed class CurlCommandRunnerCreateDirsRefusedUrlTests
         Assert.Contains("Error creating directory d", StandardErrorText, StringComparison.Ordinal);
     }
 
+    [TestMethod]
+    [DataRow("-o", "d/e/f.txt", "http://127.0.0.1:1/x", DisplayName = "a URL that is transferred")]
+    [DataRow("-o", "d/e/f.txt", "http://", DisplayName = "a refused URL")]
+    [DataRow("--output-dir", "d/e", "http://127.0.0.1:1/x", DisplayName = "a remote name")]
+    public async Task RunAsync_DirectoryCannotBeMade_WriteOutKnowsNoFileOrTransfer(string option, string value, string url)
+    {
+        files.DirectoryErrorNumbers["d"] = 5;
+
+        int exitCode = await RunAsync(
+            "-s", "-e", "http://r.test/", "--create-dirs", "--remote-name-all", option, value, "-w",
+            "%{filename_effective}|%{url}|%{url_effective}|%{scheme}|%{referer}|%{conn_id}|%{xfer_id}|%{exitcode}", url);
+
+        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual($"|{url}||||-1|-1|23", Encoding.UTF8.GetString(standardOutput.ToArray()));
+    }
+
     private Task<int> RunAsync(params string[] arguments) =>
         new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([http])),

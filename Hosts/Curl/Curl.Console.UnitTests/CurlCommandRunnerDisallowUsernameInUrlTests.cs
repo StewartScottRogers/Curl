@@ -127,6 +127,15 @@ public sealed class CurlCommandRunnerDisallowUsernameInUrlTests
     }
 
     [TestMethod]
+    public async Task RunAsync_RemoteNameOfAUrlWithAUserName_FailsAsTheTransferDoes()
+    {
+        int exitCode = await RunAsync([Ok], "-sS", "--disallow-username-in-url", "-O", "-w", "%{filename_effective}", "http://u@h.test/a");
+
+        Assert.AreEqual(67, exitCode);
+        Assert.AreEqual("a", StandardOutputText);
+    }
+
+    [TestMethod]
     public async Task RunAsync_UrlWithUserInformationAndSilent_Exits67Quietly()
     {
         int exitCode = await RunAsync([Ok], "-s", "--disallow-username-in-url", "http://u@127.0.0.1:18626/");

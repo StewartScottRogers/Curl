@@ -63,9 +63,11 @@ public sealed class CurlCommandRunnerParallelOutputDirectoryFailureTests
     }
 
     [TestMethod]
-    public async Task RunAsync_RemoteNameUnderAnOutputDirectoryThatCannotBeMade_AbandonsTheBatch()
+    [DataRow("http://h.test/a")]
+    [DataRow("http://u@h.test/a", DisplayName = "a user name refused only later")]
+    public async Task RunAsync_RemoteNameUnderAnOutputDirectoryThatCannotBeMade_AbandonsTheBatch(string url)
     {
-        int exitCode = await RunAsync(["-Z", "-sS", "--create-dirs", "--output-dir", "f/x", "-O", "http://h.test/a"]);
+        int exitCode = await RunAsync(["-Z", "-sS", "--disallow-username-in-url", "--create-dirs", "--output-dir", "f/x", "-O", url]);
 
         Assert.AreEqual(23, exitCode);
         Assert.AreEqual(CannotCreate + WriteFailed, StandardErrorText);
