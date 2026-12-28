@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Plugin]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-28
 ---
 # BL-7369 — Send a curl-proto helper's standard error where --stderr points
 
@@ -32,3 +32,4 @@ Found doing BL-7351, which did this for MCP stdio servers (ADR-1936) through `Pr
 
 - 2026-12-24: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 4118276c.
+- 2026-12-28: Doing -> Done. CI run 52321567200 passed

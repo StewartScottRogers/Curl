@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.IntegrationTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-28
 ---
 # BL-7370 — Stop the MCP stdio integration tests' cleanup failing while a server is still going away
 
@@ -32,3 +32,4 @@ Seen once by session lane 2 on 2026-12-24 on Windows, all 4 test methods passing
 
 - 2026-12-24: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: a31c1296.
+- 2026-12-28: Doing -> Done. CI run 52321567200 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Measure-CodeQuality.sh]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-28
 ---
 # BL-7424 — Make Measure-CodeQuality.sh -SkipTestRun name stale coverage as the ps1 does
 
@@ -32,3 +32,4 @@ BL-7086 added the check to the PowerShell script only. See its `Find-StaleCovera
 
 - 2026-12-26: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: ffa02111.
+- 2026-12-28: Doing -> Done. CI run 52321567200 passed
