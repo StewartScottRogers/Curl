@@ -58,7 +58,7 @@ public sealed class WsCutHeadMeasuredCasesTests
         Assert.AreEqual(exitCode, result.ExitCode);
         Assert.AreEqual(written, Encoding.Latin1.GetString(headerOutput.ToArray()));
         Assert.AreEqual(written.Length, result.Report!.HeaderSize);
-        Assert.AreEqual(headers, result.Report.PseudoHeaders.Count);
+        Assert.AreEqual(headers, result.Report.HeaderCount);
         Assert.AreEqual(shown, Shown(events));
     }
 
