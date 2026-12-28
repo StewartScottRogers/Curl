@@ -48,14 +48,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-636's acceptance check holds on the platforms it names.
-- [ ] STD-637's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-636's acceptance check holds on the platforms it names.
+- [x] STD-637's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- STD-636: `%{redirect_url}` and `%{url_effective}` print a Location of any scheme up to 40 characters as curl's URL API writes it back: scheme in lower case, credentials left out, percent-encoded host decoded, port without leading zeros, path normalised.
+- STD-637: a second `@-` or `<-` part declares the size of the file on standard input and fails the read with exit 26; from a pipe it stays empty, exit 0. `-v` writes `* read error getting mime data` before the connection's end.
+
+The output is the same as curl 8.24.0's on Windows and Linux for the two repros and about 100 more Location values.
 
 ## Log
 
