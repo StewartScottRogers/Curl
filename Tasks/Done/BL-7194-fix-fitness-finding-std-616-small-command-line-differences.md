@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7194 — Fix fitness finding STD-616: Small command-line differences
 
@@ -86,3 +86,4 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 - 2026-12-23: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 32166c52 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52260939179 passed

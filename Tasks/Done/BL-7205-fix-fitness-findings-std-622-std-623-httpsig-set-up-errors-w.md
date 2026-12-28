@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/HttpMessageSignatures/Curl.HttpMessageSignatures.UnitLibrary, CommandLine/Output/Curl.Output.UnitLibrary/TransferWriteOutVariables.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7205 — Fix fitness findings STD-622, STD-623: HTTPSIG set-up errors without curl's last line, and %{method} after -C with -d
 
@@ -84,3 +84,4 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 - 2026-12-23: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2d80b23d 98c9fed1 be179a8f 06ae493a c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52260939179 passed
