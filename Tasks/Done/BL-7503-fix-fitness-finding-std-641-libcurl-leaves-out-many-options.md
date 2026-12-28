@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/LibcurlSourceCode.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7503 — Fix fitness finding STD-641: --libcurl leaves out many options
 
@@ -55,3 +55,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: ae94141f 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52256631712 passed

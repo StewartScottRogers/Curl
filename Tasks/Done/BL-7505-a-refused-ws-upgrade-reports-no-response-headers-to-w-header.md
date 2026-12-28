@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7505 — A refused ws upgrade reports no response headers to -w %header{} and %header_json
 
@@ -36,3 +36,4 @@ Found in BL-7456 (2026-12-27). Over ws, for a reply `200` with `X: ab` and `Cont
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 60e4bc7b 1d8582bd c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52256631712 passed

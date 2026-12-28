@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache/Curl.Extension.HttpCache.UnitLibrary/HttpCacheTransferHook.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7506 — A --cache-dir hit of a redirect leaves -w %{redirect_url} empty
 
@@ -36,3 +36,4 @@ Found while working BL-7464 (2026-12-27): `HttpCacheTransferHook.Answered` build
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 273a88d1 1d8582bd c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52256631712 passed
