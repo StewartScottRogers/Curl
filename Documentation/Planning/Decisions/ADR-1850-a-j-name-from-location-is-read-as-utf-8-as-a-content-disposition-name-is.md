@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-23
+- Amended: 2026-12-27 (BL-7498), see the end
 - Decision: Decided by Claude under Stewart's delegation (BL-7173, fitness finding STD-609)
 
 ## Context
@@ -38,3 +39,15 @@ curl, the platform's curl (ADR-1542), gives.
 
 - Read `Location` in the ANSI code page on Windows, as the mingw build does. Rejected: it garbles a UTF-8 name, which
   the platform's curl does not, and would differ from `Content-Disposition`.
+
+## Amendment of 2026-12-27 (BL-7498): a name that is not valid UTF-8, on Windows
+
+The surrogate escapes made a file name that many tools cannot open (STD-609). Measured on 2026-12-27 on Windows with
+code page 1252: the official build of curl 8.24.0 and the Schannel build of Git for Windows 2.98.0-rc2 both read the
+whole name in the ANSI code page, for `Location` and for `Content-Disposition`: `a` 80 9F gives `a€Ÿ.txt`, `b` E9
+gives `bé.txt`, `m` C3 A9 E9 gives `mÃ©é.txt`.
+
+So on Windows a name that is not valid UTF-8 as a whole is read in the machine's ANSI code page
+(`WindowsAnsiCodePage`), for both headers, which replaces ADR-1574's exit 23. A valid UTF-8 name is still read as
+UTF-8, where the 8.24.0 builds give `Ã©` for `é`: that part of the decision stands. A name with a character such as
+U+1F480, whose UTF-16 form ends in the escapes' range, is no longer refused. Linux and macOS keep the raw bytes.
