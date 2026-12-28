@@ -182,6 +182,12 @@ public sealed record Tls13ClientSettings
     public IReadOnlyList<ushort> CertificateCompressionAlgorithms { get; init; } = [];
 
     /// <summary>
+    /// Gets the longest Certificate body read; a longer one is refused from its header. OpenSSL's 102,400 by default
+    /// (ADR-1898), LibreSSL's 262,144 over QUIC in the build that matches curl for Windows (BL-7347).
+    /// </summary>
+    public int LongestCertificateBody { get; init; } = HandshakeMessageLimits.LongestCertificateBody;
+
+    /// <summary>
     /// Gets the clock a stapled OCSP response's <c>thisUpdate</c> and <c>nextUpdate</c>, a
     /// ticket's age and lifetime, and a received ticket's arrival are judged against.
     /// </summary>

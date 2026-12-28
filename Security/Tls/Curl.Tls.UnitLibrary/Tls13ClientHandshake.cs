@@ -422,7 +422,9 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <param name="length">The body length the header names.</param>
     /// <returns><see langword="null" /> to read the message, or the alert to refuse it with.</returns>
     internal TlsAlertDescription? RefusalOf(HandshakeType type, int length) =>
-        type == ExpectedType(type) ? HandshakeMessageLimits.RefusalOf(type, length) : TlsAlertDescription.UnexpectedMessage;
+        type == ExpectedType(type)
+            ? HandshakeMessageLimits.RefusalOf(type, length, settings.LongestCertificateBody)
+            : TlsAlertDescription.UnexpectedMessage;
 
     private HandshakeType ExpectedType(HandshakeType arrived) => state switch
     {

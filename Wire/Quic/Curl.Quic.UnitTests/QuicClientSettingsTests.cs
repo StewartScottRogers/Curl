@@ -161,6 +161,9 @@ public sealed class QuicClientSettingsTests
         Diagnostics.Arrange("server name", "example.com");
         Tls13ClientSettings settings = QuicClientSettings.CreateLibreSslTlsSettings("example.com");
 
+        // curl's Windows build reads a Certificate of up to 256 KB over HTTP/3, its OpenSSL build 102,400 bytes (BL-7347).
+        Assert.AreEqual(262144, settings.LongestCertificateBody);
+        Assert.AreEqual(102400, QuicClientSettings.CreateOpenSslTlsSettings("example.com").LongestCertificateBody);
         Diagnostics.Act("extension order", Names(settings.ExtensionOrder));
         Diagnostics.Assert("first extension", TlsExtensionType.QuicTransportParameters, settings.ExtensionOrder[0]);
         Assert.AreEqual(TlsExtensionType.QuicTransportParameters, settings.ExtensionOrder[0]);

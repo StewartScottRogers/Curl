@@ -38,6 +38,14 @@ internal static class HandshakeMessageLimits
     /// <returns><see langword="null" /> to read the message, or the alert OpenSSL sends for one that is too long.</returns>
     public static TlsAlertDescription? RefusalOf(HandshakeType type, int length) => RefusalOver(LongestBodies[type], length);
 
+    /// <summary>As <see cref="RefusalOf(HandshakeType, int)" />, for a client whose longest Certificate is its own.</summary>
+    /// <param name="type">A type the server may send now.</param>
+    /// <param name="length">The body length the header names.</param>
+    /// <param name="longestCertificateBody">The longest Certificate body this client reads.</param>
+    /// <returns><see langword="null" /> to read the message, or the alert for one that is too long.</returns>
+    public static TlsAlertDescription? RefusalOf(HandshakeType type, int length, int longestCertificateBody) =>
+        type == HandshakeType.Certificate ? RefusalOver(longestCertificateBody, length) : RefusalOf(type, length);
+
     /// <summary>Judges the length a TLS 1.2 or below message's header names.</summary>
     /// <param name="type">A type the server may send now.</param>
     /// <param name="length">The body length the header names.</param>

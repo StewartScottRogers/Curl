@@ -27,6 +27,9 @@ internal static class QuicHandshakeFailures
     /// <summary>The failure for transport parameters the client refuses, or a server that sent none: exit 56 with no reason, as ngtcp2 gives curl 8.24.0 none (ADR-1895).</summary>
     public static QuicHandshakeFailure TransportParametersRefused { get; } = new(CurlExitCode.RecvError, string.Empty) { EndsWithFailedToConnect = true };
 
+    /// <summary>The failure for handshake messages longer than curl takes: exit 56 with no reason, as curl 8.24.0 gives none (BL-7347).</summary>
+    public static QuicHandshakeFailure HandshakeTooLong { get; } = new(CurlExitCode.RecvError, string.Empty) { EndsWithFailedToConnect = true };
+
     /// <summary>Returns the transport error that carries a TLS alert, <c>CRYPTO_ERROR</c> 0x0100 plus the alert (RFC 9001 section 4.8).</summary>
     public static QuicTransportErrorCode CryptoError(TlsAlertDescription alert) => QuicTransportErrorCode.CryptoErrorBase + (byte)alert;
 
