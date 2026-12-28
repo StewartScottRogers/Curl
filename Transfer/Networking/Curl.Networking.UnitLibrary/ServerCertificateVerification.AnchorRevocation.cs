@@ -238,11 +238,19 @@ internal sealed partial class ServerCertificateVerification
         {
             if (RevocationDiagnosticLog.IsEnabled(DiagnosticLogLevel.Warning))
             {
-                RevocationDiagnosticLog.Write(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls, $"{kind} {uri} could not be fetched: {exception.Message}");
+                RevocationDiagnosticLog.Write(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls, FetchFailureWarning(kind, uri, exception.Message));
             }
 
             return null;
         }
+    }
+
+    // Redacted here, not only by the log sink, so no sink receives the address's user, password or credential parameters.
+    private static string FetchFailureWarning(string kind, Uri uri, string reason)
+    {
+        var address = CredentialQueryRedactor.Redacted(uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.PathAndQuery | UriComponents.Fragment, UriFormat.SafeUnescaped));
+        var echoed = reason.Replace(uri.OriginalString, address, StringComparison.Ordinal).Replace(uri.AbsoluteUri, address, StringComparison.Ordinal);
+        return $"{kind} {address} could not be fetched: {CredentialQueryRedactor.RedactedInText(echoed)}";
     }
 
     private static bool IsListFor(CertificateRevocationList list, X509Certificate2 certificate, X509Certificate2 issuer, Uri uri) =>
