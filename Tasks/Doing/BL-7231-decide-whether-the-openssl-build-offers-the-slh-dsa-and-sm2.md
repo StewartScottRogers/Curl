@@ -29,7 +29,7 @@ now that 8.24.0 is the reference. A scheme that is offered must also be checkabl
 
 - [x] An ADR says which OpenSSL release the default list follows, and the list matches that release, pinned by a unit test.
 - [x] Curl offers no scheme it cannot verify.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 

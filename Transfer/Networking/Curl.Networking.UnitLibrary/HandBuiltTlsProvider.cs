@@ -1257,13 +1257,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
+        IReadOnlyList<string> offeredApplicationProtocols) =>
+        OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage)
+            ? (null, ConnectResult.Failed(engineExitCode, engineMessage), null)
+            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+
+    // What Prepare does once no --engine stands in the way: the cipher and curve lists, the --cert files and the trust.
+    private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) PrepareWithLists(
+        ServerCertificateVerification verification,
+        ITransferEvents events,
+        HandBuiltHandshakeMessageTrace? messageTrace,
+        string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols)
     {
-        if (OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage))
-        {
-            return (null, ConnectResult.Failed(engineExitCode, engineMessage), null);
-        }
-
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
         {
