@@ -39,11 +39,11 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-628's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-628's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -63,3 +63,5 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: c067249b 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: pushed as 83b49e44f3 and 2345e37c22. GitHub lane run 52194786503: build and fast tests passed on Windows and Linux; its
+  final gates job was cancelled at its time limit, so the gates were scored from that run's shard coverage and local runs.
