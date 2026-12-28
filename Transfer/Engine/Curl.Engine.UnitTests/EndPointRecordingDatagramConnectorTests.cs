@@ -40,7 +40,7 @@ public sealed class EndPointRecordingDatagramConnectorTests
     public async Task OpenAsync_FirstChannelWrapped_KeepsTheResolutionAndConnectionNumber()
     {
         IPEndPoint server = new(IPAddress.Loopback, 69);
-        DatagramResolution resolution = new("h", 69, [IPAddress.Loopback], IsFromResolveEntry: false);
+        DatagramResolution resolution = new("h", 69, [IPAddress.Loopback], IsFromDnsCache: false);
         EndPointRecordingDatagramConnector connector = new(new ResolvingConnector(new SwitchingChannel(server, server, server), resolution), new ConnectionEndPointRecorder());
 
         DatagramOpenResult opened = await connector.OpenAsync("h", 69, CancellationToken.None);
