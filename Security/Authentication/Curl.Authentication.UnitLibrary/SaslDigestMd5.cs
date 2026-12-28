@@ -207,13 +207,17 @@ internal static class SaslDigestMd5
     private static ILookup<string, string>? SspiDirectives(string text)
     {
         IReadOnlyList<Match> directives = SspiDirective.Matches(text);
-        return directives.Sum(directive => directive.Length) == text.Length && directives.All(HasNamedKey)
+        return AreTheWholeText(directives, text)
             ? directives.ToLookup(
                 directive => directive.Groups["key"].Value.Trim(' ', '\t'),
                 directive => DirectiveValue(directive).TrimEnd(' ', '\t'),
                 StringComparer.OrdinalIgnoreCase)
             : null;
     }
+
+    // Whether the directives cover all of the text and each names a key.
+    private static bool AreTheWholeText(IReadOnlyList<Match> directives, string text) =>
+        directives.Sum(directive => directive.Length) == text.Length && directives.All(HasNamedKey);
 
     private static bool HasNamedKey(Match directive) =>
         directive.Groups["key"].Value.Trim(' ', '\t') is { Length: > 0 } key && !key.Contains(' ') && !key.Contains('\t');
