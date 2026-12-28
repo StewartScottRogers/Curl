@@ -1,8 +1,9 @@
 using System.Net;
-using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using Curl.Networking.Fakes;
+using Curl.Networking.Fakes.Tls13Server;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -23,51 +24,42 @@ public sealed class SslStreamTlsProviderPeerCertificatesIntegrationTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
 
+        var serverEndPoint = (IPEndPoint)listener.LocalEndpoint;
+        using var client = new TcpClient(AddressFamily.InterNetwork);
+        await client.ConnectAsync(serverEndPoint, CancellationToken.None);
+        using var accepted = await listener.AcceptTcpClientAsync();
+
+        // An SslStream server would add the intermediate to the certificate store of the user on Windows (BL-7521).
+        var server = new InMemoryTls12TestServer(TestServerCredential.OfRsaCertificate(leaf))
+        {
+            IssuerCertificates = [intermediate.RawData],
+            Group = Curl.Tls.TlsNamedGroup.Secp256r1,
+        };
+        var serverTask = Task.Run(async () =>
+        {
+            var stream = accepted.GetStream();
+            await server.HandshakeAsync(stream);
+            _ = await stream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false);
+        });
+        var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true));
+        var result = await provider.AuthenticateAsClientAsync(
+            new StreamConnection(client.GetStream(), serverEndPoint, client.Client.LocalEndPoint),
+            "localhost",
+            CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.HasCount(2, result.PeerCertificates);
+        CollectionAssert.AreEqual(leaf.RawData, result.PeerCertificates[0].ToArray());
+        CollectionAssert.AreEqual(intermediate.RawData, result.PeerCertificates[1].ToArray());
+        await result.Connection!.DisposeAsync();
         try
         {
-            var serverEndPoint = (IPEndPoint)listener.LocalEndpoint;
-            using var client = new TcpClient(AddressFamily.InterNetwork);
-            await client.ConnectAsync(serverEndPoint, CancellationToken.None);
-            using var accepted = await listener.AcceptTcpClientAsync();
-            var context = SslStreamCertificateContext.Create(leaf, [intermediate], offline: true);
-
-            var serverTask = Task.Run(async () =>
-            {
-                await using var sslStream = new SslStream(accepted.GetStream());
-                await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificateContext = context });
-                _ = await sslStream.ReadAtLeastAsync(new byte[1], 1, throwOnEndOfStream: false);
-            });
-            var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true));
-            var result = await provider.AuthenticateAsClientAsync(
-                new StreamConnection(client.GetStream(), serverEndPoint, client.Client.LocalEndPoint),
-                "localhost",
-                CancellationToken.None);
-
-            Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
-            Assert.HasCount(2, result.PeerCertificates);
-            CollectionAssert.AreEqual(leaf.RawData, result.PeerCertificates[0].ToArray());
-            CollectionAssert.AreEqual(intermediate.RawData, result.PeerCertificates[1].ToArray());
-            await result.Connection!.DisposeAsync();
-            try
-            {
-                await serverTask;
-            }
-            catch (IOException)
-            {
-                // The client closed first, so the server's read sees the connection reset.
-            }
+            await serverTask;
         }
-        finally
+        catch (IOException)
         {
-            RemoveFromCurrentUserCaStore(intermediate);
+            // The client closed first, so the server's read sees the connection reset.
         }
-    }
-
-    private static void RemoveFromCurrentUserCaStore(X509Certificate2 intermediate)
-    {
-        using var store = new X509Store(StoreName.CertificateAuthority, StoreLocation.CurrentUser);
-        store.Open(OpenFlags.ReadWrite);
-        store.Remove(intermediate);
     }
 
     private static X509Certificate2 CreateAuthority(string subject, ECDsa key, X509Certificate2? issuer, ECDsa? issuerKey)

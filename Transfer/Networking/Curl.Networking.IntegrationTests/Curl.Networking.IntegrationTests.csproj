@@ -1,5 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- It sees Curl.Networking.UnitTests' internals for its hand-written TLS server, and so two copies of the linked
+       TestDiagnostics types; the compiler uses its own. -->
+  <PropertyGroup>
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="MSTest" />
   </ItemGroup>
