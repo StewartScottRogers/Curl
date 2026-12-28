@@ -163,8 +163,9 @@ internal static partial class EngineComposition
         ITlsProviderWithWarnings proxyTlsProvider = CreateTlsProvider(proxyTlsClientOptions, timeProvider, tlsSessions);
         LateBoundSecurityContextFactory proxyContexts = new();
         HttpProxyTunnelOptions proxyTunnelOptions = CreateProxyTunnelOptions(http, proxy, authentication, proxyContexts, diagnosticLog);
-        (QuicDialer quicDialer, ITcpDialer connectorDialer, IDatagramConnector udpDatagramConnector) = DialersOf(dialing, tcpDialer, TlsClientOptionsMapping.ForQuic(tlsClientOptions, tls, tool.Http3CaCertificateFile, tool.Http3CaCertificateDirectory), traces, timeProvider, () => CreateUdpDatagramConnector(network, lookUps, timeProvider, diagnosticLog), extensionDatagramConnector);
-        TcpConnector tcpConnector = CreateTcpConnector(tool, traces, network, http, proxy, authentication, lookUps, SocketActionGatedTcpDialer.Over(connectorDialer, socketWait), tlsProvider, timeProvider, proxyTunnelOptions, proxyTlsProvider, quicDialer, proxyContexts, runDnsCache, resolverEvents);
+        DnsCache dnsCache = runDnsCache ?? new DnsCache();
+        (QuicDialer quicDialer, ITcpDialer connectorDialer, IDatagramConnector udpDatagramConnector) = DialersOf(dialing, tcpDialer, TlsClientOptionsMapping.ForQuic(tlsClientOptions, tls, tool.Http3CaCertificateFile, tool.Http3CaCertificateDirectory), traces, timeProvider, () => CreateUdpDatagramConnector(network, lookUps, timeProvider, diagnosticLog).WithDnsCache(dnsCache), extensionDatagramConnector, dnsCache);
+        TcpConnector tcpConnector = CreateTcpConnector(tool, traces, network, http, proxy, authentication, lookUps, SocketActionGatedTcpDialer.Over(connectorDialer, socketWait), tlsProvider, timeProvider, proxyTunnelOptions, proxyTlsProvider, quicDialer, proxyContexts, dnsCache, resolverEvents);
         PoolingConnector poolingConnector = CreatePoolingConnector(tool, network, tls, http, proxy, authentication, tcpConnector, timeProvider, runConnections, extensionConnection: extensionConnection);
 
         // The tunnel answers --proxy-ntlm and --proxy-negotiate on the same router the origin's
@@ -206,6 +207,7 @@ internal static partial class EngineComposition
     /// <param name="timeProvider">The clock the network QUIC dialer times on.</param>
     /// <param name="createDatagramConnector">Builds the UDP datagram connector the options pick.</param>
     /// <param name="extensionDatagramConnector">An activated connection hook's datagram connector over curl's, or <see langword="null" />.</param>
+    /// <param name="dnsCache">The run's DNS cache, which <paramref name="dialing" />'s UDP connector then answers from.</param>
     /// <returns>The three.</returns>
     private static (QuicDialer QuicDialer, ITcpDialer TcpDialer, IDatagramConnector DatagramConnector) DialersOf(
         EngineDialing? dialing,
@@ -214,10 +216,11 @@ internal static partial class EngineComposition
         EngineTraceComponents traces,
         TimeProvider timeProvider,
         Func<IDatagramConnector> createDatagramConnector,
-        Func<IDatagramConnector, IDatagramConnector>? extensionDatagramConnector) =>
+        Func<IDatagramConnector, IDatagramConnector>? extensionDatagramConnector,
+        DnsCache dnsCache) =>
         dialing is null
             ? NetworkDialersOf(tcpDialer, tlsClientOptions, traces, timeProvider, createDatagramConnector(), extensionDatagramConnector)
-            : (CreateDatagramConnectorQuicDialer(traces, tlsClientOptions, QuicDatagramConnectorOf(dialing.DatagramConnector, extensionDatagramConnector) ?? dialing.DatagramConnector, timeProvider), dialing.TcpDialer, dialing.DatagramConnector);
+            : (CreateDatagramConnectorQuicDialer(traces, tlsClientOptions, QuicDatagramConnectorOf(dialing.DatagramConnector, extensionDatagramConnector) ?? dialing.DatagramConnector, timeProvider), dialing.TcpDialer, dialing.DatagramConnector is UdpDatagramConnector udp ? udp.WithDnsCache(dnsCache) : dialing.DatagramConnector);
 
     /// <summary>
     /// The dialers on the real network: a QUIC dialer that opens its channels through the connection hook's datagram

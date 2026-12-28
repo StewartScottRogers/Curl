@@ -742,7 +742,7 @@ accepted with its revocation status offline or unknown (`PeerVerification.Revoca
 passed by `SslStreamTlsProvider` to the capturing events) is a `tls` `warning`; a Unix domain socket
 connection is a `connect` `info` line, a refused one the usual `connect` `error`; and
 `UdpDatagramConnector`, given the run's `IDiagnosticLog`, logs its resolve as `dns` `info` (a
-`--resolve` entry as from the DNS cache), a name with none as `dns` `error`, the channel as
+`--resolve` entry, and a host the `DnsCache` of `WithDnsCache` holds (BL-7547), as from the DNS cache), a name with none as `dns` `error`, the channel as
 `connect` `info` and no channel as `connect` `error`. A proxy is named by kind, host and port and
 no credential, pass phrase or `Proxy-Authorization` reaches the log; `Curl.Tls` and `Curl.Quic`
 log nothing themselves. Tests record lines through `Fakes/RecordingDiagnosticLog`.

@@ -35,22 +35,27 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>
     /// Reports what the server's name resolved to as curl 8.23.0 notes it before <c>Trying</c>:
-    /// <c>Hostname H was found in DNS cache</c> when a <c>--resolve</c> entry answered, then
-    /// <c>Host H:P was resolved.</c>, <c>IPv6: ...</c> and <c>IPv4: ...</c>, each family's addresses
-    /// in order joined by <c>, </c> or <c>(none)</c>. A host named by an IP address literal reports
-    /// none of them, and neither does a result that carries no resolution (BL-6224).
+    /// <c>Hostname H was found in DNS cache</c> when a <c>--resolve</c> entry or an earlier transfer's
+    /// resolve answered, then <c>Host H:P was resolved.</c>, <c>IPv6: ...</c> and <c>IPv4: ...</c>, each
+    /// family's addresses in order joined by <c>, </c> or <c>(none)</c>. A host named by an IP address
+    /// literal reports the first line only (BL-7547), and a result that carries no resolution none (BL-6224).
     /// </summary>
     /// <param name="resolution">What the open resolved, or <see langword="null" />.</param>
     public void Resolved(DatagramResolution? resolution)
     {
-        if (resolution is null || IPAddress.TryParse(resolution.Host.Trim('[', ']'), out _))
+        if (resolution is null)
         {
             return;
         }
 
-        if (resolution.IsFromResolveEntry)
+        if (resolution.IsFromDnsCache)
         {
             events.ReportInfo($"Hostname {resolution.Host} was found in DNS cache");
+        }
+
+        if (IPAddress.TryParse(resolution.Host.Trim('[', ']'), out _))
+        {
+            return;
         }
 
         events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Host {resolution.Host}:{resolution.Port} was resolved."));

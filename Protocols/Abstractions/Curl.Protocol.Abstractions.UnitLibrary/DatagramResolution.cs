@@ -11,5 +11,5 @@ namespace Curl.Protocol.Abstractions;
 /// <param name="Host">The host that was resolved.</param>
 /// <param name="Port">The port it was resolved for.</param>
 /// <param name="Addresses">The addresses left once <c>-4</c> or <c>-6</c> filtered them, in order.</param>
-/// <param name="IsFromResolveEntry">Whether a <c>--resolve</c> entry, not a look-up, gave the addresses.</param>
-public sealed record DatagramResolution(string Host, int Port, IReadOnlyList<IPAddress> Addresses, bool IsFromResolveEntry);
+/// <param name="IsFromDnsCache">Whether curl's DNS cache, which holds the <c>--resolve</c> entries and the hosts already resolved, gave the addresses, not a look-up.</param>
+public sealed record DatagramResolution(string Host, int Port, IReadOnlyList<IPAddress> Addresses, bool IsFromDnsCache);

@@ -18,7 +18,7 @@ public sealed class TftpResolveVerboseLinesTests
     [TestMethod]
     public async Task ExecuteAsync_LookedUpHost_ReportsResolvedLinesBeforeTrying()
     {
-        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.IPv6Loopback, IPAddress.Loopback], IsFromResolveEntry: false);
+        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.IPv6Loopback, IPAddress.Loopback], IsFromDnsCache: false);
 
         var steps = await StepsOfAsync(resolution);
 
@@ -35,7 +35,7 @@ public sealed class TftpResolveVerboseLinesTests
     [TestMethod]
     public async Task ExecuteAsync_ResolveEntry_ReportsDnsCacheHitThenResolvedLinesWithNoIpv6()
     {
-        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.Loopback], IsFromResolveEntry: true);
+        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.Loopback], IsFromDnsCache: true);
 
         var steps = await StepsOfAsync(resolution);
 
@@ -53,11 +53,23 @@ public sealed class TftpResolveVerboseLinesTests
     [TestMethod]
     public async Task ExecuteAsync_AddressLiteral_ReportsNoResolvedLines()
     {
-        var resolution = new DatagramResolution("127.0.0.1", 45069, [IPAddress.Loopback], IsFromResolveEntry: false);
+        var resolution = new DatagramResolution("127.0.0.1", 45069, [IPAddress.Loopback], IsFromDnsCache: false);
 
         var steps = await StepsOfAsync(resolution);
 
         Assert.AreEqual("  Trying 127.0.0.1:45069...", steps[0]);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AddressLiteralFromTheDnsCache_ReportsOnlyTheCacheLineBeforeTrying()
+    {
+        // Measured with curl 8.24.0: -v tftp://127.0.0.1:20711/ok given twice (BL-7547).
+        var resolution = new DatagramResolution("127.0.0.1", 45069, [IPAddress.Loopback], IsFromDnsCache: true);
+
+        var steps = await StepsOfAsync(resolution);
+
+        string[] expected = ["Hostname 127.0.0.1 was found in DNS cache", "  Trying 127.0.0.1:45069..."];
+        CollectionAssert.AreEqual(expected, steps.Take(2).ToArray());
     }
 
     [TestMethod]
@@ -71,7 +83,7 @@ public sealed class TftpResolveVerboseLinesTests
     [TestMethod]
     public async Task ExecuteAsync_ConnectFailsAfterResolving_ReportsResolvedLinesAndTheFailure()
     {
-        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.Loopback], IsFromResolveEntry: false);
+        var resolution = new DatagramResolution("localhost", 45069, [IPAddress.Loopback], IsFromDnsCache: false);
         var failed = DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "Failed to connect to localhost:45069 after 0 ms: Could not connect to server")
             .WithResolution(resolution);
         var events = new RecordingTransferEvents();
