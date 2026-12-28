@@ -458,7 +458,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
 
     // An extended protocol's upload that cannot seek (standard input) counts the bytes read, which are its %{size_upload} (EXT-139).
     private static Stream? CountedUpload(CurlUrl url, Stream? upload) =>
-        upload is { CanSeek: false } && EndPointReportingProtocolHandler.IsExtendedScheme(url) ? new ReadCountingStream(upload) : upload;
+        upload is { CanSeek: false } && EndPointReportingProtocolHandler.IsExtendedScheme(url) ? ReadCountingStream.Over(upload) : upload;
 
     private Stream TelnetStandardInput() =>
         telnetStandardInput ??= ReadsTelnetStandardInputInTextMode ? new WindowsTextModeReadStream(standardInput) : standardInput;

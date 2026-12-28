@@ -20,7 +20,7 @@ internal sealed class SyslogTexts
     public long? Length { get; }
 
     /// <summary>Gets how many of those bytes the texts given so far took.</summary>
-    public long BytesTaken => lines?.BytesConsumed ?? (data is null ? Length!.Value : 0);
+    public long BytesTaken => lines?.BytesConsumed ?? Length!.Value;
 
     /// <summary>Gives a transfer's texts.</summary>
     /// <param name="context">The transfer.</param>
@@ -30,9 +30,8 @@ internal sealed class SyslogTexts
     {
         if (context.Upload is { } upload)
         {
-            // Standard input that was read already, as a retry finds it, would send what is left and call it the whole (EXT-321).
-            return upload is IRewindableUpload { CanRewind: false }
-                ? throw new SyslogException(CurlExitCode.SendFailRewind, $"Cannot resend the upload: {IRewindableUpload.SeekFailedMessage}")
+            return RewindFailureOf(upload) is { } failure
+                ? throw new SyslogException(CurlExitCode.SendFailRewind, $"Cannot resend the upload: {failure}")
                 : new SyslogTexts(new SyslogUploadLineReader(upload), data: null, upload.CanSeek ? upload.Length : null);
         }
 
@@ -40,6 +39,15 @@ internal sealed class SyslogTexts
             ? new SyslogTexts(lines: null, postData.ToArray(), postData.Length)
             : throw new SyslogException(CurlExitCode.FailedInit, $"{context.Url.Scheme}:// has nothing to send: give -d <text> or -T <file>");
     }
+
+    // An upload read already, as a retry finds it, is put back to its start. One that cannot go back would send what is
+    // left and call it the whole, so it is not sent (EXT-321). Windows says it can seek a pipe, so CanRewind is not asked.
+    private static string? RewindFailureOf(Stream upload) => upload switch
+    {
+        IUploadRewinder { HasBeenRead: true } rewinder => rewinder.RewindToStart(),
+        IRewindableUpload { HasBeenRead: true } => IRewindableUpload.SeekFailedMessage,
+        _ => null,
+    };
 
     /// <summary>Gives the next text, or <see langword="null" /> when none is left.</summary>
     /// <param name="cancellationToken">Cancels the read.</param>

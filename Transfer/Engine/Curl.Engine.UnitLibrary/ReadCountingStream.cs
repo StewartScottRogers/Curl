@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Engine;
 
 /// <summary>
@@ -7,8 +9,19 @@ namespace Curl.Engine;
 /// The stream belongs to the caller and is not closed here.
 /// </summary>
 /// <param name="inner">The transfer's upload stream.</param>
-internal sealed class ReadCountingStream(Stream inner) : Stream
+internal class ReadCountingStream(Stream inner) : Stream, IRewindableUpload
 {
+    /// <summary>Gets a value indicating whether the counted upload can go back to its start.</summary>
+    public bool CanRewind => inner is not IRewindableUpload { CanRewind: false };
+
+    // Virtual so that the rewindable wrapper answers for its rewinder.
+    /// <inheritdoc />
+    public virtual bool HasBeenRead => inner is IRewindableUpload { HasBeenRead: true };
+
+    /// <summary>Wraps <paramref name="upload" />, keeping it rewindable when it is.</summary>
+    internal static ReadCountingStream Over(Stream upload) =>
+        upload is IUploadRewinder rewinder ? new RewindableReadCountingStream(upload, rewinder) : new ReadCountingStream(upload);
+
     /// <summary>Gets the number of bytes read from the stream so far.</summary>
     internal long BytesRead { get; private set; }
 
