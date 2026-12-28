@@ -5,6 +5,7 @@ using Curl.Extension.Abstractions.Description;
 using Curl.Extension.Abstractions.Resolution;
 using Curl.Extension.WireGuard.Configuration;
 using Curl.Extension.WireGuard.Tunnel;
+using Curl.Networking;
 
 namespace Curl.Extension.WireGuard;
 
@@ -25,7 +26,7 @@ public static class WireGuardExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "wireguard",
-        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights. A plain http:// URL can use an HTTP proxy, reached through the tunnel; a SOCKS proxy or a CONNECT tunnel (-p, or a proxy with any other scheme) fails with exit 7 and --preproxy with exit 2, so no proxy is passed over. Host names are looked up by the configuration's DNS server alone: --connect-to and --resolve have no effect inside the tunnel, and --doh-url, --dns-over-tls, --dns-over-quic, --odoh-proxy and --odoh-target are refused with exit 2. --dane asks its resolver through the tunnel. FTP uses passive mode; -P fails with exit 30.",
+        "Runs every transfer through a user-space WireGuard tunnel and TCP/IP stack set up from a wg-quick configuration file, with no system interface or administrator rights. HTTP, HTTPS and SOCKS proxies are reached through the tunnel, CONNECT tunnels included. socks4:// and socks5:// for a host name (their lookup would be outside the tunnel: use socks4a:// or socks5h://), a proxy on a Unix domain socket and HTTP/3 through a proxy fail with exit 4, and --preproxy with exit 2, so no proxy is passed over. --connect-to and --resolve change the address connected to; other host names are looked up by the configuration's DNS server alone, and --doh-url, --dns-over-tls, --dns-over-quic, --odoh-proxy and --odoh-target are refused with exit 2. --dane asks its resolver through the tunnel. FTP uses passive mode; -P fails with exit 30.",
         [],
         [Option],
         new Uri("https://www.wireguard.com/papers/wireguard.pdf"));
@@ -44,7 +45,7 @@ public static class WireGuardExtension
     /// <returns>The hook, or <see langword="null" /> without <c>--wireguard</c>.</returns>
     /// <exception cref="ArgumentException">The configuration cannot be read, is not a wg-quick file or names no reachable peer, or <c>--preproxy</c> was given too.</exception>
     internal static IConnectionHook? Activate(ExtensionOptionValues values, Func<string, string> readFile, WireGuardSharedTunnels tunnels) =>
-        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardConnectionHook(configuration, tunnels) : null;
+        ConfigurationOf(values, readFile) is { } configuration ? new WireGuardConnectionHook(configuration, tunnels, new TunnelRouting(values.ConnectionOverrides.ResolveEntries, values.ConnectionOverrides.ConnectToMappings)) : null;
 
     /// <summary>Gives the resolver hook for <paramref name="values" />, reading the configuration from disk and opening system UDP sockets (BL-4392).</summary>
     /// <param name="values">The option group's extension options.</param>

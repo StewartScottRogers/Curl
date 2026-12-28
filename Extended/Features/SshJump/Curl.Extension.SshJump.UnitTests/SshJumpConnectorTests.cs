@@ -1,5 +1,6 @@
 using Curl.Conformance.SshServer;
 using Curl.Core.FileSystem;
+using Curl.Networking;
 using Curl.Protocol.Abstractions;
 using Curl.Ssh;
 using Curl.Ssh.KeyExchange;
@@ -92,22 +93,68 @@ public sealed class SshJumpConnectorTests
     }
 
     [TestMethod]
-    [DataRow(ProxyKind.Socks4)]
-    [DataRow(ProxyKind.Socks5Hostname)]
-    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel")]
-    public async Task ConnectAsync_TargetWithAProxy_IsRefusedWithExit7AndTheJumpHostIsNotReached(ProxyKind kind)
+    [DataRow(ProxyKind.Socks4, null, "it would look target.example up outside the tunnel (use socks4a:// or socks5h://)")]
+    [DataRow(ProxyKind.Socks5, null, "it would look target.example up outside the tunnel (use socks4a:// or socks5h://)")]
+    [DataRow(ProxyKind.Socks5Hostname, "/run/proxy.sock", null)]
+    public async Task ConnectAsync_ProxyTheTunnelCannotReach_IsRefusedWithExit4AndTheJumpHostIsNotReached(ProxyKind kind, string? socketPath, string? reason)
     {
         using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
         InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
+        ProxyEndpoint proxy = new(kind, "proxy.example", 1080, null) { UnixSocketPath = socketPath };
 
-        ConnectResult result = await Connector(jump, home).ConnectAsync(PlainTarget with { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) }, CancellationToken.None);
+        ConnectResult result = await Connector(jump, home).ConnectAsync(PlainTarget with { Proxy = proxy }, CancellationToken.None);
 
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.AreEqual("--ssh-jump cannot go through the proxy proxy.example:1080, so target.example port 80 is not connected to", result.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        Assert.AreEqual(
+            reason is null
+                ? "--ssh-jump cannot reach the proxy on the Unix domain socket /run/proxy.sock, so target.example port 80 is not connected to"
+                : $"--ssh-jump cannot go through the proxy proxy.example:1080: {reason}, so target.example port 80 is not connected to",
+            result.ErrorMessage);
         Assert.IsTrue(result.IsRefusedBeforeOpening);
         Assert.IsEmpty(jump.Targets);
     }
 
+    [TestMethod]
+    public async Task ConnectAsync_ConnectTunnel_AsksTheJumpHostForTheProxyAndSendsItTheConnect()
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        string? request = null;
+        InMemoryJumpHost jump = new(async (transport, _) =>
+        {
+            await transport.WritePacketAsync(Confirmation(), CancellationToken.None);
+            request = System.Text.Encoding.Latin1.GetString((await transport.ReadPacketAsync(CancellationToken.None))[9..]);
+            await transport.WritePacketAsync(Join([94], UInt32(0), String("HTTP/1.1 200 OK\r\n\r\n"u8.ToArray())), CancellationToken.None);
+        });
+        ProxyEndpoint proxy = new(ProxyKind.Http, "proxy.example", 3128, null);
+
+        ConnectResult result = await Connector(new ProxyRunningConnector(jump), home).ConnectAsync(PlainTarget with { Proxy = proxy }, CancellationToken.None);
+        await jump.Session!;
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        StringAssert.StartsWith(request, "CONNECT target.example:80 HTTP/1.1\r\n");
+        CollectionAssert.AreEqual(
+            Join([90], String("direct-tcpip"), UInt32(0), UInt32(2097152), UInt32(32768), String("proxy.example"), UInt32(3128), String("127.0.0.1"), UInt32(65535)),
+            jump.ChannelOpen);
+    }
+
+    [TestMethod]
+    [DataRow("target.example:80:other.example:8080", "", "other.example", 8080u, DisplayName = "--connect-to")]
+    [DataRow("", "target.example:80:192.0.2.7", "192.0.2.7", 80u, DisplayName = "--resolve")]
+    public async Task ConnectAsync_ConnectToOrResolve_ChangesTheAddressAskedOfTheJumpHost(string connectTo, string resolve, string host, uint port)
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        InMemoryJumpHost jump = new((transport, _) => transport.WritePacketAsync(Confirmation(), CancellationToken.None).AsTask());
+        TunnelRouting routing = new(resolve.Length == 0 ? [] : [resolve], connectTo.Length == 0 ? [] : [connectTo]);
+        SshJumpConnector connector = new(JumpHost, jump, home.Services, routing: routing);
+
+        ConnectResult result = await connector.ConnectAsync(PlainTarget, CancellationToken.None);
+        await jump.Session!;
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        CollectionAssert.AreEqual(
+            Join([90], String("direct-tcpip"), UInt32(0), UInt32(2097152), UInt32(32768), String(host), UInt32(port), String("127.0.0.1"), UInt32(65535)),
+            jump.ChannelOpen);
+    }
     [TestMethod]
     public async Task ConnectAsync_JumpHostKeyNotInKnownHosts_FailsWithExit60BeforeAuthenticating()
     {
@@ -255,6 +302,17 @@ public sealed class SshJumpConnectorTests
         ConnectResult result = await Connector(new ClosedConnector(ConnectResult.Connected(connection)), home).ConnectAsync(PlainTarget, CancellationToken.None);
 
         StringAssert.EndsWith(result.ErrorMessage, ": The SSH server sent a \\x1B[31m\\x0Ablob");
+    }
+
+    // Curl's own connector for a proxied target, over the jump host's channel; the in-memory jump host for the jump itself.
+    private sealed class ProxyRunningConnector(IConnector jump) : IConnector
+    {
+        private readonly TcpConnector curl = new(new SystemDnsResolver(), new TcpDialer(), new RecordingTlsProvider(), TimeProvider.System);
+
+        public IReadOnlyList<string> HttpOverTlsApplicationProtocols => jump.HttpOverTlsApplicationProtocols;
+
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            target.OpenFirstHop is null ? jump.ConnectAsync(target, cancellationToken) : curl.ConnectAsync(target, cancellationToken);
     }
 
     private sealed class FailingConnection(Exception failure) : IConnection

@@ -88,7 +88,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (firstHop, headOutput, started) = route;
-        var (addresses, exitCode, message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
+        // A proxy reached through ConnectTarget.OpenFirstHop is looked up at the far side, never here.
+        var (addresses, exitCode, message) = target.OpenFirstHop is null
+            ? await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false)
+            : ([], CurlExitCode.Ok, null);
         if (message is not null)
         {
             return ConnectResult.Failed(exitCode, message);
