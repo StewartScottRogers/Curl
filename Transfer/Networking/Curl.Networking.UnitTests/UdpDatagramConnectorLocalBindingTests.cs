@@ -97,18 +97,99 @@ public sealed class UdpDatagramConnectorLocalBindingTests
     }
 
     [TestMethod]
-    public async Task OpenAsync_WithAUnixSocket_FailsWithExit7AndOpensNothing()
+    public async Task OpenAsync_WithAUnixSocketNothingListensOn_FailsWithExit7AndOpensNothing()
     {
         BindingOpener opener = new();
         UdpDatagramConnector connector = new(new FakeDnsResolver(IPAddress.Loopback), TimeProvider.System, _ => throw new InvalidOperationException("opened"))
         {
             UnixSocket = new UnixSocketAddress("/tmp/log.sock", false),
+            UnixSocketDialer = new FakeUnixDialer(new SocketException((int)SocketError.ConnectionRefused)),
         };
 
         DatagramOpenResult result = await connector.OpenAsync("collector", 514, CancellationToken.None);
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual("Failed to connect to collector:514 over unix:///tmp/log.sock after 0 ms: Could not connect to server", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow(true, CurlExitCode.CouldntConnect, "bind() failed; Invalid arguments")]
+    [DataRow(false, CurlExitCode.SendError, "Socket is connected")]
+    public async Task OpenAsync_WithAUnixSocketThatAccepts_FailsAsCurlsTftpDoes(bool runsOnWindows, CurlExitCode exitCode, string text)
+    {
+        FakeUnixDialer dialer = new(refuses: null);
+        UdpDatagramConnector connector = new(new FakeDnsResolver(IPAddress.Loopback), TimeProvider.System, _ => throw new InvalidOperationException("opened"))
+        {
+            UnixSocket = new UnixSocketAddress("/tmp/log.sock", false),
+            UnixSocketDialer = dialer,
+            RunsOnWindows = runsOnWindows,
+        };
+
+        DatagramOpenResult result = await connector.OpenAsync("collector", 514, CancellationToken.None);
+
+        Assert.AreEqual(exitCode, result.ExitCode);
+        Assert.AreEqual(text, result.ErrorMessage);
+        Assert.IsTrue(dialer.Disposed);
+    }
+
+    [TestMethod]
+    public async Task OpenAsync_WithAUnixSocketPathTooLong_FailsWithExit7()
+    {
+        UdpDatagramConnector connector = new(new FakeDnsResolver(IPAddress.Loopback), TimeProvider.System, _ => throw new InvalidOperationException("opened"))
+        {
+            UnixSocket = new UnixSocketAddress("/tmp/log.sock", false),
+            UnixSocketDialer = new FakeUnixDialer(new ArgumentOutOfRangeException("path")),
+        };
+
+        DatagramOpenResult result = await connector.OpenAsync("collector", 514, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+    }
+
+    [TestMethod]
+    public void WithoutLocalEnd_BoundConnector_HasNoLocalEndAndLeavesTheOriginalBound()
+    {
+        UdpDatagramConnector connector = new(new FakeDnsResolver(IPAddress.Loopback), TimeProvider.System)
+        {
+            LocalBinding = new LocalBinding("lo", null, null, 0, 1),
+            UnixSocket = new UnixSocketAddress("/tmp/log.sock", false),
+        };
+
+        UdpDatagramConnector unbound = connector.WithoutLocalEnd();
+
+        Assert.IsNull(unbound.LocalBinding);
+        Assert.IsNull(unbound.UnixSocket);
+        Assert.IsNotNull(connector.LocalBinding);
+        Assert.IsNotNull(connector.UnixSocket);
+    }
+
+    private sealed class FakeUnixDialer(Exception? refuses) : ITcpDialer, IConnection
+    {
+        public bool Disposed { get; private set; }
+
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<IConnection> DialUnixSocketAsync(UnixSocketAddress address, CancellationToken cancellationToken) =>
+            refuses is null ? ValueTask.FromResult<IConnection>(this) : ValueTask.FromException<IConnection>(refuses);
+
+        public ValueTask<DialedTcpConnection> DialAsync(IPEndPoint endPoint, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask<DialedTcpConnection> DialFromAsync(IPEndPoint endPoint, IPEndPoint localEndPoint, int localPortCount, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class Interfaces(IReadOnlyList<IPAddress>? addresses) : INetworkInterfaceLookup
