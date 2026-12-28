@@ -1,0 +1,14 @@
+heavy: slot 2 of 3 after waiting 27 s
+Passed!  - Failed:     0, Passed:   277, Skipped:     0, Total:   277, Duration: 346 ms - Curl.Extension.Abstractions.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   309, Skipped:     0, Total:   309, Duration: 2 s - Curl.Extension.Dane.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   341, Skipped:     0, Total:   341, Duration: 9 s - Curl.Extension.WireGuard.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    63, Skipped:     0, Total:    63, Duration: 2 s - Curl.Extension.SshJump.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   149, Skipped:     0, Total:   149, Duration: 5 s - Curl.Extension.EncryptedDns.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    47, Skipped:     0, Total:    47, Duration: 2 s - Curl.Extension.NamedPipe.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:   136, Skipped:     0, Total:   136, Duration: 3 s - Curl.Extension.ObliviousDoh.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    32, Skipped:     0, Total:    32, Duration: 2 s - Curl.Extension.QuicMigration.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    56, Skipped:     0, Total:    56, Duration: 2 s - Curl.Extension.VirtualMachineSocket.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:    90, Skipped:     0, Total:    90, Duration: 2 s - Curl.Extension.Composition.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  1519, Skipped:     9, Total:  1528, Duration: 2 m 1 s - Curl.Original.Protocol.Ftp.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  2162, Skipped:    14, Total:  2176, Duration: 1 s - Curl.Protocol.Abstractions.UnitTests.dll (net10.0)
+ALL OK
