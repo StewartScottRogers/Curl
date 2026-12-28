@@ -81,6 +81,16 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
             return null;
         }
     }
+
+    /// <summary>Tells whether this process's standard input is a file redirected into it (<see cref="OpenSeekableProcessStandardInput" />).</summary>
+    /// <returns><see langword="true" /> when standard input seeks.</returns>
+    [ExcludeFromCodeCoverage(Justification = "ADR-0083, ADR-1579: the process's standard input picks the branch.")]
+    internal static bool ProcessStandardInputSeeks()
+    {
+        using Stream? seekable = OpenSeekableProcessStandardInput();
+        return seekable is not null;
+    }
+
     /// <summary>
     /// Gets a value indicating whether the C runtime's <c>lseek</c> of descriptor 0, the one curl's
     /// seek callback makes, succeeds: on Windows it does even on a pipe (measured, BL-2337 Notes);

@@ -72,6 +72,22 @@ public sealed class ConnectionIdRecordingTransferEventsTests
     }
 
     [TestMethod]
+    [DataRow(CurlExitCode.SendFailRewind, 2L, DisplayName = "an upload that cannot be sent again keeps the connection it left")]
+    [DataRow(CurlExitCode.CouldntConnect, null, DisplayName = "a refused connection takes the next number")]
+    public void ReportInfo_IssueAnotherRequest_LeavesTheConnectionButRemembersItsId(CurlExitCode endedWith, long? expected)
+    {
+        RunningTransferState state = NewState();
+        ITransferEvents events = new ConnectionIdRecordingTransferEvents(NoTransferEvents.Instance, state, new ConcurrentDictionary<long, long> { [7] = 2 }, () => 9);
+        events.ReportConnectionReused(Reused(connectionNumber: 7));
+
+        events.ReportInfo(Curl.Core.RedirectFollower.IssueAnotherRequestMessagePrefix + "'http://h/'");
+
+        Assert.IsNull(state.ConnectionId);
+        Assert.IsNull(state.ConnectionIdAfter(null));
+        Assert.AreEqual(expected, state.ConnectionIdAfter(TransferResult.Failure(endedWith, "ended")));
+    }
+
+    [TestMethod]
     public void ReportConnectionReused_ConnectionNotSeenOpening_TakesThePoolsNumber()
     {
         RunningTransferState state = NewState();

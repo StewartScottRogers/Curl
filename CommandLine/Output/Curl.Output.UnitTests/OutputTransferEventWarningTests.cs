@@ -18,7 +18,7 @@ public sealed class OutputTransferEventWarningTests
 
     [TestMethod]
     public void ReportWarning_TraceIdsTransferEvents_GoesToTheWriter() =>
-        AssertForwards(inner => new TraceIdsTransferEvents(inner, new TraceIdsPrefix(), 0, () => 0));
+        AssertForwards(inner => new TraceIdsTransferEvents(inner, new TraceIdsPrefix(), () => 0, () => 0));
 
     private static void AssertForwards(Func<ITransferEvents, ITransferEvents> wrap)
     {

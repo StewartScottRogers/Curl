@@ -42,6 +42,23 @@ internal class EngineTransferState
     internal long? ConnectionId { get; set; }
 
     /// <summary>
+    /// Gets or sets the <c>%{conn_id}</c> of the connection the transfer last left for another request, which a transfer
+    /// that ends before that request has a connection prints: one whose upload cannot be sent again (exit 65), or whose
+    /// redirect led to a URL curl refuses (exit 1 or 3; measured on curl 8.24.0, STD-635, BL-7499, BL-7502).
+    /// <see langword="null" /> until it leaves one.
+    /// </summary>
+    internal long? LeftConnectionId { get; set; }
+
+    /// <summary>
+    /// Gives the <c>%{conn_id}</c> a transfer that ended with <paramref name="result" /> already has: the one it holds, or
+    /// the <see cref="LeftConnectionId" /> when it ended before it could have another.
+    /// </summary>
+    /// <param name="result">The transfer's result, or <see langword="null" /> when a callback aborted it.</param>
+    /// <returns>The number, or <see langword="null" /> when the transfer is to take the next.</returns>
+    internal long? ConnectionIdAfter(TransferResult? result) =>
+        ConnectionId ?? (result?.ExitCode is CurlExitCode.SendFailRewind or CurlExitCode.UnsupportedProtocol or CurlExitCode.UrlMalformat ? LeftConnectionId : null);
+
+    /// <summary>
     /// Gets or sets the <c>%{xfer_id}</c> of the transfer's first attempt, which the curl tool's runner numbered and a
     /// tool-hooked handle answers <c>CURLINFO_XFER_ID</c> with until <c>--retry</c> runs it again (BL-2495).
     /// </summary>

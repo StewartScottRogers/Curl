@@ -125,7 +125,8 @@ building so a byte above 127 still fails before sending, and an unseekable one f
 read that reaches such a byte with a `RequestBodyReadFailedException`, which the sender turns
 into exit 26. An unknown name is exit 43 (ADR-0041, ADR-0076, ADR-0093). An `@-` or `<-` part reads the standard-input `Stream` the
 builder is given whole, never closing it, so the body keeps its `Content-Length`; without
-one it opens the path `-` as before (BL-275). A file that cannot seek declares no length, so the body goes chunked; a Windows named pipe (`WindowsNamedPipePath`) is
+one it opens the path `-` as before (BL-275). A second such part finds the stream at its end: it is empty when standard input is a pipe, and when
+it is a regular file (`StandardInputIsFile`) it declares the file's size and fails the read with exit 26, as curl 8.24.0 does (STD-637, BL-7500). A file that cannot seek declares no length, so the body goes chunked; a Windows named pipe (`WindowsNamedPipePath`) is
 opened three times as curl 8.24.0 opens it, so one server instance is exit 26 before connecting and two fail at the send (ADR-1774); an encoded file is read no further than its declared
 length; one that can seek declares its length, except a device
 under `/dev/` off Windows, which `SeekableFileLength` sends chunked as libcurl does

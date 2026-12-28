@@ -43,6 +43,9 @@ internal sealed class ConnectionIdRecordingTransferEvents(
     /// <summary>The start of the info line a transfer reports for a connection that holds as many transfers as its server allows.</summary>
     private const string MaxConcurrentStreamsSkipPrefix = "MAX_CONCURRENT_STREAMS reached, skip (";
 
+    /// <summary>The start of the line for a <c>file://</c> source that does not open, which curl 8.24.0 finds before it numbers the connection (measured, STD-648, BL-7502).</summary>
+    private const string FileNotOpenedPrefix = "Could not open file ";
+
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
@@ -73,6 +76,7 @@ internal sealed class ConnectionIdRecordingTransferEvents(
         ReportInfoThroughInner(text);
         if (text.StartsWith(RedirectFollower.IssueAnotherRequestMessagePrefix, StringComparison.Ordinal))
         {
+            state.LeftConnectionId = state.ConnectionId;
             state.ConnectionId = null;
         }
         else if (text.StartsWith(ConnectAttemptPrefix, StringComparison.Ordinal))
@@ -85,7 +89,7 @@ internal sealed class ConnectionIdRecordingTransferEvents(
     // and numbers no connection for them, so the transfer that joins a connection takes none (BL-6249).
     private void ReportInfoThroughInner(string text)
     {
-        state.IsChoosingConnection = IsConnectionChoiceLine(text);
+        state.IsChoosingConnection = PrecedesTheConnection(text);
         try
         {
             inner.ReportInfo(text);
@@ -96,8 +100,10 @@ internal sealed class ConnectionIdRecordingTransferEvents(
         }
     }
 
-    private static bool IsConnectionChoiceLine(string text) =>
-        text == MultiplexedConnectionFoundMessage || text.StartsWith(MaxConcurrentStreamsSkipPrefix, StringComparison.Ordinal);
+    private static bool PrecedesTheConnection(string text) =>
+        text == MultiplexedConnectionFoundMessage
+        || text.StartsWith(MaxConcurrentStreamsSkipPrefix, StringComparison.Ordinal)
+        || text.StartsWith(FileNotOpenedPrefix, StringComparison.Ordinal);
 
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake) => inner.ReportTlsHandshake(handshake);

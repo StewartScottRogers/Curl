@@ -132,11 +132,13 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     /// it connected with, so the next attempt takes a new one unless it reuses that connection
     /// (<see cref="KeepRetriedConnectionIdWhenReused" />). Against 503, 503, 200 on connections the
     /// server closed, curl printed <c>xfer_id</c> 2 and <c>conn_id</c> 2 (measured 2026-09-29, BL-799 Notes).
+    /// An attempt that never got as far as a connection takes no <c>%{conn_id}</c> (measured, curl 8.24.0, STD-640, BL-7502).
     /// </summary>
     /// <param name="state">The running transfer.</param>
-    internal void TakeNextAttemptIds(EngineTransferState state)
+    /// <param name="retriedUsedAConnection">Whether the attempt retried got as far as a connection of its own.</param>
+    internal void TakeNextAttemptIds(EngineTransferState state, bool retriedUsedAConnection)
     {
-        state.RetriedConnectionId = state.ConnectionId ?? nextConnectionId++;
+        state.RetriedConnectionId = retriedUsedAConnection ? state.ConnectionId ?? nextConnectionId++ : null;
         state.ConnectionId = null;
         state.RetryTransferId = nextTransferId++;
     }
@@ -382,12 +384,13 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     }
 
     /// <summary>
-    /// Tells whether an attempt said it opened no connection: an <c>http</c> or <c>https</c> one
-    /// whose report counts none.
+    /// Tells whether an attempt sent its request on a connection it did not open: an <c>http</c> or <c>https</c> one
+    /// whose report counts no connection but a request. One that failed to connect, at once or after a redirect, takes a
+    /// <c>%{conn_id}</c> of its own (measured on curl 8.24.0, BL-7502).
     /// </summary>
     /// <param name="context">The attempt's context.</param>
     /// <param name="attempt">The attempt's result.</param>
     /// <returns><see langword="true" /> when the attempt reused a connection.</returns>
     private static bool ReportsNoConnectionOpened(TransferContext context, TransferResult attempt) =>
-        context.Url.Scheme is "http" or "https" && attempt.Report is { ConnectionCount: 0 };
+        context.Url.Scheme is "http" or "https" && attempt is { ExitCode: not CurlExitCode.CouldntConnect, Report: { ConnectionCount: 0, RequestSize: > 0 } };
 }
