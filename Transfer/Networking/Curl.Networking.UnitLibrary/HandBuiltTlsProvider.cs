@@ -1259,6 +1259,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols)
     {
+        if (OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        {
+            return (null, ConnectResult.Failed(engineExitCode, engineMessage), null);
+        }
+
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
         {

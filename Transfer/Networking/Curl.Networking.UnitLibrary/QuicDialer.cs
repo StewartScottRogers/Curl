@@ -493,6 +493,11 @@ public sealed class QuicDialer
     // LibreSSL build on Windows sends its measured hello, the OpenSSL build elsewhere its own.
     private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTls(QuicDialRequest request, IPEndPoint endPoint)
     {
+        if (OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        {
+            return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(engineExitCode, engineMessage)));
+        }
+
         var prepared = PrepareTlsSettings(request, endPoint);
         if (prepared.Tls is null || CanWriteHelloWith(prepared.Tls))
         {

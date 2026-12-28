@@ -200,6 +200,18 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
+    public async Task ConnectMultiplexedAsync_WithAnEngineInTheOpenSslBuild_FailsWithoutSendingAnything()
+    {
+        var opener = new QuicServerChannelOpener { ServerFor = _ => Server() };
+        var options = new TlsClientOptions(Insecure: true, Engine: "dynamic");
+
+        var result = await ConnectMultiplexedAsync(Connector(opener, new ManualTimeProvider(), options, matchesSchannelBuild: false), Target(new RecordingTransferEvents()));
+
+        Assert.AreEqual(CurlExitCode.SslEngineInitFailed, result.ExitCode);
+        Assert.IsEmpty(opener.Opened);
+    }
+
+    [TestMethod]
     [DataRow("B-571", false)]
     [DataRow("X25519:secp160r1", true)]
     public async Task ConnectMultiplexedAsync_InTheWindowsBuildWithACurveLibreSslCannotShare_FailsWithExit55AsCurlDoes(string curves, bool withCertificate)

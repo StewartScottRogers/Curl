@@ -168,6 +168,20 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     [TestMethod]
+    public async Task AuthenticateAsClientAsync_WithAnEngineInTheOpenSslBuild_FailsBeforeReadingTheCipherList()
+    {
+        // curl 8.24.0 on OpenSSL 3.5.10 loads the engine before it reads --ciphers (measured, BL-7532).
+        var (plaintext, _) = Unanswered();
+        var provider = Provider(new TlsClientOptions(Engine: "bogus", Ciphers: "NOPE"), matchesSchannelBuild: false);
+
+        var result = await provider.AuthenticateAsClientAsync(plaintext, CertificateHost, CancellationToken.None);
+        Diagnostics.Act("result", result.ErrorMessage);
+
+        Assert.AreEqual(CurlExitCode.SslEngineNotFound, result.ExitCode);
+        Assert.AreEqual(OpenSslEngineLoad.EngineNotFoundMessage, result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task AuthenticateAsClientAsync_Tls12UnderInsecure_ReturnsASecureConnectionThatRoundTripsBytes()
     {
         var (client, server) = InMemoryDuplexStream.CreatePair();
