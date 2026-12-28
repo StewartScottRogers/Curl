@@ -22,11 +22,14 @@ Lane 5 saw it fail once under local coverage on 2026-12-28: 749 ms against a lim
 
 ## Acceptance criteria
 
-- [ ] The test uses an injected clock or a signal instead of measured time, and still fails when the wait is not cut short (shown once by breaking the code on purpose).
-- [ ] Other tests in the same file with a measured upper limit under 2 seconds are changed the same way, or Notes say there are none.
+- [x] The test uses an injected clock or a signal instead of measured time, and still fails when the wait is not cut short (shown once by breaking the code on purpose).
+- [x] Other tests in the same file with a measured upper limit under 2 seconds are changed the same way, or Notes say there are none.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- The test now runs on a clock that stands still, so only the cancellation can end the refusal wait; a 30 s hang guard fails it otherwise. With `ReadRefusalWithinWaitAsync` broken to ignore the cancellation (both places) it failed with `TimeoutException`; the code was put back and `git diff` showed nothing left.
+- No other test in the file has a measured upper limit. No product code changed.
+- `dotnet build -warnaserror` clean; FTP fast tests 1582 passed. The whole solution's tests were not run.
 
 ## Log
 
