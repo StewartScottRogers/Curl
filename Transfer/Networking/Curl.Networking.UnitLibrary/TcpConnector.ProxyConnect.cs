@@ -96,6 +96,9 @@ public sealed partial class TcpConnector
 
         var nameResolved = timeProvider.GetTimestamp();
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
         var proxyAuthorization = await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
         var answersChallenge = false;
         var reconnects = 0;
