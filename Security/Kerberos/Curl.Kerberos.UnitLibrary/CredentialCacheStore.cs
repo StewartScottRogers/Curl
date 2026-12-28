@@ -115,10 +115,11 @@ public sealed class CredentialCacheStore(
         KerberosFileName parsed = KerberosFileName.Parse(cacheName);
         return parsed.Type switch
         {
-            DirectoryType => ReadFileCache(ReadExistingFile(DirectoryCachePath(parsed.Residual))),
+            DirectoryType => ReadFileCache(DirectoryCachePath(parsed.Residual)),
             KcmType => ReadKcmCache(parsed.Residual),
             KeyringType => ReadKeyringCache(parsed.Residual),
-            _ => ReadFileCache(KerberosFileName.ReadFile(files, cacheName, KerberosFileName.FileType)),
+            KerberosFileName.FileType => ReadFileCache(parsed.Residual),
+            _ => throw new KerberosFileException(KerberosFileError.UnsupportedType),
         };
     }
 
@@ -188,16 +189,35 @@ public sealed class CredentialCacheStore(
         _ => throw new KerberosFileException(KerberosFileError.UnsupportedType),
     };
 
-    private static CredentialCache ReadFileCache(byte[] bytes)
+    /// <summary>Reads the cache file at <paramref name="path" />; a failure to parse it names the file, as MIT's message does.</summary>
+    private CredentialCache ReadFileCache(string path)
     {
+        byte[] bytes = ReadCacheFile(path);
         try
         {
             return CredentialCacheReader.Read(bytes);
+        }
+        catch (KerberosFileException failure)
+        {
+            throw new KerberosFileException(failure.Error, path);
         }
         finally
         {
             CryptographicOperations.ZeroMemory(bytes);
         }
+    }
+
+    /// <summary>Gets the file's bytes. MIT opens a directory and finds no cache in it, so one is <see cref="KerberosFileError.Truncated" />.</summary>
+    private byte[] ReadCacheFile(string path)
+    {
+        if (files.ReadAllBytes(path) is { } bytes)
+        {
+            return bytes;
+        }
+
+        throw files.ListFileNames(path) is null
+            ? new KerberosFileException(KerberosFileError.NotFound)
+            : new KerberosFileException(KerberosFileError.Truncated, path);
     }
 
     private static string JoinPath(string directory, string fileName) =>
@@ -222,9 +242,6 @@ public sealed class CredentialCacheStore(
         byte[]? primary = files.ReadAllBytes(JoinPath(residual, PrimaryFileName));
         return JoinPath(residual, primary is null ? DefaultSubsidiaryName : ReadPrimaryLine(primary));
     }
-
-    private byte[] ReadExistingFile(string path) =>
-        files.ReadAllBytes(path) ?? throw new KerberosFileException(KerberosFileError.NotFound);
 
     private CredentialCache ReadKcmCache(string residual)
     {

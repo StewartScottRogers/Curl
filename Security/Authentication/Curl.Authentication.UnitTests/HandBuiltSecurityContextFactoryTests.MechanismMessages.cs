@@ -24,20 +24,6 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
     }
 
     [TestMethod]
-    public async Task FirstStep_CacheFileTooShort_GivesNoMessage()
-    {
-        var diagnostics = TestDiagnostics.For(TestContext);
-        diagnostics.Arrange("credential cache", "one byte, so truncated");
-        InMemoryKerberosFiles files = new InMemoryKerberosFiles().Add(DefaultCachePath, [0x05]);
-
-        SecurityContextStep step = await FirstStepAsync(Tickets(new FakeKdc(), () => Store(files)));
-
-        diagnostics.Act("message", step.MechanismMessage);
-        Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
-        Assert.IsNull(step.MechanismMessage);
-    }
-
-    [TestMethod]
     public async Task FirstStep_CacheMissingAndItsNameCannotBeMade_GivesNoMessage()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
