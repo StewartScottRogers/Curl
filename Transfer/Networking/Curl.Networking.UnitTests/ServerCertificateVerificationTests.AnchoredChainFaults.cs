@@ -128,6 +128,24 @@ public sealed class ServerCertificateVerificationAnchoredChainFaultsTests
 
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
+    public void VerifyPeer_ListAddressWithCredentials_WarnsWithoutThem()
+    {
+        using var root = Create("CN=Faults Root", null);
+        using var anchor = Create("CN=Faults Anchor", root);
+        using var leaf = CreateLeaf(anchor, "http://alice:hunter2@lists.test/anchor.crl?token=s3cret");
+        var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
+
+        Verify(
+            leaf, anchor, false, PartialChainWith(X509ChainStatusFlags.RevocationStatusUnknown), X509ChainStatusFlags.RevocationStatusUnknown,
+            fetch: (uri, _) => throw new IOException($"no answer from {uri.OriginalString}"), log: log);
+
+        Assert.AreEqual(
+            "CRL http://lists.test/anchor.crl?token=REDACTED could not be fetched: no answer from http://lists.test/anchor.crl?token=REDACTED",
+            log.Lines.Single().Message);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
     public void VerifyPeer_AnchorWithoutBasicConstraints_Accepts()
     {
         using var root = Create("CN=Faults Root", null);
