@@ -109,7 +109,6 @@ public sealed class WireGuardConnectorTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.IsNotNull(peer.OpenedEndpoint);
         Assert.AreEqual("10.0.0.1:1080", result.Connection!.RemoteEndPoint!.ToString());
-        await result.Connection.DisposeAsync();
     }
 
     // Stands for curl's connector: it asks the opener for the proxy, as TcpConnector does.
