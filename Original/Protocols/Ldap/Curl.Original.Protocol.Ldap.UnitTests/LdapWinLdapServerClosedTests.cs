@@ -16,9 +16,11 @@ public sealed class LdapWinLdapServerClosedTests
 
     private const string SearchDone = "30 0c 02 01 02 65 07 0a 01 00 04 00 04 00";
 
+    private const string RebindSuccess = "30 0c 02 01 03 61 07 0a 01 00 04 00 04 00";
+
     private const string RootDseDone = "30 0c 02 01 01 65 07 0a 01 00 04 00 04 00";
 
-    private const string RefusedBind = "30 0c 02 01 01 61 07 0a 01 31 04 00 04 00";
+    private const string RefusedBind = "30 0c 02 01 03 61 07 0a 01 31 04 00 04 00";
 
     [TestMethod]
     [DataRow("ldap://example.test/dc=x")]
@@ -43,7 +45,7 @@ public sealed class LdapWinLdapServerClosedTests
     [TestMethod]
     public async Task ExecuteAsync_ServerClosesAfterTheSimpleBindAndAgainAfterTheRebind_FailsWith39Unavailable()
     {
-        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), Opened(BindSuccess));
+        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), Opened(RebindSuccess));
 
         Assert.AreEqual(SearchFailure("Unavailable"), result);
     }
@@ -63,9 +65,22 @@ public sealed class LdapWinLdapServerClosedTests
     [TestMethod]
     public async Task ExecuteAsync_ServerClosesOnceAfterTheSimpleBind_BindsAndSearchesOnANewConnection()
     {
-        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), Opened(BindSuccess, SearchDone));
+        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), Opened(RebindSuccess, SearchDone));
 
         Assert.AreEqual(TransferResult.Success(0), result);
+    }
+
+    // curl 8.24.0 (Windows) sent bind 1, search 2, then on the new connection bind 3, search 2, unbind 4 (BL-7423).
+    [TestMethod]
+    public async Task ExecuteAsync_ServerClosesOnceAfterTheSimpleBind_NumbersTheRebindAsCurlDoes()
+    {
+        const string RebindSuccess = "30 0c 02 01 03 61 07 0a 01 00 04 00 04 00";
+        var second = new ScriptedConnection(Hex.Bytes(RebindSuccess), Hex.Bytes(SearchDone));
+
+        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), ConnectResult.Connected(second));
+
+        Assert.AreEqual(TransferResult.Success(0), result);
+        CollectionAssert.AreEqual(new[] { (0x60, 3), (0x63, 2), (0x42, 4) }, OperationsAndMessageIds(second.Sent));
     }
 
     [TestMethod]
@@ -114,6 +129,27 @@ public sealed class LdapWinLdapServerClosedTests
         TransferResult result = await RunAsync("ldap://example.test/dc=x", false, Opened(), Opened("05 00"));
 
         Assert.AreEqual(BindFailure("Timeout"), result);
+    }
+
+    // Each LDAPMessage sent: SEQUENCE, a short or long length, INTEGER messageID, then the operation's tag.
+    private static List<(int Operation, int MessageId)> OperationsAndMessageIds(byte[] sent)
+    {
+        List<(int, int)> messages = [];
+        for (int at = 0; at < sent.Length;)
+        {
+            int header = 2, length = sent[at + 1];
+            if ((length & 0x80) != 0)
+            {
+                header += length & 0x7f;
+                length = sent[(at + 2)..(at + header)].Aggregate(0, (total, next) => (total << 8) | next);
+            }
+
+            int id = at + header;
+            messages.Add((sent[id + 2 + sent[id + 1]], sent[id + 2]));
+            at += header + length;
+        }
+
+        return messages;
     }
 
     private static TransferResult BindFailure(string text) =>
