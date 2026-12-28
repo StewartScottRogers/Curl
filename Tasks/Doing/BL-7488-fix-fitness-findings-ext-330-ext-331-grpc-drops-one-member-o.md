@@ -48,14 +48,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-330's acceptance check holds on the platforms it names.
-- [ ] EXT-331's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] EXT-330's acceptance check holds on the platforms it names.
+- [x] EXT-331's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+The ten `google/protobuf` well-known type files are declared in `WellKnownProtoFiles` and used when the reader has no file of that path (`descriptor.proto` is not among them). A second field of one oneof in JSON is `OneofAlreadySet`, exit 2. Published build: the EXT-330 repro reads the .proto and connects with no extra file; the EXT-331 repro exits 2 before connecting.
 
 ## Log
 

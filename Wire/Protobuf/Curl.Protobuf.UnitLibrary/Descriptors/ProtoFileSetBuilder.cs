@@ -1,6 +1,9 @@
 namespace Curl.Protobuf.Descriptors;
 
-/// <summary>Reads a file and its imports depth first, each import once, failing on a missing import or a cycle.</summary>
+/// <summary>
+/// Reads a file and its imports depth first, each import once, failing on a missing import or a cycle. An import the
+/// reader lacks may be one of <see cref="WellKnownProtoFiles" />.
+/// </summary>
 internal sealed class ProtoFileSetBuilder(IProtoFileReader reader)
 {
     private readonly Dictionary<string, ProtoParsedFile> read = [];
@@ -47,7 +50,7 @@ internal sealed class ProtoFileSetBuilder(IProtoFileReader reader)
             return;
         }
 
-        if (!reader.TryReadFile(import.Path, out var text))
+        if (!reader.TryReadFile(import.Path, out var text) && !WellKnownProtoFiles.TryRead(import.Path, out text))
         {
             throw Error(importer, import, ProtoFileErrorKind.MissingImport, $"Import \"{import.Path}\" was not found.");
         }
