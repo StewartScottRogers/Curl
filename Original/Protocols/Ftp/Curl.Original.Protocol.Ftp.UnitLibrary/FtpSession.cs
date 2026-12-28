@@ -280,6 +280,9 @@ internal sealed class FtpSession(
     /// </summary>
     private IConnection? acceptedEarly;
 
+    /// <summary>Whether the server had connected before the transfer command was sent.</summary>
+    private bool acceptedBeforeTransferCommand;
+
     /// <summary>Whether the transfer command's reply was read while the active-mode data connection was awaited.</summary>
     private bool transferReplyArrived;
 
@@ -1946,6 +1949,7 @@ internal sealed class FtpSession(
 
         ConnectResult accepted = await pendingConnection.AcceptAsync(context.CancellationToken).ConfigureAwait(false);
         acceptedEarly = accepted.Connection;
+        acceptedBeforeTransferCommand = acceptedEarly is not null;
         if (acceptedEarly is null)
         {
             return TransferResult.Failure(accepted.ExitCode, accepted.ErrorMessage!, bytesTransferred);
@@ -2140,7 +2144,12 @@ internal sealed class FtpSession(
             return null;
         }
 
-        context.Events.ReportInfo(FtpTransferMessages.DataConnectionNotAvailable);
+        // curl writes no such line for a connection the server had opened before the transfer command (measured, BL-7210).
+        if (!acceptedBeforeTransferCommand || dataHandshake is { IsCompleted: false })
+        {
+            context.Events.ReportInfo(FtpTransferMessages.DataConnectionNotAvailable);
+        }
+
         trace.AcceptPending();
         if (control.HasBufferedNegativeReply)
         {
