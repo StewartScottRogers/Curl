@@ -167,14 +167,15 @@ internal sealed class OpenApiDocument
             return null;
         }
 
-        List<JsonProperty> content = [.. OpenApiJson.ObjectMembers(Resolve(body), "content")];
+        JsonElement resolved = Resolve(body);
+        List<JsonProperty> content = [.. OpenApiJson.ObjectMembers(resolved, "content")];
         if (content.Count == 0)
         {
             return null;
         }
 
         JsonProperty media = content.FirstOrDefault(candidate => OpenApiRequestBody.IsSupported(candidate.Name), content[0]);
-        return new(media.Name, Properties(media.Value));
+        return new(media.Name, Properties(media.Value)) { Required = OpenApiJson.BooleanMember(resolved, "required") == true };
     }
 
     private Dictionary<string, OpenApiPropertyType> Properties(JsonElement media)

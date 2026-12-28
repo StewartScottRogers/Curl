@@ -112,6 +112,18 @@ public sealed class ArgumentExpansionTrailingArgumentTests
     }
 
     [TestMethod]
+    public void Expand_OtherArguments_AreThoseOfTheExpandersGroupThatNoTrailingExpanderTook()
+    {
+        RecordingExpander first = new(Spec, Operation);
+        RecordingExpander second = new(Other);
+
+        ArgumentExpansion.Expand(["-s", "--next", "--x-spec", "s", "-d", "x", "a=1", "--x-other", "t", "http://h/", "--next", "-T", "f"], [first, second], Context);
+
+        CollectionAssert.AreEqual(new[] { "-d", "x", "http://h/" }, first.Claimed.Single().OtherArguments.ToArray());
+        CollectionAssert.AreEqual(new[] { "-d", "x", "http://h/" }, second.Claimed.Single().OtherArguments.ToArray());
+    }
+
+    [TestMethod]
     public void ArgumentsFor_ValueAlone_IsTheExpansionWithNothingClaimed()
     {
         RecordingExpander expander = new(Spec, Operation);
