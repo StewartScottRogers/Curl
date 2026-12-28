@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7448 — End with exit 55 when the server closes while curl is blocked reading standard input
 
@@ -47,3 +47,4 @@ Different and left, filed with the follow-up of BL-7542: when `-m` ends an uploa
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: eed73218 b10e1f0a c271975f.
+- 2026-12-28: Doing -> Done. CI run 52337934725 passed

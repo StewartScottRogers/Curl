@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpConnector.cs, Extended/Features/WireGuard/Curl.Extension.WireGuard.UnitLibrary/Tunnel/WireGuardConnector.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7237 — Carry SOCKS proxies, CONNECT tunnels, --connect-to and --resolve through --ssh-jump and --wireguard
 
@@ -41,3 +41,4 @@ Measured on 2026-12-23 on Windows with the fixed build and loopback servers; the
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: c7c51c91 3b183577 444116a5 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52337934725 passed

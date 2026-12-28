@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-28
 ---
 # BL-7091 — Decide whether --remove-on-error may delete messages that --retry kept
 
@@ -36,3 +36,4 @@ A test pins it with and without `--retry`. `--ai-help output` says in the option
 
 - 2026-12-22: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 5e5ec570 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52337934725 passed
