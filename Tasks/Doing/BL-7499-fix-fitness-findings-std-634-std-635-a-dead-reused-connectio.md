@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -63,6 +63,8 @@ Measured with curl 8.24.0 (official Windows build, and `i81b4u/byo-curl` on Linu
 - STD-635: an upload that was read and cannot be sent again ends that retry with exit 65, and `%{conn_id}` stays the dead connection's.
 - Not copied: on Windows curl takes a pipe under `-T -` as rewound and sends only what is left of it, exit 0. Curl exits 65 there too (`Documentation/Known-Upstream-Curl-Defects.md`).
 - Left: when a slow pipe gives a second piece after the connection died, curl's write fails first and it exits 55 (`Send failure`) without a retry; Curl notices the end while it waits and exits 65.
+
+Commit b1d32ffe10; the whole CI run passed before the last rebase (run 52248704094).
 
 ## Log
 

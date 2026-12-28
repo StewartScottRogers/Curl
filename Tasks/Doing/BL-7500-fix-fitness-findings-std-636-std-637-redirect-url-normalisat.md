@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -61,6 +61,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 - STD-637: a second `@-` or `<-` part declares the size of the file on standard input and fails the read with exit 26; from a pipe it stays empty, exit 0. `-v` writes `* read error getting mime data` before the connection's end.
 
 The output is the same as curl 8.24.0's on Windows and Linux for the two repros and about 100 more Location values.
+
+Commit 30f5205555; the whole CI run passed before the last rebase (run 52248704094).
 
 ## Log
 

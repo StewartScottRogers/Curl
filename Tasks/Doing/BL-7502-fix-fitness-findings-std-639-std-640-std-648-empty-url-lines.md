@@ -64,13 +64,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
 - STD-639: a blank `url` in `.curlrc` ends that group's URLs, so later ones, on the command line too, are dropped and the groups after the next are not run.
 - STD-640: ADR-2010. Refusals the tool makes at set-up (`-G`, `-T` and `-O` on a bad URL, `--interface`, `-U`) are not retried and print -1 for `%{conn_id}` and `%{xfer_id}`.
 - STD-648: a `file://` source that does not open takes no `%{conn_id}`. A transfer whose redirect leads to a refused URL keeps the number of the connection that answered it.
+
+Commit 76405af97a; the whole CI run passed before the last rebase (run 52248704094).
 
 ## Log
 
