@@ -691,7 +691,8 @@ On the Windows build `--capath` without `--cacert` or `--ca-native` is all a QUI
 directory over QUIC, where the OpenSSL build trusts `/etc/ssl/certs` beside `--cacert` (ADR-1866). There `--ca-native` with `--cacert` or
 `--capath` trusts the roots given beside the Windows stores, which keep their revocation check, and passes over an unusable file
 (`ServerCertificateVerification.TrustsOwnRootsBesideTheWindowsStores`, ADR-1867). `--crlfile` without a root given is judged the same way,
-so its lists apply to a chain the Windows stores trust (ADR-1897). This project therefore references `Curl.Quic.UnitLibrary`, which lets
+so its lists apply to a chain the Windows stores trust (ADR-1897). A root of those stores whose key usage lacks
+certificate signing is not trusted over QUIC, because curl does not import it (`EndsAtARootCurlDoesNotImport`, ADR-2022). This project therefore references `Curl.Quic.UnitLibrary`, which lets
 `Curl.Networking.UnitTests` see its internals: `Fakes/QuicTestServer` and `QuicTestTlsServer` are
 copies of `Curl.Quic.UnitTests`' in-memory server, reached through `Fakes/QuicServerChannelOpener`.
 A completed handshake's result carries `MultiplexedConnectResult.PeerCertificates`, what the server sent (ADR-1682).
