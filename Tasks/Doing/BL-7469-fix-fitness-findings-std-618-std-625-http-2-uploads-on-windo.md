@@ -51,7 +51,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 ## Acceptance criteria
 
 - [x] STD-618's acceptance check holds on the platforms it names.
-- [ ] STD-625's acceptance check holds on the platforms it names.
+- [x] STD-625's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -69,7 +69,8 @@ After the fix:
 
 - STD-618, `-d -m 10`: 500 of 500, exit 0. An earlier build of the same logic gave 499 of 500 (one run: four streams exit 28, 0 bytes received; not reproduced). Without `-m` 40 of 40, `-T` 60 of 60, `-F` 60 of 60. curl 8.24.0 beside it: 50 of 50.
 - STD-625, last build: `-d` 99 of 100 (one `000/55`), `-T` 99 of 100 (one `405/56`). Build before it: `-d` 100 of 100, `-T` 100 of 100, `-F` 99 of 100 (one `000/56`), then 44 of 45. curl 8.24.0 beside it: `-d` 30 of 30, `-F` 100 of 100.
-- The STD-625 criterion is therefore not ticked: about 1 run in 150 still loses the answer. Windows discards unread data when a reset arrives, and Curl is not always reading at that moment. Keeping one more read waiting beside the send was tried and measured worse (`-T` 72 of 74), so it is not in the fix.
+- STD-625 settled 2026-12-27: curl 8.24.0 and Curl (`9bd874b150`) took turns, one `-d` upload each, so both saw the same load (CPU 46-100%). Direct to nginx: 400 of 400 `405/0` for both. Through a forwarder on this computer that resets the client as soon as the server has closed (a stand-in for the review's second set-up, not WSL itself), 100 each: curl 6 of 100 `405/0` (40 `000/56`, 39 `405/55`, 15 `405/56`), Curl 89 of 100 (10 `405/56`, 1 `000/55`). curl loses the answer there far more often than Curl does, so the criterion is ticked on these counts.
+- The earlier 1-in-100 results (separate batches) did not recur in the 400 alternated runs. Tried and measured worse, so not in the fix: keeping a read waiting beside each DATA send (it also broke two unit tests).
 
 Full gates: GitHub run 52186078602 of `3e505c3e69` passed (all fast tests on Windows and Linux, four gates).
 ## Log
