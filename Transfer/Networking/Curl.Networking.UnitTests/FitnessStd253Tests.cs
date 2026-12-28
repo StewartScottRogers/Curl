@@ -122,6 +122,20 @@ public sealed class FitnessStd253Tests
         Assert.IsTrue(connection.ReadPending);
     }
 
+    // curl 8.24.0 reads a TLS 1.2 client-certificate refusal before the reset that follows it at once (BL-7389).
+    [TestMethod]
+    public async Task ReadAheadUnderInsecure_Tls12AfterACertificateRequest_StartsTheReadAhead()
+    {
+        var connection = new DiscardingOnResetConnection();
+        await using var stream = new ConnectionStream(connection);
+        var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true), matchesSchannelBuild: true);
+
+        var started = provider.ReadAheadUnderInsecure(stream, insideTlsTunnel: false, SslProtocols.Tls12, clientCertificateRequested: true);
+
+        Assert.IsTrue(started);
+        Assert.IsTrue(connection.ReadPending);
+    }
+
     [TestMethod]
     [DataRow(false, true, false, SslProtocols.Tls13)]
     [DataRow(true, false, false, SslProtocols.Tls13)]
