@@ -34,6 +34,27 @@ public sealed class Cgr270Tests
         CollectionAssert.Contains(server.Events.ToList(), "disconnect 11 Shutdown");
     }
 
+    [TestMethod]
+    [DataRow("sftp")]
+    [DataRow("scp")]
+    public async Task ExecuteAsync_TransferCancelledMidDownload_PutsTheClosingLineForTheEngineOnTheCancellation(string scheme)
+    {
+        InMemorySshServer server = new("u", "p");
+        server.Files["/big.bin"] = new byte[100];
+        using CancellationTokenSource stopped = new();
+        SshProtocolHandler handler = new(new CancellingConnector(server), new InMemoryKeyFileSystem(new Dictionary<string, string>()), SshAlgorithmPreferences.OpenSslReference, Encoding.UTF8);
+
+        OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await handler.ExecuteAsync(new TransferContext
+        {
+            Url = CurlUrl.Parse(scheme + "://files.example/big.bin"),
+            Output = new CancellingStream(stopped),
+            Credentials = new NetworkCredential("u", "p"),
+            CancellationToken = stopped.Token,
+        }));
+
+        Assert.AreEqual("closing connection #0", cancelled.Data["Curl.Engine.ClosingConnectionLine"]);
+    }
+
     // Hands the handler a connection that honours the token as a socket does: a write with a cancelled token throws.
     private sealed class CancellingConnector(InMemorySshServer server) : IConnector
     {
