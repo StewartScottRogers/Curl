@@ -139,12 +139,12 @@ public sealed class Pop3ProtocolHandlerTransferTests
     [TestMethod]
     [DataRow(Url + "1", "RETR 1", DisplayName = "RETR=CLOSE")]
     [DataRow(Url, "LIST", DisplayName = "LIST=CLOSE")]
-    public async Task ExecuteAsync_ServerClosesBeforeTheStatusLine_FailsWithExit56WithoutQuit(string url, string command)
+    public async Task ExecuteAsync_ServerClosesBeforeTheStatusLine_FailsWithExit56AfterQuit(string url, string command)
     {
         Pop3Run run = await RunAsync(url, Opening);
 
-        Diagnostics.Diff("sent", Capa + command + "\r\n", run.Sent);
-        Assert.AreEqual(Capa + command + "\r\n", run.Sent);
+        Diagnostics.Diff("sent", Capa + command + "\r\n" + Quit, run.Sent);
+        Assert.AreEqual(Capa + command + "\r\n" + Quit, run.Sent);
         Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }

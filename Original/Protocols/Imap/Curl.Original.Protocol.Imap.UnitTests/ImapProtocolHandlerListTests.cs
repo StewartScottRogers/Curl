@@ -302,14 +302,26 @@ public sealed class ImapProtocolHandlerListTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesBeforeTheListCompletes_FailsWithExit56WithoutLogout()
+    public async Task ExecuteAsync_ServerClosesBeforeTheListCompletes_FailsWithExit56AfterLogout()
     {
         ListRun run = await RunAsync(Host, Opening + "* LIST () \"/\" A\r\n");
 
-        Diagnostics.Diff("sent", "A001 CAPABILITY\r\nA002 LIST \"\" *\r\n", run.Sent);
-        Assert.AreEqual("A001 CAPABILITY\r\nA002 LIST \"\" *\r\n", run.Sent);
+        Diagnostics.Diff("sent", "A001 CAPABILITY\r\nA002 LIST \"\" *\r\nA003 LOGOUT\r\n", run.Sent);
+        Assert.AreEqual("A001 CAPABILITY\r\nA002 LIST \"\" *\r\nA003 LOGOUT\r\n", run.Sent);
         Diagnostics.Assert("run.Result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_LogoutCannotBeSentAfterTheServerCloses_KeepsTheExit56()
+    {
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(Opening)) { WritesBeforeFailure = 2 };
+
+        ImapRun run = await ImapRun.ExecuteAsync(Context(Host), connection);
+
+        Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
+        Assert.DoesNotContain("LOGOUT", run.Sent);
     }
 
     [TestMethod]

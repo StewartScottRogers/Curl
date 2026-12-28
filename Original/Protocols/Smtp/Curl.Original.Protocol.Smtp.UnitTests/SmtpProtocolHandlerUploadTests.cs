@@ -211,12 +211,12 @@ public sealed class SmtpProtocolHandlerUploadTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesInsteadOfAnsweringMail_IsExit56WithResponseCodeZeroAndNoQuit()
+    public async Task ExecuteAsync_ServerClosesInsteadOfAnsweringMail_IsExit56WithResponseCodeZeroAfterQuit()
     {
         SmtpRun run = await RunAsync(Greeting + EhloReply, Body("one\r\n"));
 
-        Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
-        Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n", run.Sent);
+        Diagnostics.Diff("sent", "EHLO dom\r\nMAIL FROM:<a@b>\r\n" + Quit, run.Sent);
+        Assert.AreEqual("EHLO dom\r\nMAIL FROM:<a@b>\r\n" + Quit, run.Sent);
         AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 0, 0);
     }
 

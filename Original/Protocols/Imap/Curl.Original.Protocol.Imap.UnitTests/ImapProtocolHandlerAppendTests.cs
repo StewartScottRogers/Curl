@@ -204,13 +204,13 @@ public sealed class ImapProtocolHandlerAppendTests
     [TestMethod]
     [DataRow("", DisplayName = "before the continuation")]
     [DataRow(Continuation, DisplayName = "before the completion")]
-    public async Task ExecuteAsync_ServerClosesDuringTheAppend_FailsWithExit56WithoutLogout(string replies)
+    public async Task ExecuteAsync_ServerClosesDuringTheAppend_FailsWithExit56AfterLogout(string replies)
     {
         AppendRun run = await RunAsync(Context(Host + "INBOX"), Opening + replies);
 
-        Diagnostics.Assert("sent contains LOGOUT", false, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
+        Diagnostics.Assert("sent contains LOGOUT", true, run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result);
-        Assert.IsFalse(run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
+        Assert.IsTrue(run.Sent.Contains("LOGOUT", StringComparison.Ordinal));
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, ImapSessionMessages.ResponseReadingFailed), run.Result with { Report = null });
     }
 

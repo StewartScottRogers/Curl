@@ -75,6 +75,9 @@ internal sealed class SmtpMailTransaction(
         catch (SmtpReplyMissingException missing)
         {
             responseCode = channel.IsReplyUnfinished ? 0 : responseCode;
+
+            // A server that closed its sending side still gets QUIT (measured with curl 8.24.0, BL-7544).
+            await channel.QuitAfterFailureAsync().ConfigureAwait(false);
             result = TransferResult.Failure(CurlExitCode.RecvError, missing.Message);
         }
         catch (ServerResponseTimeoutException timedOut)

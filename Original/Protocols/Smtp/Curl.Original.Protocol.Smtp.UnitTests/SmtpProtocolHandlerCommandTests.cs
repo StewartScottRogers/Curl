@@ -346,12 +346,12 @@ public sealed class SmtpProtocolHandlerCommandTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesMidReply_FailsWithExit56WithoutQuit()
+    public async Task ExecuteAsync_ServerClosesMidReply_FailsWithExit56AfterQuit()
     {
         CommandRun run = await RunAsync(EhloReply + "250-a\r\n", new MailRequestOptions { CustomCommand = "NOOP" });
 
-        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n", run.Sent);
-        Assert.AreEqual(Ehlo + "NOOP\r\n", run.Sent);
+        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n" + Quit, run.Sent);
+        Assert.AreEqual(Ehlo + "NOOP\r\n" + Quit, run.Sent);
         Diagnostics.Diff("output", "250-a\r\n", run.Output);
         Assert.AreEqual("250-a\r\n", run.Output);
         AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 0, 7);
