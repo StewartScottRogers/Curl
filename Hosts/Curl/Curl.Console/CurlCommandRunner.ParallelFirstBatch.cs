@@ -42,8 +42,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Holds a transfer of a <c>-Z</c> run's first batch unstarted, as curl 8.22.0 sets up
     /// <c>--parallel-max</c> plus one transfers before it performs any: its <c>-D</c> file is opened, its
-    /// <c>--create-dirs</c> output directories are made and then its <c>-T</c> file is opened and its <c>-F</c> form
-    /// built now, and one of these that fails abandons the batch
+    /// <c>--create-dirs</c> output directories are made and then its <c>-F</c> form is built and its <c>-T</c> file
+    /// opened now, and one of these that fails abandons the batch
     /// (<see cref="ParallelRun.AbandonFirstBatchAsync" />), this transfer included, after curl's lines naming the
     /// file or directory. Once the batch is complete its transfers start (BL-3699 Notes, BL-6145, BL-6158).
     /// </summary>
@@ -65,45 +65,8 @@ internal sealed partial class CurlCommandRunner
             failure => state.OutputDirectoryCouldNotBeMade
                 ? ReportUnmadeOutputDirectoryAsync(dispatch, options, transfer, state, failure)
                 : ReportAbandonedInFirstBatchAsync(dispatch, options, transfer, state, failure));
-        if (await HeaderFileSetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } headerFailure)
+        if (await AbandonsFirstBatchAtSetUpAsync(run, dispatch, options, transfer, state).ConfigureAwait(false))
         {
-            stateWhoseHeaderFileAbandonedFirstBatch = state;
-
-            // Unlike a -T file, a -D file of the batch's extra transfer starts none of the others (measured, BL-6145).
-            await run.AbandonFirstBatchAsync(headerFailure).ConfigureAwait(false);
-            return true;
-        }
-
-        if (await UrlSetupFailureAsync(dispatch.Dispatcher, options, transfer, state).ConfigureAwait(false) is { } urlFailure)
-        {
-            state.UrlRefusedAtSetUp = true;
-
-            // As curl 8.24.0's create_transfer returns its failure, no transfer of the batch is performed (BL-7004).
-            await run.AbandonFirstBatchAsync(urlFailure).ConfigureAwait(false);
-            return true;
-        }
-
-        if (await OutputDirectorySetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } directoryFailure)
-        {
-            stateWhoseSetupAbandonedFirstBatch = state;
-
-            // As for a -D file, the batch's extra transfer failing here starts none of the others (measured, BL-6158).
-            await run.AbandonFirstBatchAsync(directoryFailure).ConfigureAwait(false);
-            return true;
-        }
-
-        if (!await OpenUploadFileAtSetUpAsync(transfer.UploadFile, state).ConfigureAwait(false))
-        {
-            stateWhoseSetupAbandonedFirstBatch = state;
-            await run.AbandonFirstBatchAsync(CannotOpenUploadFileFailure, startsOthersWhenExtraFails: true).ConfigureAwait(false);
-            return true;
-        }
-
-        if (await FormSetupFailureAsync(options, transfer).ConfigureAwait(false) is { } formFailure)
-        {
-            stateWhoseSetupAbandonedFirstBatch = state;
-            state.EndedBeforeLibcurlWasSetUp = true;
-            await run.AbandonFirstBatchAsync(formFailure).ConfigureAwait(false);
             return true;
         }
 
@@ -124,6 +87,79 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
+    /// Sets the transfer just held up as far as curl's tool does before it performs any, and abandons the batch
+    /// (<see cref="ParallelRun.AbandonFirstBatchAsync" />) at the first step that fails: its <c>-D</c> file, its URL
+    /// (<see cref="UrlSetupFailureAsync" />), its <c>--create-dirs</c> directories, then
+    /// <see cref="AbandonsFirstBatchAtRequestSetUpAsync" />.
+    /// </summary>
+    /// <returns><see langword="true" /> when it abandoned the batch.</returns>
+    private async Task<bool> AbandonsFirstBatchAtSetUpAsync(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        if (await HeaderFileSetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } headerFailure)
+        {
+            stateWhoseHeaderFileAbandonedFirstBatch = state;
+
+            // Unlike a -T file, a -D file of the batch's extra transfer starts none of the others (measured, BL-6145).
+            await run.AbandonFirstBatchAsync(headerFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        if (await UrlSetupFailureAsync(dispatch.Dispatcher, options, transfer, state).ConfigureAwait(false) is { } urlFailure)
+        {
+            state.RefusedAtSetUp = true;
+
+            // As curl 8.24.0's create_transfer returns its failure, no transfer of the batch is performed (BL-7004).
+            await run.AbandonFirstBatchAsync(urlFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        if (await OutputDirectorySetupFailureAsync(options, transfer, state).ConfigureAwait(false) is { } directoryFailure)
+        {
+            stateWhoseSetupAbandonedFirstBatch = state;
+
+            // As for a -D file, the batch's extra transfer failing here starts none of the others (measured, BL-6158).
+            await run.AbandonFirstBatchAsync(directoryFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        return await AbandonsFirstBatchAtRequestSetUpAsync(run, dispatch, options, transfer, state).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sets up what the transfer just held sends: its <c>-F</c> form, the option values curl refuses
+    /// (<see cref="SetoptFailureAsync" />) and its <c>-T</c> file, and abandons the batch at the first that fails.
+    /// </summary>
+    /// <returns><see langword="true" /> when it abandoned the batch.</returns>
+    private async Task<bool> AbandonsFirstBatchAtRequestSetUpAsync(ParallelRun run, TransferDispatch dispatch, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
+    {
+        if (await FormSetupFailureAsync(options, transfer).ConfigureAwait(false) is { } formFailure)
+        {
+            stateWhoseSetupAbandonedFirstBatch = state;
+            state.EndedBeforeLibcurlWasSetUp = true;
+            await run.AbandonFirstBatchAsync(formFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        runningTransfer.Value = state;
+        _ = TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl);
+        if (await SetoptFailureAsync(dispatch.Dispatcher, options, transfer, transfer.Url, transferUrl, EventsBeforeConnecting(transfer)).ConfigureAwait(false) is { } setoptFailure)
+        {
+            state.RefusedAtSetUp = true;
+            await run.AbandonFirstBatchAsync(setoptFailure).ConfigureAwait(false);
+            return true;
+        }
+
+        if (!await OpenUploadFileAtSetUpAsync(transfer.UploadFile, state).ConfigureAwait(false))
+        {
+            stateWhoseSetupAbandonedFirstBatch = state;
+            await run.AbandonFirstBatchAsync(CannotOpenUploadFileFailure, startsOthersWhenExtraFails: true).ConfigureAwait(false);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The failure of a URL curl refuses while setting a transfer up, ending the run: a <c>-T</c> URL the file name
     /// cannot be appended to, or one a <c>-G</c> / <c>--url-query</c> query cannot be set on, whose line is written here.
     /// </summary>
@@ -134,17 +170,28 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The failure, or <see langword="null" /> when the URL passes both.</returns>
     private async Task<TransferResult?> UrlSetupFailureAsync(ProtocolDispatcher dispatcher, CommandLineOptions options, UrlTransfer transfer, RunningTransferState state)
     {
+        runningTransfer.Value = state;
         if (!TryResolveTransferUrl(options, transfer.Url, transfer.UploadFile, out string transferUrl))
         {
+            state.UrlWasRejected = true;
             return UploadUrlMalformedFailure;
         }
 
-        if (QueryRejectionOf(transferUrl, dispatcher, options) is not { } queryRejection)
+        if (RemoteNameExtractionFailureOf(dispatcher, options, transfer, transferUrl) is { } extractionFailure)
         {
-            return null;
+            state.EndedBeforeLibcurlWasSetUp = true;
+            return await RefuseRemoteNameExtractionAsync(options, extractionFailure).ConfigureAwait(false);
         }
 
-        runningTransfer.Value = state;
+        return QueryRejectionOf(transferUrl, dispatcher, options) is { } queryRejection
+            ? await RefuseQueryAtSetUpAsync(options, transfer, state, queryRejection).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>Writes the line of a query curl's tool cannot set as it sets a transfer up, and records what <c>-w</c> prints for it.</summary>
+    /// <returns><paramref name="queryRejection" />.</returns>
+    private async Task<TransferResult> RefuseQueryAtSetUpAsync(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state, TransferResult queryRejection)
+    {
         state.UrlWasRejected = true;
         state.EndedBeforeLibcurlWasSetUp = true;
         await WriteQueryRejectedLineAsync(options, transfer, state, queryRejection).ConfigureAwait(false);

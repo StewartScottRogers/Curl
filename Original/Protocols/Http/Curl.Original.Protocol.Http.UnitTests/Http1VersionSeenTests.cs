@@ -106,6 +106,17 @@ public sealed class Http1VersionSeenTests
     }
 
     [TestMethod]
+    public void ThrowIfMismatched_ReplyWithoutAStatusLineAfterHttp11_IsAnInvalidStatusLine()
+    {
+        HttpTransferException failure = Assert.ThrowsExactly<HttpTransferException>(
+            () => Http1VersionSeen.ThrowIfMismatched(HttpVersion.Version11, new Version(0, 9)));
+
+        // curl 8.24.0 under --http0.9, which takes such a reply only as a connection's first (BL-7529).
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, failure.ExitCode);
+        Assert.AreEqual("Invalid status line", failure.Message);
+    }
+
+    [TestMethod]
     public void ThrowIfMismatched_Http10AfterHttp11_DoesNotFail()
     {
         SessionHoldingConnection connection = NewConnection();

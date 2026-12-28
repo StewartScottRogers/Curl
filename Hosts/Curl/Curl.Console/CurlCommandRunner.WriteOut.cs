@@ -361,7 +361,7 @@ internal sealed partial class CurlCommandRunner
     /// batch, never performed, which a query refusal abandoned.
     /// </returns>
     private bool WasRefusedAtSetUp(TransferResult result) =>
-        Running.UrlRefusedAtSetUp || (SetUpRefusals.Contains(result) && !(IsQueryRejection(result) && Running.EndedBeforeBeingPerformed));
+        Running.RefusedAtSetUp || (SetUpRefusals.Contains(result) && !(IsQueryRejection(result) && Running.EndedBeforeBeingPerformed));
 
     /// <summary>
     /// Tells whether a transfer got as far as a connection of its own: every transfer does

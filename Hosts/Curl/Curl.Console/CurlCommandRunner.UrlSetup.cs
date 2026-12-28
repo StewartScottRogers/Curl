@@ -91,10 +91,8 @@ internal sealed partial class CurlCommandRunner
         string? uploadFile)
     {
         ITransferEvents eventsBeforeConnecting = SetUpTransferEvents(options, transfer);
-        if (TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), eventsBeforeConnecting) is { } setoptFailure)
+        if (await SetoptFailureAsync(dispatch.Dispatcher, options, transfer, givenUrl, transferUrl, eventsBeforeConnecting).ConfigureAwait(false) is { } setoptFailure)
         {
-            Running.EndedBeforeBeingPerformed = true;
-            await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
             return (setoptFailure, transferUrl);
         }
 
@@ -115,6 +113,40 @@ internal sealed partial class CurlCommandRunner
             .ConfigureAwait(false);
         return (result, transferUrl);
     }
+
+    /// <summary>
+    /// Finds the option value curl's <c>curl_easy_setopt</c> refuses, a malformed <c>--interface</c> or <c>--ech</c>. curl sets the
+    /// URL's query before it, so a URL that takes none is refused first; and <c>%{url_effective}</c> prints the URL only when
+    /// it can be read with the scheme it was given (measured, curl 8.24.0, BL-7529).
+    /// </summary>
+    /// <returns>The failure, or <see langword="null" /> when curl takes every value.</returns>
+    private async Task<TransferResult?> SetoptFailureAsync(
+        ProtocolDispatcher dispatcher,
+        CommandLineOptions options,
+        UrlTransfer transfer,
+        string givenUrl,
+        string transferUrl,
+        ITransferEvents events)
+    {
+        if (SetoptRefusalOf(options, NoTransferEvents.Instance) is not { } setoptFailure)
+        {
+            return null;
+        }
+
+        if (QueryRejectionOf(transferUrl, dispatcher, options) is { } queryRejection)
+        {
+            return await RefuseQueryAtSetUpAsync(options, transfer, Running, queryRejection).ConfigureAwait(false);
+        }
+
+        SetoptRefusalOf(options, events);
+        Running.EndedBeforeBeingPerformed = true;
+        Running.UrlWasRejected = SchemeWrittenIn(givenUrl) is null || !CurlUrl.TryParse(transferUrl, pathAsIs: false, out _);
+        await OpenAltSvcCacheAsync(options, Running, transferUrl).ConfigureAwait(false);
+        return setoptFailure;
+    }
+
+    private static TransferResult? SetoptRefusalOf(CommandLineOptions options, ITransferEvents events) =>
+        TransferPerformer.RefuseMalformedSetopt(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferSettingsOf(options), events);
 
     /// <summary>
     /// Gives an <c>http</c> or <c>https</c> transfer of a group with <c>--alt-svc</c> its alt-svc cache, its file

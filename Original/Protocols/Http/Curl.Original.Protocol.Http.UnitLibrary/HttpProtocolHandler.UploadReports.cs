@@ -6,33 +6,36 @@ namespace Curl.Original.Protocol.Http;
 public sealed partial class HttpProtocolHandler
 {
     /// <summary>
-    /// Reports <c>Need to rewind upload for next request</c> after a <c>3xx</c> status line under
-    /// <c>-L</c> when the request sent a body that is not empty, as curl 8.21.0 does whatever the
-    /// redirect then does with the body: a <c>307</c> sends it again, a <c>302</c> drops it
-    /// (measured, BL-1213 Notes). When the status line arrived while the body was being sent,
-    /// <c>close instead of sending N more bytes</c> follows it (measured, BL-1527 Notes). Nothing
-    /// while the body still waits for <c>100 Continue</c> (measured, BL-5960 Notes), or once a
-    /// status on an HTTP/2 or HTTP/3 stream has left it unsent (measured, BL-5970 Notes).
+    /// Reports what curl 8.24.0 writes before the first <c>Location</c> header of a redirect that <c>-L</c> follows
+    /// (<see cref="IsFollowedLocation" />) when the request has a body that is not empty, whatever the redirect then does with
+    /// it: a <c>307</c> sends it again, a <c>302</c> drops it (measured, BL-1213 and BL-7516 Notes). A body on its way, or sent,
+    /// gives <c>Need to rewind upload for next request</c>, and <c>close instead of sending N more bytes</c> when the status cut
+    /// it short (measured, BL-1527 Notes); one that still waits for <c>100 Continue</c>, or that a status on an HTTP/2 or HTTP/3
+    /// stream left unsent, gives the second line alone, unless fewer than <see cref="LeastUnsentBytesClosedFor" /> bytes are left.
     /// </summary>
-    private static void ReportUploadRewind(HttpRequestPlan plan, HttpStatusLine statusLine, HttpRequestBodyWriter upload)
+    private static void ReportUploadRewind(HttpRequestPlan plan, HttpRequestBodyWriter upload)
     {
-        if (plan.Options.FollowRedirects
-            && statusLine.StatusCode is >= 300 and < 400
-            && SendsBodyBeforeTheRedirect(plan, upload))
+        if (!SentNonEmptyBody(plan))
         {
-            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
-            ReportUploadClosed(plan.Context.Events, plan.Framing.KnownLength, upload);
+            return;
         }
+
+        if (upload.EarlyResponseWatch is { HoldsBody: true } or { StoppedStreamUpload: true })
+        {
+            ReportClosedInsteadOfSending(plan, string.Empty, upload);
+            return;
+        }
+
+        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
+        ReportUploadClosed(plan.Context.Events, plan.Framing.KnownLength, upload);
     }
 
-    /// <summary>
-    /// Tells whether the request has a body, not empty, that is neither still waiting for
-    /// <c>100 Continue</c> nor left unsent on a stream.
-    /// </summary>
-    private static bool SendsBodyBeforeTheRedirect(HttpRequestPlan plan, HttpRequestBodyWriter upload) =>
-        plan.Framing.Body is not null
-            && plan.Framing.KnownLength != 0
-            && upload.EarlyResponseWatch is not ({ HoldsBody: true } or { StoppedStreamUpload: true });
+    /// <summary>Tells whether <paramref name="header" /> gives the target of a redirect that <c>-L</c> follows.</summary>
+    private static bool IsFollowedLocation(HttpRequestPlan plan, HttpStatusLine statusLine, HttpResponseHeader header) =>
+        plan.Options.FollowRedirects
+            && statusLine.StatusCode is >= 300 and < 400
+            && string.Equals(header.Name, "Location", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrWhiteSpace(header.Value);
 
     /// <summary>
     /// Reports <c>close instead of sending N more bytes</c> when the body was cut short, N being
@@ -53,7 +56,8 @@ public sealed partial class HttpProtocolHandler
     /// tossed away</c> for a redirect <c>-L</c> follows; and otherwise <c>HTTP error before end of
     /// send, stop sending</c> and <c>abort upload after having sent N bytes</c>. A body stopped
     /// while it still waited for <c>100 Continue</c> writes the last two, ending <c>abort
-    /// upload</c>, for a followed redirect too (measured, BL-5960 Notes). Nothing yet for a response that
+    /// upload</c>, for a followed redirect too (measured, BL-5960 Notes), unless that redirect left at least
+    /// <see cref="LeastUnsentBytesClosedFor" /> bytes and so has its line already (<see cref="ReportUploadRewind" />, BL-7516). Nothing yet for a response that
     /// closes its connection (<see cref="ReportUploadStoppedByClosingResponse" />).
     /// </summary>
     private static void ReportUploadStopped(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpRequestPlan? retry, bool discardsBody)
@@ -68,11 +72,15 @@ public sealed partial class HttpProtocolHandler
         {
             events.ReportInfo(HttpConnectionInfoLines.KeepSendingToTossAway);
         }
-        else if (!ClosesHttp1Connection(plan, head))
+        else if (!IsClosedForFollowedRedirect(plan, upload, discardsBody) && !ClosesHttp1Connection(plan, head))
         {
             ReportStopBeforeEndOfSend(events, upload);
         }
     }
+
+    /// <summary>Tells whether a followed redirect gave up a held body with the line that says so (<see cref="ReportUploadRewind" />).</summary>
+    private static bool IsClosedForFollowedRedirect(HttpRequestPlan plan, HttpRequestBodyWriter upload, bool discardsBody) =>
+        discardsBody && !HasLittleLeftToSend(plan, upload);
 
     /// <summary>
     /// Reports what curl 8.24.0 writes once an HTTP/1.x response that closes its connection, and stopped the body part way, has
@@ -106,7 +114,7 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// The fewest unsent body bytes for which curl 8.23.0 writes <c>close instead of sending N more
-    /// bytes</c> when an authentication retry gives up a body; below it, curl's
+    /// bytes</c> when an authentication retry or a followed redirect gives up a body; below it, curl's
     /// <c>little_upload_remains</c>, it writes the stop lines instead for a held body (measured, BL-6481 Notes)
     /// and leaves the line out for one being sent (measured, BL-7412 Notes).
     /// </summary>
@@ -128,7 +136,7 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        if (!ReportClosedForAuthRetry(plan, head, upload))
+        if (!ReportClosedInsteadOfSending(plan, OngoingAuthPrefixOf(plan, head), upload))
         {
             ReportStopBeforeEndOfSend(plan.Context.Events, upload);
         }
@@ -143,7 +151,7 @@ public sealed partial class HttpProtocolHandler
     {
         if (IsAuthChallengeRetried(head, retry))
         {
-            ReportClosedForAuthRetry(plan, head, upload);
+            ReportClosedInsteadOfSending(plan, OngoingAuthPrefixOf(plan, head), upload);
         }
         else if (retry is not null)
         {
@@ -168,25 +176,25 @@ public sealed partial class HttpProtocolHandler
 
         if (LeavesConnectionOpen(plan, head))
         {
-            ReportClosedForAuthRetry(plan, head, upload);
+            ReportClosedInsteadOfSending(plan, OngoingAuthPrefixOf(plan, head), upload);
         }
 
         plan.Context.Events.ReportInfo(HttpConnectionInfoLines.KeepSendingToTossAway);
     }
 
     /// <summary>
-    /// Reports <c>close instead of sending N more bytes</c>, behind the ongoing authentication's prefix, or <c>unknown amount
+    /// Reports <c>close instead of sending N more bytes</c>, behind <paramref name="prefix" />, or <c>unknown amount
     /// of</c> for a chunked body; nothing when fewer than <see cref="LeastUnsentBytesClosedFor" /> are left.
     /// </summary>
     /// <returns>Whether the line was reported.</returns>
-    private static bool ReportClosedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload)
+    private static bool ReportClosedInsteadOfSending(HttpRequestPlan plan, string prefix, HttpRequestBodyWriter upload)
     {
         if (HasLittleLeftToSend(plan, upload))
         {
             return false;
         }
 
-        plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(LengthKnownToCurl(plan), upload.BytesSent));
+        plan.Context.Events.ReportInfo(prefix + HttpConnectionInfoLines.CloseInsteadOfSending(LengthKnownToCurl(plan), upload.BytesSent));
         return true;
     }
 

@@ -19,6 +19,29 @@ public sealed class RateLimitedUploadReadStateTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void BlocksWhileRead_WrappedStandardInput_FollowsIt(bool blocks)
+    {
+        using RateLimitedUploadStream limited = new(StandardInputUploadStream.Over(new UnseekableInput(), static () => null, blocksWhileRead: blocks), 1000, TimeProvider.System);
+
+        Assert.AreEqual(blocks, limited.BlocksWhileRead);
+    }
+
+    [TestMethod]
+    public void BlocksWhileRead_StandardInputThatIsAFile_IsFalse()
+    {
+        using StandardInputUploadStream input = StandardInputUploadStream.Over(new MemoryStream(), static () => null, blocksWhileRead: true);
+
+        Assert.IsFalse(input.BlocksWhileRead);
+    }
+
+    private sealed class UnseekableInput : MemoryStream
+    {
+        public override bool CanSeek => false;
+    }
+
+    [TestMethod]
     public void HasBeenRead_WrappedStreamThatDoesNotSay_IsFalse()
     {
         using RateLimitedUploadStream limited = new(new MemoryStream(), 1000, TimeProvider.System);

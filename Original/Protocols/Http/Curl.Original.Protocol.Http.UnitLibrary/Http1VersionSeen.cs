@@ -54,7 +54,8 @@ internal sealed class Http1VersionSeen : IConnectionSession
     /// <summary>
     /// Fails a status line whose major version differs from <paramref name="seen" />, the one
     /// an earlier response on the connection named, as curl does with <c>Version mismatch (from
-    /// HTTP/1 to HTTP/2)</c> (upstream test471).
+    /// HTTP/1 to HTTP/2)</c> (upstream test471), and a reply without a status line, which only a connection's first
+    /// reply may be (<c>--http0.9</c>), with <c>Invalid status line</c> (measured, curl 8.24.0, BL-7529).
     /// </summary>
     /// <param name="seen">The version named before, or <see langword="null" /> for none.</param>
     /// <param name="version">The version the status line named.</param>
@@ -65,7 +66,7 @@ internal sealed class Http1VersionSeen : IConnectionSession
         {
             throw new HttpTransferException(
                 CurlExitCode.WeirdServerReply,
-                $"Version mismatch (from HTTP/{seen.Major} to HTTP/{version.Major})");
+                version.Major == 0 ? HttpTransferMessages.InvalidStatusLine : $"Version mismatch (from HTTP/{seen.Major} to HTTP/{version.Major})");
         }
     }
 

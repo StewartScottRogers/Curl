@@ -28,14 +28,17 @@ internal sealed partial class CurlCommandRunner
         TransferResult firstFailure)
     {
         // A rejected query is kept as it is: curl prints no line for the transfers it ends this way, only the one
-        // errorf wrote at set-up.
-        TransferResult skipped = ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || IsQueryRejection(firstFailure)
+        // errorf wrote at set-up. The transfer curl refused at set-up is the first failure's own.
+        TransferResult skipped = KeepsItsMessage(firstFailure) || state.RefusedAtSetUp
             ? firstFailure
             : TransferResult.Failure(firstFailure.ExitCode, CurlEasyErrorText.Of(firstFailure.ExitCode));
         NoteSetupFailureOfSkipped(firstFailure, options, transfer, state);
         state.EndedBeforeBeingPerformed = true;
         return ReportAsync(dispatch, options, transfer, state, skipped, transfer.Url, UnperformedTransferUrlOf(options, transfer));
     }
+
+    private bool KeepsItsMessage(TransferResult firstFailure) =>
+        ReferenceEquals(firstFailure, ParallelRun.AbortedResult) || ReferenceEquals(firstFailure, fatalSetupFailure) || IsQueryRejection(firstFailure);
 
     /// <summary>Records, for <c>-w</c>, the set-up failure a skipped transfer shares with the first one.</summary>
     /// <param name="firstFailure">The failure that ended the run.</param>

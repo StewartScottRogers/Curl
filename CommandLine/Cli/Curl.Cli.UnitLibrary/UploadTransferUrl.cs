@@ -53,8 +53,9 @@ public static class UploadTransferUrl
             return true;
         }
 
+        // curl reads the URL before it adds the name, so "http://" does not take the name as its host (BL-7529).
         string appended = UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(url, uploadFile);
-        if (!CurlUrl.TryParse(appended, pathAsIs: false, out CurlUrl? parsed))
+        if (!CurlUrl.TryParse(url, pathAsIs: false, out _) || !CurlUrl.TryParse(appended, pathAsIs: false, out CurlUrl? parsed))
         {
             transferUrl = string.Empty;
             return false;

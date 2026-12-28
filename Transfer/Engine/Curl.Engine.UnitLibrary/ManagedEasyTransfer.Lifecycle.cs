@@ -39,9 +39,7 @@ internal sealed partial class ManagedEasyTransfer
         }
 
         headers.Clear();
-        keptDigestChallenges = [];
-        keptDigestStaysAvailable = false;
-        keptAuthSchemePicked = HttpAuthSchemes.None;
+        keptAuthentication = KeptHttpAuthentication.None;
         Options = new EasyOptions();
         Info = new TransferInfo { TransferId = Info.TransferId, CookieList = Info.CookieList };
         ToolSettings = null;

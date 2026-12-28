@@ -23,6 +23,12 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// </summary>
     public bool HasBeenRead { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether curl is blocked while it reads standard input: for <c>-T -</c> from a pipe or a terminal,
+    /// and not for <c>-T .</c>, which goes on reading the connection meanwhile (measured, curl 8.24.0, ADR-2021).
+    /// </summary>
+    public bool BlocksWhileRead { get; private init; }
+
     /// <summary>Gets or sets the stream the reads go to: standard input, or its seekable form once rewound.</summary>
     protected Stream Source { get; set; } = inner;
 
@@ -36,8 +42,9 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// <param name="standardInput">Standard input.</param>
     /// <param name="openSeekableStandardInput">Opens standard input as a seekable stream, or gives <see langword="null" /> when it is not a file.</param>
     /// <param name="readsThroughSocket">Whether curl reads standard input through a socket (<see cref="ReadsThroughSocket" />), so the upload is a plain one that cannot be rewound once read.</param>
+    /// <param name="blocksWhileRead">Whether curl is blocked while it reads standard input (<see cref="BlocksWhileRead" />).</param>
     /// <returns>The upload stream.</returns>
-    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput, bool readsThroughSocket = false)
+    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput, bool readsThroughSocket = false, bool blocksWhileRead = false)
     {
         if (readsThroughSocket)
         {
@@ -45,7 +52,7 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
         }
 
         Stream? seekable = standardInput.CanSeek ? standardInput : openSeekableStandardInput();
-        return seekable is null ? new StandardInputUploadStream(standardInput) : new RewindableStandardInputUploadStream(standardInput, seekable);
+        return seekable is null ? new StandardInputUploadStream(standardInput) { BlocksWhileRead = blocksWhileRead } : new RewindableStandardInputUploadStream(standardInput, seekable);
     }
 
     /// <summary>
