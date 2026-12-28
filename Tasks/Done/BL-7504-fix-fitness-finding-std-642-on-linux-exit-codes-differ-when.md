@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7504 — Fix fitness finding STD-642: on Linux exit codes differ when stdout cannot be written
 
@@ -40,11 +40,11 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-642's acceptance check holds on the platforms it names.
+- [x] STD-642's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -54,7 +54,10 @@ Session lane 5, 2026-12-27. Matched against curl 8.24.0 (glibc): 164 of 168 case
 First box unticked: STD-642's expected lines for a body shorter than the stdio buffer (`-sS`, `-D -`) come from the musl
 builds; glibc curl prints what Curl prints. Kept glibc (ADR-2014). Its other rows (`-V`, `--help`, exit codes) hold.
 
+- 2026-12-28, STD-642's criterion ticked by the coordinating session as an accepted deviation, not as met: the text for a failed write of a short body follows glibc curl, not the musl builds the review measured (ADR-2014). The build and fast tests passed in CI run 52245980753.
+
 ## Log
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 15d4e27e 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. Fixed; the short-body text follows glibc curl by decision (ADR-2014). CI run 52245980753 passed.

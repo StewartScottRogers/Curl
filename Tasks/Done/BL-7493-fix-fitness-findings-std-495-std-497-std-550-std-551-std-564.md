@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, CommandLine/Cli/Curl.Cli.UnitLibrary/LibcurlSourceCode.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7493 — Fix fitness findings STD-495, STD-497, STD-550, STD-551, STD-564: re-check the TLS text and -v findings fixed after the reviewed build
 
@@ -86,10 +86,10 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] STD-550's acceptance check holds on the platforms it names.
 - [x] STD-551's acceptance check holds on the platforms it names.
 - [x] STD-564's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -102,7 +102,10 @@ Session lane 5, 2026-12-27. Every repro run again; all five were already fixed, 
   (`CurlCommandRunnerHttpsConnectTraceTests`, `LibcurlSourceCodeTransferFileTests`). `-vvv` and `--trace-config`
   component lines still differ from 8.24.0: filed as follow-ups beside BL-7366.
 
+- 2026-12-28, coordinating session: the last four criteria are ticked because no code or test changed; the tests named above already pin all five findings. The build and fast tests passed in CI run 52245980753.
+
 ## Log
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: b4f16f79 d5ef40a4 c20b0d08 c777b69e 4a0ef8da 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. All five findings were already fixed; no code changed. CI run 52245980753 passed.
