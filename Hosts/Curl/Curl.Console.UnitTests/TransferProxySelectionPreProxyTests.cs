@@ -120,13 +120,13 @@ public sealed class TransferProxySelectionPreProxyTests
     [TestMethod]
     public void TrySelect_WithAPreProxyThatDoesNotParse_FailsBeforeReadingTheProxy()
     {
-        // curl --preproxy "bad host" -x "also bad" http://h/ -> curl: (5) Unsupported proxy syntax in 'bad host': Malformed input to a URL function
+        // curl --preproxy "bad host" -x "also bad" http://h/ -> curl: (5) Unsupported proxy syntax in 'bad host': Bad hostname
         Select(out TransferResult? failure, "--preproxy", "bad host", "-x", "also bad", "http://h/");
 
-        TransferResult expected = TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'bad host': Malformed input to a URL function");
+        TransferResult expected = TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'bad host': Bad hostname");
         Diagnostics.Assert("failure", Show(expected), Show(failure));
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'bad host': Malformed input to a URL function"),
+            TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'bad host': Bad hostname"),
             failure);
     }
 
@@ -135,10 +135,10 @@ public sealed class TransferProxySelectionPreProxyTests
     {
         Select(out TransferResult? failure, "--preproxy", "socks5://127.0.0.1:41080", "-x", "also bad", "http://h/");
 
-        TransferResult expected = TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'also bad': Malformed input to a URL function");
+        TransferResult expected = TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'also bad': Bad hostname");
         Diagnostics.Assert("failure", Show(expected), Show(failure));
         Assert.AreEqual(
-            TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'also bad': Malformed input to a URL function"),
+            TransferResult.Failure(CurlExitCode.CouldntResolveProxy, "Unsupported proxy syntax in 'also bad': Bad hostname"),
             failure);
     }
 
