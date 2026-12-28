@@ -23,6 +23,17 @@ public sealed class SaslMechanismPreferenceAuthSchemeTests
     }
 
     [TestMethod]
+    public void SchemesOf_ATransfer_GivesItsAuthSchemesOrBasicWithoutHttpOptions()
+    {
+        var url = CurlUrl.Parse("pop3://x/1");
+        var plain = new TransferContext { Url = url, Output = Stream.Null };
+        var digest = new TransferContext { Url = url, Output = Stream.Null, Http = new HttpRequestOptions { AuthSchemes = HttpAuthSchemes.Digest } };
+
+        Assert.AreEqual(HttpAuthSchemes.Basic, SaslMechanismPreference.SchemesOf(plain));
+        Assert.AreEqual(HttpAuthSchemes.Digest, SaslMechanismPreference.SchemesOf(digest));
+    }
+
+    [TestMethod]
     public void TryAdd_AMechanismAfterSchemes_ReplacesThem()
     {
         var preference = new SaslMechanismPreference(HttpAuthSchemes.Digest);
