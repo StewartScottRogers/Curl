@@ -1,4 +1,5 @@
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 using Curl.WebSocket;
 
@@ -66,7 +67,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
     internal static string NamespaceOf(ITransferContext context)
     {
         string path = context.Url.AbsolutePath;
-        if (context.PostData is null && context.Upload is FileStream { Name: var file })
+        if (context.PostData is null && StartLengthUploadStream.FilePathOf(context.Upload) is { } file)
         {
             path = WithoutAppendedFileName(path, Path.GetFileName(file));
         }

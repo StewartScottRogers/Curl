@@ -1,6 +1,7 @@
 using Curl.Extended.Protocol.AzureStorage.Http;
 using Curl.Extended.Protocol.AzureStorage.Requests;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.AzureStorage.Client;
@@ -16,7 +17,7 @@ namespace Curl.Extended.Protocol.AzureStorage.Client;
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
 /// <param name="blockSize">The size of each uploaded block, and the size from which an upload is sent in blocks.</param>
 /// <param name="maxBlockCount">The most blocks an <c>az://</c> upload commits a blob from (ADR-1213).</param>
-internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<string, string?> environment, int blockSize, int maxBlockCount) : IProtocolHandler
+internal sealed class AzureStorageProtocolHandler(IConnector connector, Func<string, string?> environment, int blockSize, int maxBlockCount) : IUploadLengthCheckingProtocolHandler
 {
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["az", "abfs", "abfss"];

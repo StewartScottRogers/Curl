@@ -45,7 +45,8 @@ public static class ExtendedProtocolHandlers
 
     /// <summary>
     /// Builds one handler per factory over <paramref name="services" />, in order, each inside a
-    /// <see cref="ControlCharacterEscapingProtocolHandler" />.
+    /// <see cref="ControlCharacterEscapingProtocolHandler" /> and, unless it checks its uploads' length itself, a
+    /// <see cref="StartLengthUploadProtocolHandler" />.
     /// </summary>
     /// <param name="factories">The extensions' handler factories.</param>
     /// <param name="services">The engine's transports.</param>
@@ -53,5 +54,5 @@ public static class ExtendedProtocolHandlers
     internal static IEnumerable<IProtocolHandler> CreateFrom(
         IEnumerable<Func<ProtocolHandlerServices, IProtocolHandler>> factories,
         ProtocolHandlerServices services) =>
-        [.. factories.Select(factory => ControlCharacterEscapingProtocolHandler.Around(factory(services)))];
+        [.. factories.Select(factory => ControlCharacterEscapingProtocolHandler.Around(StartLengthUploadProtocolHandler.Around(factory(services))))];
 }

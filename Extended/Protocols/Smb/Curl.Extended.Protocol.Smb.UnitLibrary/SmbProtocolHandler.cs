@@ -1,4 +1,5 @@
 using System.Globalization;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Smb;
@@ -29,7 +30,7 @@ namespace Curl.Extended.Protocol.Smb;
 /// <see cref="ITransferContext.DiagnosticLog" /> under the <c>smb</c> component
 /// (<see cref="SmbTransferLog" />).
 /// </remarks>
-public sealed class SmbProtocolHandler : IProtocolHandler
+public sealed class SmbProtocolHandler : IUploadLengthCheckingProtocolHandler
 {
     /// <summary>The user name or password held a byte below 0x20 (exit 43), curl 8.22.0's text (BL-2179).</summary>
     private const string CredentialsHaveControlCode = "control code detected in credentials";

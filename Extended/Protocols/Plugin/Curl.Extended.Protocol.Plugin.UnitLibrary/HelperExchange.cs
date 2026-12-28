@@ -108,13 +108,16 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         }
     }
 
-    private async ValueTask<IOException?> WriteCommandAsync(string command)
+    private async ValueTask<IOException?> WriteCommandAsync(string command) =>
+        await BrokenPipeOfAsync(() => WriteLineAsync(command)).ConfigureAwait(false)
+        ?? await WriteUploadAsync().ConfigureAwait(false)
+        ?? await BrokenPipeOfAsync(() => helper.Input.DisposeAsync()).ConfigureAwait(false);
+
+    private static async ValueTask<IOException?> BrokenPipeOfAsync(Func<ValueTask> write)
     {
         try
         {
-            await WriteLineAsync(command).ConfigureAwait(false);
-            await WriteUploadAsync().ConfigureAwait(false);
-            await helper.Input.DisposeAsync().ConfigureAwait(false);
+            await write().ConfigureAwait(false);
             return null;
         }
         catch (IOException broken)
@@ -142,17 +145,28 @@ internal sealed class HelperExchange(IHelperProcess helper, ITransferContext con
         }
     }
 
-    private async ValueTask WriteUploadAsync()
+    // Gives the broken pipe, if any. An upload that cannot be read is not one: its exception goes through with the helper's input
+    // left open, so the helper is ended rather than told that what it has is all there is (ADR-2004).
+    private async ValueTask<IOException?> WriteUploadAsync()
     {
-        if (context.Upload is { } upload)
+        if (context.Upload is not { } upload)
         {
-            await upload.CopyToAsync(helper.Input, context.CancellationToken).ConfigureAwait(false);
+            return context.PostData is { } data ? await WriteToHelperAsync(data).ConfigureAwait(false) : null;
         }
-        else if (context.PostData is { } data)
+
+        byte[] piece = new byte[81920];
+        IOException? broken = null;
+        int read;
+        while (broken is null && (read = await upload.ReadAsync(piece, context.CancellationToken).ConfigureAwait(false)) > 0)
         {
-            await helper.Input.WriteAsync(data, context.CancellationToken).ConfigureAwait(false);
+            broken = await WriteToHelperAsync(piece.AsMemory(0, read)).ConfigureAwait(false);
         }
+
+        return broken;
     }
+
+    private ValueTask<IOException?> WriteToHelperAsync(ReadOnlyMemory<byte> bytes) =>
+        BrokenPipeOfAsync(() => helper.Input.WriteAsync(bytes, context.CancellationToken));
 
     private async ValueTask<long> CopyBodyAsync()
     {

@@ -209,7 +209,10 @@ public sealed class SocketIoProtocolHandlerTests
             string file = Path.Combine(directory, "ev.json");
             await File.WriteAllTextAsync(file, content);
             await using FileStream upload = new(file, FileMode.Open, FileAccess.Read);
-            TransferContext context = Context(url, new MemoryStream(), withPostData ? "[\"d\"]" : null, upload);
+
+            // As the composition gives it: the file inside the stream that holds it to its length (ADR-2004).
+            Stream held = Curl.Extension.Abstractions.Transfer.StartLengthUploadStream.Around(upload)!;
+            TransferContext context = Context(url, new MemoryStream(), withPostData ? "[\"d\"]" : null, held);
             return await new SocketIoProtocolHandler(new ScriptedConnector(ConnectResult.Connected(connection)), new ZeroRandomSource()).ExecuteAsync(context);
         }
         finally

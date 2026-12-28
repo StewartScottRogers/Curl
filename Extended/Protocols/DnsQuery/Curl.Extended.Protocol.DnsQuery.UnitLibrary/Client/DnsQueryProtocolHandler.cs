@@ -6,6 +6,7 @@ using Curl.Extended.Protocol.DnsQuery.Transport;
 using Curl.Extended.Protocol.DnsQuery.Transport.Tcp;
 using Curl.Extended.Protocol.DnsQuery.Transport.Udp;
 using Curl.Extended.Protocol.DnsQuery.Wire;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.DnsQuery.Client;
@@ -41,7 +42,7 @@ internal sealed class DnsQueryProtocolHandler(ProtocolHandlerServices services, 
 
     private async ValueTask<TransferResult> TransferAsync(ITransferContext context, Stream destination)
     {
-        DnsQueryContext? options = context as DnsQueryContext;
+        DnsQueryContext? options = context.FindContext<DnsQueryContext>();
         IDnsQueryTransport transport = DnsQueryTransportSelection.TransportFor(options?.Transport ?? DnsQueryTransportSelection.Udp, services, context);
         RefuseCleartextUnderSslRequired(context, transport);
         DnsQueryRequest request = DnsQueryRequest.Of(context.Url, transport.DefaultPort);
