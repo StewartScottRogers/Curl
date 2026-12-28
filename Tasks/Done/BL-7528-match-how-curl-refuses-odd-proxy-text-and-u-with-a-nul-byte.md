@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/RefusedBeforeTheTransferTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.UrlSetup.cs, Transfer/Core/Curl.Core.UnitLibrary/ProxyUrlParser.cs, Transfer/Core/Curl.Core.UnitTests/ProxyUrlParserTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.Setup.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferProxySelection.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7528 — Match how curl refuses odd proxy text and -U with a NUL byte
 
@@ -44,3 +44,4 @@ Found by session lane 3 on 2026-12-28 during BL-7502, all measured with curl 8.2
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52316868630 passed

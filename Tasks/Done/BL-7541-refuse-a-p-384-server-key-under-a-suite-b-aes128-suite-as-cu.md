@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Tls/Curl.Tls.UnitLibrary, Security/Tls/Curl.Tls.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7541 — Refuse a P-384 server key under a Suite B AES128 suite as curl's OpenSSL build does
 
@@ -35,3 +35,4 @@ SUITEB192, which negotiates AES256, accepts it.
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 33f2686a aa16e487.
+- 2026-12-28: Doing -> Done. CI run 52316868630 passed

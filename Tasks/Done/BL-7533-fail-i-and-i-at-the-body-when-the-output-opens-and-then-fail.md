@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/DeferredOutputFileStreamTests.cs, Hosts/Curl/Curl.Console.UnitTests/FullStream.cs, Hosts/Curl/Curl.Console.UnitTests/IncludedHeaderLinesToAFullOutputTests.cs, Hosts/Curl/Curl.Console.UnitTests/OutputFailureTransferEventsTests.cs, Hosts/Curl/Curl.Console.UnitTests/OutputFileOpenFailureTransferEventsTests.cs, Hosts/Curl/Curl.Console.UnitTests/TransferEventWarningTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.StandardOutputTransfer.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.TransferEvents.cs, Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console/FailedOutputStdioBuffer.cs, Hosts/Curl/Curl.Console/FlushEachWriteStream.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console/OutputFailureTransferEvents.cs, Hosts/Curl/Curl.Console/OutputFileOpenFailureTransferEvents.cs, Hosts/Curl/Curl.Console/RunningTransferState.cs, Hosts/Curl/Curl.Console/StandardOutputFailureDeferringStream.cs, Transfer/Engine/Curl.Engine.UnitLibrary/IncludedHeaderLineStream.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferContextFactory.cs, Transfer/Engine/Curl.Engine.UnitTests/IncludedHeaderLineStreamTests.cs, Transfer/Engine/Curl.Engine.UnitTests/TransferContextFactoryConnectReplyHeadTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7533 — Fail -i and -I at the body when the output opens and then fails, as curl does
 
@@ -51,3 +51,4 @@ Idea: mark the header writes that go to the body output in `TransferContextFacto
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 40b39355 0176a918 d85d3d1d c271975f.
+- 2026-12-28: Doing -> Done. CI run 52316868630 passed

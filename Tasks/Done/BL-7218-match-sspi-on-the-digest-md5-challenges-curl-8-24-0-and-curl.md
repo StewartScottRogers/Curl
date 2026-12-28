@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7218 — Match SSPI on the DIGEST-MD5 challenges curl 8.24.0 and Curl still answer differently
 
@@ -32,3 +32,4 @@ Measured with curl 8.24.0 (LibreSSL Windows build) while fixing BL-7058: a chall
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 83658ccd.
+- 2026-12-28: Doing -> Done. CI run 52316868630 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapProtocolHandler.cs, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary/LdapExchange.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-28
 ---
 # BL-7423 — Number the WinLDAP search rebind's BindRequest 3, not 1, as curl 8.24.0 does
 
@@ -32,3 +32,4 @@ Found by BL-7409. `LdapProtocolHandler.SearchOnNewConnectionAsync` makes a new `
 
 - 2026-12-26: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 1a98e954.
+- 2026-12-28: Doing -> Done. CI run 52316868630 passed
