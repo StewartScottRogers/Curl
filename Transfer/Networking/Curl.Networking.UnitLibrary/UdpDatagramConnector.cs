@@ -17,6 +17,8 @@ public sealed class UdpDatagramConnector : IDatagramConnector
 {
     private readonly IDnsResolver _dnsResolver;
     private readonly TimeProvider _timeProvider;
+    private LocalBinding? localBinding;
+    private UnixSocketAddress? unixSocket;
     private readonly Func<IPEndPoint, IDatagramChannel> _openChannel;
     private readonly ResolveOverrides _resolveOverrides;
     private readonly ConnectToMappings _connectToMappings;
@@ -114,16 +116,30 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// Gets what each channel's local end is bound to (<c>--interface</c>, <c>--local-port</c>), as curl binds a UDP
     /// socket (measured with <c>tftp://</c> on curl 8.24.0); <see langword="null" /> binds nothing.
     /// </summary>
-    public LocalBinding? LocalBinding { get; init; }
+    public LocalBinding? LocalBinding
+    {
+        get => localBinding;
+        init => localBinding = value;
+    }
 
     /// <summary>
     /// Gets the <c>--unix-socket</c> or <c>--abstract-unix-socket</c> the run dials in place of each host. No datagram
     /// can go to it, so with one every open fails with exit 7, as curl 8.24.0 fails a <c>tftp://</c> transfer.
     /// </summary>
-    public UnixSocketAddress? UnixSocket { get; init; }
+    public UnixSocketAddress? UnixSocket
+    {
+        get => unixSocket;
+        init => unixSocket = value;
+    }
 
     /// <summary>Gets what finds an <c>--interface</c>'s addresses.</summary>
     internal INetworkInterfaceLookup NetworkInterfaceLookup { get; init; } = new SystemNetworkInterfaceLookup();
+
+    /// <summary>Gets what connects to <see cref="UnixSocket" />.</summary>
+    internal ITcpDialer UnixSocketDialer { get; init; } = new TcpDialer();
+
+    /// <summary>Gets a value indicating whether <see cref="UnixSocket" /> fails with the text of curl's Windows build.</summary>
+    internal bool RunsOnWindows { get; init; } = OperatingSystem.IsWindows();
 
     /// <summary>Gets what opens the sockets of channels with a <see cref="LocalBinding" />.</summary>
     internal IUdpChannelOpener BoundChannelOpener { get; init; } = new UdpChannelOpener();
@@ -172,9 +188,9 @@ public sealed class UdpDatagramConnector : IDatagramConnector
             return refused;
         }
 
-        if (UnixSocket is { } unixSocket)
+        if (UnixSocket is { } address)
         {
-            return Failure(CurlExitCode.CouldntConnect, $"Failed to connect to {host}:{port} over unix://{unixSocket.Path} after 0 ms: Could not connect to server");
+            return await FailOverUnixSocketAsync(host, port, address, cancellationToken).ConfigureAwait(false);
         }
 
         var resolveStarted = _timeProvider.GetTimestamp();
@@ -197,6 +213,39 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         }
 
         return Opened(new PortUnreachableReportingDatagramChannel(channel, () => FailedToConnectMessage(host, port, destination, openStarted), AlternativesAfter(addresses, openedIndex, destination.Port), OpenAlternative, MovesToNextAddressAfterRefusal)).WithResolution(resolution);
+    }
+
+    /// <summary>
+    /// Gives this connector without <see cref="LocalBinding" /> and <see cref="UnixSocket" />, for the Kerberos and
+    /// DNS queries a transfer makes on the side, which curl binds and routes without <c>--interface</c>,
+    /// <c>--local-port</c> or <c>--unix-socket</c>.
+    /// </summary>
+    /// <returns>The connector.</returns>
+    public UdpDatagramConnector WithoutLocalEnd()
+    {
+        var copy = (UdpDatagramConnector)MemberwiseClone();
+        copy.localBinding = null;
+        copy.unixSocket = null;
+        return copy;
+    }
+
+    // curl's tftp:// connects the Unix stream socket and then cannot send datagrams on it (measured, 8.24.0: the text
+    // and exit code differ by platform). A socket that cannot be connected to fails as it does for a stream transfer.
+    private async ValueTask<DatagramOpenResult> FailOverUnixSocketAsync(string host, int port, UnixSocketAddress address, CancellationToken cancellationToken)
+    {
+        try
+        {
+            IConnection connection = await UnixSocketDialer.DialUnixSocketAsync(address, cancellationToken).ConfigureAwait(false);
+            await connection.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is SocketException or ArgumentException)
+        {
+            return Failure(CurlExitCode.CouldntConnect, $"Failed to connect to {host}:{port} over unix://{address.Path} after 0 ms: Could not connect to server");
+        }
+
+        return RunsOnWindows
+            ? Failure(CurlExitCode.CouldntConnect, "bind() failed; Invalid arguments")
+            : Failure(CurlExitCode.SendError, "Socket is connected");
     }
 
     // The addresses a refused first datagram moves on to. An interface or host to bind is chosen by resolving, which

@@ -1,5 +1,6 @@
 using Curl.Api.Options.Network;
 using Curl.Networking;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Engine;
 
@@ -16,5 +17,29 @@ public sealed class UdpDatagramConnectorLocalEndCompositionTests
 
         Assert.AreEqual(25900, connector.LocalBinding!.FirstPort);
         Assert.AreEqual("/tmp/s", connector.UnixSocket!.Path);
+    }
+
+    [TestMethod]
+    public void WithoutLocalEndOf_AStandIn_IsGivenBack()
+    {
+        IDatagramConnector standIn = new StandIn();
+
+        Assert.AreSame(standIn, EngineComposition.WithoutLocalEndOf(standIn));
+    }
+
+    [TestMethod]
+    public void WithoutLocalEndOf_TheRunsConnector_HasNoLocalEnd()
+    {
+        UdpDatagramConnector bound = new(new SystemDnsResolver(), TimeProvider.System)
+        {
+            UnixSocket = new UnixSocketAddress("/tmp/log.sock", false),
+        };
+
+        Assert.IsNull(((UdpDatagramConnector)EngineComposition.WithoutLocalEndOf(bound)).UnixSocket);
+    }
+
+    private sealed class StandIn : IDatagramConnector
+    {
+        public ValueTask<DatagramOpenResult> OpenAsync(string host, int port, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }
