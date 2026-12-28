@@ -48,7 +48,7 @@ internal static class SshJumpSession
         IConnection connection, SshJumpHost jumpHost, ConnectTarget target, SshJumpServices services, SshJumpHostKeyTrust trust, CancellationToken cancellationToken)
     {
         SshOptions options = trust.OptionsFor(target, services.KnownHostsPath());
-        KnownHostsFile? knownHosts = options.KnownHostsPath is { } path ? await KnownHostsFile.LoadAsync(services.FileSystem, path, cancellationToken).ConfigureAwait(false) : null;
+        KnownHostsFile? knownHosts = options.KnownHostsPath is { } path ? await KnownHostsFile.LoadAsync(services.FileSystem, path, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false) : null;
         SshAlgorithmPreferences offered = SshHostKeyChecker.NarrowHostKeys(SshAlgorithmPreferences.Full, jumpHost.Host, jumpHost.Port, options, knownHosts);
         SshTransport transport = new(connection, offered, SshAlgorithmCatalogue.Implemented, services.RandomSource, services.EphemeralKeySource);
         SshNegotiatedHandshake handshake = await transport.NegotiateAlgorithmsAsync(cancellationToken).ConfigureAwait(false);

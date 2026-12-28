@@ -193,7 +193,7 @@ internal static class SshHostKeyChecker
         }
 
         KnownHostsLookup lookup = knownHosts.Lookup(host, port, hostKey);
-        events.ReportInfo(SshInfoLines.HostCheck((int)lookup.Check, lookup.Key));
+        events.ReportInfo(SshInfoLines.HostCheck((int)lookup.Check, lookup.Key?.TrimEnd('\r')));
         SshKnownHostVerdict verdict = Decide(hostKey, lookup, decision);
         if (!IsAccepted(verdict))
         {
