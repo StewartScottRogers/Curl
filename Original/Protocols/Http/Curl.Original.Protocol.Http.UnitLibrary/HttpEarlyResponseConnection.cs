@@ -60,6 +60,12 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// </summary>
     internal Func<bool> HasLittleLeftToSend { get; set; } = static () => false;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the connection's end or reset without a final status does not stop the upload, but only the
+    /// write that then fails: curl was blocked in the read of the body's source and did not see it (ADR-2021). By default it stops the upload.
+    /// </summary>
+    internal bool MeetsEndInWrite { get; set; }
+
     /// <summary>Gets the turns the upload and the reading of the response take once a response that does not stop the upload has arrived.</summary>
     internal HttpUploadTurns Turns { get; } = new();
 
@@ -294,7 +300,7 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     }
 
     /// <summary>Whether a line that ends the search for a status has arrived and is no <c>101</c>.</summary>
-    private bool HasAnswer => statusLineRead is { IsCompletedSuccessfully: true, Result: not 101 };
+    private bool HasAnswer => statusLineRead is { IsCompletedSuccessfully: true, Result: not 101 } && !IsEndUnseen;
 
     /// <summary>
     /// Tells, once a write has failed, whether the response, or its absence, is what the transfer ends with: curl reads
@@ -313,7 +319,13 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <paramref name="keepsSendingOnError" />, or nothing sent from here on can be answered.
     /// </summary>
     private bool StopsSending(bool keepsSendingOnError) =>
-        endedByServer || IsReadFailed || (!keepsSendingOnError && IsRefused);
+        (HasEnded && !IsEndUnseen) || (!keepsSendingOnError && IsRefused);
+
+    /// <summary>Whether the connection has ended or failed a read.</summary>
+    private bool HasEnded => endedByServer || IsReadFailed;
+
+    /// <summary>Whether the connection has ended without a final status while curl did not look at it (<see cref="MeetsEndInWrite" />).</summary>
+    internal bool IsEndUnseen => MeetsEndInWrite && HasEnded && StatusReceived is null;
 
     /// <summary>Whether a status of 300 or above that stops the upload has arrived.</summary>
     private bool IsRefused => StatusReceived >= 300 && !IsChallengedNearTheEnd;
