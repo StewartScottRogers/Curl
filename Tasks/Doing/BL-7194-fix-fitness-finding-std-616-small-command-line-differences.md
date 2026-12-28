@@ -81,3 +81,4 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 32166c52 be179a8f 06ae493a c271975f efc6e1b7.
