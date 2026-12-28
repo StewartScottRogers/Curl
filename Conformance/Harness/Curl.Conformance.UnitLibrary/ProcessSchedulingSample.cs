@@ -83,7 +83,16 @@ internal sealed record ProcessSchedulingSample(
                 .OrderByDescending(states => states.Count())
                 .Select(states => string.Create(CultureInfo.InvariantCulture, $"{states.Count()} {states.Key}")));
 
-    // Process 0 is left out: on Windows its processor time is the processors' idle time.
+    // Process 0 is left out: on Windows its processor time is the processors' idle time. A process that may not be
+    // read is left out too.
+    internal static void AddProcessorTime(Dictionary<int, TimeSpan> times, int processId, Func<TimeSpan> read)
+    {
+        if (processId != 0 && Read<TimeSpan?>(() => read(), null) is { } time)
+        {
+            times[processId] = time;
+        }
+    }
+
     private static Dictionary<int, TimeSpan> ReadProcessorTimes()
     {
         Dictionary<int, TimeSpan> times = [];
@@ -91,10 +100,7 @@ internal sealed record ProcessSchedulingSample(
         {
             using (process)
             {
-                if (process.Id != 0 && Read<TimeSpan?>(() => process.TotalProcessorTime, null) is { } time)
-                {
-                    times[process.Id] = time;
-                }
+                AddProcessorTime(times, process.Id, () => process.TotalProcessorTime);
             }
         }
 
