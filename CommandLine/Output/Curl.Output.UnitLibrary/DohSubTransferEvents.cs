@@ -4,7 +4,7 @@ namespace Curl.Output;
 
 /// <summary>
 /// Passes a DoH sub-transfer's events on to the transfer's own <paramref name="inner" /> events
-/// with curl 8.22.0's <c>[DoH] </c> prefix on every info line, as curl writes a DoH sub-transfer's
+/// with curl 8.22.0's <c>[DoH] </c> prefix on every info line but OpenSSL's TLS message lines, as curl writes a DoH sub-transfer's
 /// <c>-v</c> lines under <c>--trace-config dns</c>, <c>doh</c> or <c>all</c> (measured, BL-1157 Notes,
 /// BL-2973; ADR-0380): the structured events - a connection opened or reused, a TLS handshake, message
 /// and trust - are worded here as <see cref="TransferEventInfoText" /> words them for
@@ -57,7 +57,15 @@ public sealed class DohSubTransferEvents(ITransferEvents inner, TlsBackend tlsBa
     /// <inheritdoc />
     public void ReportTlsMessage(TlsMessageEvent message)
     {
-        ReportLines(TransferEventInfoText.TlsMessage(message, tlsBackend));
+        // OpenSSL's message lines go to the debug callback past the sub-transfer's prefix (curl 8.24.0, BL-7514).
+        if (writesSubTransferLines)
+        {
+            foreach (string line in TransferEventInfoText.TlsMessage(message, tlsBackend))
+            {
+                inner.ReportInfo(line);
+            }
+        }
+
         inner.ReportTlsData(message.Bytes.Span, message.Sent);
     }
 

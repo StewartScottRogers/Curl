@@ -113,7 +113,8 @@ internal static class TransferEventInfoText
     {
         // A failed handshake never reached the server's ALPN answer (BL-1149).
         var hashLines = PinnedPublicKeyHashLines(handshake);
-        return [.. alpnLines.Take(1), .. hashLines, .. SchannelVerificationText.Lines(handshake), .. alpnLines.Skip(handshake.Failed ? 2 : 1), .. (echoesCertificateInfo && !handshake.Failed ? SchannelCertificateInfoText.Lines(handshake) : [])];
+        IEnumerable<string> offerLines = handshake.AlpnOfferReported ? [] : alpnLines.Take(1);
+        return [.. offerLines, .. hashLines, .. SchannelVerificationText.Lines(handshake), .. alpnLines.Skip(handshake.Failed ? 2 : 1), .. (echoesCertificateInfo && !handshake.Failed ? SchannelCertificateInfoText.Lines(handshake) : [])];
     }
 
     private static IReadOnlyList<string> AlpnLines(TlsHandshakeEvent handshake)

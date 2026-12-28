@@ -250,7 +250,7 @@ public sealed partial class SslStreamTlsProviderTests
         Diagnostics.Assert("exit code", CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, result.ExitCode);
         Assert.AreEqual(UntrustedRootLine, result.ErrorMessage);
-        Assert.AreEqual(UntrustedRootLine, Assert.ContainsSingle(events.Info));
+        CollectionAssert.AreEqual(new[] { "ALPN: curl offers http/1.1", UntrustedRootLine }, events.Info);
         Assert.AreEqual(1, handshakesBeforeEcho);
         Assert.IsTrue(Assert.ContainsSingle(events.Handshakes).Failed);
     }

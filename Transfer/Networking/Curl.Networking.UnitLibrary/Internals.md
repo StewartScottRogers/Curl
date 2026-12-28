@@ -607,7 +607,7 @@ Per ADR-0390 and ADR-0401 (BL-1210, BL-1258) it also writes the `[TIMER] [TIMEOU
 Per ADR-0357's BL-1195 amendment a plain HTTP connection (`PoolScheme` `http`) dialled under
 `TracesTcpFilter` is wrapped in `TcpIoTraceConnection`, which writes `[TCP] send(len=N) -> 0, N` after
 each write and `[TCP] recv(len=102400) -> 0, N` after each read, `-> 81, 0` first when the read does
-not complete at once, and `TcpConnector` writes `QueryAlpnLine` after the setup filters' removal. Per its BL-1246 amendment a plain HTTP connection whose topmost filter is SOCKS (a SOCKS `Proxy`, or the pre-proxy of a forward proxy) writes `SocksQueryAlpnLine` there instead, under `TracesSocksFilter` only, and no `[TCP]` one.
+not complete at once, and `TcpConnector` writes no `[TCP] query ALPN` line (curl 8.24.0 writes none, BL-7523). Per its BL-1246 amendment a plain HTTP connection whose topmost filter is SOCKS (a SOCKS `Proxy`, or the pre-proxy of a forward proxy) writes `SocksQueryAlpnLine` after the setup filters' removal, under `TracesSocksFilter` only.
 Per its BL-1260 amendment a direct `https` connection dialled under `TracesTcpFilter` is wrapped before the TLS handshake (`TcpConnector.TlsRecordTraceFor`), its records written with `TcpIoTraceConnection.HttpsHandshakeLines` (`recv(len=4096)`) and, once the handshake succeeds, `HttpsApplicationDataLines` (`recv(len=103424)`), and no `query ALPN` line.
 Per ADR-0357's BL-1192 amendment `TcpConnector.TracesHttpsConnectFilter` puts
 `HttpsConnectFilterTraceEvents` between the `[SETUP]` and `[DNS]` events of a direct connect to an

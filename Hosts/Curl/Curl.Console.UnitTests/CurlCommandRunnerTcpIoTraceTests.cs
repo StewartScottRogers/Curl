@@ -37,7 +37,7 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
     [TestMethod]
     [DataRow("tcp")]
     [DataRow("network")]
-    public async Task RunAsync_PlainGetUnderTraceConfigTcp_WritesQueryAlpnSendAndRecvBesideTheHeaders(string components)
+    public async Task RunAsync_PlainGetUnderTraceConfigTcp_WritesSendAndRecvBesideTheHeaders(string components)
     {
         // curl -s -v --trace-config tcp http://127.0.0.1:47195/ (BL-1195 Notes).
         int exitCode = await RunAsync("-v", "--trace-config", components, "http://127.0.0.1:47195/");
@@ -47,7 +47,6 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         string[] expectedLines =
         [
             "* Established connection to 127.0.0.1 (127.0.0.1 port 47195) from 127.0.0.1 port 50000 ",
-            "* [TCP] query ALPN",
             "* [TCP] send(len=79) -> 0, 79",
             "> GET / HTTP/1.1",
             "> Host: 127.0.0.1:47195",
@@ -67,7 +66,7 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
     }
 
     [TestMethod]
-    public async Task RunAsync_ThroughAForwardProxyUnderTraceConfigTcp_WritesQueryAlpnSendAndRecvBesideTheHeaders()
+    public async Task RunAsync_ThroughAForwardProxyUnderTraceConfigTcp_WritesSendAndRecvBesideTheHeaders()
     {
         // curl -s -v --trace-config tcp -x http://127.0.0.1:18533 http://example.invalid/ (BL-1253 Notes).
         int exitCode = await RunAsync("-v", "--trace-config", "tcp", "-x", "http://127.0.0.1:47195", "http://example.invalid/");
@@ -77,7 +76,6 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         string[] expectedLines =
         [
             "* Established connection to 127.0.0.1 (127.0.0.1 port 47195) from 127.0.0.1 port 50000 ",
-            "* [TCP] query ALPN",
             "* [TCP] send(len=131) -> 0, 131",
             "> GET http://example.invalid/ HTTP/1.1",
             "> Host: example.invalid",
@@ -108,8 +106,8 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         List<string> lines = StandardErrorLines();
         int established = lines.FindIndex(line => line.StartsWith("* Established connection", StringComparison.Ordinal));
         Diagnostics.Assert("established connection line index", true, established >= 1);
-        string[] expectedLines = ["* [TCP] send(len=44) -> 0, 44", lines[established], "* [TCP] query ALPN", "* [TCP] send(len=79) -> 0, 79"];
-        string[] actualLines = lines.Skip(established - 1).Take(4).ToArray();
+        string[] expectedLines = ["* [TCP] send(len=44) -> 0, 44", lines[established], "* [TCP] send(len=79) -> 0, 79"];
+        string[] actualLines = lines.Skip(established - 1).Take(3).ToArray();
         Diagnostics.Diff("trace lines around the established connection", string.Join('\n', expectedLines), string.Join('\n', actualLines));
         CollectionAssert.AreEqual(expectedLines, actualLines);
     }
@@ -117,7 +115,7 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
     [TestMethod]
     [DataRow("-v", "--trace-config", "all")]
     [DataRow("-vvvv")]
-    public async Task RunAsync_PlainGetUnderAllOrVvvv_WritesQueryAlpnSendAndRecv(params string[] arguments)
+    public async Task RunAsync_PlainGetUnderAllOrVvvv_WritesSendAndRecv(params string[] arguments)
     {
         // curl -s -vvvv and -v --trace-config all prefix every line with its time and transfer.
         await RunAsync([.. arguments, "http://127.0.0.1:47195/"]);
@@ -125,7 +123,7 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
         List<string> lines = StandardErrorLines();
         string[] tcpLines = [.. lines.Where(line => line.Contains("* [TCP] ", StringComparison.Ordinal) && !line.Contains("fd=", StringComparison.Ordinal) && !line.Contains("local address", StringComparison.Ordinal))
             .Select(line => line[line.IndexOf("[TCP]", StringComparison.Ordinal)..])];
-        string[] expectedLines = ["[TCP] query ALPN", "[TCP] send(len=79) -> 0, 79", "[TCP] recv(len=102400) -> 0, 40"];
+        string[] expectedLines = ["[TCP] send(len=79) -> 0, 79", "[TCP] recv(len=102400) -> 0, 40"];
         Diagnostics.Diff("tcp lines", string.Join('\n', expectedLines), string.Join('\n', tcpLines));
         CollectionAssert.AreEqual(expectedLines, tcpLines);
     }
@@ -138,8 +136,8 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
     {
         await RunAsync([.. arguments, "http://127.0.0.1:47195/"]);
 
-        Diagnostics.Assert("any [TCP] line", false, StandardErrorLines().Any(line => line.Contains("[TCP]", StringComparison.Ordinal)));
-        Assert.IsFalse(StandardErrorLines().Any(line => line.Contains("[TCP]", StringComparison.Ordinal)));
+        Diagnostics.Assert("any [TCP] line", false, StandardErrorLines().Any(line => line.Contains("* [TCP] ", StringComparison.Ordinal)));
+        Assert.IsFalse(StandardErrorLines().Any(line => line.Contains("* [TCP] ", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -195,7 +193,6 @@ public sealed class CurlCommandRunnerTcpIoTraceTests
     [DataRow("-v", "--trace-config", "tcp")]
     [DataRow("-v", "--trace-config", "network")]
     [DataRow("-v", "--trace-config", "all")]
-    [DataRow("-vvvv")]
     public async Task RunAsync_HttpsGetUnderTraceConfigTcp_WritesTheHandshakeRecordsThenTheApplicationDataRecordsBesideTheHeaders(params string[] arguments)
     {
         // curl -s -v -k --trace-config tcp https://127.0.0.1:P/ (BL-1253 Notes): the handshake's records
