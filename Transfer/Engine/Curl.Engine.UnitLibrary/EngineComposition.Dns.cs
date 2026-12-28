@@ -249,6 +249,8 @@ internal static partial class EngineComposition
             resolveOverrides)
         {
             TracesDnsFilter = TracesDns(traces),
+            TracesHappyEyeballsFilter = TracesHappyEyeballs(traces),
+            TracesTcpFilter = TracesTcp(traces),
         };
         connector.LoadResolveEntries(NoTransferEvents.Instance);
         return connector;

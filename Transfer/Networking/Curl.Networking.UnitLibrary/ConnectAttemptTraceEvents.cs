@@ -39,6 +39,7 @@ namespace Curl.Networking;
 /// The <c>--connect-timeout</c> given, whose <c>[TIMER] [CONNECTTIMEOUT]</c> lines are written, or
 /// <see langword="null" /> when none was: curl's default connect timeout writes none (measured, BL-1210 Notes).
 /// </param>
+/// <param name="runsOnWindows">Whether to write the Winsock build's <c>Set TCP_KEEP*</c> line (BL-7523).</param>
 /// <param name="transferTimeout">
 /// The <c>-m</c> given, whose <c>[TIMER] [TIMEOUT]</c> lines are written, or <see langword="null" /> when
 /// none was (measured, BL-1258 Notes).
@@ -51,7 +52,8 @@ internal sealed class ConnectAttemptTraceEvents(
     bool tracesTimer = false,
     bool tracesTimerExpiry = false,
     TimeSpan? connectTimeout = null,
-    TimeSpan? transferTimeout = null) : ITransferEvents
+    TimeSpan? transferTimeout = null,
+    bool runsOnWindows = false) : ITransferEvents
 {
     private const string HappyEyeballsTimer = "HAPPY_EYEBALLS";
     private const string ConnectTimeoutTimer = "CONNECTTIMEOUT";
@@ -80,6 +82,10 @@ internal sealed class ConnectAttemptTraceEvents(
     /// <summary>Gets a value indicating whether the <c>[TCP]</c> lines are written.</summary>
     public bool TracesTcp => tracesTcp;
 
+    // The "get 0th result" lines the DNS filter writes before the first attempt, held for the ballers.
+    private const string FirstDnsResultPrefix = "[DNS] get 0th result ";
+    private readonly Queue<string> _heldDnsResults = new();
+
     /// <summary>
     /// Notes that the race has a second family, started after <paramref name="timeout" />, which
     /// curl names after the first attempt's <c>checked connect attempts</c> line.
@@ -96,7 +102,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         foreach (var (name, timeout) in GivenTimers())
         {
-            WriteTimer(name, $"set for {Microseconds(timeout)}ns");
+            WriteTimer(name, $"set for {Microseconds(timeout)}us");
         }
     }
 
@@ -162,6 +168,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         WritePollRound();
         var winner = Find(remoteEndPoint);
+        WriteHappyEyeballs($"attempt [CHAIN]...[!TCP]<fd={winner.Descriptor}>");
         foreach (var attempt in _ongoing)
         {
             WriteTcp(attempt == winner ? $"connected on fd={attempt.Descriptor}" : $"not connected yet on fd={attempt.Descriptor}");
@@ -169,8 +176,9 @@ internal sealed class ConnectAttemptTraceEvents(
 
         WriteHappyEyeballs($"connect attempt #{winner.Number} successful");
         CloseLosers(winner);
-        WriteTimer(HappyEyeballsTimer, "cleared");
+        WriteHappyEyeballs($"merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd={winner.Descriptor}>");
         WriteHappyEyeballs($"Connected to {host} ({remoteEndPoint.Address}) port {remoteEndPoint.Port}");
+        WriteTimer(HappyEyeballsTimer, "cleared");
     }
 
     private void CloseLosers((IPEndPoint RemoteEndPoint, int Descriptor, int Number) winner)
@@ -197,6 +205,13 @@ internal sealed class ConnectAttemptTraceEvents(
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
+        if (tracesHappyEyeballs && _attempts == 0 && text.StartsWith(FirstDnsResultPrefix, StringComparison.Ordinal))
+        {
+            // curl takes each family's first result as its ballers look for it, so the line waits for them.
+            _heldDnsResults.Enqueue(text);
+            return;
+        }
+
         if (!text.StartsWith(TryingPrefix, StringComparison.Ordinal))
         {
             inner.ReportInfo(text);
@@ -205,6 +220,7 @@ internal sealed class ConnectAttemptTraceEvents(
 
         var remoteEndPoint = IPEndPoint.Parse(text[TryingPrefix.Length..^TryingSuffix.Length]);
         WriteAttemptStarting(remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6);
+        WriteHappyEyeballs("attempt [CHAIN]...[!TCP]");
         inner.ReportInfo(text);
         WriteSocketOpened(remoteEndPoint);
     }
@@ -217,11 +233,13 @@ internal sealed class ConnectAttemptTraceEvents(
         {
             WriteHappyEyeballs("init ip ballers for transport 3");
             WriteHappyEyeballs("want to do more");
+            WriteHeldDnsResults(isIPv6 ? _heldDnsResults.Count : 1);
             if (!isIPv6)
             {
                 WriteHappyEyeballs("check for next AAAA address: none");
             }
 
+            WriteHeldDnsResults(_heldDnsResults.Count);
             WriteHappyEyeballs($"check for next {recordType} address: found");
             WriteHappyEyeballs($"starting first attempt for {version} -> 0");
             return;
@@ -236,12 +254,25 @@ internal sealed class ConnectAttemptTraceEvents(
         }
     }
 
+    private void WriteHeldDnsResults(int count)
+    {
+        while (count-- > 0 && _heldDnsResults.TryDequeue(out var line))
+        {
+            inner.ReportInfo(line);
+        }
+    }
+
     private void WriteSocketOpened(IPEndPoint remoteEndPoint)
     {
         var descriptor = FirstSocketDescriptor + _attempts;
         _ongoing.Add((remoteEndPoint, descriptor, _attempts));
         var unspecified = remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
-        WriteTcp($"Set TCP_KEEP* on fd={descriptor}");
+        // Only curl's Winsock build says so (cf-socket.c).
+        if (runsOnWindows)
+        {
+            WriteTcp($"Set TCP_KEEP* on fd={descriptor}");
+        }
+
         WriteTcp($"cf_socket_open() -> 0, fd={descriptor}");
         WriteTcp($"local address {unspecified} port 0...");
         WriteChecked();
@@ -263,7 +294,7 @@ internal sealed class ConnectAttemptTraceEvents(
         if (_secondFamilyTimeout is { } secondFamily)
         {
             WriteHappyEyeballs($"next HAPPY_EYEBALLS timeout in {(long)secondFamily.TotalMilliseconds}ms");
-            WriteTimer(HappyEyeballsTimer, $"set for {Microseconds(secondFamily)}ns");
+            WriteTimer(HappyEyeballsTimer, $"set for {Microseconds(secondFamily)}us");
             pending.Add((HappyEyeballsTimer, secondFamily));
         }
 
@@ -296,7 +327,7 @@ internal sealed class ConnectAttemptTraceEvents(
         {
             foreach (var (name, remaining) in nearestFirst)
             {
-                WriteTimer(name, $"expires in {Microseconds(remaining)}ns");
+                WriteTimer(name, $"expires in {Microseconds(remaining)}us");
             }
         }
 
@@ -304,7 +335,7 @@ internal sealed class ConnectAttemptTraceEvents(
         WriteTimer(nearest.Name, $"gives multi timeout in {(long)Math.Ceiling(nearest.Remaining.TotalMilliseconds)}ms");
     }
 
-    // curl names its timers in microseconds followed by "ns" (measured, BL-1186 Notes).
+    // curl 8.24.0 names its timers in microseconds followed by "us" (measured, BL-7523).
     private static long Microseconds(TimeSpan timeout) => (long)timeout.TotalMicroseconds;
 
     private void WritePollRound()

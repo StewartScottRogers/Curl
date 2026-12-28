@@ -95,6 +95,39 @@ public sealed class EngineCompositionDohSubTransferTraceTests
     }
 
     [TestMethod]
+    public async Task Connect_UnderTraceConfigNetwork_WritesTheSubTransfersHappyEyeballsAndTcpLines()
+    {
+        // curl 8.24.0 -s -v --trace-config network --doh-url writes its connect filters' lines for each sub-transfer too (BL-7514 Notes).
+        await ConnectAsync([AAnswer, AAnswer], "-v", "--trace-config", "network");
+
+        string[] lines = StandardErrorLines().Where(line => (line.StartsWith("* [DoH] [HAPPY-EYEBALLS] ", StringComparison.Ordinal) || line.StartsWith("* [DoH] [TCP] ", StringComparison.Ordinal)) && !line.Contains("TCP_KEEP", StringComparison.Ordinal)).ToArray();
+        string[] expected =
+        [
+            "* [DoH] [HAPPY-EYEBALLS] init ip ballers for transport 3",
+            "* [DoH] [HAPPY-EYEBALLS] want to do more",
+            "* [DoH] [HAPPY-EYEBALLS] check for next AAAA address: none",
+            "* [DoH] [HAPPY-EYEBALLS] check for next A address: found",
+            "* [DoH] [HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0",
+            "* [DoH] [HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
+            "* [DoH] [TCP] cf_socket_open() -> 0, fd=3",
+            "* [DoH] [TCP] local address 0.0.0.0 port 0...",
+            "* [DoH] [HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
+            "* [DoH] [TCP] adjust_pollset, !connected, POLLOUT fd=3",
+            "* [DoH] [HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
+            "* [DoH] [HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=3>",
+            "* [DoH] [TCP] connected on fd=3",
+            "* [DoH] [HAPPY-EYEBALLS] connect attempt #0 successful",
+            "* [DoH] [HAPPY-EYEBALLS] merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd=3>",
+            "* [DoH] [HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 47112",
+            "* [DoH] [HAPPY-EYEBALLS] removing connected setup filter",
+            "* [DoH] [HAPPY-EYEBALLS] destroy",
+            "* [DoH] [TCP] send(len=153) -> 0, 153",
+            "* [DoH] [TCP] recv(len=102400) -> 0, 124",
+        ];
+        Assert.AreEqual(string.Join('\n', expected), string.Join('\n', lines.Take(expected.Length)));
+    }
+
+    [TestMethod]
     public async Task Connect_WithVerboseAlone_WritesNoSubTransferLine()
     {
         await ConnectAsync([AAnswer, AAnswer], "-v");

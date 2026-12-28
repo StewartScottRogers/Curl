@@ -168,7 +168,7 @@ internal static partial class EngineComposition
     /// <param name="traces">The run's <c>--trace-config</c> components.</param>
     /// <returns><see langword="true" /> when the lines are written.</returns>
     internal static bool TracesHttpsConnect(EngineTraceComponents traces) =>
-        traces.Components.Contains("https-connect") || traces.Components.Contains("all");
+        traces.Components.Contains("https-connect") || traces.Components.Contains("protocol") || traces.Components.Contains("all");
 
     /// <summary>
     /// The HTTP version curl 8.21.0's <c>[HTTPS-CONNECT]</c> filter names for its first attempt:

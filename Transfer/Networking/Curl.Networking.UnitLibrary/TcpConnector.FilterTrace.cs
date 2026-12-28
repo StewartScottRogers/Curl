@@ -38,12 +38,6 @@ public sealed partial class TcpConnector
     public const string HaproxyFilterAddedLine = "[SETUP] added HAPROXY filter";
 
     /// <summary>
-    /// The line curl 8.21.0's TCP filter writes, under <see cref="TracesTcpFilter" />, as a plain HTTP
-    /// connection is asked its ALPN protocol, after the setup filters' removal (BL-1195 Notes).
-    /// </summary>
-    public const string QueryAlpnLine = "[TCP] query ALPN";
-
-    /// <summary>
     /// The line curl 8.21.0's SOCKS filter writes, under <see cref="TracesSocksFilter" />, as a new
     /// plain HTTP connection through a SOCKS proxy or pre-proxy is asked its ALPN protocol, after
     /// <c>Established connection</c> and before <c>using HTTP/1.x</c> (BL-1246 Notes).
@@ -91,7 +85,7 @@ public sealed partial class TcpConnector
 
     private ConnectAttemptTraceEvents? ConnectAttemptTraceOf(ITransferEvents events, string host) =>
         TracesHappyEyeballsFilter || TracesTcpFilter || TracesTimers
-            ? new ConnectAttemptTraceEvents(events, host, TracesHappyEyeballsFilter, TracesTcpFilter, TracesTimers, TracesTimerExpiry, GivenConnectTimeout, TracedTransferTimeout)
+            ? new ConnectAttemptTraceEvents(events, host, TracesHappyEyeballsFilter, TracesTcpFilter, TracesTimers, TracesTimerExpiry, GivenConnectTimeout ?? TimeSpan.FromSeconds(DefaultConnectTimeoutSeconds), TracedTransferTimeout, WritesKeepAliveLine)
             : null;
 
     // The [SETUP] filter's events over the [DNS] filter's over the given ones, each when traced; the
@@ -166,8 +160,7 @@ public sealed partial class TcpConnector
 
     // A direct https connection dialled under TracesTcpFilter writes curl 8.21.0's [TCP] send and recv
     // lines for the TLS records below the TLS filter: the handshake's with Schannel's 4096-byte reads,
-    // then the application data's with its 103424-byte reads, and no [TCP] query ALPN line, as TLS
-    // answers that (measured, BL-1253 Notes; ADR-0357's BL-1260 amendment). Through a proxy or a
+    // then the application data's with its 103424-byte reads (measured, BL-1253 Notes; ADR-0357's BL-1260 amendment). Through a proxy or a
     // tunnel the TCP filter sits below the proxy's, so its records are not written.
     internal static TcpIoTraceConnection? TlsRecordTraceFor(IConnection dialed, bool tracesTcpFilter, ConnectTarget target) =>
         tracesTcpFilter && target.Proxy is null && !target.IsForwardProxy && target.PoolScheme == "https"
@@ -175,9 +168,9 @@ public sealed partial class TcpConnector
             : null;
 
     // The topmost filter answers the ALPN query: through a plain HTTP proxy's tunnel the [H1-PROXY]
-    // filter, through a SOCKS proxy or pre-proxy the [SOCKS] filter, never [TCP], so under network
-    // alone a SOCKS connection writes none (measured, BL-1193 and BL-1246 Notes).
-    private void WriteQueryAlpnLine(DialedSocket dialed, ConnectTarget target, bool tracesIo)
+    // filter, through a SOCKS proxy or pre-proxy the [SOCKS] filter (measured, BL-1193 and BL-1246
+    // Notes). curl 8.24.0's TCP filter writes no line for it (BL-7523).
+    private void WriteQueryAlpnLine(DialedSocket dialed, ConnectTarget target)
     {
         if (dialed.TunnelTrace is { } tunnelTrace)
         {
@@ -186,10 +179,6 @@ public sealed partial class TcpConnector
         else if (IsThroughSocks(target))
         {
             WriteSocksQueryAlpnLine(target);
-        }
-        else if (tracesIo)
-        {
-            target.Events.ReportInfo(QueryAlpnLine);
         }
     }
 
