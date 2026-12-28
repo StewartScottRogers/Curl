@@ -18,6 +18,12 @@ internal sealed record RtspReplyHead(
     byte[]? EndLine,
     byte[] Remaining)
 {
+    /// <summary>
+    /// Gets a value indicating whether the head named <c>Transfer-Encoding: chunked</c>, whose body curl 8.24.0 does not
+    /// read for RTSP, whatever <c>Content-Length</c> says (STD-650).
+    /// </summary>
+    public bool IsChunked { get; init; }
+
     /// <summary>Gets the value of every <c>WWW-Authenticate</c> header, in order; empty when there is none.</summary>
     public IReadOnlyList<string> Challenges { get; init; } = [];
 

@@ -149,6 +149,7 @@ internal static class RtspReplyReader
             // curl counts a refused status line in %{size_header} only when it writes it, after an interim reply (BL-7018).
             refusal.HeaderLength = parser.HasStatus ? lineStart : (keepsRefusedStatusLine ? lineEnd : 0);
             refusal.RefusedLine = keepsRefusedStatusLine && !parser.HasStatus ? line : null;
+            refusal.HeaderLines = parser.HeaderLines;
             throw;
         }
     }
@@ -187,7 +188,7 @@ internal static class RtspReplyReader
                 RefuseWhatCannotBeginStatusLine(parser, buffer.AsSpan(0, received));
             }
 
-            buffer = MakeRoom(buffer, received);
+            buffer = MakeRoom(buffer, received, parser, processed);
             int read = await ReceiveHeadBytesAsync(connection, buffer, processed, received, parser, headerOutput, interim, cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
@@ -490,13 +491,18 @@ internal static class RtspReplyReader
     }
 
     private static RtspReplyHead Head(RtspReplyHeadParser parser, int length, byte[]? endLine, byte[] remaining) =>
-        new(parser.StatusCode, parser.SequenceNumber, parser.ContentLength, length, endLine, remaining) { Challenges = parser.Challenges, HeaderLines = parser.HeaderLines };
+        new(parser.StatusCode, parser.SequenceNumber, parser.ContentLength, length, endLine, remaining) { Challenges = parser.Challenges, HeaderLines = parser.HeaderLines, IsChunked = parser.IsChunked };
 
-    private static byte[] MakeRoom(byte[] buffer, int received)
+    private static byte[] MakeRoom(byte[] buffer, int received, RtspReplyHeadParser parser, int processed)
     {
         if (received >= MaximumHeadLength)
         {
-            throw new RtspTransferException(CurlExitCode.TooLarge, HeadTooLarge);
+            throw new RtspTransferException(CurlExitCode.TooLarge, HeadTooLarge)
+            {
+                StatusCode = parser.HasStatus ? parser.StatusCode : 0,
+                HeaderLength = processed,
+                HeaderLines = parser.HeaderLines,
+            };
         }
 
         if (received < buffer.Length)

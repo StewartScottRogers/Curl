@@ -19,6 +19,9 @@ internal sealed class RtspTransferException(CurlExitCode exitCode, string messag
     /// <summary>Gets or sets how many head bytes were received when the transfer failed, for <c>%{size_header}</c> (STD-438); 0 when none were counted.</summary>
     internal int HeaderLength { get; set; }
 
+    /// <summary>Gets or sets the header lines accepted before the failure, for <c>%{num_headers}</c> (STD-651).</summary>
+    internal IReadOnlyList<KeyValuePair<string, string>> HeaderLines { get; set; } = [];
+
     /// <summary>Gets or sets how many bytes the request that was answered took, for <c>%{size_request}</c> (BL-7018).</summary>
     internal int RequestSize { get; set; }
 
