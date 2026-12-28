@@ -24,7 +24,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         using ResumptionFixture fixture = new();
         TlsClientOptions options = (insecure ? new TlsClientOptions(Insecure: true) : fixture.WithCaFile) with { PinnedPublicKey = fixture.LeafPin, Ciphers = "HIGH" };
-        ResumingTls12TestServer server = new(fixture.Pki.LeafCredential);
+        InMemoryTls12TestServer server = new(fixture.Pki.LeafCredential);
         var provider = SessionProvider(options, new TlsSessionCache(TimeProvider.System));
 
         var first = await HandshakeWithTls12ServerAsync(provider, server, isProxy);
@@ -117,7 +117,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         using ResumptionFixture fixture = new();
         var provider = SessionProvider(fixture.WithCaFile, new TlsSessionCache(TimeProvider.System));
-        ResumingTls12TestServer server = new(fixture.Pki.LeafCredential);
+        InMemoryTls12TestServer server = new(fixture.Pki.LeafCredential);
         RecordingTransferEvents events = new();
         var (control, _) = await ConnectResumingAsync(provider, server, sessionSource: null);
         if (thatOneWasResumed)
@@ -176,7 +176,7 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(insecure ? 20 : 0, resumed.CertificateVerifyResult);
     }
 
-    private static async Task<RecordingTransferEvents> HandshakeWithTls12ServerAsync(HandBuiltTlsProvider provider, ResumingTls12TestServer server, bool isProxy)
+    private static async Task<RecordingTransferEvents> HandshakeWithTls12ServerAsync(HandBuiltTlsProvider provider, InMemoryTls12TestServer server, bool isProxy)
     {
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => server.HandshakeAsync(serverStream));

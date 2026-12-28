@@ -30,7 +30,7 @@ public sealed partial class HandBuiltTlsProviderTests
     private async Task<ConnectResult> ConnectToLegacyServerAsync(TlsClientOptions options)
     {
         using ResumptionFixture fixture = new();
-        ResumingTls12TestServer server = new(fixture.Pki.LeafCredential) { SendsRenegotiationInfo = false };
+        InMemoryTls12TestServer server = new(fixture.Pki.LeafCredential) { SendsRenegotiationInfo = false };
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => server.HandshakeAsync(serverStream));
 

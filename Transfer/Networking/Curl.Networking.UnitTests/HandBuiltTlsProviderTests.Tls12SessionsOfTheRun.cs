@@ -164,7 +164,7 @@ public sealed partial class HandBuiltTlsProviderTests
         using ResumptionFixture fixture = new();
         TlsSessionCache sessions = new(TimeProvider.System);
         var provider = SessionProvider(fixture.WithCaFile, sessions);
-        ResumingTls12TestServer server = new(fixture.Pki.LeafCredential);
+        InMemoryTls12TestServer server = new(fixture.Pki.LeafCredential);
         string peerKey = TlsSessionCache.PeerKey(CertificateHost, ServerPeer, fixture.WithCaFile);
 
         var (control, _) = await ConnectResumingAsync(provider, server, sessionSource: null);
@@ -179,7 +179,7 @@ public sealed partial class HandBuiltTlsProviderTests
     }
 
     // Secures a connection that resumes the session of sessionSource, or of itself, as a control connection does.
-    private static async Task<(ConnectResult Result, bool IsResumed)> ConnectResumingAsync(HandBuiltTlsProvider provider, ResumingTls12TestServer server, IConnection? sessionSource, RecordingTransferEvents? events = null)
+    private static async Task<(ConnectResult Result, bool IsResumed)> ConnectResumingAsync(HandBuiltTlsProvider provider, InMemoryTls12TestServer server, IConnection? sessionSource, RecordingTransferEvents? events = null)
     {
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(() => server.HandshakeAsync(serverStream));
@@ -208,7 +208,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         private readonly TimeProvider _clock = clock ?? TimeProvider.System;
 
-        private ResumingTls12TestServer _server = new(fixture.Pki.LeafCredential);
+        private InMemoryTls12TestServer _server = new(fixture.Pki.LeafCredential);
 
         internal TlsSessionCache Sessions { get; } = new(clock ?? TimeProvider.System);
 

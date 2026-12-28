@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
+using Curl.Networking.Fakes.Tls13Server;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -19,7 +19,7 @@ namespace Curl.Networking;
 /// trusted and the handshake's failure stands.
 /// A .NET server, on every platform, lets the client finish the handshake and refuses the missing
 /// certificate only afterwards, so the handshake test's server refuses through
-/// <see cref="ClientCertificateRefusingServerStream" />, which sends the handshake_failure alert
+/// <see cref="InMemoryTls12TestServer" />, which sends the handshake_failure alert
 /// inside the handshake as an OpenSSL server does (BL-6268).
 /// </summary>
 [TestClass]
@@ -44,17 +44,13 @@ public sealed class ClientCertificateRequiredAlertTests
         try
         {
             var (client, server) = InMemoryDuplexStream.CreatePair();
-            var refusingServer = new ClientCertificateRefusingServerStream(server);
-            var serverTask = Task.Run(async () =>
+            // An SslStream server would add the intermediate to the certificate store of the user on Windows (BL-7521).
+            var refusingServer = new InMemoryTls12TestServer(TestServerCredential.OfRsaCertificate(leaf))
             {
-                await using var sslStream = new SslStream(refusingServer);
-                await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
-                {
-                    ServerCertificateContext = SslStreamCertificateContext.Create(leaf, [intermediate]),
-                    ClientCertificateRequired = true,
-                    EnabledSslProtocols = SslProtocols.Tls12,
-                });
-            });
+                IssuerCertificates = [intermediate.RawData],
+                Group = Curl.Tls.TlsNamedGroup.Secp256r1,
+            };
+            var serverTask = Task.Run(() => refusingServer.RefuseForWantOfAClientCertificateAsync(server));
             var provider = new SslStreamTlsProvider(new TlsClientOptions(CaCertificateFile: caFile, SkipRevocationCheck: true), matchesSchannelBuild);
 
             var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), Host, CancellationToken.None);
@@ -63,7 +59,7 @@ public sealed class ClientCertificateRequiredAlertTests
             Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode, result.ErrorMessage);
             Assert.IsNull(result.Connection);
             Assert.IsTrue(refusingServer.AlertSent, "The server never reached the client's answer to its CertificateRequest.");
-            await IgnoreFailureAsync(serverTask);
+            await serverTask;
         }
         finally
         {
@@ -103,18 +99,6 @@ public sealed class ClientCertificateRequiredAlertTests
             verification, leaf, policy, Host, [], null, []);
 
         Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
-    }
-
-    private static async Task IgnoreFailureAsync(Task serverTask)
-    {
-        try
-        {
-            await serverTask;
-        }
-        catch (Exception exception) when (exception is AuthenticationException or IOException or InvalidOperationException)
-        {
-            // The server ends the handshake for want of a client certificate; that is the point.
-        }
     }
 
     // Each call mints a new key, so the subject carries a unique suffix: the Windows chain engine
