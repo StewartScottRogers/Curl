@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Kerberos/Curl.Kerberos.UnitLibrary/CredentialCacheStore.cs, Transfer/Engine/Curl.Engine.UnitLibrary/KerberosDiskFileReader.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7553 — Go on without a ticket when the KRB5CCNAME directory may not be listed
 
@@ -38,3 +38,4 @@ Real fault, measured 2026-12-28 against curl 8.24.0 (MIT, Linux): an unlistable 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 905696ec 9007b27c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52391177585 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Http2UdpTunnel.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7555 — Close the proxy connection when an HTTP/2 CONNECT-UDP tunnel is cancelled
 
@@ -35,3 +35,4 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 8966516e 40307d67 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52391177585 passed

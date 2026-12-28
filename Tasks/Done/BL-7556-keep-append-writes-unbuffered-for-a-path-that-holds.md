@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/FileSystem/PhysicalFileSystem.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/PathAsGivenFiles.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7556 — Keep append writes unbuffered for a path that holds ..
 
@@ -35,3 +35,4 @@ Confirmed by the test: the appenders lost writes while the buffer size was not p
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: e6f8e87c 40307d67 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52391177585 passed

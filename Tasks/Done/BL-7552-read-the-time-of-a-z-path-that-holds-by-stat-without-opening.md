@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/DiskDataFileReader.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/PathAsGivenFiles.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7552 — Read the time of a -z path that holds .. by stat, without opening the file
 
@@ -41,3 +41,4 @@ Real fault, measured 2026-12-28 against curl 8.24.0 (Linux, musl): with `-z sub/
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 567d7a98 f2b40cf5 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52391177585 passed
