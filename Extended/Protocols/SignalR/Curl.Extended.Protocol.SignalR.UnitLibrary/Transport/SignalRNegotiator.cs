@@ -69,8 +69,9 @@ internal sealed class SignalRNegotiator(
             : throw new SignalRTransportException("The negotiate response offers no WebSockets transport.");
 
     // A refused login (401, 403) exits 22 like the port's other WebSocket schemes; any other non-2xx status exits 8.
-    private static void ThrowUnlessSuccessful(int statusCode)
+    private static void ThrowUnlessSuccessful(HttpResponseHead head)
     {
+        int statusCode = head.StatusCode;
         if (statusCode is >= 200 and <= 299)
         {
             return;
@@ -78,7 +79,10 @@ internal sealed class SignalRNegotiator(
 
         throw new SignalRTransportException(
             $"The negotiate request failed with HTTP status {statusCode}.",
-            statusCode is 401 or 403 ? CurlExitCode.HttpReturnedError : CurlExitCode.WeirdServerReply);
+            statusCode is 401 or 403 ? CurlExitCode.HttpReturnedError : CurlExitCode.WeirdServerReply)
+        {
+            RefusedResponse = head,
+        };
     }
 
     private async Task<NegotiateResponse> ExchangeAsync(Uri endpointUrl, string? accessToken, CancellationToken cancellationToken, IReadOnlyList<KeyValuePair<string, string>>? fields = null)
@@ -96,7 +100,7 @@ internal sealed class SignalRNegotiator(
         BufferedConnectionReader reader = new(connection);
         HttpResponseHead head = await HttpResponseReader.ReadHeadAsync(reader, cancellationToken);
         byte[] body = await HttpResponseReader.ReadBodyAsync(reader, head, cancellationToken);
-        ThrowUnlessSuccessful(head.StatusCode);
+        ThrowUnlessSuccessful(head);
 
         NegotiateResponse response = NegotiateResponseReader.Read(body);
         return response.Error is null

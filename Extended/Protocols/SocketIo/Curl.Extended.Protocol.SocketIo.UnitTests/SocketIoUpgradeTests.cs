@@ -70,6 +70,29 @@ public sealed class SocketIoUpgradeTests
         Assert.AreEqual(message, failure.Message);
     }
 
+    // EXT-327: --retry reads the status and Retry-After from the report.
+    [TestMethod]
+    public async Task ReadReplyAsync_ARefusedUpgrade_ReportsTheStatusAndItsHeaders()
+    {
+        ScriptedConnection connection = new(Encoding.ASCII.GetBytes("HTTP/1.1 503 Busy\r\nRetry-After: 1\r\nodd\r\n\r\n"));
+
+        SocketIoException failure = await Assert.ThrowsExactlyAsync<SocketIoException>(async () => await SocketIoUpgrade.ReadReplyAsync(connection, ZeroRandomSource.Key, CancellationToken.None));
+
+        Assert.IsTrue(failure.Report!.AnsweredOverHttp);
+        Assert.AreEqual(503, failure.Report.ResponseCode);
+        CollectionAssert.AreEqual(new KeyValuePair<string, string>[] { new("Retry-After", "1"), new("odd", string.Empty) }, failure.Report.ResponseHeaders.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_ARefusedUpgradeWithNoNumberForAStatus_ReportsNone()
+    {
+        ScriptedConnection connection = new(Encoding.ASCII.GetBytes("HTTP/1.1 abc\r\n\r\n"));
+
+        SocketIoException failure = await Assert.ThrowsExactlyAsync<SocketIoException>(async () => await SocketIoUpgrade.ReadReplyAsync(connection, ZeroRandomSource.Key, CancellationToken.None));
+
+        Assert.AreEqual(0, failure.Report!.ResponseCode);
+    }
+
     [TestMethod]
     public async Task ReadReplyAsync_AHeadEndArrivingAfterExactlyTheLimit_IsAccepted()
     {

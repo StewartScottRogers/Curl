@@ -18,4 +18,7 @@ internal sealed class SignalRTransportException : IOException
 
     /// <summary>Gets the exit code the transfer reports: 8 unless the server refused the request with HTTP 401 or 403, then 22.</summary>
     public CurlExitCode ExitCode { get; }
+
+    /// <summary>Gets the head of the response whose status failed the exchange, or <see langword="null"/> when no status was at fault.</summary>
+    public HttpResponseHead? RefusedResponse { get; init; }
 }

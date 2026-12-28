@@ -81,6 +81,19 @@ internal static class SocketIoUpgrade
         return received.WrittenMemory[(headEnd + HeadEnd.Length)..].ToArray();
     }
 
+    private static TransferReport RefusalReport(string status, string[] lines) => new()
+    {
+        AnsweredOverHttp = true,
+        ResponseCode = int.TryParse(status, NumberStyles.None, CultureInfo.InvariantCulture, out int code) ? code : 0,
+        ResponseHeaders = [.. lines.Skip(1).Select(HeaderOf)],
+    };
+
+    private static KeyValuePair<string, string> HeaderOf(string line)
+    {
+        int colon = line.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? new(line, string.Empty) : new(line[..colon], line[(colon + 1)..].Trim());
+    }
+
     private static void CheckHead(string head, string key)
     {
         string[] lines = head.Split("\r\n");
@@ -92,7 +105,7 @@ internal static class SocketIoUpgrade
 
         if (statusLine[1] != "101")
         {
-            throw new SocketIoException(CurlExitCode.HttpReturnedError, $"Refused WebSocket upgrade: {statusLine[1]}");
+            throw new SocketIoException(CurlExitCode.HttpReturnedError, $"Refused WebSocket upgrade: {statusLine[1]}") { Report = RefusalReport(statusLine[1], lines) };
         }
 
         string expected = AcceptFor(key);

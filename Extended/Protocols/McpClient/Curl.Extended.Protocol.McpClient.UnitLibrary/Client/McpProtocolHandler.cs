@@ -96,6 +96,12 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
     private static TransferReport UploadReportOf(McpClientFlow flow, long bodyLength) =>
         new() { UploadSize = flow.ToolCallWasSent ? bodyLength : 0 };
 
+    // A refused status goes in the report, so --retry sees a 503 and its Retry-After (EXT-327).
+    private static TransferReport WithRefusal(TransferReport report, Exception failure) =>
+        failure is McpHttpException { StatusCode: { } status } refused
+            ? report with { AnsweredOverHttp = true, ResponseCode = status, ResponseHeaders = refused.ResponseHeaders }
+            : report;
+
     /// <summary>Gives the exit code an exception from the exchange ends the transfer with, or <see langword="null"/> for one it does not handle.</summary>
     internal static CurlExitCode? ExitCodeOf(Exception exception) => exception switch
     {
@@ -131,7 +137,7 @@ internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcess
         }
         catch (Exception failure) when (ExitCodeOf(failure) is { } exitCode)
         {
-            return new TransferResult(exitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten } };
+            return new TransferResult(exitCode, flow.BytesWritten, ServerTextEscaping.EscapeControlCharacters(failure.Message)) { Report = WithRefusal(UploadReportOf(flow, bodyLength) with { DownloadSize = flow.BytesWritten }, failure) };
         }
     }
 

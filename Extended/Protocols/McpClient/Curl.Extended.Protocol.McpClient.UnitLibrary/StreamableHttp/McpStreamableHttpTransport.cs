@@ -132,12 +132,12 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
     {
         if (response.StatusCode != statusCode)
         {
-            throw UnexpectedStatus(response.StatusCode);
+            throw UnexpectedStatus(response);
         }
     }
 
-    private static McpHttpException UnexpectedStatus(int statusCode) =>
-        new(McpHttpFailure.UnexpectedStatus, $"The server answered with status {statusCode}.", statusCode);
+    private static McpHttpException UnexpectedStatus(McpHttpResponse response) =>
+        new(McpHttpFailure.UnexpectedStatus, $"The server answered with status {response.StatusCode}.", response.StatusCode) { ResponseHeaders = response.Headers };
 
     private static McpHttpException NoResponse() =>
         new(McpHttpFailure.NoResponse, "The reply ended without the response to the request.");
@@ -297,7 +297,7 @@ public sealed class McpStreamableHttpTransport : IAsyncDisposable
         var response = await ExchangeAsync("DELETE", null, cancellationToken);
         if (response.StatusCode != 405 && response.StatusCode / 100 != 2)
         {
-            throw UnexpectedStatus(response.StatusCode);
+            throw UnexpectedStatus(response);
         }
 
         return (true, false);

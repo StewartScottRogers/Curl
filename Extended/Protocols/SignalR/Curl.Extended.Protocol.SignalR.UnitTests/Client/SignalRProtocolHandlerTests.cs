@@ -161,6 +161,10 @@ public sealed class SignalRProtocolHandlerTests
 
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual("SignalR: The negotiate request failed with HTTP status 500.", result.ErrorMessage);
+        // EXT-327: --retry reads the status from the report.
+        Assert.IsTrue(result.Report!.AnsweredOverHttp);
+        Assert.AreEqual(500, result.Report.ResponseCode);
+        Assert.HasCount(1, result.Report.ResponseHeaders);
     }
 
     [TestMethod]
