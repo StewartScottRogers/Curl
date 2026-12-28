@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.NegotiateProxyPersistence.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshFailedConnectTests.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/Internals.md, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpDownload.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpProtocolHandler.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpTimeLimits.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpTransferEvents.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpUpload.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpConnectionEndLineTests.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpHttpProxyTests.cs, Transfer/Engine/Curl.Engine.UnitTests/TftpUnresolvedSocksProxyTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7546 — Write curl's -v lines for an sftp proxy connect that fails and for tftp's failures
 
@@ -54,3 +54,4 @@ Where the `sftp` line is lost was not looked into; `touches` names only the `tft
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 53d2beac 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52337934725 passed

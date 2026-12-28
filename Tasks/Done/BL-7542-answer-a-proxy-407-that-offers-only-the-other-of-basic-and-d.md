@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.OtherScheme.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7542 — Answer a proxy 407 that offers only the other of Basic and Digest
 
@@ -47,3 +47,4 @@ Different and left, filed as a follow-up task: a `-p` tunnel whose proxy asks fo
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52337934725 passed
