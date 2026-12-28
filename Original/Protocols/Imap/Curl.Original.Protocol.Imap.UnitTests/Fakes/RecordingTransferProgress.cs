@@ -19,4 +19,11 @@ public sealed class RecordingTransferProgress : ITransferProgress
     public void ReportControlPhaseBegan() => Phases.Add("control");
 
     public void ReportDataPhaseBegan() => Phases.Add("data");
+
+    /// <summary>Gets the meter's reset and done reports, in order: <c>reset</c> or <c>done</c>.</summary>
+    public List<string> Meter { get; } = [];
+
+    public void ReportCountersReset() => Meter.Add("reset");
+
+    public void ReportTransferDone() => Meter.Add("done");
 }

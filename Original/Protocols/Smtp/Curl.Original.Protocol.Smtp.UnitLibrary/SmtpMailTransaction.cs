@@ -168,7 +168,7 @@ internal sealed class SmtpMailTransaction(
 
         // curl 8.24.0 reports 000 until MAIL is answered, not the login's code (STD-582).
         responseCode = 0;
-        SmtpReply reply = await ExchangeAsync(MailCommand(mail, size), "MAIL").ConfigureAwait(false);
+        SmtpReply reply = await SendMailCommandAsync(MailCommand(mail, size)).ConfigureAwait(false);
         if (!reply.IsCompletion)
         {
             return CommandFailed("MAIL", reply);
@@ -304,6 +304,15 @@ internal sealed class SmtpMailTransaction(
         await channel.SendBytesAsync(bytes).ConfigureAwait(false);
         uploaded += bytes.Length;
         context.Progress.ReportUploaded(uploaded, expected);
+    }
+
+    // curl 8.24.0 draws the meter's counters-reset row once MAIL is sent (measured, BL-7508).
+    private async ValueTask<SmtpReply> SendMailCommandAsync(string command)
+    {
+        await channel.SendAsync(command).ConfigureAwait(false);
+        context.Progress.ReportCountersReset();
+        channel.Trace.CommandSent("MAIL");
+        return await ReadReplyAsync().ConfigureAwait(false);
     }
 
     /// <summary>Sends <paramref name="command" />, which puts curl's state machine in <paramref name="state" />, and reads its reply.</summary>

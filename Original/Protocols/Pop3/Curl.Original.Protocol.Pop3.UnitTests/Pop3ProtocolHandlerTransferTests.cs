@@ -84,6 +84,7 @@ public sealed class Pop3ProtocolHandlerTransferTests
         Diagnostics.Assert("last download report", (52L, (long?)null), run.Progress.Downloaded[^1]);
         Assert.IsTrue(run.Progress.Started);
         Assert.AreEqual((52L, (long?)null), run.Progress.Downloaded[^1]);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]
@@ -132,6 +133,7 @@ public sealed class Pop3ProtocolHandlerTransferTests
         Assert.IsEmpty(run.Output);
         Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]

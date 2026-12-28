@@ -228,6 +228,7 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
                 && SmtpEhloDomain.Read(url, localHostName) is { } domain
                 ? await RunSessionAsync(channel, context, connectPhase, domain, implicitTls, connectEvents.Opened, KeptConnectionOf(connected, loginKey, context), connected.ConnectionNumber).ConfigureAwait(false)
                 : (TransferResult.Failure(CurlExitCode.UrlMalformat, SmtpSessionMessages.MalformedUrl) with { IsErrorMessageEchoed = true }, null, null);
+            context.Progress.ReportTransferDone();
             ReportConnectionEnd(context.Events, result, channel, target, connected.ConnectionNumber);
             return StampTimings(WithColonReplyLines(result, channel), context, started, connected, connectEnded, connectPhaseEnded, upgradeHandshakeEnded);
         }

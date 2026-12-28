@@ -60,6 +60,7 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
 
         long size = Math.Max(0, upload.Length - upload.Position);
         await channel.SendCommandAsync(AppendCommandOf(mailbox!, size)).ConfigureAwait(false);
+        context.Progress.ReportCountersReset();
         ImapResponse answer = await ReadResponseAsync(acceptsContinuation: true).ConfigureAwait(false);
         if (answer.Status != ImapResponseStatus.Continuation)
         {
