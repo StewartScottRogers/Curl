@@ -98,6 +98,10 @@ public sealed partial class TcpConnector
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
         // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
         var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
+
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
         var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
         var answersChallenge = kept is not null;
         var reconnects = 0;
