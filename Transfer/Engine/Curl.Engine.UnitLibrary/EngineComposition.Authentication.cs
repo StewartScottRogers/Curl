@@ -102,7 +102,7 @@ internal static partial class EngineComposition
     /// <returns>The factory.</returns>
     private static HandBuiltSecurityContextFactory CreateHandBuiltSecurityContextFactory(IConnector connector, IDatagramConnector datagramConnector, IDiagnosticLog? diagnosticLog, TimeProvider timeProvider)
     {
-        KerberosKdcSocketTransport kdcTransport = new(datagramConnector, connector, KdcReplyTimeout, timeProvider);
+        KerberosKdcSocketTransport kdcTransport = new(WithoutLocalEndOf(datagramConnector), connector, KdcReplyTimeout, timeProvider);
         DnsServerResolver srvResolver = new(new DnsServerResolverOptions(null, null, null, null), timeProvider);
         HandBuiltKerberosSources sources = new(
             new KerberosDiskFileReader(),
@@ -122,6 +122,15 @@ internal static partial class EngineComposition
     /// How long a UDP request to a KDC waits for its reply before the next KDC is tried: MIT's
     /// first per-KDC wait (<c>krb5_sendto_kdc</c>), one second.
     /// </summary>
+    /// <summary>
+    /// Gives <paramref name="datagramConnector" /> without the transfer's <c>--interface</c>, <c>--local-port</c> and
+    /// <c>--unix-socket</c>, for the Kerberos and DNS queries made on the side.
+    /// </summary>
+    /// <param name="datagramConnector">The transfer's datagram connector.</param>
+    /// <returns>The connector for a side query; a stand-in is given back as it is.</returns>
+    internal static IDatagramConnector WithoutLocalEndOf(IDatagramConnector datagramConnector) =>
+        datagramConnector is UdpDatagramConnector udp ? udp.WithoutLocalEnd() : datagramConnector;
+
     internal static TimeSpan KdcReplyTimeout { get; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
