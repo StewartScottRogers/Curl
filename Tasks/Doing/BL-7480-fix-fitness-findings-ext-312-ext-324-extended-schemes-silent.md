@@ -58,10 +58,12 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-324's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Build, fast tests and the four quality gates proven by GitHub CI run 52231703421 (success).
 
 - Fixed in one shared place: each extension handler declares the request options it understands (`IDeclaresRequestOptions`), and composition refuses any other with exit 4 before the handler runs (`UnderstoodRequestOptionRefusal`, ADR-2006, extending ADR-1557 and ADR-1765).
 - Real runs on Windows against loopback listeners: every EXT-312 and EXT-324 repro (coap, webtransport, mcp, grpc, socketio, a curl-proto-demo helper, -I on amqp, amqp1, stomp) exits 4 naming the option; no connection, datagram or helper start. Platform-neutral code; not rerun on Linux.
