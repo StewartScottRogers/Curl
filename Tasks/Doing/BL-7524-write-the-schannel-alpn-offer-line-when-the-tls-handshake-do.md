@@ -22,9 +22,12 @@ Seen in BL-7493: a TCP listener that never answers, `-v -k -m 3 https://127.0.0.
 
 ## Acceptance criteria
 
-- [ ] The offer line appears for that repro, once, and still once for a successful handshake.
+- [x] The offer line appears for that repro, once, and still once for a successful handshake.
 
 ## Notes
+
+Measured 2026-12-28, listener that never answers: Windows curl 8.23.0 (Schannel) writes `* ALPN: curl offers ...` before the handshake; Curl now does the same, once, under the Schannel build. Tests: `SslStreamTlsProviderAlpnOfferTests`, `TransferEventInfoTextPinnedPublicKeyTests`.
+
 
 ## Log
 
