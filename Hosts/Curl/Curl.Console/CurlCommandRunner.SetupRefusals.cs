@@ -36,8 +36,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Refuses the URL when the <c>--httpsig-*</c> options fail curl 8.22.0's setup checks
     /// (<see cref="HttpSignatureSetup.Of" />): the check's line, written as curl's <c>errorf</c>
-    /// writes it - not under <c>-s</c> without <c>-S</c>, and with no <c>curl: (N)</c> line -
-    /// nothing sent, and the run ends with the check's exit code (BL-2182).
+    /// writes it, then, unless the exit code is 43, <c>curl: (N)</c> with libcurl's text for the code - neither under <c>-s</c> without <c>-S</c> -
+    /// nothing sent, and the run ends with the check's exit code (BL-2182, BL-7205).
     /// </summary>
     /// <param name="options">The option group.</param>
     /// <returns>The exit code, or <see langword="null" /> when the checks pass.</returns>
@@ -51,7 +51,9 @@ internal sealed partial class CurlCommandRunner
 
         if (ShowsErrors(options))
         {
-            await WriteErrorLinesAsync([line]).ConfigureAwait(false);
+            // A check libcurl itself fails (exit 43) keeps its own line alone; the tool's checks (exit 2 and 26) add one.
+            string[] lines = setup.ExitCode == CurlExitCode.BadFunctionArgument ? [line] : [line, $"curl: ({(int)setup.ExitCode}) {CurlEasyErrorText.Of(setup.ExitCode)}"];
+            await WriteErrorLinesAsync(lines).ConfigureAwait(false);
         }
 
         await RecordParallelRunEndAsync(TransferResult.Failure(setup.ExitCode, CurlEasyErrorText.Of(setup.ExitCode))).ConfigureAwait(false);

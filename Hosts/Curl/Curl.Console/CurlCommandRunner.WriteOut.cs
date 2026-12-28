@@ -290,6 +290,12 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The method.</returns>
     private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
     {
+        // -C past zero beside a -d or -F body is refused before libcurl sets any method, -X's too (curl 8.24.0, BL-7205).
+        if (Running.RefusedBeforeItsMethodWasSet)
+        {
+            return "GET";
+        }
+
         if (Running.NeverPerformedForASetupFailure)
         {
             return options.RequestMethod ?? "GET";

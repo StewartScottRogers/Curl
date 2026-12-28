@@ -1164,13 +1164,16 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
             return convertUploadChunk(chunk);
         };
 
+        // curl sends the length it measured and no more, so a file uploaded onto itself, -C past its start, ends (BL-7194).
+        long wanted = needed is > 0 and long measured ? Math.Max(0, measured - skip) : long.MaxValue;
+
         TransferResult copied = await CopyAsync(
                 upload,
                 destination,
                 UploadChunkSize,
                 firstChunkSize,
                 UploadChunkSize * 2,
-                long.MaxValue,
+                wanted,
                 long.MaxValue,
                 static _ => { },
                 convertChunk,
@@ -1191,6 +1194,9 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
                     : null,
                 context.CancellationToken)
             .ConfigureAwait(false);
+
+        // The copy can end at the measured length without another read, so a cancellation during the last one is seen here.
+        context.CancellationToken.ThrowIfCancellationRequested();
 
         return FailWhenSourceEndedEarly(copied, needed, skip, bytesRead);
     }

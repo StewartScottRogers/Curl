@@ -358,8 +358,8 @@ public sealed class FileProtocolHandlerDecisionTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
     }
 
-    // Seeking skips the offset without reading it, so the copy that follows makes exactly
-    // two reads: the remaining six bytes, then the end.
+    // Seeking skips the offset without reading it, so the copy that follows makes exactly one read,
+    // the remaining six bytes, and stops at the length it measured (BL-7194).
     [TestMethod]
     public async Task ExecuteAsync_UploadWithResumeFromAndASeekableSource_AppendsAndSeeksPastTheOffset()
     {
@@ -382,11 +382,11 @@ public sealed class FileProtocolHandlerDecisionTests
 
         Diagnostics.Act("upload read count", upload.ReadCount);
         Diagnostics.Act("bytes transferred", result.BytesTransferred);
-        Diagnostics.Assert("upload read count", 2, upload.ReadCount);
+        Diagnostics.Assert("upload read count", 1, upload.ReadCount);
         Diagnostics.Diff("destination", Encoding.ASCII.GetBytes("o file"), fileSystem.WrittenBytes(OsPath));
         var call = Assert.ContainsSingle(fileSystem.Calls);
         Assert.AreEqual(FileSystemCall.Write(OsPath, FileWriteMode.Append), call);
-        Assert.AreEqual(2, upload.ReadCount);
+        Assert.AreEqual(1, upload.ReadCount);
         CollectionAssert.AreEqual(Encoding.ASCII.GetBytes("o file"), fileSystem.WrittenBytes(OsPath));
         Assert.AreEqual(6L, result.BytesTransferred);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);

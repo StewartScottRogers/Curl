@@ -54,7 +54,8 @@ public static class UploadTransferUrl
         }
 
         string appended = UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(url, uploadFile);
-        if (!CurlUrl.TryParse(appended, pathAsIs: false, out CurlUrl? parsed))
+        // curl parses the URL as typed before it appends: "http://" is refused, though "http:///f" would name the host f (BL-7194).
+        if (!CurlUrl.TryParse(url, pathAsIs: false, out _) || !CurlUrl.TryParse(appended, pathAsIs: false, out CurlUrl? parsed))
         {
             transferUrl = string.Empty;
             return false;
