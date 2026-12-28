@@ -53,6 +53,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>A task that completes when the line is written.</returns>
     private async Task WriteQueryRejectedLineAsync(CommandLineOptions options, UrlTransfer transfer, RunningTransferState state, TransferResult rejection)
     {
+        optionsWhoseQueryWasRejected = options;
         state.OutputFileName = NamedOutputFileOf(options, transfer);
         if (ShowsErrors(options))
         {
