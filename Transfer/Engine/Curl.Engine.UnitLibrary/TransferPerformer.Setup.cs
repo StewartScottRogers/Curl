@@ -233,7 +233,11 @@ internal sealed partial class TransferPerformer
 
         if (!TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, settings.OverUnixSocket, settings.ProxyCredentials, url, out proxy, out failure, diagnosticLog))
         {
+<<<<<<< HEAD
             ReportProxyRefusal(events, failure);
+=======
+            EngineComposition.ReportRefusedProxy(dispatch.ProxySelector, proxyOptions, url.Scheme, failure, events.ReportInfo);
+>>>>>>> 01d9e60b40 (fix(proxy): BL-7407 name the variable and the reason in -v before a proxy is refused)
             return false;
         }
 

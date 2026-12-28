@@ -34,8 +34,13 @@ internal static class TransferProxySelection
     private const string FileScheme = "file";
 
     /// <summary>
+<<<<<<< HEAD
     /// The failure for a <c>-U</c> user or password that percent-decodes to a NUL byte: exit 3 as curl sets the option, before
     /// the transfer begins. It is compared by reference, so that the runner ends the run at it, as curl does (BL-7502).
+=======
+    /// curl's failure for a <c>-U</c> user or password that percent-decodes to a NUL byte, which it finds before it
+    /// looks for a proxy.
+>>>>>>> 01d9e60b40 (fix(proxy): BL-7407 name the variable and the reason in -v before a proxy is refused)
     /// </summary>
     internal static readonly TransferResult NulInProxyUserFailure =
         TransferResult.Failure(CurlExitCode.UrlMalformat, "URL using bad/illegal format or missing URL");
