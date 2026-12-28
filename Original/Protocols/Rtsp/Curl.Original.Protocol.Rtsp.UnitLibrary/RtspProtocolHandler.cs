@@ -312,7 +312,7 @@ public sealed class RtspProtocolHandler(
                 context.Events.ReportResponseHeader(refusedLine);
             }
 
-            return failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName, HeaderSize = failure.HeaderLength, RequestSize = failure.RequestSize } };
+            return failed with { Report = new TransferReport { ResponseCode = failure.StatusCode, Method = plan.MethodName, HeaderSize = failure.HeaderLength, RequestSize = failure.RequestSize, PseudoHeaders = failure.HeaderLines } };
         }
     }
 
@@ -625,10 +625,10 @@ public sealed class RtspProtocolHandler(
 
     /// <summary>
     /// How many body bytes the reply has: its <c>Content-Length</c>, or none for a request whose body the plan leaves
-    /// unread and for a <c>204</c> or <c>304</c>, whatever length they give (curl 8.24.0, BL-7018).
+    /// unread, for a chunked reply and for a <c>204</c> or <c>304</c>, whatever length they give (curl 8.24.0, BL-7018).
     /// </summary>
     private long BodyLength(RtspReplyHead head) =>
-        plan.SkipsReplyBody || head.StatusCode is NoContentStatusCode or NotModifiedStatusCode ? 0 : head.ContentLength;
+        plan.SkipsReplyBody || head.IsChunked || head.StatusCode is NoContentStatusCode or NotModifiedStatusCode ? 0 : head.ContentLength;
 
     /// <summary>
     /// Hands the frames that came in the same read after the reply's body to the interleave sink, as curl 8.22.0's

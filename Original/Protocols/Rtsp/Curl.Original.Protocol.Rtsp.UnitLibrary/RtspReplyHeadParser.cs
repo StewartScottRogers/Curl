@@ -112,6 +112,9 @@ internal sealed class RtspReplyHeadParser(RtspSessionState session, long? maxFil
     /// </summary>
     internal bool LineOverflowedContentLength { get; private set; }
 
+    /// <summary>Gets a value indicating whether a <c>Transfer-Encoding</c> line has named <c>chunked</c>.</summary>
+    internal bool IsChunked { get; private set; }
+
     /// <summary>Reads one line of the head.</summary>
     /// <param name="line">The line, with its line ending.</param>
     /// <exception cref="RtspTransferException">curl refuses the line.</exception>
@@ -199,6 +202,10 @@ internal sealed class RtspReplyHeadParser(RtspSessionState session, long? maxFil
         else if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
         {
             AcceptContentLength(line["Content-Length:".Length..]);
+        }
+        else if (line.StartsWith("Transfer-Encoding:", StringComparison.OrdinalIgnoreCase))
+        {
+            IsChunked |= line["Transfer-Encoding:".Length..].Contains("chunked", StringComparison.OrdinalIgnoreCase);
         }
         else if (line.StartsWith("Connection:", StringComparison.OrdinalIgnoreCase))
         {
