@@ -163,25 +163,50 @@ public static partial class LibcurlSourceCode
     private static List<string> BodyLines(IReadOnlyList<LibcurlTransfer> transfers, LibcurlSourceVariables variables, bool isWindows)
     {
         List<string> body = [];
+        // The options a skipped transfer used, which curl lists with the next performed transfer's.
+        List<string> unlisted = [];
+        bool performed = false;
+        bool justPerformed = false;
         foreach (LibcurlTransfer transfer in transfers.Where(transfer => transfer.SetupFailure != LibcurlSetupFailure.BeforeAnyOption))
         {
             if (transfer.SetupFailure == LibcurlSetupFailure.PerformedWithNoOptionSet)
             {
                 // The footer of a transfer's list of options, without the comment it closes.
                 body.AddRange([UngeneratableOptionFooterLines[0], .. UngeneratableOptionFooterLines[3..]]);
+                (performed, justPerformed) = (true, true);
                 continue;
             }
 
-            List<string> transferLines = [.. ResetLinesBefore(body), .. TransferLines(transfer, variables, isWindows, body.Count > 0)];
+            List<string> transferLines = [.. ResetLinesBefore(justPerformed), .. TransferLines(transfer, variables, isWindows, performed)];
             if (!AddTransferLines(body, transferLines, transfer))
             {
                 break;
             }
 
-            body.AddRange(UngeneratableOptionLinesFor(transfer.Options));
+            justPerformed = EndTransfer(body, unlisted, transfer);
+            performed |= justPerformed;
         }
 
         return body;
+    }
+
+    /// <summary>
+    /// Ends a set-up transfer's lines: a performed one with its list of options and <c>curl_easy_perform</c>; one
+    /// <c>--skip-existing</c> skipped with neither, its options kept in <paramref name="unlisted" /> for the next
+    /// performed transfer's list, as curl 8.24.0 does (measured, BL-7519).
+    /// </summary>
+    /// <returns>Whether the transfer was performed.</returns>
+    private static bool EndTransfer(List<string> body, List<string> unlisted, LibcurlTransfer transfer)
+    {
+        if (transfer.SkipsExistingOutputFile)
+        {
+            unlisted.AddRange(UngeneratableOptionNamesFor(transfer.Options));
+            return false;
+        }
+
+        body.AddRange(UngeneratableOptionLinesFor(transfer.Options, unlisted));
+        unlisted.Clear();
+        return true;
     }
 
     /// <summary>
@@ -197,9 +222,9 @@ public static partial class LibcurlSourceCode
 
     /// <summary>
     /// curl 8.23.0 resets the handle before every transfer after the first: <c>curl_easy_reset(curl);</c>
-    /// when <paramref name="body" /> already holds an earlier transfer's lines, nothing otherwise.
+    /// after a performed one; nothing before the first or after one <c>--skip-existing</c> skipped.
     /// </summary>
-    private static string[] ResetLinesBefore(List<string> body) => body.Count > 0 ? ["  curl_easy_reset(curl);"] : [];
+    private static string[] ResetLinesBefore(bool justPerformed) => justPerformed ? ["  curl_easy_reset(curl);"] : [];
 
     /// <summary>
     /// Quotes <paramref name="value" /> as a C string literal the way curl 8.22.0 does: its UTF-8 bytes,
@@ -260,7 +285,7 @@ public static partial class LibcurlSourceCode
         lines.AddRange(ProxyLines(options));
         lines.AddRange(CredentialAndHeaderLines(transfer, variables));
         lines.AddRange(TransferSettingLines(transfer, variables));
-        lines.AddRange(SchemeLines(options, scheme, variables));
+        lines.AddRange(SchemeLines(transfer, scheme, variables));
         lines.AddRange(SshLines(transfer));
         lines.AddRange(TlsLines(options, isWindows, afterReset));
         lines.AddRange(DnsAndNetworkLines(options, variables));
@@ -450,19 +475,21 @@ public static partial class LibcurlSourceCode
     /// options and the redirect limit, which it writes for no other scheme; for FTP its options, after
     /// the <c>-Q</c> lists.
     /// </summary>
-    private static List<string> SchemeLines(CommandLineOptions options, string scheme, LibcurlSourceVariables variables) => scheme switch
+    private static List<string> SchemeLines(LibcurlTransfer transfer, string scheme, LibcurlSourceVariables variables) => scheme switch
     {
-        "http" or "https" => HttpLines(options, scheme, variables),
-        "ftp" or "ftps" => FtpLines(options),
+        "http" or "https" => HttpLines(transfer, scheme, variables),
+        "ftp" or "ftps" => FtpLines(transfer.Options),
         _ => [],
     };
 
-    private static List<string> HttpLines(CommandLineOptions options, string scheme, LibcurlSourceVariables variables)
+    private static List<string> HttpLines(LibcurlTransfer transfer, string scheme, LibcurlSourceVariables variables)
     {
+        CommandLineOptions options = transfer.Options;
         List<string> lines = [];
         AddIf(lines, options.FollowRedirects, () => FollowLocationLine(options));
         AddIf(lines, options.SendCredentialsToRedirectHosts, SetoptOn("CURLOPT_UNRESTRICTED_AUTH"));
         AddStringIf(lines, "CURLOPT_AWS_SIGV4", options.AwsSigV4);
+        lines.AddRange(HttpSignatureLines(transfer, variables));
         AddIf(lines, options.AutoReferer, SetoptOn("CURLOPT_AUTOREFERER"));
         AddStringListIf(lines, "CURLOPT_PROXYHEADER", options.ProxyHeaders, variables);
         lines.Add(Setopt("CURLOPT_MAXREDIRS", $"{options.MaxRedirects}L"));

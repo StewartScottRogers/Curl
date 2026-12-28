@@ -93,6 +93,7 @@ internal sealed partial class CurlCommandRunner
     {
         Running.OutputFileName = outputFile;
         Running.SkippedExistingOutputFile = true;
+        UpdateLibcurlTransfer(entry => entry with { SkipsExistingOutputFile = true });
         if (ToolNotes.AreWritten(options))
         {
             await WriteErrorPiecesAsync(WarningLineWrapper.WrapNoteText($"skips transfer, \"{outputFile}\" exists locally", terminalColumns))
