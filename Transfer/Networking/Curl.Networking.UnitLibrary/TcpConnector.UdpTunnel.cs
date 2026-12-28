@@ -298,7 +298,6 @@ public sealed partial class TcpConnector
     {
         var target = request.Target;
         var answersChallenge = request.AuthorizationAnswersChallenge;
-        var triedSchemes = ProxyAuthSchemeRetry.SchemeSent(proxyAuthorization);
         while (true)
         {
             var (reply, exception) = await ExchangeUdpTunnelRequestAsync(connection, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
@@ -312,7 +311,7 @@ public sealed partial class TcpConnector
 
             // A 407 is answered as a CONNECT's is (--proxy-digest, --proxy-anyauth, NTLM): on this connection
             // when the reply leaves it reusable, else on a new one.
-            var (answer, onThisConnection, answerFailure) = await AnswerUdpTunnelRefusalAsync(connection, (reply, exception), request, (proxyAuthorization, answersChallenge, triedSchemes), cancellationToken).ConfigureAwait(false);
+            var (answer, onThisConnection, answerFailure) = await AnswerUdpTunnelRefusalAsync(connection, (reply, exception), request, (proxyAuthorization, answersChallenge), cancellationToken).ConfigureAwait(false);
             if (answer is null || !onThisConnection)
             {
                 await connection.DisposeAsync().ConfigureAwait(false);
@@ -322,7 +321,6 @@ public sealed partial class TcpConnector
 
             proxyAuthorization = answer;
             answersChallenge = true;
-            triedSchemes |= ProxyAuthSchemeRetry.SchemeSent(answer);
         }
     }
 
@@ -337,10 +335,10 @@ public sealed partial class TcpConnector
         IConnection connection,
         (HttpProxyTunnelReply Reply, ExceptionDispatchInfo? Exception) exchange,
         TunnelRequest request,
-        (string? Sent, bool AnswersChallenge, HttpAuthSchemes TriedSchemes) authorization,
+        (string? Sent, bool AnswersChallenge) authorization,
         CancellationToken cancellationToken) =>
         exchange.Exception is null
-            ? AnswerProxyChallengeAsync(connection, exchange.Reply, request, authorization.Sent, authorization.AnswersChallenge, authorization.TriedSchemes, negotiate: null, cancellationToken)
+            ? AnswerProxyChallengeAsync(connection, exchange.Reply, request, authorization.Sent, authorization.AnswersChallenge, negotiate: null, cancellationToken)
             : ValueTask.FromResult<(string?, bool, ConnectResult?)>((null, false, null));
 
     /// <summary>
@@ -391,7 +389,8 @@ public sealed partial class TcpConnector
             await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, ignoresHeaderLinesWithoutColon: true, cancellationToken).ConfigureAwait(false);
-            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, reply.StatusCode, proxyAuthorization, DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate), forConnectUdp: true);
+            reply = reply with { DrewAuthenticationProblem = DrawsAuthenticationProblem(reply, tunnel, proxyAuthorization) };
+            ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, RefusedSchemes(reply, tunnel, proxyAuthorization), reply.StatusCode, forConnectUdp: true);
             if (headOutput is not null && !reply.Head.IsEmpty)
             {
                 await headOutput.WriteConnectReplyHeadAsync(reply.Head, cancellationToken).ConfigureAwait(false);

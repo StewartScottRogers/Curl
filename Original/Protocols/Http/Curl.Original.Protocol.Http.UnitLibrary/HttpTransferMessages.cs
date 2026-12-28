@@ -834,6 +834,12 @@ internal static class HttpTransferMessages
     internal static string ResolvingTimedOut(long elapsedMilliseconds) =>
         string.Create(CultureInfo.InvariantCulture, $"Resolving timed out after {elapsedMilliseconds} milliseconds");
 
+    /// <summary>The exit 28 text of an upload whose read of standard input gave up when <c>-m</c> passed (measured, curl 8.24.0 on Linux, BL-7549).</summary>
+    internal const string TimeoutWasReached = "Timeout was reached";
+
+    /// <summary>The <c>-v</c> line of an upload whose read gave up (measured, curl 8.24.0 on Linux, BL-7549).</summary>
+    internal const string OperationAbortedByCallback = "operation aborted by callback";
+
     /// <summary>
     /// Formats the exit 28 message for a transfer <c>-m</c> ended after it connected
     /// (measured, BL-174 Notes).

@@ -90,6 +90,15 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    [DataRow("Digest realm=\"p\", nonce=\"n\"", true, DisplayName = "Digest offered")]
+    [DataRow("Digest realm=\"p\", nonce=\"n\", stale=true", false, DisplayName = "Digest offered, nonce stale")]
+    [DataRow("NTLM", false, DisplayName = "NTLM offered")]
+    public void DrawsAuthenticationProblem_BasicSentWhileADigestNonceIsHeld_IsCurlsAuthProblem(string challenge, bool expected)
+    {
+        Assert.AreEqual(expected, ConnectTunnelVerboseLines.DrawsAuthenticationProblem(407, [challenge], "Basic YTpi", holdsDigestNonce: true));
+    }
+
+    [TestMethod]
     public void DrawsAuthenticationProblem_NoChallenge_IsFalse()
     {
         Assert.IsFalse(ConnectTunnelVerboseLines.DrawsAuthenticationProblem(407, [], "Basic YTpi"));

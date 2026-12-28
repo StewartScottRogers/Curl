@@ -52,7 +52,7 @@ internal sealed partial class CurlCommandRunner
         if (uploadFile is null || UploadUrl.IsStandardInput(uploadFile))
         {
             Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(
-                standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput, StandardInputUploadStream.ReadsThroughSocket(uploadFile, runsOnWindows), StandardInputUploadStream.BlocksCurl(uploadFile, runsOnWindows, options.MaxTime));
+                standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput, StandardInputUploadStream.ReadsThroughSocket(uploadFile, runsOnWindows), StandardInputUploadStream.BlocksCurl(uploadFile, runsOnWindows, options.MaxTime), StandardInputUploadStream.MaxTimeAbortsReads(runsOnWindows, options.MaxTime));
             return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }

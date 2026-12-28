@@ -43,11 +43,61 @@ public sealed class RateLimitedUploadReadStateTests
     }
 
     [TestMethod]
+    [DataRow(false, 20, true, DisplayName = "-m off Windows")]
+    [DataRow(false, 0, false, DisplayName = "-m 0 off Windows")]
+    [DataRow(false, null, false, DisplayName = "no -m")]
+    [DataRow(true, 20, false, DisplayName = "-m on Windows")]
+    public void MaxTimeAbortsReads_IsAsMeasuredWithCurl(bool runsOnWindows, int? maxTimeSeconds, bool expected)
+    {
+        TimeSpan? maxTime = maxTimeSeconds is { } seconds ? TimeSpan.FromSeconds(seconds) : null;
+
+        Assert.AreEqual(expected, StandardInputUploadStream.MaxTimeAbortsReads(runsOnWindows, maxTime));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task WaitsInReadThatMaxTimeAborts_FollowsTheReadOfASilentPipe(bool givesUp)
+    {
+        SilentInput silent = new();
+        using StandardInputUploadStream input = StandardInputUploadStream.Over(silent, static () => null, givesUpReadAtMaxTime: givesUp);
+        using RateLimitedUploadStream limited = new(input, 1000, TimeProvider.System);
+        Assert.IsFalse(limited.WaitsInReadThatMaxTimeAborts);
+
+        Task<int> answered = input.ReadAsync(new byte[4], CancellationToken.None).AsTask();
+        Assert.AreEqual(givesUp, limited.WaitsInReadThatMaxTimeAborts);
+        silent.Reading.SetResult(1);
+        Assert.AreEqual(1, await answered);
+        Assert.IsFalse(limited.WaitsInReadThatMaxTimeAborts);
+
+        silent.Reading = new TaskCompletionSource<int>();
+        Task<int> cancelled = input.ReadAsync(new byte[4], CancellationToken.None).AsTask();
+        silent.Reading.SetCanceled(CancellationToken.None);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => cancelled);
+        Assert.AreEqual(givesUp, limited.WaitsInReadThatMaxTimeAborts);
+
+        silent.Reading = new TaskCompletionSource<int>();
+        silent.Reading.SetResult(2);
+        Assert.AreEqual(2, await input.ReadAsync(new byte[4], CancellationToken.None));
+        Assert.IsFalse(limited.WaitsInReadThatMaxTimeAborts);
+    }
+
+    private sealed class SilentInput : MemoryStream
+    {
+        public TaskCompletionSource<int> Reading { get; set; } = new();
+
+        public override bool CanSeek => false;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(Reading.Task);
+    }
+
+    [TestMethod]
     public void BlocksWhileRead_WrappedStreamThatCannotTell_IsFalse()
     {
         using RateLimitedUploadStream limited = new(new MemoryStream(), 1000, TimeProvider.System);
 
         Assert.IsFalse(limited.BlocksWhileRead);
+        Assert.IsFalse(limited.WaitsInReadThatMaxTimeAborts);
     }
 
     [TestMethod]
