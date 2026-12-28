@@ -145,6 +145,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
                 Method = "GET",
                 EffectiveUrl = context.Url.OriginalString,
                 ContentType = HttpHeaderValues.FindFirst(stored.Headers, "Content-Type"),
+                RedirectUrl = stored.RedirectUrl,
             },
         };
 
@@ -222,7 +223,7 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
         await TryStoreAsync(lookup.Key, updated, context.CancellationToken);
         var (written, headLength) = await StoredResponseOutput.WriteAsync(updated, context);
         var outcome = written.IsSuccess ? received.Result with { BytesTransferred = written.BytesTransferred } : written;
-        return outcome with { Report = report with { ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BytesTransferred, HeaderSize = headLength } };
+        return outcome with { Report = report with { RedirectUrl = report.RedirectUrl ?? updated.RedirectUrl, ResponseCode = updated.StatusCode, ResponseHeaders = updated.Headers, DownloadSize = written.BytesTransferred, HeaderSize = headLength } };
     }
 
     private async Task TryStoreAsync(string key, StoredResponse response, CancellationToken cancellationToken)
@@ -249,6 +250,9 @@ internal sealed class HttpCacheTransferHook(CacheDirectory directory, string? op
             Result.Report.ResponseHeaders,
             Body,
             RequestTime,
-            ResponseTime);
+            ResponseTime)
+        {
+            RedirectUrl = Result.Report.RedirectUrl,
+        };
     }
 }
