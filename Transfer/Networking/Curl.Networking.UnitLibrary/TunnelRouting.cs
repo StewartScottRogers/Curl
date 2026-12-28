@@ -52,12 +52,18 @@ public sealed class TunnelRouting(IReadOnlyList<string> resolveEntries, IReadOnl
     public ConnectTarget Routed(ConnectTarget target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        var mapped = target.IsForwardProxy ? null : _connectToMappings.Map(target.Host, target.Port);
-        var (host, port) = mapped is { IsMapped: true } ? (mapped.Host, mapped.Port) : (target.Host, target.Port);
+        var (host, port) = ConnectedTo(target);
         var address = Resolved(host, port);
         return (address, port) == (target.Host, target.Port)
             ? target
             : target with { Host = address, Port = port, TlsServerName = target.TlsServerName ?? target.Host };
+    }
+
+    // curl applies --connect-to to the origin, never to a proxy it forwards through.
+    private (string Host, int Port) ConnectedTo(ConnectTarget target)
+    {
+        var mapped = target.IsForwardProxy ? null : _connectToMappings.Map(target.Host, target.Port);
+        return mapped is { IsMapped: true } ? (mapped.Host, mapped.Port) : (target.Host, target.Port);
     }
 
     /// <summary>Gives the address a <c>--resolve</c> entry gives for <paramref name="host" />, else the name itself, which the tunnel's far side looks up.</summary>
