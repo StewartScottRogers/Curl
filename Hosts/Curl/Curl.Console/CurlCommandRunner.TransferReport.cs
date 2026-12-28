@@ -54,7 +54,7 @@ internal sealed partial class CurlCommandRunner
         runningTransfer.Value = state;
         (TransferResult result, string givenUrl, string transferUrl) = await TransferUrlAsync(dispatch, options, transfer)
             .ConfigureAwait(false);
-        if (NotesSkippedTransfer(options, transfer, result))
+        if (ReferenceEquals(result, CannotCreateEtagDirectoryFailure) || NotesSkippedTransfer(options, transfer, result))
         {
             return result;
         }

@@ -84,7 +84,7 @@ internal sealed partial class CurlCommandRunner
     {
         if (await SkipsAtEtagSetupAheadOfSlotAsync(run, dispatch, options, transfer, state).ConfigureAwait(false))
         {
-            return false;
+            return state.EtagDirectoryCouldNotBeMade;
         }
 
         await WaitForSlotAsync(run).ConfigureAwait(false);
