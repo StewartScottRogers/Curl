@@ -30,3 +30,4 @@ Found in the BL-7454 follow-up: for one look-up curl 8.24.0 writes about 147 [Do
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 344f3059 aa16e487.

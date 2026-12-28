@@ -29,3 +29,4 @@ Seen in BL-7493: a TCP listener that never answers, `-v -k -m 3 https://127.0.0.
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 5c82c0f8.

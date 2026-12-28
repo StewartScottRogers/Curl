@@ -29,3 +29,4 @@ Seen in BL-7335 with curl 8.24.0 on Windows, --http2-prior-knowledge -v --trace-
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 60181e31.

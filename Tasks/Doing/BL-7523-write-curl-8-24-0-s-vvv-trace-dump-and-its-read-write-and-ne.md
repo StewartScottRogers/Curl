@@ -29,3 +29,4 @@ Left over from STD-564 (BL-7493). Measured 2026-12-27 with `curlimages/curl:8.24
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: e13b451f.
