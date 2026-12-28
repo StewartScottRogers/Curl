@@ -670,11 +670,7 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         var refusal = VerifyPeer(anchoredErrors, chain, targetHost, [], reasonChain);
         if (refusal is null || ReadsRevocationListsBefore(refusal.Value.Message, anchoredErrors, reasonChain ?? chain))
         {
-            var verdict = RevocationListVerdict(observed, chain, anchorsBesideSystemStore, revocationLists);
-            if (refusal is null && EndsAtARootCurlDoesNotImport(chain, anchorsBesideSystemStore))
-            {
-                return (observed with { VerifyResult = OpenSslVerifyResult.Unspecified }, RootCurlDoesNotImportRefusal);
-            }
+            var verdict = StoreRootOrRevocationListVerdict(observed, chain, anchorsBesideSystemStore, revocationLists);
 
             if (refusal is null || verdict.Failure is not null)
             {

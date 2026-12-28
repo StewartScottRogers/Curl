@@ -24,13 +24,15 @@ right, and for a `telnet` transfer ended by `-m` both print 1. `%{size_header}` 
 
 ## Acceptance criteria
 
-- [ ] `%{num_headers}` through a tunnel equals curl 8.24.0's for every scheme named above, `telnet` included.
-- [ ] A focused unit test pins it.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `%{num_headers}` through a tunnel equals curl 8.24.0's for every scheme named above, `telnet` included.
+- [x] A focused unit test pins it.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- 2026-12-28: measured curl 8.24.0 (Windows, and `curlimages/curl` on Linux) through a loopback tunnel proxy whose CONNECT reply has one header. `ftp`, `imap`, `pop3`, `smtp`, `gopher` print 0, on success and failure; `telnet` (closed, or ended by `-m`), `dict`, `mqtt`, `ws`, `ldap` and an `rtsp` with no reply print 1.
+- Fix: the Engine counts no CONNECT reply header for those five schemes and their TLS forms (`ProxyTunnelHeaderCountTests`). The TLS forms were not measured; they share curl's protocol code.
 
 ## Log
 
