@@ -48,7 +48,7 @@ public sealed partial class KnownHostsFileTests
         var diagnostics = TestDiagnostics.For(TestContext);
         diagnostics.Arrange("file system", "empty; kh is missing");
 
-        KnownHostsFile knownHosts = await KnownHostsFile.LoadAsync(new InMemoryKeyFileSystem(new Dictionary<string, string>()), "kh", CancellationToken.None);
+        KnownHostsFile knownHosts = await KnownHostsFile.LoadAsync(new InMemoryKeyFileSystem(new Dictionary<string, string>()), "kh", readsInTextMode: false, CancellationToken.None);
 
         diagnostics.Act("read failed", knownHosts.ReadFailed);
         diagnostics.Assert("read failed", true, knownHosts.ReadFailed);
