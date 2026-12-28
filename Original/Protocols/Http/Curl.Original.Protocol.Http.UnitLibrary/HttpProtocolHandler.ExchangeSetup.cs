@@ -155,6 +155,7 @@ public sealed partial class HttpProtocolHandler
         ITransferContext context = plan.Context;
         HttpRequestOptions options = plan.Options;
         int cookiesStored = 0;
+        bool hasLocation = false;
         HttpAuthProblemLines originProblems = new();
         HttpAuthProblemLines proxyProblems = new();
         return new HttpResponseHeadReader(responseConnection)
@@ -165,9 +166,14 @@ public sealed partial class HttpProtocolHandler
             HeadersStoredBefore = body.HeadersStoredBefore,
             LineReporting = line => (requestStream as Http3StreamConnection)?.EchoResponseLineBefore(line),
             LineReported = line => EchoResponseLineAfter(requestStream, connection, line),
-            StatusLineReported = statusLine => ReportUploadRewind(plan, statusLine, upload),
             HeaderReceived = (statusLine, header) =>
             {
+                if (!hasLocation && IsFollowedLocation(plan, statusLine, header))
+                {
+                    hasLocation = true;
+                    ReportUploadRewind(plan, upload);
+                }
+
                 ReportAuthProblemLines(plan, statusLine, header, originProblems, proxyProblems);
                 ReportNtlmAuthRestart(plan, statusLine, header);
                 ReadNegotiateHeader(plan, negotiateState, statusLine, header);

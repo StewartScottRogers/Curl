@@ -178,6 +178,8 @@ public sealed partial class HttpProtocolHandler
                 HeaderSize = earlier?.HeaderSize ?? connect.ProxyConnectHeaderBytes,
                 ConnectionCount = ConnectionCountSoFar() + (newConnection ? 1 + connect.ReconnectCount : 0),
                 OsErrno = earlier?.OsErrno ?? 0,
+                ResponseCode = earlier?.ResponseCode ?? 0,
+                HttpVersion = earlier?.HttpVersion,
                 RedirectCount = RedirectCount,
                 ResponseHeadersStored = body.HeadersStored,
                 AuthSchemePicked = AuthSchemePicked,

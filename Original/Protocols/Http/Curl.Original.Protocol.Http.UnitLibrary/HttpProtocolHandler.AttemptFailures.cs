@@ -117,6 +117,13 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
+    /// Tells whether <paramref name="failure" /> is a write's after a read of the body that blocked curl, which curl 8.24.0 does not try
+    /// again: part of what the source gave is gone with the dead connection (measured, BL-7527 Notes).
+    /// </summary>
+    private static bool FailedAfterBlockingRead(HttpRequestBodyWriter upload, HttpTransferException failure) =>
+        upload.MeetsEndInWrite && failure.ExitCode == CurlExitCode.SendError;
+
+    /// <summary>
     /// Builds the outcome of an exchange that failed with <paramref name="failure" />: as
     /// <see cref="StreamRefusedOutcome" /> says when the server refused its stream; sent
     /// again once on a fresh connection when a connection that already carried a request died
@@ -136,7 +143,7 @@ public sealed partial class HttpProtocolHandler
             return Http11RequiredOutcome(plan, upload, failed);
         }
 
-        return DiedBeforeResponse(plan, reusedConnection, headReader, failure)
+        return DiedBeforeResponse(plan, reusedConnection, headReader, failure) && !FailedAfterBlockingRead(upload, failure)
             ? new HttpAttemptOutcome(failed, plan.OnFreshConnection().FailingUploadRewind(RewindStreamUploadFailure(plan.Framing.Body, upload)), KeepsAlive: false) { DiedBeforeResponse = true, RetryCount = plan.ConnectionDeathResends + 1 }
             : new HttpAttemptOutcome(failed, null, KeepsAlive: failure.LeavesConnectionIntact);
     }
