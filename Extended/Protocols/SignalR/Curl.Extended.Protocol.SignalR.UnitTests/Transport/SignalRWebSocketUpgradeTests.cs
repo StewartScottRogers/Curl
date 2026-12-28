@@ -41,6 +41,8 @@ public sealed class SignalRWebSocketUpgradeTests
             () => UpgradeAsync(Answer(head + "\r\n\r\n"), null));
 
         Assert.AreEqual($"The server refused the WebSocket upgrade: it {expected}.", failure.Message);
+        // EXT-327: a status that is not 101 is kept for --retry; a 101 with bad headers is no refused status.
+        Assert.AreEqual(expected.Contains("status", StringComparison.Ordinal), failure.RefusedResponse is not null);
     }
 
     private static ScriptedConnection Answer(string response) => ScriptedConnection.FromText(response);

@@ -63,7 +63,10 @@ internal static class SignalRWebSocketUpgrade
         string? failure = head.StatusCode == 101 ? HeaderFailure(head, key) : $"answered HTTP status {head.StatusCode}, not 101";
         if (failure is not null)
         {
-            throw new SignalRTransportException($"The server refused the WebSocket upgrade: it {failure}.");
+            throw new SignalRTransportException($"The server refused the WebSocket upgrade: it {failure}.")
+            {
+                RefusedResponse = head.StatusCode == 101 ? null : head,
+            };
         }
     }
 

@@ -113,7 +113,7 @@ public sealed class SocketIoProtocolHandler(IConnector connector, IWebSocketRand
         }
         catch (SocketIoException failure)
         {
-            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message));
+            return TransferResult.Failure(failure.ExitCode, ServerTextEscaping.EscapeControlCharacters(failure.Message)) with { Report = failure.Report };
         }
     }
 

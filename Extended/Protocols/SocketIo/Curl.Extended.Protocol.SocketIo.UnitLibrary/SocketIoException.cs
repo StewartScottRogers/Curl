@@ -9,4 +9,7 @@ internal sealed class SocketIoException(CurlExitCode exitCode, string message) :
 {
     /// <summary>Gets the code the transfer fails with.</summary>
     public CurlExitCode ExitCode { get; } = exitCode;
+
+    /// <summary>Gets the report of a refused upgrade, with its status and headers for <c>--retry</c>, else <see langword="null" />.</summary>
+    public TransferReport? Report { get; init; }
 }
