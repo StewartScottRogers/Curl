@@ -226,14 +226,17 @@ internal static class HttpRedirectLocation
     /// </summary>
     private static string NormalizeFilePath(string rest, bool driveLetters)
     {
-        string path = rest.StartsWith("//", StringComparison.Ordinal) ? WithoutFileHost(rest[2..], driveLetters) : rest;
+        string path = rest.StartsWith("//", StringComparison.Ordinal) ? WithoutFileHost(rest[2..]) : rest;
         string normalized = NormalizePathQueryAndFragment(path);
         return StartsWithDrive(normalized, driveLetters) ? normalized[1..] : normalized;
     }
 
-    /// <summary>What follows <c>file://</c> from its path on: a drive letter there starts the path, any other name is the host.</summary>
-    private static string WithoutFileHost(string afterSlashes, bool driveLetters) =>
-        StartsWithDrive("/" + afterSlashes, driveLetters) ? "/" + afterSlashes : afterSlashes[afterSlashes.IndexOf('/', StringComparison.Ordinal)..];
+    /// <summary>
+    /// What follows <c>file://</c> from its path on: a drive letter there starts the path, any other name before a
+    /// slash is the host. The URL parser accepts nothing else, so a value without a drive letter has that slash.
+    /// </summary>
+    private static string WithoutFileHost(string afterSlashes) =>
+        StartsWithDriveLetter(afterSlashes) ? "/" + afterSlashes : afterSlashes[afterSlashes.IndexOf('/', StringComparison.Ordinal)..];
 
     /// <summary>A path, query and fragment with an empty path as <c>/</c>, no dot segments and no empty query or fragment.</summary>
     private static string NormalizePathQueryAndFragment(string text)
@@ -262,10 +265,16 @@ internal static class HttpRedirectLocation
         hostAndPort.Contains('%', StringComparison.Ordinal) ? Encoding.Latin1.GetString(Encoding.UTF8.GetBytes(parsedHost)) : parsedHost;
 
     /// <summary>
-    /// Whether <paramref name="path" /> is a Windows <c>file</c> path naming a drive, <c>/c:/x</c>.
+    /// Whether <paramref name="path" /> is a Windows <c>file</c> path naming a drive after its slash, <c>/c:/x</c>.
     /// </summary>
-    private static bool StartsWithDrive(string path, bool driveLetters) =>
-        driveLetters && path.Length > 2 && char.IsAsciiLetter(path[1]) && path[2] == ':';
+    private static bool StartsWithDrive(string path, bool driveLetters) => driveLetters && StartsWithDriveLetter(path.AsSpan(1));
+
+    /// <summary>
+    /// A drive letter as <c>CurlUrlParser</c> reads one: a letter, then <c>:</c> or <c>|</c>, then a slash, a
+    /// backslash or the end.
+    /// </summary>
+    private static bool StartsWithDriveLetter(ReadOnlySpan<char> text) =>
+        text.Length >= 2 && char.IsAsciiLetter(text[0]) && text[1] is ':' or '|' && (text.Length == 2 || text[2] is '/' or '\\');
     /// <summary>
     /// Splits a reference into its path, its query with the <c>?</c>, and its fragment with the
     /// <c>#</c>; a part that is absent is empty.
