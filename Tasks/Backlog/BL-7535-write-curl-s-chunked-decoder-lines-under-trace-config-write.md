@@ -1,5 +1,5 @@
 ---
-id: BL-7533
+id: BL-7535
 title: Write curl's chunked decoder lines under --trace-config write
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7533 — Write curl's chunked decoder lines under --trace-config write
+# BL-7535 — Write curl's chunked decoder lines under --trace-config write
 
 ## Goal
 
