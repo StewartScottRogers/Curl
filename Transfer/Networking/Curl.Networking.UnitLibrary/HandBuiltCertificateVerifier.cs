@@ -245,13 +245,10 @@ internal sealed class HandBuiltCertificateVerifier(
             return false;
         }
 
-        if (System.Net.IPAddress.TryParse(host, out _))
-        {
-            return certificate.MatchesHostname(host);
-        }
-
-        var dnsNames = certificate.Extensions.OfType<X509SubjectAlternativeNameExtension>()
-            .SelectMany(names => names.EnumerateDnsNames());
-        return certificate.MatchesHostname(host) && dnsNames.Any(name => SchannelCommonNameCheck.PatternMatchesHost(name, host));
+        // MatchesHostname throws for a host name .NET calls invalid, "_x.ex.test" or a 64-character label, which curl
+        // matches like any other (STD-599), so only an IP literal is given to it.
+        return System.Net.IPAddress.TryParse(host, out _)
+            ? certificate.MatchesHostname(host)
+            : SchannelCommonNameCheck.DnsAlternativeNameMatches(certificate, host);
     }
 }
