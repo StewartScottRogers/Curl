@@ -46,6 +46,8 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- Lane 2: one repeated block is still asked past (the existing behaviour and test); the second in a row is exit 56.
+
 ## Log
 
 - 2026-12-27: Created.

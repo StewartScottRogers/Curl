@@ -67,6 +67,10 @@ internal sealed class MlDsaPathCheck(CertificateFields[] chain, Func<ReadOnlyMem
             : trustedCertificatesNamed(certificate.Issuer).Select(CertificateFields.Read).OfType<CertificateFields>()
                 .Where(trusted => trusted.IsSelfIssued && trusted.Subject.Span.SequenceEqual(certificate.Issuer.Span));
 
+    private static bool Verifies(CertificateFields certificate, CertificateFields issuer, MlDsaParameterSet parameterSet) =>
+        certificate.Signature.Length == MlDsa.GetSignatureSize(parameterSet)
+        && MlDsa.VerifyData(parameterSet, issuer.PublicKey.Span, certificate.ToBeSigned.Span, [], certificate.Signature.Span);
+
     private string? RefusalOfSignature(int index, CertificateFields issuer, MlDsaParameterSet parameterSet)
     {
         CertificateFields certificate = chain[index];
@@ -76,9 +80,7 @@ internal sealed class MlDsaPathCheck(CertificateFields[] chain, Func<ReadOnlyMem
             return $"--mldsa-verify: the issuer of certificate {index} has no {name} public key (RFC 9881 section 4)";
         }
 
-        bool verifies = certificate.Signature.Length == MlDsa.GetSignatureSize(parameterSet)
-            && MlDsa.VerifyData(parameterSet, issuer.PublicKey.Span, certificate.ToBeSigned.Span, [], certificate.Signature.Span);
-        if (!verifies)
+        if (!Verifies(certificate, issuer, parameterSet))
         {
             return $"--mldsa-verify: the {name} signature of certificate {index} does not verify (FIPS 204 algorithm 3)";
         }
