@@ -79,6 +79,9 @@ public static class ArgumentExpansion
 
         private readonly List<HeldExpansion> group = [];
 
+        /// <summary>The index in <see cref="expanded" /> where the current <c>--next</c> group's arguments start.</summary>
+        private int groupStart;
+
         /// <summary>Whether the last argument kept is an option that may take the next argument as its value.</summary>
         private bool previousMayTakeTheNextArgument;
 
@@ -103,7 +106,9 @@ public static class ArgumentExpansion
             if (argument is "--next" or "-:")
             {
                 EndGroup();
-                return Keep(index);
+                int next = Keep(index);
+                groupStart = expanded.Count;
+                return next;
             }
 
             string name = LongNameOf(argument);
@@ -202,10 +207,11 @@ public static class ArgumentExpansion
         /// <summary>Puts each held expansion's arguments in its option's place, last first so the earlier places stay put.</summary>
         private void EndGroup()
         {
+            string[] others = [.. expanded.Skip(groupStart)];
             for (int held = group.Count - 1; held >= 0; held--)
             {
                 HeldExpansion expansion = group[held];
-                ClaimedArguments claimed = new(expansion.Value, expansion.CompanionValues, expansion.PositionalArguments);
+                ClaimedArguments claimed = new(expansion.Value, expansion.CompanionValues, expansion.PositionalArguments) { OtherArguments = others };
                 expanded.InsertRange(expansion.Place, expansion.Expander.ArgumentsFor(claimed, context));
             }
 

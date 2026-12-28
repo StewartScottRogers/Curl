@@ -57,9 +57,9 @@ public sealed class OpenApiRequestTests
     [TestMethod]
     public void Arguments_UrlWithGlobCharacters_TurnsGlobbingOff()
     {
-        OpenApiParameter filter = new("f[a]", "query", "form", true, false, true);
+        OpenApiParameter filter = new("f", "query", "form", true, false, true);
 
-        CollectionAssert.AreEqual(new[] { "http://h/items/1?f[a]=%7Bx%7D", "--globoff" }, Arguments(Operation("get", "http://h", Id, filter), null, ("id", "1"), ("f[a]", "{x}")).ToArray());
+        CollectionAssert.AreEqual(new[] { "http://h/[a]/items/1?f=%7Bx%7D", "--globoff" }, Arguments(Operation("get", "http://h/[a]", Id, filter), null, ("id", "1"), ("f", "{x}")).ToArray());
     }
 
     [TestMethod]
@@ -109,10 +109,81 @@ public sealed class OpenApiRequestTests
         CollectionAssert.AreEqual(new[] { "http://h/items/1", "-b", "a=1; b=2" }, Arguments(Operation("get", "http://h", Id, a, b), null, ("id", "1"), ("a", "1"), ("b", "2")).ToArray());
     }
 
+    // EXT-339: a header or cookie goes as given, so what would end it is refused rather than sent.
+    [TestMethod]
+    [DataRow("header", "simple", "X-H", "v\r\nInjected: 1", "openapi: header parameter X-H cannot hold CR, LF or NUL")]
+    [DataRow("header", "simple", "X-H", "v\nx", "openapi: header parameter X-H cannot hold CR, LF or NUL")]
+    [DataRow("header", "simple", "X-H", "v\0x", "openapi: header parameter X-H cannot hold CR, LF or NUL")]
+    [DataRow("header", "simple", "X\r\nY", "v", "openapi: header parameter X\r\nY cannot hold CR, LF or NUL")]
+    [DataRow("cookie", "form", "c", "a; admin=1", "openapi: cookie parameter c cannot hold \";\", CR, LF or NUL")]
+    [DataRow("cookie", "form", "c", "a\r\nX: 1", "openapi: cookie parameter c cannot hold \";\", CR, LF or NUL")]
+    [DataRow("cookie", "form", "c;d", "a", "openapi: cookie parameter c;d cannot hold \";\", CR, LF or NUL")]
+    public void Arguments_HeaderOrCookieHoldingItsDelimiter_FailsWithExit2(string location, string style, string name, string value, string message)
+    {
+        OpenApiParameter parameter = new(name, location, style, false, false, false);
+
+        ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => Arguments(Operation("get", "http://h", Id, parameter), null, ("id", "1"), (name, value)));
+
+        Assert.AreEqual(CurlExitCode.FailedInit, failure.ExitCode);
+        Assert.AreEqual(message, failure.Message);
+    }
+
+    [TestMethod]
+    [DataRow("", "X-H;")]
+    [DataRow(" \t", "X-H;")]
+    [DataRow("a;b, c", "X-H: a;b, c")]
+    public void Arguments_HeaderValue_IsSentEvenWhenBlank(string value, string header)
+    {
+        OpenApiParameter parameter = new("X-H", "header", "simple", false, false, false);
+
+        CollectionAssert.AreEqual(new[] { "http://h/items/1", "-H", header }, Arguments(Operation("get", "http://h", Id, parameter), null, ("id", "1"), ("X-H", value)).ToArray());
+    }
+
+    [TestMethod]
+    public void Arguments_AllowReservedValue_CannotEndTheQueryOrAddAParameter()
+    {
+        OpenApiParameter query = new("q", "query", "form", true, false, true);
+
+        CollectionAssert.AreEqual(new[] { "http://h/items/1?q=a/b%26admin%3D1%2B%23%5B%5D" }, Arguments(Operation("get", "http://h", Id, query), null, ("id", "1"), ("q", "a/b&admin=1+#[]")).ToArray());
+    }
+
+    [TestMethod]
+    public void Arguments_RequiredBodyGivenNowhere_FailsWithExit2()
+    {
+        OpenApiOperation operation = Operation("post", "http://h", Id) with { RequestBody = JsonBody with { Required = true } };
+
+        ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => OpenApiRequest.Arguments(operation, null, Named(("id", "1")), ["-sS", "--silent", "-", "x", "-o", "out"]));
+
+        Assert.AreEqual(CurlExitCode.FailedInit, failure.ExitCode);
+        Assert.AreEqual("openapi: operation op needs a request body; give its properties as name=value", failure.Message);
+    }
+
+    [TestMethod]
+    [DataRow("-d")]
+    [DataRow("-sd{}")]
+    [DataRow("-F")]
+    [DataRow("-T")]
+    [DataRow("-K")]
+    [DataRow("--data-binary")]
+    [DataRow("--json")]
+    [DataRow("--form-string")]
+    [DataRow("--upload-file")]
+    [DataRow("--config")]
+    [DataRow("--expand-data")]
+    public void Arguments_RequiredBodyThatAnotherArgumentMayGive_IsLeftToCurl(string option)
+    {
+        OpenApiOperation operation = Operation("post", "http://h", Id) with { RequestBody = JsonBody with { Required = true } };
+
+        CollectionAssert.AreEqual(new[] { "-X", "POST", "http://h/items/1" }, OpenApiRequest.Arguments(operation, null, Named(("id", "1")), [option]).ToArray());
+    }
+
     private static OpenApiOperation Operation(string method, string serverUrl, params OpenApiParameter[] parameters) =>
         new("op", method, "/items/{id}", serverUrl, parameters, null);
 
-    private static IReadOnlyList<string> Arguments(OpenApiOperation operation, string? serverUrl, params (string Name, string Value)[] values)
+    private static IReadOnlyList<string> Arguments(OpenApiOperation operation, string? serverUrl, params (string Name, string Value)[] values) =>
+        OpenApiRequest.Arguments(operation, serverUrl, Named(values), []);
+
+    private static OrderedDictionary<string, List<string>> Named(params (string Name, string Value)[] values)
     {
         OrderedDictionary<string, List<string>> named = new(StringComparer.Ordinal);
         foreach ((string name, string value) in values)
@@ -126,6 +197,6 @@ public sealed class OpenApiRequestTests
             list.Add(value);
         }
 
-        return OpenApiRequest.Arguments(operation, serverUrl, named);
+        return named;
     }
 }

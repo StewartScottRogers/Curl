@@ -1,3 +1,5 @@
+using System.Buffers;
+
 namespace Curl.Extension.OpenApi;
 
 /// <summary>
@@ -6,6 +8,9 @@ namespace Curl.Extension.OpenApi;
 /// </summary>
 internal static class OpenApiParameterSerializer
 {
+    private static readonly SearchValues<char> LineEnds = SearchValues.Create("\r\n\0");
+    private static readonly SearchValues<char> CookieDelimiters = SearchValues.Create(";\r\n\0");
+
     /// <summary>Gives the parameter as it goes in its place: a path segment, a query string piece, a header value or a cookie pair.</summary>
     /// <param name="parameter">The parameter.</param>
     /// <param name="values">Its values, in command-line order; at least one.</param>
@@ -22,10 +27,21 @@ internal static class OpenApiParameterSerializer
 
     private static string Unencoded(OpenApiParameter parameter, IReadOnlyList<string> values) => (parameter.In, parameter.Style) switch
     {
-        ("header", "simple") => string.Join(',', values),
-        ("cookie", "form") => Pairs(parameter, parameter.Name, values, "; "),
+        ("header", "simple") => string.Join(',', Refusing(parameter, values, LineEnds, "CR, LF or NUL")),
+        ("cookie", "form") => Pairs(parameter, parameter.Name, Refusing(parameter, values, CookieDelimiters, "\";\", CR, LF or NUL"), "; "),
         _ => throw Unsupported(parameter),
     };
+
+    // A header or cookie goes as given, so a character that ends it would add a header or a cookie of its own.
+    private static IReadOnlyList<string> Refusing(OpenApiParameter parameter, IReadOnlyList<string> values, SearchValues<char> refused, string named)
+    {
+        if (values.Append(parameter.Name).Any(text => text.AsSpan().ContainsAny(refused)))
+        {
+            throw OpenApiFailure.Of($"{parameter.In} parameter {parameter.Name} cannot hold {named}");
+        }
+
+        return values;
+    }
 
     private static string Path(OpenApiParameter parameter, IReadOnlyList<string> values) => parameter.Style switch
     {

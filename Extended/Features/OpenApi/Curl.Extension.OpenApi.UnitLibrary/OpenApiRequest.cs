@@ -8,13 +8,15 @@ namespace Curl.Extension.OpenApi;
 internal static class OpenApiRequest
 {
     private static readonly string[] SegmentsNamingAnotherResource = ["", ".", ".."];
+    private static readonly string[] BodyOptions = ["--data", "--json", "--form", "--upload-file", "--config", "--expand-"];
 
     /// <summary>Gives the request's curl arguments: the method, the URL, then headers, cookies and body.</summary>
     /// <param name="operation">The operation.</param>
     /// <param name="serverUrl">The server URL to use in place of the operation's, or <see langword="null" />.</param>
     /// <param name="values">Each name's values, in command-line order.</param>
+    /// <param name="otherArguments">The command line's other arguments for this request, which may give the body.</param>
     /// <returns>The arguments.</returns>
-    internal static IReadOnlyList<string> Arguments(OpenApiOperation operation, string? serverUrl, OrderedDictionary<string, List<string>> values)
+    internal static IReadOnlyList<string> Arguments(OpenApiOperation operation, string? serverUrl, OrderedDictionary<string, List<string>> values, IReadOnlyList<string> otherArguments)
     {
         string path = operation.Path;
         List<string> query = [];
@@ -42,7 +44,7 @@ internal static class OpenApiRequest
                     query.Add(serialized);
                     break;
                 case "header":
-                    headers.Add($"{parameter.Name}: {serialized}");
+                    headers.Add(Header(parameter.Name, serialized));
                     break;
                 default:
                     cookies.Add(serialized);
@@ -51,8 +53,11 @@ internal static class OpenApiRequest
         }
 
         RefuseDotSegments(operation, path);
-        return Assemble(operation.Method, Url(serverUrl ?? operation.ServerUrl, path, query), headers, cookies, Body(operation, values));
+        return Assemble(operation.Method, Url(serverUrl ?? operation.ServerUrl, path, query), headers, cookies, Body(operation, values, otherArguments));
     }
+
+    // curl's -H "name:" removes the header; "name;" sends it empty.
+    private static string Header(string name, string value) => string.IsNullOrWhiteSpace(value) ? $"{name};" : $"{name}: {value}";
 
     private static string Serialized(OpenApiOperation operation, OpenApiParameter parameter, IReadOnlyList<string> given)
     {
@@ -98,8 +103,13 @@ internal static class OpenApiRequest
         return serverUrl.TrimEnd('/') + path + (query.Count > 0 ? "?" + string.Join('&', query) : string.Empty);
     }
 
-    private static IReadOnlyList<string> Body(OpenApiOperation operation, OrderedDictionary<string, List<string>> values)
+    private static IReadOnlyList<string> Body(OpenApiOperation operation, OrderedDictionary<string, List<string>> values, IReadOnlyList<string> otherArguments)
     {
+        if (values.Count == 0 && operation.RequestBody is { Required: true } && !otherArguments.Any(MayGiveABody))
+        {
+            throw OpenApiFailure.Of($"operation {operation.Id} needs a request body; give its properties as name=value");
+        }
+
         if (values.Count > 0 && operation.RequestBody is null)
         {
             throw OpenApiFailure.Of($"operation {operation.Id} has no parameter or request body for {values.GetAt(0).Key}");
@@ -107,6 +117,11 @@ internal static class OpenApiRequest
 
         return operation.RequestBody?.Arguments(values) ?? [];
     }
+
+    // Errs towards yes: a wrong yes sends what was asked, a wrong no would refuse a request that has its body.
+    private static bool MayGiveABody(string argument) =>
+        BodyOptions.Any(option => argument.StartsWith(option, StringComparison.Ordinal))
+        || (argument.Length > 1 && argument[0] == '-' && argument[1] != '-' && argument.AsSpan().ContainsAny("dFTK"));
 
     private static IReadOnlyList<string> MethodArguments(string method, bool hasBody) => (method, hasBody) switch
     {
