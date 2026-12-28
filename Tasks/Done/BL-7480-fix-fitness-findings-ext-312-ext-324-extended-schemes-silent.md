@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary, Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary, Extended/Protocols/McpClient/Curl.Extended.Protocol.McpClient.UnitLibrary, Extended/Protocols/WebTransport/Curl.Extended.Protocol.WebTransport.UnitLibrary, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary, Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitLibrary, Extended/Protocols/Amqp0/Curl.Extended.Protocol.Amqp0.UnitLibrary/Client/Amqp0ClientFlow.cs, Extended/Protocols/Amqp1/Curl.Extended.Protocol.Amqp1.UnitLibrary/Client/Amqp1ClientFlow.cs, Extended/Protocols/Stomp/Curl.Extended.Protocol.Stomp.UnitLibrary/Client/StompClientFlow.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7480 — Fix fitness findings EXT-312, EXT-324: extended schemes silently ignore -F, -I and -X, and -I takes a queue message
 
@@ -76,3 +76,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 4c524e3a ffff300a 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52234280197 passed
