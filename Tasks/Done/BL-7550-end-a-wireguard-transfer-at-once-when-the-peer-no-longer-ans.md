@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WireGuard, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7550 — End a --wireguard transfer at once when the peer no longer answers the close
 
@@ -37,3 +37,4 @@ Measured 2026-12-28 at `0dddbc8c7b` with a real peer (wireproxy) behind a relay 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 00c4a9bf e82ff163 567c9f38 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52347286954 passed
