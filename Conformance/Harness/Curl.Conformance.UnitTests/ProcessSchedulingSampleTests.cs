@@ -41,6 +41,19 @@ public sealed class ProcessSchedulingSampleTests
     }
 
     [TestMethod]
+    public void AddProcessorTime_LeavesOutTheIdleProcessAndOneThatMayNotBeRead()
+    {
+        Dictionary<int, TimeSpan> times = [];
+
+        ProcessSchedulingSample.AddProcessorTime(times, 0, () => TimeSpan.FromSeconds(9));
+        ProcessSchedulingSample.AddProcessorTime(times, 4, () => throw new Win32Exception());
+        ProcessSchedulingSample.AddProcessorTime(times, 7, () => TimeSpan.FromSeconds(2));
+
+        CollectionAssert.AreEqual(new[] { 7 }, times.Keys.ToArray());
+        Assert.AreEqual(TimeSpan.FromSeconds(2), times[7]);
+    }
+
+    [TestMethod]
     public void DescribeThreadState_NamesTheWaitReasonOfAWaitingThreadOnly()
     {
         Assert.AreEqual("Wait/Executive", ProcessSchedulingSample.DescribeThreadState(System.Diagnostics.ThreadState.Wait, () => ThreadWaitReason.Executive));
