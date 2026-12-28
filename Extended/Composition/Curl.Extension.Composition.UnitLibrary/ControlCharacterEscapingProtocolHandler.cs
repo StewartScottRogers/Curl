@@ -38,7 +38,7 @@ internal class ControlCharacterEscapingProtocolHandler(IProtocolHandler extensio
 
     // An option the scheme does not understand ends the transfer before the handler runs (ADR-2006).
     private TransferResult? RefusedOption(ITransferContext context) =>
-        extensionHandler is IDeclaresRequestOptions declared
+        ((extensionHandler as StartLengthUploadProtocolHandler)?.ExtensionHandler ?? extensionHandler) is IDeclaresRequestOptions declared
             ? UnderstoodRequestOptionRefusal.RefusalOf(context, declared.UnderstoodRequestOptions)
             : null;
 

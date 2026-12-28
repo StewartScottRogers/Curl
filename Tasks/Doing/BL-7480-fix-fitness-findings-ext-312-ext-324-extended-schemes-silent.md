@@ -66,6 +66,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - Fixed in one shared place: each extension handler declares the request options it understands (`IDeclaresRequestOptions`), and composition refuses any other with exit 4 before the handler runs (`UnderstoodRequestOptionRefusal`, ADR-2006, extending ADR-1557 and ADR-1765).
 - Real runs on Windows against loopback listeners: every EXT-312 and EXT-324 repro (coap, webtransport, mcp, grpc, socketio, a curl-proto-demo helper, -I on amqp, amqp1, stomp) exits 4 naming the option; no connection, datagram or helper start. Platform-neutral code; not rerun on Linux.
 - The focused tests are those of the shared fix, in Curl.Extension.Abstractions.UnitTests and Curl.Extension.Composition.UnitTests (the table fails when a new scheme declares nothing).
+- Composition also wraps handlers in BL-7511's `StartLengthUploadProtocolHandler`; the refusal looks through it, and the `ExtendedProtocolHandlers.Create` test checks every scheme against the table, not the handler's own declaration. Repros rerun on the built tool after that rebase: same results.
 - -I on a queue is refused: no queue client looks without taking.
 - -A, -e and cookie files are unchanged (Curl.Api sets them for every URL; the storage schemes refuse them themselves). memcached keeps exit 2 for data given to get: its specification cases pin it.
 
