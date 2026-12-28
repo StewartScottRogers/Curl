@@ -347,9 +347,10 @@ public sealed class CurlCommandRunnerEtagTests
         int exitCode = await RunAsync(["-sS", "--etag-save", "e.txt", Url], http);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
-        Diagnostics.Assert("stderr", "curl: Failed writing etag\ncurl: (23) Failure writing output to destination\n", StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));
+        Diagnostics.Assert("stderr", "curl: Failed writing etag\n", StandardErrorText.Replace("\r\n", "\n", StringComparison.Ordinal));
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
-        Assert.AreEqual("curl: Failed writing etag" + NewLine + "curl: (23) Failure writing output to destination" + NewLine, StandardErrorText);
+        // STD-642: curl 8.24.0 with --etag-save /dev/full prints this line alone.
+        Assert.AreEqual("curl: Failed writing etag" + NewLine, StandardErrorText);
     }
 
     [TestMethod]

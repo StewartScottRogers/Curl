@@ -67,7 +67,8 @@ internal sealed partial class CurlCommandRunner
         if (redirect.File == StandardOutputStandardErrorFile)
         {
             await CloseStandardErrorFileAsync().ConfigureAwait(false);
-            standardError = standardOutput;
+            // As for a --stderr file, a failed write is ignored (STD-642).
+            standardError = new WriteFailureIgnoringStream(standardOutput);
             return;
         }
 

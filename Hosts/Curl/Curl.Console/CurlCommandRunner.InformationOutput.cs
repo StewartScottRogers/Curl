@@ -40,6 +40,9 @@ internal sealed partial class CurlCommandRunner
     ];
 
     /// <summary>Whether <c>CURL_EXTENSIONS</c> is anything but <c>0</c>: under <c>0</c> the help pages are curl's own.</summary>
+    // curl ignores a failed write of its help, version, manual and --libcurl text: exit 0 to a full or closed standard output (STD-642).
+    private WriteFailureIgnoringStream InformationStandardOutput => new(standardOutput);
+
     private bool ExtensionsAreOn => EnvironmentVariables(ExtensionSwitch.Variable) != "0";
 
     /// <summary>
@@ -105,13 +108,13 @@ internal sealed partial class CurlCommandRunner
     {
         if (CurlAiHelpText.IsExtensionsSubject(subject))
         {
-            await standardOutput.WriteAsync(Encoding.UTF8.GetBytes(ExtensionListing.Markdown(EnvironmentVariables) + CurlOnlyOptionsMarkdown)).ConfigureAwait(false);
-            await standardOutput.FlushAsync().ConfigureAwait(false);
+            await InformationStandardOutput.WriteAsync(Encoding.UTF8.GetBytes(ExtensionListing.Markdown(EnvironmentVariables) + CurlOnlyOptionsMarkdown)).ConfigureAwait(false);
+            await InformationStandardOutput.FlushAsync().ConfigureAwait(false);
         }
         else if (CurlAiHelpText.TryGetMarkdown(subject, out string markdown))
         {
-            await standardOutput.WriteAsync(Encoding.UTF8.GetBytes(markdown)).ConfigureAwait(false);
-            await standardOutput.FlushAsync().ConfigureAwait(false);
+            await InformationStandardOutput.WriteAsync(Encoding.UTF8.GetBytes(markdown)).ConfigureAwait(false);
+            await InformationStandardOutput.FlushAsync().ConfigureAwait(false);
         }
         else
         {
@@ -134,7 +137,7 @@ internal sealed partial class CurlCommandRunner
         }
 
         byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
-        await standardOutput.WriteAsync(bytes).ConfigureAwait(false);
-        await standardOutput.FlushAsync().ConfigureAwait(false);
+        await InformationStandardOutput.WriteAsync(bytes).ConfigureAwait(false);
+        await InformationStandardOutput.FlushAsync().ConfigureAwait(false);
     }
 }

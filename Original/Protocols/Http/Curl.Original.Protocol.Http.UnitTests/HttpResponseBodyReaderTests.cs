@@ -567,6 +567,25 @@ public sealed class HttpResponseBodyReaderTests
     /// A 200 head with the given header lines and no body bytes read along with it, for a
     /// connection that holds only the body.
     /// </summary>
+    [TestMethod]
+    public async Task CopyAsync_OutputFailsOnALongPrefixWrittenWhole_NamesLibcurlsLargestWrite()
+    {
+        // STD-642: curl 8.24.0 to /dev/full printed "passed 16384 returned 0" for a 200000-byte body.
+        HttpResponseHead head = new(
+            HttpStatusLine.Parse("HTTP/1.1 200 OK"),
+            [new HttpResponseHeader("Content-Length", "40000")],
+            default,
+            new byte[40000]);
+        FailingWriteStream output = new(1, new OutputWriteFailedException(0, "Gone."));
+        HttpResponseBodyReader reader = new(new ScriptedConnection([], 1));
+
+        HttpTransferException thrown = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            async () => await reader.CopyAsync(head, false, output, false, false, CancellationToken.None));
+
+        Diagnostics.Assert("message", "Failure writing output to destination, passed 16384 returned 0", thrown.Message);
+        Assert.AreEqual("Failure writing output to destination, passed 16384 returned 0", thrown.Message);
+    }
+
     private static HttpResponseHead Head(string header)
     {
         HttpResponseHeader[] headers = header.Length == 0

@@ -350,7 +350,8 @@ internal sealed partial class CurlCommandRunner
                 await WriteErrorLineAsync("curl: Failed writing etag").ConfigureAwait(false);
             }
 
-            return TransferResult.Failure(CurlExitCode.WriteError, "Failure writing output to destination") with { Report = result.Report };
+            // curl's post_etag_save writes only the line above: no "curl: (23)" line follows (STD-642).
+            return new TransferResult(CurlExitCode.WriteError, 0) { Report = result.Report, WriteOutErrorMessage = WriteErrorDescription };
         }
     }
 

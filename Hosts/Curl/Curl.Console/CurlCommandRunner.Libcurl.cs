@@ -85,8 +85,9 @@ internal sealed partial class CurlCommandRunner
         string source = LibcurlSourceCode.Generate(libcurlTransfers);
         if (file == "-")
         {
-            await GatedStandardOutput.WriteAsync(LibcurlSourceBytes(source, runsOnWindows && !standardOutputSwitchedToBinary)).ConfigureAwait(false);
-            await GatedStandardOutput.FlushAsync().ConfigureAwait(false);
+            WriteFailureIgnoringStream output = new(GatedStandardOutput);
+            await output.WriteAsync(LibcurlSourceBytes(source, runsOnWindows && !standardOutputSwitchedToBinary)).ConfigureAwait(false);
+            await output.FlushAsync().ConfigureAwait(false);
             return;
         }
 

@@ -76,6 +76,73 @@ public sealed class CurlCommandRunnerStandardOutputFailureTests
         Assert.AreEqual("curl: (23) Failure writing output to destination, " + counts + NewLine, StandardErrorText);
     }
 
+    [TestMethod]
+    [DataRow("-V")]
+    [DataRow("--help")]
+    [DataRow("--help all")]
+    [DataRow("--help -o")]
+    [DataRow("--manual")]
+    [DataRow("--ai-help")]
+    [DataRow("--ai-help extensions")]
+    [DataRow("--ai-help nothing")]
+    public async Task RunAsync_InformationToAClosedStandardOutput_ExitsWith0AndPrintsNothing(string arguments)
+    {
+        // STD-642: curl 8.24.0 exits 0 and says nothing for -V and --help to /dev/full.
+        int exitCode = await RunAsync(arguments.Split(' '));
+
+        Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_LibcurlSourceToAClosedStandardOutput_ExitsWith0()
+    {
+        FileProtocolHandler file = new(new InMemoryFileSystem { ReadContent = [1] });
+
+        int exitCode = await RunAsync(["-sS", "-o", "out", "--libcurl", "-", "file:///body"], file);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_StandardErrorOnAClosedStandardOutput_ExitsWithTheTransfersCode()
+    {
+        FileProtocolHandler file = new(new InMemoryFileSystem { ReadContent = [1] });
+
+        int exitCode = await RunAsync(["--stderr", "-", "-v", "-o", "out", "file:///body"], file);
+
+        Assert.AreEqual(0, exitCode);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_UnbufferedBodyToAClosedStandardOutput_PrintsTheClientWriteLine()
+    {
+        // STD-642: curl 8.24.0 -sS -N to /dev/full printed this for a 6-byte body.
+        FileProtocolHandler file = new(new InMemoryFileSystem { ReadContent = new byte[6] });
+
+        int exitCode = await RunAsync(["-sS", "-N", "-w", "%{stderr}%{errormsg}", "file:///body"], file);
+
+        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual(
+            "curl: (23) client returned ERROR on write of 6 bytes" + NewLine + "client returned ERROR on write of 6 bytes",
+            StandardErrorText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_WriteOutErrorMessageAfterABufferedWriteFailure_IsLibcurlsTextForExit23()
+    {
+        FileProtocolHandler file = new(new InMemoryFileSystem { ReadContent = new byte[6] });
+
+        int exitCode = await RunAsync(["-sS", "-w", "%{stderr}%{errormsg}", "file:///body"], file);
+
+        Assert.AreEqual(23, exitCode);
+        Assert.AreEqual(
+            "curl: Failed writing body" + NewLine + "Failed writing received data to disk/application",
+            StandardErrorText);
+    }
+
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     private Task<int> RunFileAsync(int bodyLength)
