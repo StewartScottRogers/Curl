@@ -3,7 +3,7 @@ using Curl.Ssh.Fakes;
 namespace Curl.Ssh.HostKeys;
 
 /// <summary>
-/// Pins how a known-hosts file's CR LF line ends read, as measured with curl 8.24.0 (STD-577, ADR-2012): Windows
+/// Pins how a known-hosts file's CR LF line ends read, as measured with curl 8.24.0 (STD-577, ADR-2016): Windows
 /// reads the file in text mode, which turns CR LF into LF and leaves any other CR; elsewhere the CR belongs to the line.
 /// </summary>
 public sealed partial class KnownHostsFileTests

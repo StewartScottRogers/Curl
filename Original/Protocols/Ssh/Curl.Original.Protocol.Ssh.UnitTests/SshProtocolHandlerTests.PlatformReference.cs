@@ -8,7 +8,7 @@ namespace Curl.Original.Protocol.Ssh;
 
 /// <summary>
 /// Pins what curl 8.24.0 does with a CR LF known-hosts file on each platform (STD-577) and how its first <c>-v</c>
-/// line names the default private key it found (STD-646), as ADR-2012 records.
+/// line names the default private key it found (STD-646), as ADR-2016 records.
 /// </summary>
 public sealed partial class SshProtocolHandlerTests
 {
