@@ -168,7 +168,7 @@ public sealed partial class HttpProtocolHandler
         /// <returns>The report.</returns>
         internal TransferReport Report(HttpResponseBodyReader body)
         {
-            TransferReport report = new()
+            TransferReport report = StatusSoFar() with
             {
                 Method = method,
                 RequestSize = RequestSizeSoFar() + HeadSizeSent() + upload.BytesSent,
@@ -201,6 +201,11 @@ public sealed partial class HttpProtocolHandler
         private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
             connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
 
+        // An attempt that gets no response leaves the status, version and content type of the challenge it answers, as curl 8.24.0's
+        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes).
+        private TransferReport StatusSoFar() =>
+            earlier is null ? new() : new() { ResponseCode = earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
+
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 
         private int HeadSizeSent() => RequestReady is null ? 0 : headSize;
@@ -224,6 +229,7 @@ public sealed partial class HttpProtocolHandler
                 // HTTP/2 and HTTP/3 trailers stay out of the headers, so %header{} and %{header_json} leave them out as curl does (BL-5392); their count is TrailerCount.
                 ResponseHeaders = [.. head.Headers.Select(header => KeyValuePair.Create(header.Name, header.Value))],
                 UnwrittenHeaderCount = head.HasUnwrittenHeader ? 1 : 0,
+                FollowedHeaderCount = 0,
                 TrailerCount = streamTrailers.Count,
                 ContentType = head.Headers.LastOrDefault(IsContentType)?.Value,
                 HeaderSize = report.HeaderSize + head.HeadBytes.Length,
