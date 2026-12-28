@@ -619,6 +619,8 @@ The TCP attempt an `--http3` race starts beside a pending QUIC one writes `h3 ha
 An `--alt-svc` race that starts with TCP writes `h2 has not seen any data after 100ms, starting h3` the same way (BL-7297): the dialled
 connection is wrapped in `FirstByteReportingConnection`, which tells `ConnectTarget.TcpConnectProgress` of the first byte read, and
 the HTTP handler starts QUIC at half the timeout while that says nothing has come.
+A connect whose target has a `ConnectTarget.PhaseProgress` tells it each `ConnectPhase` as it enters it (resolving, dialling, a handshake
+over the open TCP connection, a `CONNECT` reply awaited), from which the HTTP handler words a time limit that ends the connect (ADR-2019).
 Per ADR-0357's BL-1193 amendment a CONNECT tunnel through an `Http` or `Http10` proxy writes curl's
 `[HTTP-PROXY]` and `[H1-PROXY]` lines under `TcpConnector.TracesHttpProxyFilter` and
 `TracesH1ProxyFilter` through `HttpProxyTunnelTrace` (carried on the `DialedSocket` as `TunnelTrace`),

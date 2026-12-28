@@ -109,9 +109,9 @@ public sealed partial class HttpProtocolHandlerTests
 
         WriteResult(result);
         Diagnostics.Assert("tcp target first attempt version", "h1", connector.TcpTarget!.TcpFirstAttemptVersion);
-        Diagnostics.Assert("quic target is tcp target", true, ReferenceEquals(connector.TcpTarget, connector.QuicTarget));
         Assert.AreEqual("h1", connector.TcpTarget!.TcpFirstAttemptVersion);
-        Assert.AreSame(connector.TcpTarget, connector.QuicTarget);
+        Assert.AreNotSame(connector.TcpTarget.PhaseProgress, connector.QuicTarget!.PhaseProgress, "Each attempt tells its own phase.");
+        Assert.AreEqual(connector.TcpTarget with { PhaseProgress = null }, connector.QuicTarget with { PhaseProgress = null });
     }
 
     [TestMethod]

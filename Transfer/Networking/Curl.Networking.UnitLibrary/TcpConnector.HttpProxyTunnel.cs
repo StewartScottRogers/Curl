@@ -63,7 +63,7 @@ public sealed partial class TcpConnector
         // HTTP version options say, and none under --no-alpn (measured on both builds, ADR-0190);
         // under --proxy-http2 it offers h2,http/1.1 (measured, BL-1413 Notes, ADR-0408).
         var proxyApplicationProtocols = _proxyTunnelOptions.ProxyHttp2 ? HttpApplicationProtocols.H2ThenHttp11 : HttpApplicationProtocols.Http11Only;
-        var securedProxy = await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, TlsSessionPeerOfProxy(tunnel.Proxy, dialed), isProxy: true, applicationProtocols: proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
+        var securedProxy = await AuthenticateProxyAsync(dialed, tunnel, proxyApplicationProtocols, cancellationToken).ConfigureAwait(false);
         sslTrace.ReportFinished(events, securedProxy);
         if (securedProxy.Connection is not { } proxyConnection)
         {
@@ -88,6 +88,22 @@ public sealed partial class TcpConnector
         // CONNECT and the target's TLS run over the proxy's TLS; the socket's local end point stays.
         var securedDialed = dialed with { Connection = proxyConnection, TunnelTrace = trace };
         return await OpenTunnelAsync(securedDialed, trace, tunnel, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+    }
+
+    // The HTTPS proxy's handshake. A time limit that ends it is curl's "Connection timed out after N milliseconds", the TCP
+    // connection being open (measured with curl 8.24.0, BL-7551).
+    private async ValueTask<ConnectResult> AuthenticateProxyAsync(DialedSocket dialed, TunnelRequest tunnel, IReadOnlyList<string> applicationProtocols, CancellationToken cancellationToken)
+    {
+        tunnel.Target.ReportPhase(ConnectPhase.HandshakingOverTcp);
+        try
+        {
+            return await AuthenticateAsync(_proxyTlsProvider, dialed.Connection, tunnel.Proxy.Host, tunnel.Target, TlsSessionPeerOfProxy(tunnel.Proxy, dialed), isProxy: true, applicationProtocols, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException canceled)
+        {
+            MarkCanceledOverOpenProxyConnection(ExceptionDispatchInfo.Capture(canceled), dialed);
+            throw;
+        }
     }
 
     /// <summary>
@@ -169,6 +185,7 @@ public sealed partial class TcpConnector
         ProxyNegotiateStep? negotiate,
         CancellationToken cancellationToken)
     {
+        tunnel.Target.ReportPhase(ConnectPhase.HandshakingOverTcp);
         try
         {
             return await AnswerProxyChallengeAsync(dialed.Connection, reply, tunnel, proxyAuthorization, answersChallenge, negotiate, cancellationToken).ConfigureAwait(false);
@@ -227,6 +244,7 @@ public sealed partial class TcpConnector
         {
             var destination = tunnel.Destination;
             var events = tunnel.Target.Events;
+            tunnel.Target.ReportPhase(ConnectPhase.AwaitingConnectReply);
             tunnel.AuthenticatorEvents.ReleaseHeldInfoLines();
             ConnectTunnelVerboseLines.ReportBeforeConnect(events, ProxyAuthRequestOf(destination, tunnel.Proxy), proxyAuthorization, answersChallenge);
             trace.ReportSending(events);

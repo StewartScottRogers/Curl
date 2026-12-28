@@ -16,6 +16,9 @@ public sealed class LateConnector : IConnector
     /// </summary>
     public Task Started => started.Task;
 
+    /// <summary>Gets the phase the connect reports as it starts to wait.</summary>
+    public ConnectPhase Phase { get; init; }
+
     /// <summary>
     /// Ends the waiting connect with <paramref name="result" />.
     /// </summary>
@@ -29,6 +32,7 @@ public sealed class LateConnector : IConnector
     /// <inheritdoc />
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
+        target.ReportPhase(Phase);
         started.TrySetResult();
         return new ValueTask<ConnectResult>(late.Task);
     }
