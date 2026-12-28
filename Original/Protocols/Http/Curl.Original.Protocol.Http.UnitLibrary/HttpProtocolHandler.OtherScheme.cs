@@ -6,6 +6,21 @@ namespace Curl.Original.Protocol.Http;
 public sealed partial class HttpProtocolHandler
 {
     /// <summary>
+    /// Decides whether the next answer to <paramref name="head" />, a 401, may use any allowed scheme: no answer was sent
+    /// yet, or it offers the other of Basic and Digest (<see cref="AnswersWithTheOtherScheme" />).
+    /// </summary>
+    private static bool AnswersAfresh(HttpRequestPlan plan, HttpResponseHead head) =>
+        plan.Authorization is null || AnswersWithTheOtherScheme(plan, head);
+
+    /// <summary>Decides the same as <see cref="AnswersAfresh" /> for a forward proxy's 407.</summary>
+    private bool AnswersProxyAfresh(HttpRequestPlan plan, HttpResponseHead head) =>
+        plan.ProxyAuthorization is null || AnswersProxyWithTheOtherScheme(plan, head);
+
+    /// <summary>Tells whether a Digest nonce is held after a challenge that offered <paramref name="offered" />.</summary>
+    private static bool HoldsNonceOnceOffered(bool held, HttpAuthSchemes offered) =>
+        held || (offered & HttpAuthSchemes.Digest) != 0;
+
+    /// <summary>
     /// Decides whether <paramref name="head" />, a 401 to a request that sent a Basic or a Digest
     /// answer, is answered afresh with the other of the two: curl 8.24.0 picks again from what the
     /// new 401 offers, so with <c>--anyauth</c> a server that asks for Basic first and for Digest

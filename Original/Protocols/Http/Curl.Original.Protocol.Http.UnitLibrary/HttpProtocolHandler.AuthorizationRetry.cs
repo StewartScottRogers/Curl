@@ -62,7 +62,7 @@ public sealed partial class HttpProtocolHandler
             return null;
         }
 
-        if (plan.Authorization is null || AnswersWithTheOtherScheme(plan, head))
+        if (AnswersAfresh(plan, head))
         {
             plan.AllowEveryScheme();
         }
@@ -106,7 +106,7 @@ public sealed partial class HttpProtocolHandler
     /// <exception cref="HttpTransferException">The authenticator fails the transfer for any other reason.</exception>
     private async ValueTask<HttpRequestPlan?> RetryWithProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken)
     {
-        bool answersAfresh = plan.ProxyAuthorization is null || AnswersProxyWithTheOtherScheme(plan, head);
+        bool answersAfresh = AnswersProxyAfresh(plan, head);
         if (answersAfresh)
         {
             plan.AllowEveryProxyScheme(ProxyAuthSchemes);
