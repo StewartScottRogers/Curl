@@ -57,3 +57,4 @@ Read in the code, not proven: the text is the one for a server that refused a cl
 - 2026-12-27: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
 - 2026-12-27: Doing -> Backlog. The --cacert TLS 1.3 refusal text is fixed; TLS 1.2 refusals and --cert with a late reset still differ, so criterion 2 is not met, see Notes.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: a8e9a2e4 72001f5a b27aeb06 c271975f.
+- 2026-12-27: Doing -> Backlog. No code change in this run. Left: the TLS 1.2 refusal status (curl SEC_E_DECRYPT_FAILURE) and --cert with a late reset (curl reset, Curl aborted); both need a certificate measurement harness, and the wording should not be guessed without it.

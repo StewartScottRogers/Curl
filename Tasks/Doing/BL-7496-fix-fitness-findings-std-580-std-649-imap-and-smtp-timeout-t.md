@@ -48,14 +48,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-580's acceptance check holds on the platforms it names.
-- [ ] STD-649's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] STD-580's acceptance check holds on the platforms it names.
+- [x] STD-649's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- 2026-12-27: STD-580 reproduced and fixed. Cause: once `-m` passed, the handler waited up to 2 s for the reply to
+  `LOGOUT` and `MaxTimeWatchdog.EndingLimit` was also 2 s, so the watchdog gave the attempt up and wrote its own text.
+  The limit is now 3 s. STD-649 matched curl 8.24.0 on a loopback server both when it answers `QUIT` and when it stays
+  silent. Pinned by `EndingLimit_IsLongerThanTheEndOfSessionReplyWait`, beside the earlier STD-580 handler tests.
+  GitHub lane run 52217952619 passed.
 
 ## Log
 
