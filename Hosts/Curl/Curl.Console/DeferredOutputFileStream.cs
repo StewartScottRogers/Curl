@@ -1,4 +1,4 @@
-using System.Globalization;
+using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
@@ -124,9 +124,10 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     internal bool EmptyFileCreationFailed { get; private set; }
 
     /// <summary>
-    /// Whether a flush after a write failed, so bytes a write accepted may never reach the file.
+    /// Gets what curl's stdio buffer of the output would hold once it has failed, which decides what each later write and
+    /// the end of the transfer report (BL-7533).
     /// </summary>
-    private bool lostWrittenBytes;
+    internal FailedOutputStdioBuffer StdioBuffer { get; } = new();
 
     /// <summary>
     /// The file's length when it was opened, or the end of the bytes <see cref="KeepForRetry" />
@@ -176,9 +177,10 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
 
     /// <summary>
     /// Gets the size of the write (or of the <c>Content-Disposition</c> line) that failed because the
-    /// file could not be opened, or <see langword="null" /> while none has.
+    /// file could not be opened, or of the body write that could not be flushed under <c>-N</c>, or
+    /// <see langword="null" /> while none has.
     /// </summary>
-    internal long? FailedWriteLength => failedWriteLength;
+    internal long? FailedWriteLength => failedWriteLength ?? StdioBuffer.UnflushedWriteLength;
 
     /// <summary>
     /// Hands over <see cref="OpenFailureWarning" /> to be printed where the failure is reported, and clears it
@@ -221,12 +223,6 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         set => throw new NotSupportedException();
     }
 
-    /// <summary>
-    /// The size of the buffer C stdio gives a file: a write smaller than this to a file whose
-    /// handle has already failed is held there, and only <c>fclose</c> reports the failure.
-    /// </summary>
-    internal const int StdioBufferSize = 4096;
-
     /// <inheritdoc />
     /// <remarks>A file a failed flush has already closed is left alone; <see cref="CompleteAsync" /> reports it.</remarks>
     public override void Flush()
@@ -253,7 +249,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             return Task.CompletedTask;
         }
 
-        if (OutputDeliveryConfirmation.IsRequested && (lostWrittenBytes || !open.CanWrite))
+        if (OutputDeliveryConfirmation.IsRequested && (StdioBuffer.HasFailed || !open.CanWrite))
         {
             return Task.FromException(new IOException($"Could not write the output file {Path}."));
         }
@@ -312,52 +308,37 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             return ValueTask.FromCanceled(cancellationToken);
         }
 
-        if (!open.CanWrite)
-        {
-            return WriteToClosedFile(buffer.Length);
-        }
-
-        try
-        {
-            open.Write(buffer.Span);
-            FlushIgnoringFailure(open);
-            return ValueTask.CompletedTask;
-        }
-        catch (IOException exception)
-        {
-            return ValueTask.FromException(exception);
-        }
+        return FailureOfWriteThrough(open, buffer.Span, IncludedHeaderLineStream.IsWriting) is { } failure
+            ? ValueTask.FromException(failure)
+            : ValueTask.CompletedTask;
     }
 
     /// <summary>
-    /// Answers a write to a file that a failed flush has already closed - a <c>-J</c> name of
-    /// <c>conin$</c> on Windows, whose handle takes no bytes (STD-209) - as curl's <c>fwrite</c> does:
-    /// a write smaller than <see cref="StdioBufferSize" /> stays in the stdio buffer and succeeds,
-    /// leaving <see cref="CompleteAsync" /> to report curl's <c>Failed writing body</c>; a larger one
-    /// fails.
-    /// </summary>
-    /// <param name="length">The size of the write.</param>
-    /// <returns>A completed task, or one faulted with an <see cref="IOException" />.</returns>
-    private static ValueTask WriteToClosedFile(int length) =>
-        length < StdioBufferSize
-            ? ValueTask.CompletedTask
-            : ValueTask.FromException(new IOException("The output file was closed by a failed write."));
-
-    /// <summary>
-    /// Pushes what the file stream buffers out to the file, so a process killed mid-transfer leaves
-    /// the bytes received so far, as curl 8.22.0 does on Windows (CGR-237). A failure is left for
-    /// <see cref="CompleteAsync" />'s flush to report, as curl reports it at <c>fclose</c> (CGR-026).
+    /// Writes bytes through to the file, so a process killed mid-transfer leaves the bytes received so far, as curl 8.22.0
+    /// does on Windows (CGR-237). Once the file has failed - a full disk, or a <c>-J</c> name of <c>conin$</c> on Windows,
+    /// whose handle takes no bytes and which the first flush closes (STD-209) - nothing more is written, and
+    /// <see cref="FailedOutputStdioBuffer" /> answers as curl's <c>fwrite</c> does.
     /// </summary>
     /// <param name="open">The open file.</param>
-    private void FlushIgnoringFailure(Stream open)
+    /// <param name="bytes">The bytes.</param>
+    /// <param name="isHeaderLine">Whether the bytes are header lines, whose failure only the close reports.</param>
+    /// <returns>The failure of the write, or <see langword="null" /> when curl's write succeeds.</returns>
+    private OutputWriteFailedException? FailureOfWriteThrough(Stream open, ReadOnlySpan<byte> bytes, bool isHeaderLine) =>
+        !StdioBuffer.HasFailed && open.CanWrite && TryWriteAndFlush(open, bytes)
+            ? null
+            : StdioBuffer.FailureOfWrite(bytes.Length, isHeaderLine);
+
+    private static bool TryWriteAndFlush(Stream open, ReadOnlySpan<byte> bytes)
     {
         try
         {
+            open.Write(bytes);
             open.Flush();
+            return true;
         }
         catch (IOException)
         {
-            lostWrittenBytes = true;
+            return false;
         }
     }
 
@@ -418,8 +399,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             throw new IOException($"Could not create the output file {Path}.");
         }
 
-        await target.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-        FlushIgnoringFailure(target);
+        await WriteToOpenFile(target, buffer, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -440,11 +420,11 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
             return WriteFailure(length) with { Report = WithoutRedirectUrl(result.Report) };
         }
 
-        if (file is { } open)
+        if (IsOpen)
         {
-            return result.IsSuccess && !await TryFlushAsync(open).ConfigureAwait(false)
+            return result.IsSuccess && StdioBuffer.HasFailed
                 ? TransferResult.Failure(CurlExitCode.WriteError, CloseFailureMessage) with { Report = result.Report }
-                : result;
+                : StdioBuffer.WithUnflushedWrite(result);
         }
 
         return await CreateEmptyFileAfterAsync(result).ConfigureAwait(false);
@@ -495,31 +475,6 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <param name="result">The exit 23 result built from the successful one.</param>
     /// <returns>The result whose <c>%{errormsg}</c> is <see cref="CloseFailureMessage" />, the stderr line unchanged.</returns>
     private static TransferResult WithCloseFailure(TransferResult result) => result with { WriteOutErrorMessage = CloseFailureMessage };
-    /// <summary>
-    /// Flushes what the open file still buffers, as curl's <c>fclose</c> of the file does.
-    /// </summary>
-    /// <param name="open">The open file.</param>
-    /// <returns>
-    /// <see langword="false" /> when the flush failed (a full disk, <c>/dev/full</c>), or an earlier
-    /// failed flush has already closed the file.
-    /// </returns>
-    private static async ValueTask<bool> TryFlushAsync(Stream open)
-    {
-        if (!open.CanWrite)
-        {
-            return false;
-        }
-
-        try
-        {
-            await open.FlushAsync().ConfigureAwait(false);
-            return true;
-        }
-        catch (IOException)
-        {
-            return false;
-        }
-    }
 
     /// <summary>
     /// Whether a transfer that wrote nothing creates the file empty: only a success that no
@@ -543,7 +498,8 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     internal (TransferResult Result, string? Warning) SettleRetriedAttempt(TransferResult attempt)
     {
         string? warning = OpenFailureWarning;
-        TransferResult result = failedWriteLength is { } length ? WriteFailure(length) with { Report = attempt.Report } : attempt;
+        TransferResult result = failedWriteLength is { } length ? WriteFailure(length) with { Report = attempt.Report } : StdioBuffer.WithUnflushedWrite(attempt);
+        StdioBuffer.ClearUnflushedWrite();
         OpenFailureWarning = null;
         failedWriteLength = null;
         CreatedEmptyAfterTransfer = false;
@@ -558,9 +514,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <param name="length">The size of the write that failed.</param>
     /// <returns><c>client returned ERROR on write of N bytes</c>, exit 23.</returns>
     private static TransferResult WriteFailure(long length) =>
-        TransferResult.Failure(
-            CurlExitCode.WriteError,
-            "client returned ERROR on write of " + length.ToString(CultureInfo.InvariantCulture) + " bytes");
+        TransferResult.Failure(CurlExitCode.WriteError, FailedOutputStdioBuffer.UnflushedWriteMessage(length));
 
     /// <summary>
     /// Opens the file now rather than on the first write, as curl 8.21.0 does for a resumed
@@ -649,7 +603,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     /// <remarks>
     /// A write the file's close cannot finish is ignored, as curl ignores its <c>fclose</c>
     /// failing after a failed transfer; after a successful one <see cref="CompleteAsync" /> has
-    /// already flushed the file and reported the failure.
+    /// already reported the failure of the write that lost bytes.
     /// </remarks>
     public override async ValueTask DisposeAsync()
     {
@@ -727,13 +681,13 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         if (file is { CanSeek: true } opened)
         {
-            opened.Flush();
             if (!TrySetLength(opened, lengthAtAttemptStart))
             {
                 LeaveForRetry();
                 return;
             }
 
+            StdioBuffer.Clear();
             opened.Position = lengthAtAttemptStart;
         }
 
@@ -753,6 +707,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
     {
         try
         {
+            opened.Flush();
             opened.SetLength(length);
             return true;
         }
@@ -810,8 +765,7 @@ internal sealed class DeferredOutputFileStream(IFileSystem fileSystem, string pa
         if (opened is not null && heldHead is { } head)
         {
             heldHead = null;
-            await opened.WriteAsync(head.ToArray(), cancellationToken).ConfigureAwait(false);
-            FlushIgnoringFailure(opened);
+            _ = FailureOfWriteThrough(opened, head.ToArray(), isHeaderLine: true);
         }
 
         return opened;

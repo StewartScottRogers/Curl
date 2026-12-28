@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using Curl.Protocol.Abstractions;
 
@@ -13,13 +12,14 @@ namespace Curl.Console;
 /// <c>* client returned ERROR on write of N bytes</c>, N being the size of the write the file refused
 /// (measured 2026-10-28 with <c>-v -o nodir/x.txt file:///...</c>, BL-3951, CGR-088). The warning is
 /// written to <paramref name="warningOutput" /> just before the info line, in curl's order, and is then
-/// no longer held for the end of the transfer.
+/// no longer held for the end of the transfer. A write the file or standard output could not flush under <c>-N</c> gets
+/// curl's line too (<see cref="FailedOutputStdioBuffer" />, BL-7533).
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
-/// <param name="state">The running transfer whose <c>-o</c> file is read.</param>
+/// <param name="state">The running transfer whose <c>-o</c> file, or standard output without one, is asked.</param>
 /// <param name="warningOutput">Where the warning goes, or <see langword="null" /> when <c>-s</c> hides it.</param>
 /// <param name="terminalColumns">The terminal width the warning is wrapped at (<see cref="WarningLineWrapper" />).</param>
-internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner, RunningTransferState state, Stream? warningOutput, int terminalColumns) : ITransferEvents
+internal sealed class OutputFailureTransferEvents(ITransferEvents inner, RunningTransferState state, Stream? warningOutput, int terminalColumns) : ITransferEvents
 {
     private const string HandlersWriteFailure = "Failure writing output to destination, passed ";
 
@@ -31,21 +31,24 @@ internal sealed class OutputFileOpenFailureTransferEvents(ITransferEvents inner,
 
     /// <summary>
     /// Gives curl's line for <paramref name="text" /> when it is the handler's write failure and the file could not
-    /// be opened, writing the pending warning first.
+    /// be opened, writing the pending warning first, or when a write could not be flushed under <c>-N</c> (BL-7533).
     /// </summary>
     /// <param name="text">The info line.</param>
     /// <returns>curl's <c>client returned ERROR on write of N bytes</c>, or <see langword="null" /> to keep the line.</returns>
     private string? ClientWriteErrorFor(string text)
     {
-        if (!IsHandlersWriteFailure(text) || state.OutputFile?.FailedWriteLength is not { } length)
+        if (!IsHandlersWriteFailure(text) || FailedWriteLengthOf(state) is not { } length)
         {
             return null;
         }
 
-        WriteWarning(state.OutputFile.TakeOpenFailureWarning());
+        WriteWarning(state.OutputFile?.TakeOpenFailureWarning());
 
-        return "client returned ERROR on write of " + length.ToString(CultureInfo.InvariantCulture) + " bytes";
+        return FailedOutputStdioBuffer.UnflushedWriteMessage(length);
     }
+
+    private static long? FailedWriteLengthOf(RunningTransferState state) =>
+        state.OutputFile is { } file ? file.FailedWriteLength : state.StandardOutput.StdioBuffer.UnflushedWriteLength;
 
     private static bool IsHandlersWriteFailure(string text) =>
         text.StartsWith(HandlersWriteFailure, StringComparison.Ordinal) || text.StartsWith(HandlersHeaderWriteFailure, StringComparison.Ordinal);
