@@ -29,12 +29,15 @@ public static partial class LibcurlSourceCode
         List<string> lines = [Setopt("CURLOPT_HTTPSIG_ALGORITHM", $"{algorithm}L")];
         AddStringIf(lines, "CURLOPT_HTTPSIG_HEADERS", options.HttpSignatureHeaders);
         lines.Add(Setopt("CURLOPT_HTTPSIG_KEYID", QuoteCString(keyId)));
-        string? keyText = key.StartsWith('@') ? transfer.HttpSignatureKeyFileText : key;
-        lines.Add(keyText is null
-            ? StopSetopts(variables)
-            : Setopt("CURLOPT_HTTPSIG_KEY", QuoteCString(keyText.Replace("\r", string.Empty).Replace("\n", string.Empty))));
+        lines.Add(HttpSignatureKeyLine(key.StartsWith('@') ? transfer.HttpSignatureKeyText : key, variables));
         return lines;
     }
+
+    /// <summary><c>CURLOPT_HTTPSIG_KEY</c>, its line endings removed, or the stop of the setopts without a key.</summary>
+    private static string HttpSignatureKeyLine(string? key, LibcurlSourceVariables variables) =>
+        key is null
+            ? StopSetopts(variables)
+            : Setopt("CURLOPT_HTTPSIG_KEY", QuoteCString(key.Replace("\r", string.Empty).Replace("\n", string.Empty)));
 
     private static bool IsHttpSignatureRequested(CommandLineOptions options) =>
         options.HttpSignatureAlgorithm is not null
