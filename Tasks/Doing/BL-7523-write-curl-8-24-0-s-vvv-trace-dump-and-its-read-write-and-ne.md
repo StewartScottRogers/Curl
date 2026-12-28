@@ -26,6 +26,9 @@ Left over from STD-564 (BL-7493). Measured 2026-12-27 with `curlimages/curl:8.24
 
 ## Notes
 
+Measured 2026-12-28 with `curlimages/curl:8.24.0`: `-vvv` and `--trace-config read,write` now equal curl's apart from times and ports. `--trace-config network` (97 lines curl, 96 Curl) still differs in the three ways ADR-2018 records (local address `0.0.0.0 port 0...` at the socket's opening, `[TIMER] ... expires in` / `gives multi timeout` written before the `pollset` line, no `recv -> 81, 0` would-block line), so the criterion is left unticked.
+
+
 ## Log
 
 - 2026-12-27: Created.
