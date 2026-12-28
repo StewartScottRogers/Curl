@@ -5,7 +5,7 @@ priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Transport/Udp/SyslogUdpTransport.cs]
+touches: [Extended/Protocols/Syslog, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Connectors.cs, Transfer/Engine/Curl.Engine.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-27
 completed:
@@ -48,14 +48,19 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-309's acceptance check holds on the platforms it names.
-- [ ] EXT-323's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] EXT-309's acceptance check holds on the platforms it names.
+- [x] EXT-323's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Cause: UdpDatagramConnector was never given LocalBinding or UnixSocket, and the syslog UDP transport did not refuse port 0. ADR-2006.
+- The binding seam is LocallyBoundUdpChannel, shared with QuicDialer; every datagram user of UdpDatagramConnector gets it (BL-7479 needs no new seam; TFTP now binds too).
+- Checked with the published binary on Windows and Linux: --local-port and a port range, --interface by address (IPv4, IPv6), by name (lo), a bad name and an absent address (45), port 0 (7), --unix-socket (7). Windows adapter names end 45, as they do over TCP and with curl 8.24.0.
+- -v writes no bind lines for a datagram channel.
 
 ## Log
 
