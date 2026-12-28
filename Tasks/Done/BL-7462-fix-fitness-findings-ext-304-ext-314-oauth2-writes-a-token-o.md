@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Options/OAuth2TransferHook.cs, Extended/Features/OAuth2/Curl.Extension.OAuth2.UnitLibrary/Flows/OAuth2DeviceAuthorizationFlow.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7462 — Fix fitness findings EXT-304, EXT-314: OAuth2 writes a token or device code with control characters raw
 
@@ -76,3 +76,4 @@ Commit `fix(oauth2): BL-7462`, ADR-1996. Both acceptance checks run on Windows a
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 9b1ca12d 7de101dd 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7378 — Leave a PKCS#12 key that does not match its certificate to the handshake on Linux as curl does
 
@@ -36,3 +36,4 @@ Commit `fix(networking): BL-7378`, ADR-1974. Measured again with curl 8.24.0 on 
 - 2026-12-26: Backlog -> Doing. Criteria at claim: e760fb4d a81bde83 c271975f.
 - 2026-12-26: Doing -> Backlog. Session lane 2 fixed all but the all-parts-wrong key (curl 56, Curl 58); see Notes
 - 2026-12-27: Backlog -> Doing. Criteria at claim: e760fb4d a81bde83 c271975f.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7460 — Narrow groups and signature schemes under --ciphers SUITEB aliases as OpenSSL's Suite B mode does
 
@@ -33,3 +33,4 @@ Commit `feat(tls): BL-7378, BL-7310, BL-7460`, amendment to ADR-0817 (`OpenSslSu
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 88fd8323 aa16e487.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed

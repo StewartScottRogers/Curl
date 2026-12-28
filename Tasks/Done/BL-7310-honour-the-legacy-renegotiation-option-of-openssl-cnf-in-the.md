@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/OpenSslSystemPolicy.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7310 — Honour the legacy renegotiation option of openssl.cnf in the OpenSSL build
 
@@ -38,3 +38,4 @@ Commit `feat(tls): BL-7378, BL-7310, BL-7460`, amendment to ADR-1879. Measured a
 
 - 2026-12-24: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 7a9fcd9c 3a83b823 47f88e4b c271975f.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed

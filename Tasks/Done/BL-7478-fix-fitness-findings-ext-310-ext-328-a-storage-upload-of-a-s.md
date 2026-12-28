@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/StartLengthUpload.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer/StartLengthUploadTests.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/ShrunkUploadTests.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitTests/FitnessExt252Tests.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitTests/ShrunkUploadTests.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitTests/ShrunkUploadTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7478 — Fix fitness findings EXT-310, EXT-328: a storage upload of a shrinking file, or a bad completion answer, is reported as success
 
@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -71,3 +71,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 2105aee2 5bef41c6 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed

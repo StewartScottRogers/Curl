@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/ReadAheadConnectionStream.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2HeldUpUploadResponseTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2SessionWindowWaitTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/PushedBytesConnection.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7469 — Fix fitness findings STD-618, STD-625: HTTP/2 uploads on Windows hang or lose an early answer
 
@@ -77,3 +77,4 @@ Full gates: GitHub run 52186078602 of `3e505c3e69` passed (all fast tests on Win
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 7e1fc866 ab20f983 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52198060877 passed
