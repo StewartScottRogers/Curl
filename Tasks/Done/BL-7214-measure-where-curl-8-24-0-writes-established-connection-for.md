@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Imap, Original/Protocols/Smtp, Original/Protocols/Pop3]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7214 — Measure where curl 8.24.0 writes Established connection for IMAP, SMTP and POP3
 
@@ -40,3 +40,4 @@ is written for a refused login too. FTP alone holds it until after the login (AD
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: e4531ab7 8d16e491 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. Measured: Curl already writes the line where curl does; no code changed. CI run 52298016426 passed.
