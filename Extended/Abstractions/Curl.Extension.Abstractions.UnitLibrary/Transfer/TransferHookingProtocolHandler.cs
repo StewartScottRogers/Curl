@@ -63,7 +63,7 @@ internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, I
             ? null
             : context.Http.WithExtensionHeaders(hooks.SelectMany(hook => hook.RequestHeadersFor(context)));
         ITransferContext hooked = new HookedTransferContext(context, output, context.HeaderOutput, context.DumpHeaderOutput, http);
-        TransferResult result = await ExecuteThroughHooksAsync(0, hooked).ConfigureAwait(false);
+        TransferResult result = await ExecuteThroughHooksAsync(0, context, hooked).ConfigureAwait(false);
         await output.FlushAsync(context.CancellationToken).ConfigureAwait(false);
         foreach (ITransferHook hook in hooks)
         {
@@ -78,20 +78,37 @@ internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, I
     /// outermost, each given the rest as its next step, and curl's handler innermost (ADR-1019); each hook
     /// gets the services when the host gave some (ADR-1039).
     /// </summary>
-    private ValueTask<TransferResult> ExecuteThroughHooksAsync(int index, ITransferContext context)
+    private ValueTask<TransferResult> ExecuteThroughHooksAsync(int index, ITransferContext asked, ITransferContext context)
     {
         if (index == hooks.Count)
         {
-            return handler.ExecuteAsync(context);
+            return SendUnlessRefusedAsync(asked, context);
         }
 
-        Func<ITransferContext, ValueTask<TransferResult>> next = inner => ExecuteThroughHooksAsync(index + 1, inner);
+        Func<ITransferContext, ValueTask<TransferResult>> next = inner => ExecuteThroughHooksAsync(index + 1, asked, inner);
         return lentServices is null
             ? hooks[index].ExecuteAsync(context, next)
             : hooks[index].ExecuteAsync(context, lentServices, next);
     }
 
     /// <summary>Gives the delay the first hook asking for a repeat names, or <see langword="null" /> when none asks.</summary>
+    private async ValueTask<TransferResult> SendUnlessRefusedAsync(ITransferContext asked, ITransferContext sent)
+    {
+        if (ExtensionHeaderRefusal.Of(asked, sent) is { } refused)
+        {
+            return refused;
+        }
+
+        try
+        {
+            return await handler.ExecuteAsync(sent).ConfigureAwait(false);
+        }
+        catch (ExtensionHeaderRefusedException signed)
+        {
+            return signed.Result;
+        }
+    }
+
     private TimeSpan? RepeatAfter(TransferResult result) =>
         hooks.Select(hook => hook.RepeatAfter(result)).FirstOrDefault(delay => delay is not null);
 }
