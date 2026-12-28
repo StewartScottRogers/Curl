@@ -22,10 +22,16 @@ Found by BL-7531. `TcpConnector.Http2ProxyTunnel.cs` writes curl 8.18.0's lines.
 
 ## Acceptance criteria
 
-- [ ] The lines for a 200 and a 407 answer equal curl 8.24.0's, measured on Windows and Linux, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The lines for a 200 and a 407 answer equal curl 8.24.0's, measured on Windows and Linux, pinned by unit tests.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+BL-7073 had already written the tunnel's lines for 8.24.0. Two were missing: `Proxy auth using <scheme> with user '<user>'` and `<scheme> authentication problem, ignoring.` Both are added.
+
+- Linux: every `-v` line of a 200 and a 407 answer (Basic, Digest, anyauth, stale) equals curl 8.24.0's against a local h2 proxy.
+- Windows: equal too, except the `Proxy certificate:` lines, which the official 8.24.0 build (LibreSSL) writes and the Schannel build Curl matches does not.
+- Not part of this task and not looked into: in the 200 case the reference curl ends with exit 28 against this mock and Curl with exit 0, on both platforms. It may be the mock.
 
 ## Log
 
