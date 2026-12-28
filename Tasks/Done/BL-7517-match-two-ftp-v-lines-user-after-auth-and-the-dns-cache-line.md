@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7517 — Match two FTP -v lines, > USER after AUTH and the DNS cache line before EPRT
 
@@ -35,3 +35,4 @@ Found by session lane 3 on 2026-12-27 during BL-7468. Measured with curl 8.24.0 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52273131629 passed

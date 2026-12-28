@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FtpProtocolHandlerTlsTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7520 — Give two active FTPS tests a fake clock, since they wait 60 and 120 real seconds
 
@@ -35,3 +35,4 @@ Found by session lane 3 on 2026-12-27. `ExecuteAsync_ActiveProtPServerAlreadyCon
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d9e7070c 42e803fc cccd91c5.
+- 2026-12-28: Doing -> Done. CI run 52273131629 passed

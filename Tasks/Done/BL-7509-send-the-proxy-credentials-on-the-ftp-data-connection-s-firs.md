@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7509 — Send the proxy credentials on the FTP data connection's first CONNECT
 
@@ -41,3 +41,4 @@ where curl's is 197. An HTTPS proxy behaves the same.
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: e5362b2c f24ff61e 722cb6df c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52273131629 passed

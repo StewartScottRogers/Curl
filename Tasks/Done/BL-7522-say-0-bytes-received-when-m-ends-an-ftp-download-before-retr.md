@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7522 — Say 0 bytes received when -m ends an FTP download before RETR is answered
 
@@ -35,3 +35,4 @@ Found while fixing BL-7494 with a loopback server that answers SIZE with 213 26 
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 8c1baeec 19da40f6 7666fc58.
+- 2026-12-28: Doing -> Done. CI run 52273131629 passed
