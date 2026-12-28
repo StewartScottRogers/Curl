@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-1574-windows-fails-a-j-name-holding-a-non-utf-8-byte-as-curl-8-23-0-does.md, Documentation/Planning/Decisions/ADR-1850-a-j-name-from-location-is-read-as-utf-8-as-a-content-disposition-name-is.md, Hosts/Curl/Curl.Console.UnitTests/Cgr051Tests.cs, Hosts/Curl/Curl.Console.UnitTests/DeferredOutputFileStreamOpenUnderNameTests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd609CodePageTests.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileTransfer.cs, Hosts/Curl/Curl.Console/DeferredOutputFileStream.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console/RemoteHeaderNameStream.cs, Hosts/Curl/Curl.Console/WindowsAnsiCodePage.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7498 — Fix fitness finding STD-609: on Windows -LOJ saves a name with unpaired surrogates
 
@@ -42,7 +42,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -55,3 +55,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: ffa5ce4c 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52245980753 passed

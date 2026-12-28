@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-0213-ssh-host-keys-are-checked-as-curl-s-libssh2-build-checks-them-and-a-refusal-is-exit-60.md, Documentation/Planning/Decisions/ADR-2016-known-hosts-line-ends-follow-the-platform-and-windows-keeps-comparing-hostpubmd5.md, Extended/Features/SshJump/Curl.Extension.SshJump.UnitLibrary/SshJumpSession.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary/SshProtocolHandler.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshProtocolHandlerTests.PlatformReference.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/KnownHostsFile.cs, Wire/Ssh/Curl.Ssh.UnitLibrary/HostKeys/SshHostKeyChecker.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.ByteOrderMark.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.LineEnds.cs, Wire/Ssh/Curl.Ssh.UnitTests/HostKeys/KnownHostsFileTests.VerboseLines.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7495 — Fix fitness findings STD-577, STD-646, STD-647: SSH known_hosts line ends, key file text and --hostpubmd5 on Windows
 
@@ -64,7 +64,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -78,3 +78,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 76831ca4 9165f967 4a876d8a 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52245980753 passed

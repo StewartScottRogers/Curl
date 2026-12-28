@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-0143-4-and-6-filter-resolved-names-and-leave-address-literals-alone.md, Documentation/Planning/Decisions/ADR-0968-tftp-under-a-family-choice-filters-an-ip-literal-as-tcp-does.md, Documentation/Planning/Decisions/ADR-1507-tcpconnector-keeps-the-system-resolvers-second-failed-look-up-and-no-doh-one.md, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionProxyTests.cs, Hosts/Curl/Curl.Console.UnitTests/FitnessStd381Tests.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpMasqueRequest.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpHttpProxyTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/AddressFamilyFilter.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.DirectConnect.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ResolveFailure.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Transfer/Networking/Curl.Networking.UnitTests/Cgr186Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd638Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/HttpProxyTunnelTests.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.OpenUdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.AddressFamily.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.DnsCache.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorLocalBindingTests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7501 — Fix fitness findings STD-638, STD-645: -4 and -6 with a numeric address, and the CONNECT-UDP User-Agent order
 
@@ -53,7 +53,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -66,3 +66,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: d8f48426 65661a11 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52245980753 passed
