@@ -716,6 +716,12 @@ internal sealed class FtpSession(
     internal ConnectTimings? ControlConnectTimings { get; init; }
 
     /// <summary>
+    /// The <c>Proxy-Authorization</c> the control connection's tunnel was opened with, which a data connection's first
+    /// CONNECT sends at once (BL-7509); <see langword="null" /> for none and for a reused connection.
+    /// </summary>
+    internal string? ControlProxyAuthorization { get; init; }
+
+    /// <summary>
     /// Under <see cref="StopsBeforeEntryPath" />, waits without sending <c>PWD</c> until the transfer is
     /// cancelled or the connect phase times out, as upstream's <c>ftp_state_pwd</c> leaves the state machine
     /// where it is; otherwise carries straight on.
@@ -2567,6 +2573,7 @@ internal sealed class FtpSession(
         {
             ConnectToMatch = (controlName.Host, controlName.Port),
             Proxy = context.Proxy,
+            ProxyAuthorizationKept = ControlProxyAuthorization,
             Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null, trace) { HoldsInfoLine = protectData },
             DiagnosticLog = context.DiagnosticLog,
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,

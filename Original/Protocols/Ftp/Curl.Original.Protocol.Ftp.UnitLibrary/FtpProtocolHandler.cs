@@ -330,7 +330,7 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
         var name = new FtpControlConnectionName(connected.ConnectionNumber, target.Host, target.Port);
         FtpKeptConnection? reused = connected.IsReused ? connection.Session as FtpKeptConnection : null;
-        return await CloseUnlessHandedBackAsync(connection, () => TransferAsync(connection, name, connectEvents.Opened, context, implicitTls, started, connected.Timings, connected.IsReused ? [] : connected.PeerCertificates, trace, reused, run)).ConfigureAwait(false);
+        return await CloseUnlessHandedBackAsync(connection, () => TransferAsync(connection, name, connectEvents.Opened, context, implicitTls, started, connected.Timings, connected.IsReused ? [] : connected.PeerCertificates, connected.ProxyAuthorizationSent, trace, reused, run)).ConfigureAwait(false);
     }
 
     /// <summary>The control connection's target: the URL's host, and its port or the scheme's default.</summary>
@@ -415,11 +415,11 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         return connected;
     }
 
-    private async ValueTask<FtpConnectOnlyOutcome> TransferAsync(IConnection control, FtpControlConnectionName name, ConnectionOpenedEvent? controlOpened, ITransferContext context, bool implicitTls, long started, ConnectTimings? controlConnectTimings, IReadOnlyList<ReadOnlyMemory<byte>> controlPeerCertificates, FtpStateTrace trace, FtpKeptConnection? reused, Func<FtpSession, ValueTask<FtpConnectOnlyOutcome>> run)
+    private async ValueTask<FtpConnectOnlyOutcome> TransferAsync(IConnection control, FtpControlConnectionName name, ConnectionOpenedEvent? controlOpened, ITransferContext context, bool implicitTls, long started, ConnectTimings? controlConnectTimings, IReadOnlyList<ReadOnlyMemory<byte>> controlPeerCertificates, string? controlProxyAuthorization, FtpStateTrace trace, FtpKeptConnection? reused, Func<FtpSession, ValueTask<FtpConnectOnlyOutcome>> run)
     {
         var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened, activeAddresses);
         using var connectPhase = new FtpConnectPhaseLimit(context, started);
-        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates };
+        var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates, ControlProxyAuthorization = controlProxyAuthorization };
         await using (session.ConfigureAwait(false))
         {
             return await run(session).ConfigureAwait(false);
