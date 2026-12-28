@@ -25,13 +25,13 @@ internal static class InnerResponseOutput
         await WriteIfGivenAsync(context.HeaderOutput, head, context.CancellationToken);
         await WriteIfGivenAsync(context.DumpHeaderOutput, head, context.CancellationToken);
         await context.Output.WriteAsync(response.Content, context.CancellationToken);
-        return ResultOf(response, method, context);
+        return ResultOf(response, method, head.Length, context);
     }
 
     private static byte[] HeadOf(BinaryHttpResponse response) =>
         Encoding.Latin1.GetBytes($"HTTP/1.1 {response.StatusCode} \r\n" + string.Concat(response.Headers.Select(field => $"{field.Name}: {field.Value}\r\n")) + "\r\n");
 
-    private static TransferResult ResultOf(BinaryHttpResponse response, string method, ITransferContext context)
+    private static TransferResult ResultOf(BinaryHttpResponse response, string method, int headerSize, ITransferContext context)
     {
         IReadOnlyList<KeyValuePair<string, string>> headers = [.. response.Headers.Select(field => new KeyValuePair<string, string>(field.Name, field.Value))];
         TransferResult result = response.StatusCode >= 400 && context.Http!.Fail == HttpFailMode.FailWithBody
@@ -45,10 +45,26 @@ internal static class InnerResponseOutput
                 ResponseHeaders = headers,
                 Method = method,
                 EffectiveUrl = context.Url.OriginalString,
-                ContentType = headers.FirstOrDefault(field => string.Equals(field.Key, "content-type", StringComparison.OrdinalIgnoreCase)).Value,
+                ContentType = ValueOf(headers, "content-type"),
+                RedirectUrl = RedirectUrlOf(response.StatusCode, ValueOf(headers, "location"), context.Url),
+                // The head is written as an HTTP/1.1 one, so that is the version and the size reported (EXT-333).
+                HttpVersion = System.Net.HttpVersion.Version11,
+                HeaderSize = headerSize,
+                DownloadSize = response.Content.Length,
+                DeliveredSize = response.Content.Length,
+                UploadSize = context.PostData?.Length ?? 0,
             },
         };
     }
+
+    private static string? ValueOf(IReadOnlyList<KeyValuePair<string, string>> headers, string name) =>
+        headers.FirstOrDefault(field => string.Equals(field.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
+
+    // What -w '%{redirect_url}' prints: where a 3xx answer points, so a script can tell that it was not followed.
+    private static string? RedirectUrlOf(int statusCode, string? location, CurlUrl url) =>
+        statusCode is >= 300 and < 400 && location is not null && Uri.TryCreate(new Uri(url.Scheme + "://" + InnerRequest.AuthorityOf(url) + url.AbsolutePath), location, out Uri? target)
+            ? target.AbsoluteUri
+            : null;
 
     private static string ErrorMessageOf(int statusCode) => $"The requested URL returned error: {statusCode}";
 
