@@ -76,4 +76,10 @@ public enum KerberosFileError
     /// <c>cc_keyring.c</c> refuses (<c>KRB5_CC_END</c>, <c>KRB5_KCC_UNKNOWN_VERSION</c>).
     /// </summary>
     KeyringPrimaryMalformed,
+
+    /// <summary>
+    /// A credential cache file ends before its default principal does, after a whole header
+    /// (MIT's <c>KRB5_CC_END</c>).
+    /// </summary>
+    EndOfCache,
 }

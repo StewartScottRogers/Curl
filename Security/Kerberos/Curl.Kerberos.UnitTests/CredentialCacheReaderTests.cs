@@ -109,17 +109,23 @@ public sealed class CredentialCacheReaderTests
     [DataRow(1)]
     [DataRow(3)]
     [DataRow(15)]
-    [DataRow(40)]
     [DataRow(100)]
     [DataRow(700)]
     [DataRow(1445)]
-    public void Read_TruncatedRecordedCache_FailsAsTruncated(int length)
+    public void Read_TruncatedRecordedCache_FailsAsTruncated(int length) => AssertTruncatedCacheFailsAs(length, KerberosFileError.Truncated);
+
+    [TestMethod]
+    [DataRow(24)]
+    [DataRow(40)]
+    public void Read_RecordedCacheCutInsideItsDefaultPrincipal_FailsAsEndOfCache(int length) => AssertTruncatedCacheFailsAs(length, KerberosFileError.EndOfCache);
+
+    private static void AssertTruncatedCacheFailsAs(int length, KerberosFileError expected)
     {
         byte[] truncated = RecordedKerberosFiles.AliceCredentialCache[..length];
 
         KerberosFileException failure = Assert.ThrowsExactly<KerberosFileException>(() => CredentialCacheReader.Read(truncated));
 
-        Assert.AreEqual(KerberosFileError.Truncated, failure.Error);
+        Assert.AreEqual(expected, failure.Error);
     }
 
     [TestMethod]

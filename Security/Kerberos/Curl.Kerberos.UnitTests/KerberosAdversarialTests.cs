@@ -191,12 +191,12 @@ public sealed class KerberosAdversarialTests
     }
 
     [TestMethod]
-    public void CredentialCacheRead_ComponentCountOfUInt32Max_FailsAsTruncated()
+    public void CredentialCacheRead_ComponentCountOfUInt32Max_FailsAsEndOfCache()
     {
         byte[] cache = new BigEndianBytes().Byte(0x05).Byte(0x04).UInt16(0)
             .Int32(1).UInt32(uint.MaxValue).String32("EXAMPLE.TEST").String32("alice").ToArray();
 
-        Assert.AreEqual(KerberosFileError.Truncated, Assert.ThrowsExactly<KerberosFileException>(() => CredentialCacheReader.Read(cache)).Error);
+        Assert.AreEqual(KerberosFileError.EndOfCache, Assert.ThrowsExactly<KerberosFileException>(() => CredentialCacheReader.Read(cache)).Error);
     }
 
     [TestMethod]

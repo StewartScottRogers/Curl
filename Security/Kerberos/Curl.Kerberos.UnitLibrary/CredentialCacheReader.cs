@@ -25,7 +25,7 @@ public static class CredentialCacheReader
         BigEndianFileCursor cursor = new(bytes);
         RequireVersion(ref cursor);
         TimeSpan? kdcTimeOffset = ReadHeader(ref cursor);
-        KerberosPrincipal defaultPrincipal = ReadPrincipal(ref cursor);
+        KerberosPrincipal defaultPrincipal = ReadDefaultPrincipal(ref cursor);
         List<CachedCredential> credentials = [];
         while (cursor.RemainingLength > 0)
         {
@@ -58,6 +58,19 @@ public static class CredentialCacheReader
         if (marker != FileFormatMarker || version != SupportedVersion)
         {
             throw new KerberosFileException(KerberosFileError.UnknownVersion);
+        }
+    }
+
+    /// <summary>Reads the default principal, a file ending inside it being <see cref="KerberosFileError.EndOfCache" />.</summary>
+    private static KerberosPrincipal ReadDefaultPrincipal(ref BigEndianFileCursor cursor)
+    {
+        try
+        {
+            return ReadPrincipal(ref cursor);
+        }
+        catch (KerberosFileException)
+        {
+            throw new KerberosFileException(KerberosFileError.EndOfCache);
         }
     }
 
