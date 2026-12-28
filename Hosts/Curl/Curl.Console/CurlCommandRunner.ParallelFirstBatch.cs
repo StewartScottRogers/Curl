@@ -76,6 +76,8 @@ internal sealed partial class CurlCommandRunner
 
         if (await UrlSetupFailureAsync(dispatch.Dispatcher, options, transfer, state).ConfigureAwait(false) is { } urlFailure)
         {
+            state.UrlRefusedAtSetUp = true;
+
             // As curl 8.24.0's create_transfer returns its failure, no transfer of the batch is performed (BL-7004).
             await run.AbandonFirstBatchAsync(urlFailure).ConfigureAwait(false);
             return true;

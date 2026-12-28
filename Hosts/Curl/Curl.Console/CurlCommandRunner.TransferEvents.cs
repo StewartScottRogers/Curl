@@ -44,7 +44,7 @@ internal sealed partial class CurlCommandRunner
         RunningTransferState state = Running;
         Func<long> takeConnectionId = ConnectionIdTakerFor(state);
         transferPerformer.NumberRunningTransfer = () => ConnectionIdTakerFor(Running)();
-        ITransferEvents output = WithProxyConnectProgressEvents(transferEventOutput.EventsFor(transfer.TransferId, () => state.IsChoosingConnection ? state.ConnectionId : takeConnectionId()), state);
+        ITransferEvents output = WithProxyConnectProgressEvents(transferEventOutput.EventsFor(() => state.RetryTransferId ?? transfer.TransferId, () => state.IsChoosingConnection ? state.ConnectionId : takeConnectionId()), state);
         ITransferEvents events = WithTraceLineEvents(options, output, takeConnectionId);
         ITransferEvents recorded = options.WriteOut is null
             ? events
@@ -86,7 +86,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="transfer">The transfer.</param>
     /// <returns>The transfer's events before connecting.</returns>
     private ITransferEvents EventsBeforeConnecting(UrlTransfer transfer) =>
-        transferEventOutput.EventsFor(transfer.TransferId, () => null);
+        transferEventOutput.EventsFor(() => Running.RetryTransferId ?? transfer.TransferId, () => null);
 
     /// <summary>
     /// Wraps <paramref name="output" /> in the events that add the trace lines the transfer writes

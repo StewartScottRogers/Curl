@@ -143,6 +143,19 @@ internal sealed class RunningTransferState(
     internal bool UrlWasRejected { get; set; }
 
     /// <summary>
+    /// Gets or sets whether curl refused the transfer as it began, before it had a connection: its URL, a <c>--resolve</c>
+    /// entry, its proxy or its credentials (<see cref="CurlCommandRunner" />'s <c>RetryRefusalAsync</c>). It has no
+    /// <c>%{conn_id}</c> (measured, curl 8.24.0, BL-7502).
+    /// </summary>
+    internal bool RefusedBeforeConnecting { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether curl's tool refused the URL of a transfer of a <c>-Z</c> run's first batch while it set the
+    /// transfer up, which abandons the batch: this transfer alone has no <c>%{xfer_id}</c> (measured, curl 8.24.0, BL-7502).
+    /// </summary>
+    internal bool UrlRefusedAtSetUp { get; set; }
+
+    /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
     /// refused option, a <c>-Z</c> transfer never started), so its report writes no <c>-c</c> jar (BL-6109).
     /// </summary>
