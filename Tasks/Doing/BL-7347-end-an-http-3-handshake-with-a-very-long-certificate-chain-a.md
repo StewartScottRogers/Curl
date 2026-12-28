@@ -35,7 +35,7 @@ ngtcp2 holds about 64 KB of handshake bytes; the TLS library's own limits are 10
 
 - [x] The longest chain curl 8.24.0 accepts over HTTP/3 is measured on Windows and Linux, and Curl accepts no longer one and ends with the same exit code and message.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482) and is platform-neutral.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
@@ -50,7 +50,7 @@ Measured on 2026-12-27, nginx 1.30.8 on the same computer with one self-signed c
   (certificate 102,391 gives 56, 102,392 gives 60), 262,144 on Windows (262,135 and 262,136).
 
 Curl now does the same: `QuicClientConnectionState` ends the handshake past 65,536 bytes, and the Windows build's QUIC
-settings read a Certificate of up to 262,144 bytes. The fix is in more files than the `touches` line names.
+settings read a Certificate of up to 262,144 bytes. The fix is in more files than the `touches` line names. Full gates: GitHub run 52199372758 passed.
 
 End to end after the fix (published build, 127.0.0.1, DER 262135, 262136, 102391, 102392, 65074, 65075): on Windows Curl and curl 8.24.0 gave the same exit code and message for all six (56, 60, 56, 56, 200, 56); on Linux Curl gave 60, 60, 56, 60, 200, 56, as the limits above say.
 
