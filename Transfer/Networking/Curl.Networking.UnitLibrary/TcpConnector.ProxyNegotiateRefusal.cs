@@ -25,9 +25,16 @@ public sealed partial class TcpConnector
         bool sentAnswersChallenge,
         CancellationToken cancellationToken)
     {
-        if (reply.StatusCode != 407 || !IsNegotiateValue(sentAuthorization) || NegotiateTokenOffered(reply) is not { } token)
+        if (reply.StatusCode != 407 || NegotiateTokenOffered(reply) is not { } token)
         {
             return null;
+        }
+
+        if (!IsNegotiateValue(sentAuthorization))
+        {
+            return SentNoNegotiateTokenItPicked(tunnel, sentAuthorization)
+                ? await StepNegotiateWithoutASentTokenAsync(reply, tunnel, cancellationToken).ConfigureAwait(false)
+                : null;
         }
 
         var lines = new HeldInfoLineEvents();
@@ -42,6 +49,26 @@ public sealed partial class TcpConnector
         {
             var answer = await ProxyAuthenticator.ContinueAuthorizationAsync(request, sentAuthorization!, !sentAnswersChallenge, reply.ProxyAuthenticate, cancellationToken).ConfigureAwait(false);
             return new(state.ClosesConnection ? null : answer, null, state.ClosesConnection, lines);
+        }
+        catch (HttpAuthenticationFailedException failure)
+        {
+            return new(null, ConnectResult.Failed(failure.ExitCode, failure.Message), true, lines);
+        }
+    }
+
+    // --proxy-negotiate whose context made no token for the first CONNECT: Negotiate is picked and nothing was sent.
+    private bool SentNoNegotiateTokenItPicked(TunnelRequest tunnel, string? sentAuthorization) =>
+        sentAuthorization is null && tunnel.Proxy.Credential is not null && _proxyTunnelOptions.ProxyAuthSchemes == HttpAuthSchemes.Negotiate;
+
+    // curl steps the context again for the challenge, so its failure's line follows the Proxy-Authenticate line, and
+    // ends on it: none of the refusal's body is read and no Ignore line is written (measured, BL-7103).
+    private async ValueTask<ProxyNegotiateStep> StepNegotiateWithoutASentTokenAsync(HttpProxyTunnelReply reply, TunnelRequest tunnel, CancellationToken cancellationToken)
+    {
+        var lines = new HeldInfoLineEvents();
+        try
+        {
+            var answer = await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, lines, cancellationToken).ConfigureAwait(false);
+            return new(answer, null, answer is null, lines);
         }
         catch (HttpAuthenticationFailedException failure)
         {
