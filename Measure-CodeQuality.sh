@@ -108,7 +108,8 @@
 #     -SkipTestRun
 #         Reuse the Cobertura files already in ResultsDirectory instead of running tests.
 #         Without -ResultsDirectory these are the reports this checkout's last run left in
-#         its own default directory (see ResultsDirectory).
+#         its own default directory (see ResultsDirectory). A report older than a library's build,
+#         or a test output folder holding another copy of a library, stops the run, naming the file.
 #
 #     -ResultsDirectory <dir>
 #         Where the Cobertura reports are written and read. Unless -SkipTestRun is given,
@@ -784,6 +785,71 @@ coverage_list="$work_directory/coverage-files.lst"
 find "$RESULTS_DIRECTORY" -type f -name '*.cobertura.xml' 2>/dev/null > "$coverage_list"
 if [ ! -s "$coverage_list" ]; then
     die "No Cobertura report found under $RESULTS_DIRECTORY."
+fi
+
+find_stale_coverage() {
+    # For -SkipTestRun: one line for each file that shows a report was measured on other
+    # code than the library is built from now (BL-7086, BL-7424). Looks only at the
+    # libraries -Library reports, and only at Debug builds, which is what dotnet test makes.
+    project_inventory
+    while IFS= read -r report; do
+        folder=$(dirname "$report")
+        test_directory=""
+        while [ "$folder" != "/" ] && [ "$folder" != "." ]; do
+            case "$folder" in
+                *Tests)
+                    test_directory=$(project_directory "$(basename "$folder")")
+                    [ -n "$test_directory" ] && break
+                    ;;
+            esac
+            folder=$(dirname "$folder")
+        done
+        grep -o '<package [^>]*' "$report" | sed -n 's/.* name="\([^"]*\)".*/\1/p' | sort -u |
+            while IFS= read -r assembly; do
+                file_name="$assembly.dll"
+                if [ "$assembly" = curl ]; then assembly=Curl.Console; fi
+                is_reported "$assembly" || continue
+                library_directory=$(project_directory "$assembly")
+                [ -n "$library_directory" ] && [ -d "$library_directory/bin/Debug" ] || continue
+                library_output="$library_directory/bin/Debug"
+                find "$library_output" -type f -name "$file_name" |
+                    while IFS= read -r build; do
+                        if [ "$build" -nt "$report" ]; then echo "$report is older than $build"; fi
+                    done
+                [ -n "$test_directory" ] && [ -d "$test_directory/bin/Debug" ] || continue
+                find "$test_directory/bin/Debug" -type f -name "$file_name" |
+                    while IFS= read -r copy; do
+                        source_file="$library_output/${copy#"$test_directory/bin/Debug/"}"
+                        if [ -f "$source_file" ] && ! cmp -s "$copy" "$source_file"; then echo "$copy differs from $source_file"; fi
+                    done
+            done
+    done < "$coverage_list"
+}
+
+project_directory() {
+    # $1: a project name; prints its folder, or nothing when there is no such project.
+    awk -F "$TAB" -v name="$1" '$1 == name { sub(/\/[^\/]*$/, "", $2); print $2; exit }' "$work_directory/projects.tsv"
+}
+
+is_reported() {
+    # Whether $1 is a production assembly the report names: with -Library, one that
+    # matches a name given, ignoring case as PowerShell's -like does.
+    printf '%s\n' "$1" | awk "$AWK_LIBRARY"'is_production_assembly($0) { found = 1 } END { exit !found }' || return 1
+    [ $HAVE_LIBRARY -eq 1 ] || return 0
+    lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+    while IFS= read -r pattern; do
+        pattern=$(printf '%s' "$pattern" | tr '[:upper:]' '[:lower:]')
+        case "$lower" in $pattern) return 0 ;; esac
+    done < "$library_file"
+    return 1
+}
+
+if [ $SKIP_TEST_RUN -eq 1 ]; then
+    find_stale_coverage | LC_ALL=C sort -u > "$work_directory/stale.txt"
+    if [ -s "$work_directory/stale.txt" ]; then
+        die "Stale coverage, so the numbers would be wrong. Build the test projects, then measure again without -SkipTestRun:
+$(sed 's/^/  /' "$work_directory/stale.txt")"
+    fi
 fi
 
 # --- 2. Merge every report into one table of production methods -------------------
