@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.UploadReports.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.RequestBodySending.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7516 — Word -v as curl does for a redirect followed during the wait for 100 Continue
 
@@ -44,3 +44,4 @@ Measured with curl 8.24.0 on Windows and Linux, `-L` and a 3xx with a `Location`
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52302227845 passed

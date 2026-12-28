@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestBodyWriter.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.ConnectionReuse.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7527 — End a slow -T - upload with exit 55 when its reused connection has died
 
@@ -45,3 +45,4 @@ This also settles BL-7448 (Backlog), which describes the same difference.
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52302227845 passed
