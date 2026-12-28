@@ -375,22 +375,20 @@ internal sealed partial class TransferPerformer
     /// is opened or the URL parsed: when the group's joined <c>-b name=value</c> strings reach
     /// <see cref="CookieEngine.LongestCookieLine" /> bytes, <see cref="CookieEngine.CookieLineTooLongWarning" />
     /// unless <c>-s</c> and exit 100 with <c>A value or data field grew larger than allowed</c>, as curl's
-    /// <c>cookie_setopts</c> does (measured 2026-10-03, BL-1391); else <see cref="NoCryptoEngines.LoadFailure" />'s.
+    /// <c>cookie_setopts</c> does (measured 2026-10-03, BL-1391).
     /// </summary>
     /// <param name="cookies">The option group's cookies, or <see langword="null" />.</param>
-    /// <param name="settings">The tool settings, for <c>--engine</c> and <c>-s</c>.</param>
-    /// <param name="runsOnWindows">Whether the run is the Windows build's.</param>
+    /// <param name="settings">The tool settings, for <c>-s</c>.</param>
     /// <param name="writeWarning">Writes a warning's text to standard error, wrapped as every warning is.</param>
     /// <returns>The failure, or <see langword="null" /> when the transfer goes ahead.</returns>
     internal async Task<TransferResult?> SetupFailureAsync(
         CookieEngine? cookies,
         EngineTransferSettings settings,
-        bool runsOnWindows,
         Func<string, Task> writeWarning)
     {
         if (cookies is not { CookieLineTooLong: true })
         {
-            return NoCryptoEngines.LoadFailure(settings.Engine, runsOnWindows);
+            return null;
         }
 
         if (!settings.Silent)

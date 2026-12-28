@@ -154,3 +154,9 @@ as ADR-0140 routes it (ADR-0095).
   Rejected: Curl cannot load an OpenSSL engine, so the list would be false.
 - **Load OpenSSL engines through native interop.** Would tie Curl to the system's
   libcrypto, against the BCL-only rule and native AOT's trimming. Rejected.
+
+## Amendment (BL-7532, 2026-12-28)
+
+curl 8.24.0 on OpenSSL 3.5.10 loads a named engine only when a TLS connection begins (an origin or an HTTPS proxy), so a
+plain transfer succeeds and the failure comes after the TCP connect. Curl now fails there (`OpenSslEngineLoad`), not at
+set-up, and the dynamic engine's text is spelt `initialize`, as 8.24.0 writes it. Decided by Claude under Stewart's delegation.

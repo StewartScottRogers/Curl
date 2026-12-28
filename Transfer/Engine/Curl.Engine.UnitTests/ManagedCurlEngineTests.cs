@@ -113,7 +113,6 @@ public sealed partial class ManagedCurlEngineTests
         engine.Shared.Performer.SetupFailureAsync(
             CookieEngine.FromHttpOptions(new EasyHttpOptions { Cookie = "c=" + new string('a', CookieEngine.LongestCookieLine) }, new CookieStore(), Encoding.UTF8),
             ManagedEasyTransfer.TransferSettingsOf(new EasyOptions()),
-            runsOnWindows: false,
             _ => Task.CompletedTask);
 
     [TestMethod]

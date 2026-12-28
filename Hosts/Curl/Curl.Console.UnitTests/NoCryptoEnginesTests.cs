@@ -9,8 +9,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins <c>--engine</c> and <c>--dump-ca-embed</c> end to end as ADR-0151 gives them: <c>--engine list</c>
 /// prints no build-time engines and <c>--dump-ca-embed</c> prints nothing, each exiting 0 without a
-/// transfer on every platform; a named engine is ignored on Windows and fails the transfer before it
-/// connects elsewhere, with the OpenSSL build's exit code and text.
+/// transfer on every platform; a named engine does nothing to a transfer without TLS.
 /// </summary>
 [TestClass]
 public sealed class NoCryptoEnginesTests
@@ -84,16 +83,18 @@ public sealed class NoCryptoEnginesTests
     }
 
     [TestMethod]
-    [DataRow("bogus")]
-    [DataRow("dynamic")]
-    public async Task RunAsync_NamedEngineOnWindows_IsIgnored(string engine)
+    [DataRow("bogus", true)]
+    [DataRow("dynamic", true)]
+    [DataRow("bogus", false)]
+    [DataRow("dynamic", false)]
+    public async Task RunAsync_NamedEngineWithoutTls_IsNeverLoaded(string engine, bool runsOnWindows)
     {
         RecordingProtocolHandler file = RecordingProtocolHandler.WritingPath("file");
 
         Diagnostics.Arrange("engine", engine);
-        Diagnostics.Arrange("runsOnWindows", true);
+        Diagnostics.Arrange("runsOnWindows", runsOnWindows);
 
-        int exitCode = await Runner(file, runsOnWindows: true).RunAsync(["-sS", "--engine", engine, Url]);
+        int exitCode = await Runner(file, runsOnWindows).RunAsync(["-sS", "--engine", engine, Url]);
         Diagnostics.Act("exit code", exitCode);
         Diagnostics.Act("transfer count", file.Contexts.Count);
 
@@ -102,45 +103,6 @@ public sealed class NoCryptoEnginesTests
         Diagnostics.Assert("transfer count", 1, file.Contexts.Count);
         Assert.HasCount(1, file.Contexts);
     }
-
-    [TestMethod]
-    [DataRow("bogus", CurlExitCode.SslEngineNotFound, NoCryptoEngines.EngineNotFoundMessage)]
-    [DataRow("dynamic", CurlExitCode.SslEngineInitFailed, NoCryptoEngines.DynamicEngineFailedMessage)]
-    public async Task RunAsync_NamedEngineOffWindows_FailsBeforeConnecting(string engine, CurlExitCode expected, string message)
-    {
-        RecordingProtocolHandler file = RecordingProtocolHandler.WritingPath("file");
-
-        Diagnostics.Arrange("engine", engine);
-        Diagnostics.Arrange("expected exit code", expected);
-        Diagnostics.Arrange("message", message);
-
-        int exitCode = await Runner(file, runsOnWindows: false).RunAsync(["-sS", "--engine", engine, Url]);
-        string errorText = Encoding.UTF8.GetString(standardError.ToArray());
-        Diagnostics.Act("exit code", exitCode);
-        Diagnostics.Act("standard error", errorText.Replace("\r", string.Empty));
-        Diagnostics.Act("transfer count", file.Contexts.Count);
-
-        Diagnostics.Assert("exit code", (int)expected, exitCode);
-        Assert.AreEqual((int)expected, exitCode);
-        Diagnostics.Assert("standard error", $"curl: ({(int)expected}) {message}\n", errorText.Replace("\r", string.Empty));
-        Assert.AreEqual($"curl: ({(int)expected}) {message}{Environment.NewLine}", Encoding.UTF8.GetString(standardError.ToArray()));
-        Diagnostics.Assert("transfer count", 0, file.Contexts.Count);
-        Assert.IsEmpty(file.Contexts);
-    }
-
-    [TestMethod]
-    public void LoadFailure_NoEngine_IsNone()
-    {
-        Diagnostics.Arrange("engine", null);
-        Diagnostics.Arrange("runsOnWindows", false);
-
-        object? failure = NoCryptoEngines.LoadFailure(null, runsOnWindows: false);
-        Diagnostics.Act("failure is null", failure is null);
-
-        Diagnostics.Assert("failure", null, failure);
-        Assert.IsNull(NoCryptoEngines.LoadFailure(null, runsOnWindows: false));
-    }
-
     private CurlCommandRunner Runner(RecordingProtocolHandler handler, bool runsOnWindows) =>
         new(_ => new TransferDispatch(new ProtocolDispatcher([handler])), fileSystem, fileSystem, standardOutput, standardError, standardInput, runsOnWindows);
 }
