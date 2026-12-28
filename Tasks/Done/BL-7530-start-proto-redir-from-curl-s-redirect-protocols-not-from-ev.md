@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineProtocolSet.cs, CommandLine/Cli/Curl.Cli.UnitLibrary/CommandLineOptionTable.cs, CommandLine/Cli/Curl.Cli.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7530 — Start --proto-redir from curl's redirect protocols, not from every protocol
 
@@ -40,3 +40,4 @@ Found in BL-7503 (2026-12-27) with `--libcurl -`: for `--proto-redir -ftp` curl 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: dfae3dcf c24d14f5 4063e1ab c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52275833787 passed
