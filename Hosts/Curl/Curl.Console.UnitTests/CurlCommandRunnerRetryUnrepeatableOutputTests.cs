@@ -9,7 +9,7 @@ namespace Curl.Console;
 /// <summary>
 /// Pins what <c>--retry</c> does to an <c>-o</c> file holding bytes its handler declared unrepeatable
 /// (<see cref="UnrepeatableOutput" />, ADR-1692, EXT-235): they stay and the next attempt writes after them. A handler
-/// that declares nothing has the file emptied, as curl does.
+/// that declares nothing has the file emptied, as curl does. <c>--remove-on-error</c> deletes the file with them once the transfer finally fails.
 /// </summary>
 [TestClass]
 public sealed class CurlCommandRunnerRetryUnrepeatableOutputTests
@@ -51,7 +51,20 @@ public sealed class CurlCommandRunnerRetryUnrepeatableOutputTests
         Assert.AreEqual("one two ", OutputText);
     }
 
-    private Task<int> RunAsync(IProtocolHandler handler, string retries) =>
+    [TestMethod]
+    [DataRow("0")]
+    [DataRow("1")]
+    public async Task RunAsync_RemoveOnErrorAndTheLastAttemptFails_DeletesTheDeclaredMessagesWithTheFile(string retries)
+    {
+        // The user asked for the removal, so it also takes what --retry kept (BL-7091, ADR-2028).
+        int exitCode = await RunAsync(new MessageHandler(declaringAttempts: 2, ["msg1 "], ["msg2 "]), retries, "--remove-on-error");
+
+        Assert.AreEqual((int)CurlExitCode.OperationTimedOut, exitCode);
+        CollectionAssert.AreEqual(new[] { "out.txt" }, outputFiles.DeleteAttempts);
+        Assert.IsFalse(outputFiles.Written.ContainsKey("out.txt"));
+    }
+
+    private Task<int> RunAsync(IProtocolHandler handler, string retries, params string[] more) =>
         new CurlCommandRunner(
                 _ => new TransferDispatch(new ProtocolDispatcher([handler])),
                 outputFiles,
@@ -60,8 +73,9 @@ public sealed class CurlCommandRunnerRetryUnrepeatableOutputTests
                 new MemoryStream(),
                 new MemoryStream(),
                 runsOnWindows: false,
-                timeProvider: new ImmediateTimerTimeProvider())
-            .RunAsync(["-sS", "--retry", retries, "-o", "out.txt", "stomp://broker/q"]);
+                timeProvider: new ImmediateTimerTimeProvider(),
+                outputPaths: outputFiles)
+            .RunAsync([.. more, "-sS", "--retry", retries, "-o", "out.txt", "stomp://broker/q"]);
 
     /// <summary>
     /// Writes each attempt's messages to the output, then times out, as a subscription ended by <c>-m</c> does. The
