@@ -158,14 +158,17 @@ internal sealed partial class TransferPerformer
             : null;
 
     /// <summary>
-    /// Refuses an <c>--interface</c> and then an <c>--ech</c> value curl's setopt refuses, before the transfer connects.
+    /// Refuses a <c>-U</c> user, then an <c>--interface</c> and then an <c>--ech</c> value curl's setopt refuses, before the
+    /// URL is read and the transfer connects.
     /// </summary>
     /// <param name="network">The option group's network options, for <c>--interface</c>.</param>
-    /// <param name="settings">The tool settings, for <c>--ech</c>.</param>
+    /// <param name="settings">The tool settings, for <c>-U</c> and <c>--ech</c>.</param>
     /// <param name="events">The transfer's events before connecting.</param>
-    /// <returns>The first refusal, or <see langword="null" /> when both are accepted.</returns>
+    /// <returns>The first refusal, or <see langword="null" /> when all are accepted.</returns>
     internal static TransferResult? RefuseMalformedSetopt(EasyNetworkOptions network, EngineTransferSettings settings, ITransferEvents events) =>
-        RefuseMalformedInterface(network, events) ?? RefuseMalformedEchMode(settings, events);
+        TransferProxySelection.RefuseNulInProxyUser(settings.ProxyCredentials)
+        ?? RefuseMalformedInterface(network, events)
+        ?? RefuseMalformedEchMode(settings, events);
 
     /// <summary>
     /// Chooses the transfer's proxy with <see cref="TransferProxySelection" />, then its credentials

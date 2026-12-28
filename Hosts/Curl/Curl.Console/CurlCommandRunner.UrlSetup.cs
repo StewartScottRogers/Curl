@@ -143,7 +143,7 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Finds the option value curl's <c>curl_easy_setopt</c> refuses, a malformed <c>--interface</c> or <c>--ech</c>. curl sets the
+    /// Finds the option value curl's <c>curl_easy_setopt</c> refuses: a <c>-U</c> with a NUL byte, a malformed <c>--interface</c> or <c>--ech</c>. curl sets the
     /// URL's query before it, so a URL that takes none is refused first; and <c>%{url_effective}</c> prints the URL only when
     /// it can be read with the scheme it was given (measured, curl 8.24.0, BL-7529).
     /// </summary>

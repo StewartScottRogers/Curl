@@ -281,6 +281,39 @@ public sealed class ProxyUrlParserTests
     }
 
     [TestMethod]
+    [DataRow("http://a%00@127.0.0.1:1")]
+    [DataRow("http://a:b%00@127.0.0.1:1")]
+    [DataRow("socks5://a%01b:c@127.0.0.1:1")]
+    [DataRow("a:%1f@127.0.0.1:1")]
+    public void TryParse_CredentialDecodingToAControlByte_IsExit3(string text)
+    {
+        bool parsed = ProxyUrlParser.TryParse(text, out ProxyEndpoint? proxy, out TransferResult? failure);
+
+        Assert.IsFalse(parsed);
+        Assert.IsNull(proxy);
+        Assert.AreEqual(CurlExitCode.UrlMalformat, failure!.ExitCode);
+        Assert.AreEqual("URL using bad/illegal format or missing URL", failure.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow("http://a%00@", CurlExitCode.CouldntResolveProxy)]
+    [DataRow("foo://a%00@h:1", CurlExitCode.CouldntConnect)]
+    public void TryParse_ControlByteInTextRefusedAnyway_KeepsTheOtherRefusal(string text, CurlExitCode expected)
+    {
+        ProxyUrlParser.TryParse(text, out _, out TransferResult? failure);
+
+        Assert.AreEqual(expected, failure!.ExitCode);
+    }
+
+    [TestMethod]
+    public void TryParse_CredentialDecodingToASpace_IsKept()
+    {
+        Assert.IsTrue(ProxyUrlParser.TryParse("http://a%20:%7f@h:1", out ProxyEndpoint? proxy, out _));
+
+        Assert.AreEqual("a ", proxy.Credential!.UserName);
+    }
+
+    [TestMethod]
     [DataRow("foo://127.0.0.1:1111")]
     [DataRow("FOO://x")]
     [DataRow("foo:/x")]

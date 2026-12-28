@@ -128,6 +128,15 @@ internal static class TransferProxySelection
     }
 
     /// <summary>
+    /// Refuses a <c>-U</c> user or password that decodes to a NUL byte as curl's tool sets the option, before it reads the
+    /// URL (measured with curl 8.24.0, BL-7528).
+    /// </summary>
+    /// <param name="proxyUser">The <c>-U</c> user and password, not decoded, or <see langword="null" /> for none.</param>
+    /// <returns><see cref="NulInProxyUserFailure" />, or <see langword="null" /> when they are accepted.</returns>
+    internal static TransferResult? RefuseNulInProxyUser(NetworkCredential? proxyUser) =>
+        TryDecodeProxyUser(percentDecodes: true, proxyUser, out _, out TransferResult? failure) ? null : failure;
+
+    /// <summary>
     /// Percent-decodes the <c>-U</c> user and password, already split at the first colon, as the curl
     /// tool's are decoded: <c>%3A</c> is a colon in the user name, and a <c>%</c> without two hex
     /// digits after it stays as it is (measured on curl 8.22.0, BL-5883). Gives
