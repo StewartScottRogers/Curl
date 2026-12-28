@@ -6,7 +6,9 @@ namespace Curl.Core;
 /// <summary>
 /// A proxy name that is not ASCII, off Windows without a UTF-8 locale, is refused with exit 3: measured
 /// with curl 8.24.0 built from its release source on Debian, with no locale set, for <c>-x</c> with every
-/// proxy scheme, <c>--preproxy</c> and <c>http_proxy</c> (BL-7387). Windows and a UTF-8 locale take the name.
+/// proxy scheme, <c>--preproxy</c> and <c>http_proxy</c> (BL-7387). Windows and a UTF-8 locale take the name in
+/// Punycode, which curl resolves and names in its connect lines (curl 8.24.0 on Linux and the
+/// Schannel build of curl 8.24.0 on Windows, BL-7406).
 /// </summary>
 [TestClass]
 public sealed class ProxySelectorUnicodeProxyNameTests
@@ -38,6 +40,29 @@ public sealed class ProxySelectorUnicodeProxyNameTests
 
         Assert.IsNull(failure);
         Assert.AreEqual(18111, proxy?.Port);
+    }
+
+    [TestMethod]
+    [DataRow("http://bücher.example:18111", false, "xn--bcher-kva.example")]
+    [DataRow("socks5h://BÜCHER.example:18111", false, "xn--bcher-kva.example")]
+    [DataRow("http://b%C3%BCcher.example:18111", false, "xn--bcher-kva.example")]
+    [DataRow("http://bücher.example:18111", true, "xn--bcher-kva.example")]
+    [DataRow("http://Proxy.example:18111", false, "Proxy.example")]
+    public void TrySelect_UnicodeProxyNameTheLocaleCanRead_IsNamedInPunycode(string proxyText, bool isWindows, string expectedHost)
+    {
+        Select(proxyText, isWindows, locale: "C.UTF-8", out ProxyEndpoint? proxy);
+
+        Assert.AreEqual(expectedHost, proxy?.Host);
+    }
+
+    [TestMethod]
+    public void TrySelect_ProxyNameIdnaCannotConvert_FailsWithExit3()
+    {
+        // curl -x http://b℀é.example:18111 http://a.example/ -> curl: (3) URL using bad/illegal format or missing URL
+        TransferResult? failure = Select("http://b℀é.example:18111", isWindows: false, locale: "C.UTF-8", out ProxyEndpoint? proxy);
+
+        Assert.IsNull(proxy);
+        Assert.AreEqual(CurlExitCode.UrlMalformat, failure?.ExitCode);
     }
 
     private TransferResult? Select(string proxyText, bool isWindows, string? locale, out ProxyEndpoint? proxy)

@@ -64,6 +64,17 @@ public sealed record ProxyEndpoint(
     /// </summary>
     public bool WithholdsCredentialConnectHeaders { get; init; }
 
+    /// <summary>Gives this proxy under another host name: the Punycode of a name that is not ASCII (BL-7406).</summary>
+    /// <param name="host">The host name or address literal.</param>
+    /// <returns>The proxy, everything but its host unchanged.</returns>
+    /// <exception cref="ArgumentException"><paramref name="host" /> is empty or whitespace.</exception>
+    public ProxyEndpoint WithHost(string host) => new(Kind, host, Port, Credential)
+    {
+        UnixSocketPath = UnixSocketPath,
+        SendsNoCustomConnectHeaders = SendsNoCustomConnectHeaders,
+        WithholdsCredentialConnectHeaders = WithholdsCredentialConnectHeaders,
+    };
+
     private static string RequireHost(string host)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(host, nameof(Host));

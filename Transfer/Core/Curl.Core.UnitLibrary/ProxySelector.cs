@@ -209,26 +209,30 @@ public sealed class ProxySelector(Func<string, string?> readEnvironmentVariable)
             return false;
         }
 
-        if (IsUnicodeNameCurlCannotConvert(proxy.Host))
+        if (IdnHostOf(proxy.Host) is not { } idnHost)
         {
             proxy = null;
             failure = TransferResult.Failure(CurlExitCode.UrlMalformat, UnconvertibleNameMessage);
             return false;
         }
 
+        proxy = proxy.WithHost(idnHost);
         log.Chosen(url, proxy);
         return true;
     }
 
-    /// <summary>curl's message for a proxy name libidn2 cannot convert.</summary>
+    /// <summary>curl's message for a proxy name IDNA cannot convert.</summary>
     private const string UnconvertibleNameMessage = "URL using bad/illegal format or missing URL";
 
     /// <summary>
-    /// Whether the proxy's <paramref name="host" /> is not ASCII and the locale keeps curl from converting it,
-    /// as curl 8.24.0 refuses it (BL-7387).
+    /// The proxy's <paramref name="host" /> in Punycode, which curl 8.24.0 resolves and names in its connect lines
+    /// (BL-7406); <see langword="null" /> for a name it refuses: one that is not ASCII in a locale that keeps curl from
+    /// converting it (BL-7387), or one IDNA cannot convert.
     /// </summary>
-    private bool IsUnicodeNameCurlCannotConvert(string host) =>
-        !System.Text.Ascii.IsValid(host) && CurlUrl.LocaleRefusesUnicodeHostName(IsWindows, readEnvironmentVariable);
+    private string? IdnHostOf(string host) =>
+        !System.Text.Ascii.IsValid(host) && CurlUrl.LocaleRefusesUnicodeHostName(IsWindows, readEnvironmentVariable)
+            ? null
+            : CurlUrl.ToIdnHost(host);
 
     private string? ReadNoProxy() => Read("no_proxy") ?? Read("NO_PROXY");
 
