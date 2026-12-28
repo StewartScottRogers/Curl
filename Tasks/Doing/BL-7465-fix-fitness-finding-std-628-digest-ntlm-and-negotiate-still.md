@@ -47,6 +47,18 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Notes
 
+- 2026-12-27: reproduced on the current branch, then fixed (ADR-2005). Cause: the mail handlers never read the auth schemes,
+  so they ran on curl's default mechanism set whatever `--digest`, `--ntlm` or `--negotiate` said.
+- Measured curl 8.24.0 (official Windows build, and `i81b4u/byo-curl` on Linux) over 1696 cases on loopback: no option,
+  each of `--basic`, `--digest`, `--ntlm`, `--negotiate`, `--anyauth`, every ordered pair, `--oauth2-bearer` with each,
+  and `--login-options AUTH=...`, against PLAIN LOGIN, PLAIN with DIGEST-MD5 or CRAM-MD5, GSSAPI, NTLM, XOAUTH2, all
+  of them, and no SASL (POP3 USER/PASS and APOP, IMAP LOGIN and LOGINDISABLED). The NTLM column is Git for Windows'
+  curl 8.21.0, the official build having none. Linux differs only where GSSAPI is offered to a `user@domain` name.
+- Rules: see ADR-2005. The native Curl (win-x64) repeated the matrix: no row sends the password where the reference
+  does not, and every row without NTLM in it matches. Left different: NTLM, which Curl has no SASL mechanism for.
+- Routes: `.curlrc` and libcurl/API options reach the same auth schemes; LDAP already mapped them and is unchanged.
+- Pinned by `CurlCompositionSaslAuthOptionTests` (bytes sent) and an `*AuthSchemeTests` class in each fixed library.
+
 ## Log
 
 - 2026-12-27: Created.

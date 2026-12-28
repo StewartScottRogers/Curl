@@ -1,3 +1,5 @@
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Original.Protocol.Imap;
 
 /// <summary>
@@ -39,6 +41,8 @@ internal sealed class ImapLoginOptions
     /// <summary>Whether an <c>AUTH=&lt;mech&gt;</c> or <c>AUTH=*</c> option has been read yet.</summary>
     private bool mechanismRead;
 
+    private bool loginNeedsSasl;
+
     private ImapLoginOptions()
     {
     }
@@ -62,7 +66,7 @@ internal sealed class ImapLoginOptions
     public bool PrefersLogin { get; private set; }
 
     /// <summary>Gets a value indicating whether the <c>LOGIN</c> command may be sent.</summary>
-    public bool AllowsLogin => PrefersLogin || AllowsAnyMechanism;
+    public bool AllowsLogin => PrefersLogin || (AllowsAnyMechanism && !loginNeedsSasl);
 
     /// <summary>
     /// Gets a value indicating whether an <c>AUTH=</c> option was given, replacing the
@@ -90,13 +94,19 @@ internal sealed class ImapLoginOptions
     /// Reads <paramref name="options" />.
     /// </summary>
     /// <param name="options">The login options, or <see langword="null" /> when there are none.</param>
+    /// <param name="authSchemes">The schemes the auth options allow (<see cref="SaslMechanismPreference" />).</param>
     /// <returns>What they allow, or <see langword="null" /> when curl rejects them with exit 3.</returns>
-    public static ImapLoginOptions? Parse(string? options)
+    public static ImapLoginOptions? Parse(string? options, HttpAuthSchemes authSchemes = HttpAuthSchemes.Basic)
     {
         var parsed = new ImapLoginOptions();
         string[] segments = (options ?? string.Empty).Split(';');
         int count = segments[^1].Length == 0 ? segments.Length - 1 : segments.Length;
         parsed.NamesMechanisms = count > 0;
+        if (count == 0)
+        {
+            parsed.PreferMechanismsOf(new SaslMechanismPreference(authSchemes));
+        }
+
         return segments.Take(count).All(parsed.TryAdd) ? parsed : null;
     }
 
@@ -119,6 +129,18 @@ internal sealed class ImapLoginOptions
     }
 
     /// <summary>Reads one option; <see langword="false" /> when curl rejects it.</summary>
+    // With no AUTH= option, anything but Basic alone rules LOGIN out and names the schemes' mechanisms (BL-7465).
+    private void PreferMechanismsOf(SaslMechanismPreference preference)
+    {
+        loginNeedsSasl = !preference.AllowsLoginWithoutSasl;
+        if (!preference.PrefersDefaultMechanisms)
+        {
+            NamesMechanisms = true;
+            AllowsAnyMechanism = false;
+            namedMechanisms.UnionWith(preference.Preferred);
+        }
+    }
+
     private bool TryAdd(string option)
     {
         if (option.StartsWith(PreferLoginOption, StringComparison.OrdinalIgnoreCase))
