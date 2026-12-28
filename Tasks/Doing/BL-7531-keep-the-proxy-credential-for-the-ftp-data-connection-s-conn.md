@@ -30,3 +30,4 @@ BL-7509 did this for the HTTP/1.x tunnel: `TcpConnector.HttpProxyTunnel.cs` sets
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 60b08b63 c271975f.
