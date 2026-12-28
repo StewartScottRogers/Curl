@@ -23,7 +23,7 @@ BL-7460 (amendment to ADR-0817) matches the ClientHello only. In Suite B mode Op
 ## Acceptance criteria
 
 - [x] curl 8.24.0 is measured with `--ciphers SUITEB128` against an RSA chain and a P-521 chain with and without `-k`, and Curl gives the same exit codes, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
 

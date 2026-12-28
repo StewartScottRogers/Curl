@@ -23,8 +23,8 @@ Reported by the lane that fixed BL-6994 (ADR-1689): only the log sink redacts th
 ## Acceptance criteria
 
 - [x] A Networking unit test shows a credential in the CRL URL never reaches the warning text.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 

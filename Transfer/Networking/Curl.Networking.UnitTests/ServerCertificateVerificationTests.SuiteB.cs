@@ -72,6 +72,10 @@ public sealed class ServerCertificateVerificationSuiteBTests
         Assert.AreEqual("Suite B: " + text, OpenSslSuiteBChain.ErrorText(verifyResult));
 
     [TestMethod]
+    public void Refusal_NoCertificates_IsNone() =>
+        Assert.IsNull(new OpenSslSuiteBChain(OpenSslSuiteB.NamedBy("SUITEB128")!).Refusal([]));
+
+    [TestMethod]
     public void Refusal_AVersionOneCertificate_IsRefused()
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

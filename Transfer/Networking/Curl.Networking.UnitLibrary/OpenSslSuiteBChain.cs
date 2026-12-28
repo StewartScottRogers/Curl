@@ -34,6 +34,13 @@ internal sealed class OpenSslSuiteBChain(OpenSslSuiteB mode)
 
     private const long CannotSignP384WithP256 = 61;
 
+    // In the order of the verify results, from InvalidVersion.
+    private static readonly string[] ErrorTexts =
+    [
+        "certificate version invalid", "invalid public key algorithm", "invalid ECC curve",
+        "invalid signature algorithm", "curve not allowed for this LOS", "cannot sign P-384 with P-256",
+    ];
+
     private readonly bool _allowsP384 = mode.Allows(TlsNamedGroup.Secp384r1);
 
     // Lost once a P-384 key is met: nothing above it may be P-256.
@@ -42,15 +49,7 @@ internal sealed class OpenSslSuiteBChain(OpenSslSuiteB mode)
     /// <summary>Returns OpenSSL's text for a verify result <see cref="Refusal" /> gave.</summary>
     /// <param name="verifyResult">The verify result, 56 to 61.</param>
     /// <returns>The <c>X509_verify_cert_error_string</c> text.</returns>
-    public static string ErrorText(long verifyResult) => "Suite B: " + verifyResult switch
-    {
-        InvalidVersion => "certificate version invalid",
-        InvalidAlgorithm => "invalid public key algorithm",
-        InvalidCurve => "invalid ECC curve",
-        InvalidSignatureAlgorithm => "invalid signature algorithm",
-        LevelNotAllowed => "curve not allowed for this LOS",
-        _ => "cannot sign P-384 with P-256",
-    };
+    public static string ErrorText(long verifyResult) => "Suite B: " + ErrorTexts[verifyResult - InvalidVersion];
 
     /// <summary>Returns the verify result the chain is refused with, or <see langword="null" /> when Suite B allows it.</summary>
     /// <param name="certificates">The verified chain, the server's certificate first and the trust anchor last.</param>
