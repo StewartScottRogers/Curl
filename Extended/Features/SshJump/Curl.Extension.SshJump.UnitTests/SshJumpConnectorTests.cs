@@ -212,6 +212,18 @@ public sealed class SshJumpConnectorTests
         Assert.IsFalse(SshJumpConnector.IsJumpHostFailure(new OperationCanceledException()));
     }
 
+    // As TcpConnector offers an https:// forward proxy without a tunnel (BL-7255).
+    [TestMethod]
+    public void ApplicationProtocolsFor_AnHttpsForwardProxy_IsItsOwnListOrHttp11()
+    {
+        SshJumpConnector connector = new(JumpHost, new InMemoryJumpHost((_, _) => Task.CompletedTask), SshJumpServices.System);
+        ConnectTarget proxy = new("p", 443, UseTls: true) { IsForwardProxy = true, PoolScheme = "http" };
+        string[] h2ThenHttp11 = ["h2", "http/1.1"];
+
+        CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(proxy).ToArray());
+        Assert.AreSame(h2ThenHttp11, connector.ApplicationProtocolsFor(proxy with { ApplicationProtocols = h2ThenHttp11 }));
+    }
+
     [TestMethod]
     public void ApplicationProtocolsFor_TargetsOwnListOrNoneForAnotherScheme()
     {
