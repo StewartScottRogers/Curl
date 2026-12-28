@@ -22,10 +22,17 @@ Found in BL-7457, whose Notes have the measurements: at 100% CPU, 8 requests at 
 
 ## Acceptance criteria
 
-- [ ] The time from the server's certificate to the end of the handshake is measured before and after, or the ADR says why it cannot be shortened.
-- [ ] `-v` and `%{ssl_verify_result}` give the same verdict as before, pinned by a unit test.
+- [x] The time from the server's certificate to the end of the handshake is measured before and after, or the ADR says why it cannot be shortened.
+- [x] `-v` and `%{ssl_verify_result}` give the same verdict as before, pinned by a unit test.
 
 ## Notes
+
+Decided not to change the judging: ADR-2003 has why. In short: the verdict is reported by every handshake before anything knows
+who will ask, HTTPS over TCP builds the chain inside .NET's `SslStream` whatever Curl does, and a missed reader would print or
+store a wrong verdict. Under `-k` the build fetches nothing (checked on loopback: a listener named by the leaf's AIA, OCSP and
+CRL addresses got no connection; with downloads allowed it got one). No certificate check changed.
+`Verify_ASelfSignedCertificateUnderInsecure_AcceptsItAndStillReportsVerifyResult18` pins the verdict `-v` and
+`%{ssl_verify_result}` report under `-k`.
 
 ## Log
 
