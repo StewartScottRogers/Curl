@@ -7,15 +7,6 @@ namespace Curl.Networking;
 public sealed partial class TcpConnector
 {
     /// <summary>
-    /// Reports an empty answer: exit 7 for an IP address literal that <c>-4</c> or <c>-6</c> leaves nothing to dial off
-    /// Windows (curl 8.18.0 on Linux, CGR-186), otherwise <see cref="HostNotResolved" />.
-    /// </summary>
-    private ConnectResult NothingToDial(ConnectTarget target, ConnectDestination destination, DnsLookupFailure failure, bool fromCache) =>
-        AddressFamilyFilter.IsRefusedLiteral(destination.Host, addressFamily, !FiltersAddressLiterals)
-            ? ConnectResult.Failed(CurlExitCode.CouldntConnect, $"Failed to connect to {HostWithoutZoneId(target.Host)}:{target.Port} after 0 ms: Could not connect to server")
-            : HostNotResolved(target, destination, failure, fromCache);
-
-    /// <summary>
     /// Fails a connect whose host did not resolve with exit 6 (or 43), first writing, unless the DNS
     /// cache answered, the <c>-v</c> lines curl 8.21.0 writes once its resolver answered nothing for a host
     /// (measured, BL-1157 Notes): <c>Could not resolve host: &lt;host&gt;</c>, twice from the

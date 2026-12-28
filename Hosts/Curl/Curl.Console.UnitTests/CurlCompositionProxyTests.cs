@@ -514,8 +514,8 @@ public sealed partial class CurlCompositionProxyTests
         Assert.AreEqual(7, run.ExitCode);
         Assert.AreEqual(
             "GET http://127.0.0.1:18331/.well-known/masque/udp/example.com/69/ HTTP/1.1\r\n"
-            + "Host: 127.0.0.1:18331\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
-            + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
+            + "Host: 127.0.0.1:18331\r\nProxy-Connection: Keep-Alive\r\n"
+            + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nUser-Agent: curl/8.24.0\r\n\r\n",
             Latin1(server.Written));
         Diagnostics.Assert("server.Targets.Single()", new ConnectTarget("127.0.0.1", 18331, false) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, server.Targets.Single() with { ForwardProxy = null });
         Assert.AreEqual(new ConnectTarget("127.0.0.1", 18331, false) { IsForwardProxy = true, ConnectFailureDestination = "example.com:69" }, server.Targets.Single() with { ForwardProxy = null });
