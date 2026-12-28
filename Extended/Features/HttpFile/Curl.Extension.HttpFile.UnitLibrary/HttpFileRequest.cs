@@ -12,7 +12,8 @@ internal sealed record HttpFileRequest(string Method, string Url, IReadOnlyList<
     /// <returns>The arguments, in order.</returns>
     public IReadOnlyList<string> Arguments()
     {
-        List<string> arguments = [.. MethodArguments(), Url];
+        // The file's URL is one URL as written: without --globoff curl would expand {} and [] into other requests (BL-7483).
+        List<string> arguments = [.. MethodArguments(), "--globoff", Url];
         foreach (string header in Headers)
         {
             arguments.Add("-H");

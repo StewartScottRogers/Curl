@@ -6,25 +6,25 @@ public sealed class HttpFileRequestTests
 {
     [TestMethod]
     public void Arguments_Head_UsesHeadNotX() =>
-        CollectionAssert.AreEqual(new[] { "--head", "http://h/" }, Request("HEAD").Arguments().ToArray());
+        CollectionAssert.AreEqual(new[] { "--head", "--globoff", "http://h/" }, Request("HEAD").Arguments().ToArray());
 
     [TestMethod]
     public void Arguments_GetWithABody_NamesTheMethod() =>
-        CollectionAssert.AreEqual(new[] { "-X", "GET", "http://h/", "-H", "Content-Type:", "--data-raw", "@x" }, Request("GET", body: "@x").Arguments().ToArray());
+        CollectionAssert.AreEqual(new[] { "-X", "GET", "--globoff", "http://h/", "-H", "Content-Type:", "--data-raw", "@x" }, Request("GET", body: "@x").Arguments().ToArray());
 
     [TestMethod]
     public void Arguments_PostWithoutABody_NamesTheMethod() =>
-        CollectionAssert.AreEqual(new[] { "-X", "POST", "http://h/" }, Request("POST").Arguments().ToArray());
+        CollectionAssert.AreEqual(new[] { "-X", "POST", "--globoff", "http://h/" }, Request("POST").Arguments().ToArray());
 
     [TestMethod]
     public void Arguments_PostWithABodyFile_SendsTheFileAsIs() =>
-        CollectionAssert.AreEqual(new[] { "http://h/", "-H", "Content-Type:", "--data-binary", "@body.bin" }, Request("POST", bodyFile: "body.bin").Arguments().ToArray());
+        CollectionAssert.AreEqual(new[] { "--globoff", "http://h/", "-H", "Content-Type:", "--data-binary", "@body.bin" }, Request("POST", bodyFile: "body.bin").Arguments().ToArray());
 
     [TestMethod]
     public void Arguments_HeaderWithAnEmptyValue_IsSentEmptyWithASemicolon() =>
         CollectionAssert.AreEqual(
             new[] { "-H", "X-Empty;", "-H", "X-Full: 1" },
-            new HttpFileRequest("GET", "http://h/", ["X-Empty :  ", "X-Full: 1"], null, null).Arguments().Skip(1).ToArray());
+            new HttpFileRequest("GET", "http://h/", ["X-Empty :  ", "X-Full: 1"], null, null).Arguments().Skip(2).ToArray());
 
     [TestMethod]
     [DataRow("Content-Type: application/json")]
@@ -41,7 +41,7 @@ public sealed class HttpFileRequestTests
     [TestMethod]
     public void Arguments_BodyWithNoContentType_RemovesCurlsDefaultFormType() =>
         CollectionAssert.AreEqual(
-            new[] { "-X", "PUT", "http://h/", "-H", "X-A: 1", "-H", "Content-Type:", "--data-raw", "line1\nline2" },
+            new[] { "-X", "PUT", "--globoff", "http://h/", "-H", "X-A: 1", "-H", "Content-Type:", "--data-raw", "line1\nline2" },
             new HttpFileRequest("PUT", "http://h/", ["X-A: 1"], "line1\nline2", null).Arguments().ToArray());
 
     [TestMethod]
