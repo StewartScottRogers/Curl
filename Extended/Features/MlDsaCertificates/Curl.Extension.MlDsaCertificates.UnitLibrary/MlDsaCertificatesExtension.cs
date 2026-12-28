@@ -17,12 +17,12 @@ public static class MlDsaCertificatesExtension
     public static ExtensionOption Option { get; } = new(
         "mldsa-verify",
         ExtensionOptionArgument.None,
-        "Require the server certificate to be ML-DSA signed and verify every ML-DSA signature in its chain");
+        "Require the server certificate to be ML-DSA signed and verify every ML-DSA signature in its chain; an out-of-date issuer is refused, even with -k");
 
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "mldsa-verify",
-        "Requires the server's certificate to be signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 and verifies every ML-DSA certificate signature in the chain against its issuer's key, failing with exit 60 otherwise (FIPS 204, RFC 9881).",
+        "Requires the server's certificate to be signed with ML-DSA-44, ML-DSA-65 or ML-DSA-87 and verifies every ML-DSA certificate signature in the chain against its issuer's key, refusing an issuer outside its validity period, even with -k, and failing with exit 60 otherwise (FIPS 204, RFC 9881).",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc9881"));
