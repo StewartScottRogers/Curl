@@ -4,7 +4,7 @@ title: Re-check the 22 fitness findings on FTP, RTSP, SSH, TFTP, TELNET, MQTT an
 priority: Normal
 assignee: Claude
 pipeline: direct
-depends-on: [BL-7052, BL-7055, BL-7058]
+depends-on: [BL-7052, BL-7058, BL-7117, BL-7219, BL-7222]
 touches: [Documentation/Known-Upstream-Curl-Defects.md]
 requirement: none
 created: 2026-12-23

@@ -30,3 +30,4 @@ STD-578 names SFTP; BL-7055 did not re-measure it (no SSH server in its recorder
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: f6a99baa 9d90c317.
