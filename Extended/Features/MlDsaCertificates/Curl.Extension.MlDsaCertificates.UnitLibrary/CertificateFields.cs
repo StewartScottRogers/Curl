@@ -11,6 +11,8 @@ namespace Curl.Extension.MlDsaCertificates;
 /// <param name="Subject">The DER encoding of the subject name.</param>
 /// <param name="KeyAlgorithm">The algorithm of the subject public key.</param>
 /// <param name="PublicKey">The <c>subjectPublicKey</c> bytes.</param>
+/// <param name="NotBefore">The start of the validity period.</param>
+/// <param name="NotAfter">The end of the validity period.</param>
 internal sealed record CertificateFields(
     ReadOnlyMemory<byte> ToBeSigned,
     CertificateAlgorithm SignatureAlgorithm,
@@ -19,12 +21,18 @@ internal sealed record CertificateFields(
     ReadOnlyMemory<byte> Issuer,
     ReadOnlyMemory<byte> Subject,
     CertificateAlgorithm KeyAlgorithm,
-    ReadOnlyMemory<byte> PublicKey)
+    ReadOnlyMemory<byte> PublicKey,
+    DateTimeOffset NotBefore,
+    DateTimeOffset NotAfter)
 {
     private static readonly Asn1Tag VersionTag = new(TagClass.ContextSpecific, 0, isConstructed: true);
 
     /// <summary>Gets whether the certificate's issuer name is its own subject name.</summary>
     internal bool IsSelfIssued => Issuer.Span.SequenceEqual(Subject.Span);
+
+    /// <summary>Tells whether <paramref name="time" /> is within the validity period, both ends included (RFC 5280 section 4.1.2.5).</summary>
+    /// <param name="time">The time.</param>
+    internal bool IsValidAt(DateTimeOffset time) => time >= NotBefore && time <= NotAfter;
 
     /// <summary>Reads a certificate's fields from its DER encoding.</summary>
     /// <param name="certificate">The certificate's DER encoding, with nothing after it.</param>
@@ -59,14 +67,19 @@ internal sealed record CertificateFields(
         fields.ReadEncodedValue();
         CertificateAlgorithm innerAlgorithm = ReadAlgorithm(fields);
         ReadOnlyMemory<byte> issuer = fields.ReadEncodedValue();
-        fields.ReadEncodedValue();
+        AsnReader validity = fields.ReadSequence();
+        DateTimeOffset notBefore = ReadTime(validity);
+        DateTimeOffset notAfter = ReadTime(validity);
         ReadOnlyMemory<byte> subject = fields.ReadEncodedValue();
         AsnReader keyInfo = fields.ReadSequence();
         CertificateAlgorithm keyAlgorithm = ReadAlgorithm(keyInfo);
         byte[] publicKey = ReadWholeBytes(keyInfo);
         keyInfo.ThrowIfNotEmpty();
-        return new CertificateFields(toBeSigned, signatureAlgorithm, innerAlgorithm, signature, issuer, subject, keyAlgorithm, publicKey);
+        return new CertificateFields(toBeSigned, signatureAlgorithm, innerAlgorithm, signature, issuer, subject, keyAlgorithm, publicKey, notBefore, notAfter);
     }
+
+    private static DateTimeOffset ReadTime(AsnReader reader) =>
+        reader.PeekTag().HasSameClassAndValue(Asn1Tag.UtcTime) ? reader.ReadUtcTime() : reader.ReadGeneralizedTime();
 
     private static CertificateAlgorithm ReadAlgorithm(AsnReader reader)
     {
