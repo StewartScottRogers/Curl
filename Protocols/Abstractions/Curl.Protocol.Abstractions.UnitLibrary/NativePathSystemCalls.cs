@@ -31,6 +31,17 @@ internal sealed partial class NativePathSystemCalls : IPathSystemCalls
         }
     }
 
+    public unsafe long ModificationTimeOf(byte[] path, out int errno)
+    {
+        FileStatus status;
+        fixed (byte* name = path)
+        {
+            bool found = SystemNativeStat(name, &status) == 0;
+            errno = found ? 0 : Marshal.GetLastPInvokeError();
+            return found ? status.ModificationTime : 0;
+        }
+    }
+
     public unsafe int Unlink(byte[] path)
     {
         fixed (byte* name = path)
@@ -66,5 +77,17 @@ internal sealed partial class NativePathSystemCalls : IPathSystemCalls
         public int Flags;
 
         public int Mode;
+
+        public uint UserId;
+
+        public uint GroupId;
+
+        public long Size;
+
+        public long AccessTime;
+
+        public long AccessTimeNanoseconds;
+
+        public long ModificationTime;
     }
 }

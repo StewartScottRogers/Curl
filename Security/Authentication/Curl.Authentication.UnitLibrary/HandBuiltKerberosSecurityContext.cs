@@ -101,6 +101,7 @@ internal sealed class HandBuiltKerberosSecurityContext(
         {
             KerberosFileError.UnknownVersion => "Unsupported credentials cache format version number",
             KerberosFileError.EndOfCache => "End of credential cache reached",
+            KerberosFileError.AccessDenied => "Credentials cache permissions incorrect",
             _ => "Bad format in credentials cache",
         };
         return $"No Kerberos credentials available: {fault} (filename: {path})";

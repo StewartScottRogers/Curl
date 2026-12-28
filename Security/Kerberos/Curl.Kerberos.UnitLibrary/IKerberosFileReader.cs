@@ -12,6 +12,13 @@ public interface IKerberosFileReader
     /// <returns>The file's bytes, or <see langword="null" /> when no file exists there.</returns>
     byte[]? ReadAllBytes(string path);
 
+    /// <summary>
+    /// Whether something is at <paramref name="path" /> that the user may not read: a file that will not
+    /// open, or a directory that may not be listed. A reader that is never refused anything says no.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    bool IsReadRefused(string path) => false;
+
     /// <summary>Lists the names of the files in the directory at <paramref name="path" />.</summary>
     /// <param name="path">The directory's path.</param>
     /// <returns>

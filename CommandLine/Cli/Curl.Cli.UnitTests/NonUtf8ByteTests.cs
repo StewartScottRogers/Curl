@@ -18,15 +18,18 @@ public sealed class NonUtf8ByteTests
         {
             Directory.CreateDirectory($"{directory}/sub");
             File.WriteAllText($"{directory}/t", "x");
-            PathAsGivenFiles files = new(true, new KernelPathCalls());
+            KernelPathCalls calls = new();
+            PathAsGivenFiles files = new(true, calls);
 
             Assert.IsTrue(CommandLineParser.PathExistsOnDisk($"{directory}/sub/../t", files));
             Assert.IsTrue(CommandLineParser.PathExistsOnDisk($"{directory}/sub/..", files));
             Assert.IsFalse(CommandLineParser.PathExistsOnDisk($"{directory}/sub/../none", files));
             Assert.IsTrue(CommandLineParser.PathExistsOnDisk($"{directory}/t", files));
+            DateTime written = File.GetLastWriteTimeUtc($"{directory}/t");
             Assert.AreEqual(
-                File.GetLastWriteTimeUtc($"{directory}/t"),
+                written.AddTicks(-(written.Ticks % TimeSpan.TicksPerSecond)),
                 DiskDataFileReader.ReadLastWriteTimeUtcByStat($"{directory}/sub/../t", _ => null, files));
+            Assert.IsEmpty(calls.Opened, "-z reads the time with stat and opens nothing (BL-7552).");
         }
         finally
         {

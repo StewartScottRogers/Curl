@@ -220,12 +220,20 @@ public sealed class CredentialCacheStore(
         }
     }
 
-    /// <summary>Gets the file's bytes. MIT opens a directory and finds no cache in it, so one is <see cref="KerberosFileError.Truncated" />.</summary>
+    /// <summary>
+    /// Gets the file's bytes. What the user may not read is <see cref="KerberosFileError.AccessDenied" />. MIT
+    /// opens a directory it may read and finds no cache in it, so one is <see cref="KerberosFileError.Truncated" />.
+    /// </summary>
     private byte[] ReadCacheFile(string path)
     {
         if (files.ReadAllBytes(path) is { } bytes)
         {
             return bytes;
+        }
+
+        if (files.IsReadRefused(path))
+        {
+            throw new KerberosFileException(KerberosFileError.AccessDenied, path);
         }
 
         throw files.ListFileNames(path) is null

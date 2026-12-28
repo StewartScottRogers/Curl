@@ -22,6 +22,12 @@ internal sealed class KernelPathCalls : IPathSystemCalls
         return Directory.Exists(Text(path)) ? 0x4000 : File.Exists(Text(path)) ? 0x8000 : -1;
     }
 
+    public long ModificationTimeOf(byte[] path, out int errno)
+    {
+        errno = 0;
+        return new DateTimeOffset(File.GetLastWriteTimeUtc(Text(path))).ToUnixTimeSeconds();
+    }
+
     public int Unlink(byte[] path)
     {
         File.Delete(Text(path));

@@ -17,6 +17,11 @@ public interface IPathSystemCalls
     /// <param name="errno">The failure, or 0.</param>
     int FileTypeOf(byte[] path, out int errno);
 
+    /// <summary><c>stat(2)</c>'s modification time in seconds since 1970, following links, opening nothing.</summary>
+    /// <param name="path">The path, NUL-terminated.</param>
+    /// <param name="errno">The failure, or 0.</param>
+    long ModificationTimeOf(byte[] path, out int errno);
+
     /// <summary><c>unlink(2)</c>; 0, or the failure.</summary>
     /// <param name="path">The path, NUL-terminated.</param>
     int Unlink(byte[] path);

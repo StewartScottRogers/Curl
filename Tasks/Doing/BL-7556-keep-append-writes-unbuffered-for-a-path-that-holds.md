@@ -22,12 +22,14 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 ## Acceptance criteria
 
-- [ ] The buffer size reaches the `FileStream` for every open that goes to the kernel as given; two interleaved appenders keep every write.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The buffer size reaches the `FileStream` for every open that goes to the kernel as given; two interleaved appenders keep every write.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Confirmed by the test: the appenders lost writes while the buffer size was not passed on. `PathAsGivenFiles.Open` now takes it; a handle's FileStream refuses 0, so 0 becomes 1, which makes no buffer.
 
 ## Log
 

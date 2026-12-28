@@ -25,12 +25,14 @@ Found by the shift-end review (ADR-0710, code reviewer) of 832c1f30ea...3edc6eb5
 
 ## Acceptance criteria
 
-- [ ] The case above, a directory that may be listed and one that vanishes meanwhile go on without a ticket, with the exit code and message curl 8.24.0 (MIT Kerberos) gives on Linux, measured.
-- [ ] A focused, platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The case above, a directory that may be listed and one that vanishes meanwhile go on without a ticket, with the exit code and message curl 8.24.0 (MIT Kerberos) gives on Linux, measured.
+- [x] A focused, platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Real fault, measured 2026-12-28 against curl 8.24.0 (MIT, Linux): an unlistable KRB5CCNAME directory ended Curl with exit 2 and no request. curl sends the request and says "Credentials cache permissions incorrect (filename: X)", for an unreadable file too; a listable directory says "Bad format in credentials cache"; `DIR:` over a directory that cannot be searched names the default cache. All now match. The vanishing directory cannot be raced against curl: it was measured as a path that is not there, the state it ends in, and the unit test pins that a directory gone during listing reads as absent.
 
 ## Log
 

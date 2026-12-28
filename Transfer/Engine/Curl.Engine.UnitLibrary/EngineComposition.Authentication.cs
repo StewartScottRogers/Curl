@@ -120,10 +120,6 @@ internal static partial class EngineComposition
     }
 
     /// <summary>
-    /// How long a UDP request to a KDC waits for its reply before the next KDC is tried: MIT's
-    /// first per-KDC wait (<c>krb5_sendto_kdc</c>), one second.
-    /// </summary>
-    /// <summary>
     /// Gives <paramref name="datagramConnector" /> without the transfer's <c>--interface</c>, <c>--local-port</c> and
     /// <c>--unix-socket</c>, for the Kerberos and DNS queries made on the side.
     /// </summary>
@@ -132,6 +128,10 @@ internal static partial class EngineComposition
     internal static IDatagramConnector WithoutLocalEndOf(IDatagramConnector datagramConnector) =>
         datagramConnector is UdpDatagramConnector udp ? udp.WithoutLocalEnd() : datagramConnector;
 
+    /// <summary>
+    /// How long a UDP request to a KDC waits for its reply before the next KDC is tried: MIT's
+    /// first per-KDC wait (<c>krb5_sendto_kdc</c>), one second.
+    /// </summary>
     internal static TimeSpan KdcReplyTimeout { get; } = TimeSpan.FromSeconds(1);
 
     /// <summary>

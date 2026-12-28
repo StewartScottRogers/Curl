@@ -31,6 +31,17 @@ public sealed class PathAsGivenFiles(bool passesToKernel, IPathSystemCalls calls
     private const int NoSuchEntry = 2;
     private const int PermissionDenied = 13;
     private const int NotADirectory = 20;
+    private const int NameTooLongOnLinux = 36;
+    private const int LoopOnLinux = 40;
+    private const int LoopOnMacOs = 62;
+    private const int NameTooLongOnMacOs = 63;
+
+    private static readonly Dictionary<int, string> Reasons = new()
+    {
+        [NotADirectory] = "Not a directory",
+        [LoopOnLinux] = "Too many levels of symbolic links",
+        [LoopOnMacOs] = "Too many levels of symbolic links",
+    };
 
     private const UnixFileMode ReadWriteByAll =
         UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.GroupWrite
@@ -53,11 +64,12 @@ public sealed class PathAsGivenFiles(bool passesToKernel, IPathSystemCalls calls
     /// <param name="mode">Whether to create, truncate or append.</param>
     /// <param name="access">Read, write or both.</param>
     /// <param name="createMode">The permissions of a file it makes; 0666 when not given.</param>
-    public FileStream Open(string path, FileMode mode, FileAccess access, UnixFileMode? createMode = null)
+    /// <param name="bufferSize">The stream's buffer; 0 or 1 makes none, so each write reaches the file at once.</param>
+    public FileStream Open(string path, FileMode mode, FileAccess access, UnixFileMode? createMode = null, int bufferSize = 4096)
     {
         if (!NeedsKernel(path))
         {
-            return new FileStream(path, mode, access, mode == FileMode.Open ? FileShare.Read : FileShare.ReadWrite);
+            return new FileStream(path, mode, access, mode == FileMode.Open ? FileShare.Read : FileShare.ReadWrite, bufferSize);
         }
 
         byte[] name = NameOf(path);
@@ -68,13 +80,25 @@ public sealed class PathAsGivenFiles(bool passesToKernel, IPathSystemCalls calls
 
         SafeFileHandle handle = calls.Open(name, FlagsFor(mode, access), (int)(createMode ?? ReadWriteByAll), out int errno)
             ?? throw FailureFor(errno, path);
-        FileStream stream = new(handle, access);
+        FileStream stream = new(handle, access, Math.Max(1, bufferSize)); // A handle's stream takes no 0; 1 is no buffer.
         if (mode == FileMode.Append)
         {
             stream.Seek(0, SeekOrigin.End);
         }
 
         return stream;
+    }
+
+    /// <summary>
+    /// When the file was last written, to the second, from <c>stat(2)</c> on the path's bytes: nothing is opened, so
+    /// a directory, a FIFO and a file the user may not read all answer. Only for a path that <see cref="NeedsKernel" />.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    public DateTime LastWriteTimeUtcByStat(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        long seconds = calls.ModificationTimeOf(NameOf(path), out int errno);
+        return errno == 0 ? DateTime.UnixEpoch.AddSeconds(seconds) : throw FailureFor(errno, path);
     }
 
     /// <summary>Opens <paramref name="path" /> for reading.</summary>
@@ -232,20 +256,21 @@ public sealed class PathAsGivenFiles(bool passesToKernel, IPathSystemCalls calls
         return accessFlags | modeFlags | CloseOnExec;
     }
 
-    private static Exception FailureFor(int errno, string path)
+    private static Exception FailureFor(int errno, string path) => errno switch
     {
-        if (errno == NoSuchEntry)
-        {
-            return new FileNotFoundException($"Could not find file '{path}'.", path);
-        }
+        NoSuchEntry => new FileNotFoundException($"Could not find file '{path}'.", path),
+        PermissionDenied or OperationNotPermitted => new UnauthorizedAccessException($"Access to the path '{path}' is denied."),
+        _ => NameFailureFor(errno, path),
+    };
 
-        if (errno is PermissionDenied or OperationNotPermitted)
-        {
-            return new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
-        }
+    private static Exception NameFailureFor(int errno, string path) =>
+        errno is NameTooLongOnLinux or NameTooLongOnMacOs
+            ? new PathTooLongException($"The path '{path}' is too long.")
+            : OtherFailureFor(errno, path);
 
-        return new IOException(errno == NotADirectory ? $"Not a directory : '{path}'" : $"The file '{path}' cannot be used (errno {errno}).");
-    }
+    // An IOException carries the errno as its HResult, as FileStream's does off Windows: FileOpenFailure reads it.
+    private static IOException OtherFailureFor(int errno, string path) =>
+        new(Reasons.TryGetValue(errno, out string? reason) ? $"{reason} : '{path}'" : $"The file '{path}' cannot be used (errno {errno}).", errno);
 
     private void Write(string path, FileMode mode, string text)
     {

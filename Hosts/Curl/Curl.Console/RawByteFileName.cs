@@ -78,12 +78,12 @@ internal static partial class RawByteFileName
         return ValueTask.FromResult(openRaw(NullTerminatedBytes(path), mode, createMode));
     }
 
+    /// <summary>Whether <paramref name="path" /> goes to the operating system as bytes: it holds a byte that is not UTF-8, or ".." off Windows (ADR-2007).</summary>
+    internal static bool GoesAsBytes(string path) => HoldsEscapedByte(path) || PathAsGivenFiles.ForProcess.NeedsKernel(path);
+
     /// <summary>Tells whether <paramref name="path" /> holds a byte escaped as U+DC80 to U+DCFF.</summary>
     /// <param name="path">A file name.</param>
     /// <returns><see langword="true" /> when the name needs its raw bytes.</returns>
-    /// <summary>Whether <paramref name="path" /> goes to the operating system as bytes: it holds such a byte, or ".." off Windows (ADR-2007).</summary>
-    internal static bool GoesAsBytes(string path) => HoldsEscapedByte(path) || PathAsGivenFiles.ForProcess.NeedsKernel(path);
-
     internal static bool HoldsEscapedByte(string path) => path.AsSpan().IndexOfAnyInRange('\uDC80', '\uDCFF') >= 0;
 
     /// <summary>Encodes <paramref name="path" /> with each escaped byte as itself, then a NUL.</summary>

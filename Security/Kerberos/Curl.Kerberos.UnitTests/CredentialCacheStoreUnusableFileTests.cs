@@ -35,5 +35,19 @@ public sealed class CredentialCacheStoreUnusableFileTests
         Assert.AreEqual("/tmp/dir", failure.FilePath);
     }
 
+    [TestMethod]
+    [DataRow("FILE:/tmp/locked", "/tmp/locked")]
+    [DataRow("DIR::/tmp/locked/tkt", "/tmp/locked/tkt")]
+    public void Read_WhatTheUserMayNotRead_FailsAsAccessDeniedNamingIt(string cacheName, string path)
+    {
+        InMemoryKerberosFiles files = new();
+        files.Refused.Add(path);
+
+        KerberosFileException failure = Assert.ThrowsExactly<KerberosFileException>(() => Store(files).Read(cacheName));
+
+        Assert.AreEqual(KerberosFileError.AccessDenied, failure.Error);
+        Assert.AreEqual(path, failure.FilePath);
+    }
+
     private static CredentialCacheStore Store(InMemoryKerberosFiles files) => new(files, _ => null, () => 1000);
 }
