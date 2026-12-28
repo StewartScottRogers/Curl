@@ -38,6 +38,7 @@ public sealed partial class TcpConnector
         var connection = dialed.Connection;
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
         log.SocksHandshakeStarting(socks, destination.Host, destination.Port);
+        target.ReportPhase(ConnectPhase.HandshakingOverTcp);
         if (TracesSetupFilter)
         {
             // curl 8.21.0's setup filter adds the SOCKS filter once the proxy's socket connected (BL-1191 Notes).

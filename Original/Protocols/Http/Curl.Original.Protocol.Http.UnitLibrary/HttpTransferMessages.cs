@@ -827,6 +827,12 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"Connection timeout after {elapsedMilliseconds} ms");
 
     /// <summary>
+    /// The exit 28 message for a connect <c>--connect-timeout</c> ended while a proxy's reply to its <c>CONNECT</c> was
+    /// awaited (measured with curl 8.24.0, STD-558).
+    /// </summary>
+    internal const string ProxyConnectTimedOut = "Proxy CONNECT aborted due to timeout";
+
+    /// <summary>
     /// Formats the exit 28 message for a name resolve that a time limit ended (measured, BL-6074).
     /// </summary>
     /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>

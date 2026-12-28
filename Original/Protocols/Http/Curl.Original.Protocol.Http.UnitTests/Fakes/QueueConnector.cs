@@ -30,7 +30,8 @@ public sealed class QueueConnector(params ConnectResult[] results) : IConnector
     public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        Targets.Add(target);
+        // Every connect has a phase progress of its own, so it is left out for tests that compare whole targets.
+        Targets.Add(target with { PhaseProgress = null });
         if (!pending.TryDequeue(out ConnectResult? result))
         {
             throw new InvalidOperationException($"Connect {Targets.Count} was not scripted.");
