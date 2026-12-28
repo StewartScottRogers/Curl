@@ -71,7 +71,8 @@ internal static partial class EngineComposition
             OperatingSystem.IsWindows(),
             new SystemSecurityContextFactory(),
             CreateHandBuiltSecurityContextFactory(connector, datagramConnector, diagnosticLog, timeProvider ?? TimeProvider.System),
-            diagnosticLog);
+            diagnosticLog,
+            SystemGssApiLibrary.IsLoadable(OperatingSystem.IsLinux(), SystemGssApiLibrary.TryLoad));
 
     /// <summary>
     /// Creates the contexts the dialing runner (<c>Curl.Console</c>'s <c>CurlComposition.CreateRunner</c>)
