@@ -14,7 +14,7 @@ public static class TransferContextRequestSigning
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(signer);
-        return new HookedTransferContext(context, context.Output, context.HeaderOutput, context.DumpHeaderOutput, context.Http) { Signer = signer };
+        return new HookedTransferContext(context, context.Output, context.HeaderOutput, context.DumpHeaderOutput, context.Http) { Signer = ExtensionHeaderRefusal.Guarding(signer) };
     }
 
     /// <summary>Gives the headers one further request of the transfer is to carry.</summary>
