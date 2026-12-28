@@ -1010,4 +1010,19 @@ public sealed partial class TlsFailureMessagesTests
 
         await Assert.ThrowsExactlyAsync<Curl.Tls.TlsAlertException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
     }
+
+    // curl 8.24.0 (Schannel) against a .NET server that rejects the client's answer after a TLS 1.2 handshake (BL-7389).
+    [TestMethod]
+    [DataRow(unchecked((int)0x80090327), true, true, "SEC_E_DECRYPT_FAILURE", DisplayName = "TLS 1.2, certificate asked, certificate unknown")]
+    [DataRow(unchecked((int)0x80090325), true, true, "SEC_E_DECRYPT_FAILURE", DisplayName = "TLS 1.2, certificate asked, untrusted root")]
+    [DataRow(unchecked((int)0x80090327), false, true, "SEC_E_CERT_UNKNOWN", DisplayName = "TLS 1.3 keeps the alert's status")]
+    [DataRow(unchecked((int)0x80090327), true, false, "SEC_E_CERT_UNKNOWN", DisplayName = "No certificate asked keeps the alert's status")]
+    public void AlertReadFailure_Tls12AfterACertificateRequest_IsDecryptFailure(int status, bool isTls12, bool requested, string expected)
+    {
+        var failure = new IOException("read", new System.ComponentModel.Win32Exception(status));
+
+        var text = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, serverRequestedClientCertificate: requested, isTls12: isTls12);
+
+        StringAssert.StartsWith(text, "schannel: failed to read data from server: " + expected);
+    }
 }
