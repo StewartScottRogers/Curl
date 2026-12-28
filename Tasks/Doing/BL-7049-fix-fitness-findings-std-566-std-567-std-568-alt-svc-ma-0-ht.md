@@ -127,7 +127,7 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 ## Acceptance criteria
 
 - [x] STD-566's acceptance check holds on the platforms it names.
-- [ ] STD-567's acceptance check holds on the platforms it names.
+- [x] STD-567's acceptance check holds on the platforms it names.
 - [ ] STD-568's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
@@ -140,6 +140,8 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 - STD-566 fixed: an entry whose expiry is the current second is not used (measured, Windows and Linux).
 - STD-567: the `h2` proxy now gets the extended CONNECT (ADR-2015; seen on Windows from the built curl.exe against `Record-CurlExchange.ps1 -Http2`). Unticked: the repro's exit 0 on Linux was not run, as the recorder cannot serve the TCP fallback or be reached from a container.
 - STD-568: not changed, unticked. curl 8.24.0's exit 56 is its own `ERR_CALLBACK_FAILURE` defect, the one BL-7013 already recorded (ADR-1756, ADR-1611); Curl keeps exit 95. The row in `Known-Upstream-Curl-Defects.md` now covers this case. Linux not measured.
+- 2026-12-28, STD-567 on Linux: a native linux-x64 build of 2f67a8c361 ran the repro in a container against a Kestrel h2 TLS proxy and origin there. Four of four runs print `ok`, exit 0; the proxy sees `:protocol connect-udp`, then `CONNECT`. curl 8.24.0 (`i81b4u/byo-curl`) against the same proxy gives the same output, `-D` included. Ticked.
+- 2026-12-28, STD-568 on Linux (`Record-CurlExchange.ps1 -Http3StalledOrigin -Http3Frames`, client in a container): FIN with no headers and FIN after a `103` give curl 8.24.0 exit 56 `ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE`, Curl exit 95 `closed cleanly, but before getting all response header fields`; a `200` gives both exit 0. It is BL-7013's defect on Linux too. Left unticked for the coordinator to settle.
 
 ## Log
 
