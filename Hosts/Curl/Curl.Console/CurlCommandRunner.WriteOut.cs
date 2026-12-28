@@ -1,6 +1,7 @@
 using Curl.Cli;
 using Curl.Core;
 using Curl.Engine;
+using Curl.Extension.Composition;
 using Curl.Output;
 using Curl.Protocol.Abstractions;
 
@@ -106,7 +107,7 @@ internal sealed partial class CurlCommandRunner
             ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
         string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
-        return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
+        return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info), ExtensionListing.Schemes(EnvironmentVariables)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
             EffectiveUrlWasNeverSet = Running.UrlWasRejected,
