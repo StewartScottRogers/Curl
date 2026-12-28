@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/MlDsaCertificates/Curl.Extension.MlDsaCertificates.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7491 — Fix fitness finding EXT-334: --mldsa-verify refuses a chain with an extra or out-of-order certificate
 
@@ -52,3 +52,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 52efbaf0 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52239115230 passed

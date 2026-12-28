@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7222 — Measure and match the -v lines when -m or -Y ends an SFTP or SCP transfer
 
@@ -35,3 +35,4 @@ and -Y, measured against curl 8.24.0 on Windows with an OpenSSH server in a loca
 
 - 2026-12-23: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: f6a99baa 9d90c317.
+- 2026-12-28: Doing -> Done. CI run 52239115230 passed

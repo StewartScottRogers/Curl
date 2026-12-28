@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateAlertVerifyResultTests.cs, Transfer/Networking/Curl.Networking.UnitTests/ClientCertificateRequiredAlertTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7521 — Stop the tests from leaving certificates in the Windows store of the user
 
@@ -47,3 +47,4 @@ The certificates already there are Stewart's to remove or keep. This task does n
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: e9f318ff bc9fc19a 5ad3f166 48070175 beb3b828 621bbcc3 5b435bc9.
+- 2026-12-28: Doing -> Done. CI run 52239115230 passed
