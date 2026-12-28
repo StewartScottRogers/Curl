@@ -36,4 +36,7 @@ public enum RequestOptions
 
     /// <summary><c>-Q</c>.</summary>
     Quote = 256,
+
+    /// <summary><c>-b</c> with a cookie string; a cookie file or jar is not counted.</summary>
+    Cookie = 512,
 }

@@ -110,7 +110,7 @@ public sealed class MemcachedCommandLineTests
     [DataRow(3, "-sS", "memcached://cache/get/two%20words")]
     [DataRow(3, "-sS", "memcached://cache/set/k?exptime=4294967296", "-d", "x")]
     [DataRow(2, "-sS", "memcached://cache/set/k")]
-    [DataRow(4, "-sS", "-d", "x", "memcached://cache/get/k")]
+    [DataRow(2, "-sS", "-d", "x", "memcached://cache/get/k")]
     [DataRow(3, "-sS", "memcached://cache/bump/k")]
     [DataRow(3, "-sS", "-d", "x", "memcached://cache/set/")]
     public async Task RunAsync_Refused_EndsWithItsExitCodeAndSendsNothing(int expected, params string[] arguments)
