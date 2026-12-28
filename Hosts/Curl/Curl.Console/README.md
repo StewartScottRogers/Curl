@@ -80,7 +80,7 @@ everything else is reached from there.
   on `Libcurl`'s `CurlLibrary`; `CurlMimeFromFormBody` builds the `-F` form as a `curl_mime` tree;
   `RetryPolicyMapping`; `UrlTransfer` (one URL after glob expansion).
 - **Standard streams, input and output streams**: `StandardOutputOpener`,
-  `ClosedStandardOutputStream`, `StandardOutputFailureDeferringStream`, `StandardOutputVirtualTerminal`,
+  `StandardDescriptorReopening`, `ClosedStandardOutputStream`, `StandardOutputFailureDeferringStream`, `StandardOutputVirtualTerminal`,
   `TerminalBinaryOutputRefusingStream`, `LineFeedToCrLfStream`, `FlushEachWriteStream`,
   `TextModeUntilBinaryStream`, `HoldableStream`, `DumpHeaderOutputStream`, `EtagSaveStream`,
   `StandardInputUploadStream`, `RateLimitedUploadStream`, `RewindableRateLimitedUploadStream`.
