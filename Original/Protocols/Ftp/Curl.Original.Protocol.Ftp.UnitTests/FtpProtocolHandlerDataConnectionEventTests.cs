@@ -156,6 +156,22 @@ public sealed class FtpProtocolHandlerDataConnectionEventTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_ActiveRetrFromAServerConnectedBeforeRetr_SaysNothingAboutAnUnavailableDataConnection()
+    {
+        // curl 8.24.0 against a server that connects before it answers EPRT (measured, BL-7210).
+        var accepted = new ScriptedConnection(Encoding.Latin1.GetBytes(File)) { RemoteEndPoint = new IPEndPoint(IPAddress.Loopback, 55823) };
+        DataRun run = await RunAsync(
+            TestDiagnostics.For(TestContext),
+            "/file.txt",
+            LoggedIn + "200 EPRT command successful\r\n" + Retrieved,
+            context => context.FtpPort = "-",
+            pending: new ScriptedPendingConnection(new IPEndPoint(IPAddress.Loopback, 55822), ConnectResult.Connected(accepted)) { HasConnectionWaiting = true });
+
+        CollectionAssert.Contains(run.Events.Transcript, "* Ready to accept data connection from server");
+        CollectionAssert.DoesNotContain(run.Events.Transcript, "* Data conn was not available immediately");
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ActiveRetr_ReportsTheAcceptedConnectionBeforeTheData()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
