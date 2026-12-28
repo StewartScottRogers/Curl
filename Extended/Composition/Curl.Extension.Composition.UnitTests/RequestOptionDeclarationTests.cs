@@ -61,28 +61,39 @@ public sealed class RequestOptionDeclarationTests
     {
         foreach (IProtocolHandler handler in ExtendedProtocolHandlers.Create(new(null!, null!, null!, null!)))
         {
-            string scheme = handler.SupportedSchemes.FirstOrDefault() ?? "helper";
-            RequestOptions understood = ((IDeclaresRequestOptions)((ControlCharacterEscapingProtocolHandler)handler).ExtensionHandler).UnderstoodRequestOptions;
-            foreach ((RequestOptions option, TransferContext context) in Carrying(CurlUrl.Parse($"{scheme}://host/x")))
+            // The table, not the handler, says what is understood: a declaration composition cannot see fails here.
+            RequestOptions understood = UnderstoodByScheme[handler.SupportedSchemes.FirstOrDefault() ?? string.Empty];
+            foreach (string scheme in handler.SupportedSchemes.DefaultIfEmpty("helper"))
             {
-                if (understood.HasFlag(option))
+                foreach ((RequestOptions option, TransferContext context) in Carrying(CurlUrl.Parse($"{scheme}://host/x")))
                 {
-                    continue;
+                    if (understood.HasFlag(option))
+                    {
+                        continue;
+                    }
+
+                    TransferResult result = await handler.ExecuteAsync(context);
+
+                    Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode, $"{scheme} {option}: {result.ErrorMessage}");
+                    StringAssert.StartsWith(result.ErrorMessage, $"{scheme}:// does not support -");
                 }
-
-                TransferResult result = await handler.ExecuteAsync(context);
-
-                Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode, $"{scheme} {option}: {result.ErrorMessage}");
-                StringAssert.StartsWith(result.ErrorMessage, $"{scheme}:// does not support -");
             }
         }
     }
 
     private static IEnumerable<IProtocolHandler> Handlers() =>
-        ExtendedProtocolHandlers.Create(new(null!, null!, null!, null!)).Select(handler => ((ControlCharacterEscapingProtocolHandler)handler).ExtensionHandler);
+        ExtendedProtocolHandlers.Create(new(null!, null!, null!, null!)).Select(Built);
+
+    private static IProtocolHandler Built(IProtocolHandler composed)
+    {
+        IProtocolHandler inner = ((ControlCharacterEscapingProtocolHandler)composed).ExtensionHandler;
+        return (inner as StartLengthUploadProtocolHandler)?.ExtensionHandler ?? inner;
+    }
 
     private static IEnumerable<(RequestOptions, TransferContext)> Carrying(CurlUrl url)
     {
+        yield return (RequestOptions.Form, new() { Url = url, Output = Stream.Null, Http = new() { Body = new BytesBody("a"u8.ToArray(), "text/plain") } });
+        yield return (RequestOptions.TimeCondition, new() { Url = url, Output = Stream.Null, TimeCondition = new TimeCondition(DateTimeOffset.UnixEpoch, TimeConditionKind.IfModifiedSince) });
         yield return (RequestOptions.Data, new() { Url = url, Output = Stream.Null, PostData = "a"u8.ToArray() });
         yield return (RequestOptions.UploadFile, new() { Url = url, Output = Stream.Null, Upload = Stream.Null });
         yield return (RequestOptions.Head, new() { Url = url, Output = Stream.Null, NoBody = true });
