@@ -22,11 +22,14 @@ Found by session lane 3 on 2026-12-27. `ExecuteAsync_ActiveProtPServerAlreadyCon
 
 ## Acceptance criteria
 
-- [ ] Both tests keep what they check and take less than a second; what waited is named in Notes.
-- [ ] If the wait turns out to be a fault of `FtpSession` (a cancelled transfer that does not end at once), it is fixed there and has a test of its own.
-- [ ] `dotnet test` of `Curl.Original.Protocol.Ftp.UnitTests` passes and takes less than 20 seconds.
+- [x] Both tests keep what they check and take less than a second; what waited is named in Notes.
+- [x] If the wait turns out to be a fault of `FtpSession` (a cancelled transfer that does not end at once), it is fixed there and has a test of its own.
+- [x] `dotnet test` of `Curl.Original.Protocol.Ftp.UnitTests` passes and takes less than 20 seconds.
 
 ## Notes
+
+- What waited: the real 60 s server response timeout. `MutableContext.Build` takes the token from the mutable object, so `cancel.Cancel()` never reached the transfer. Not a fault of `FtpSession`. The tests now set the token and a stepping TimeProvider; the FTP suite takes about 3 s.
+- Commit 642e2c3e6e; CI run 52270308390 passed.
 
 ## Log
 

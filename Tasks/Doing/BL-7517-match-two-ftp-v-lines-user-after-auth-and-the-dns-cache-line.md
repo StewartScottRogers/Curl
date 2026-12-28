@@ -22,11 +22,14 @@ Found by session lane 3 on 2026-12-27 during BL-7468. Measured with curl 8.24.0 
 
 ## Acceptance criteria
 
-- [ ] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Both lines measured with curl 8.24.0 on Windows and Linux; Curl equals them. The DNS cache line starts at the second active transfer of a run, also across two servers; new `FtpActiveAddressCache` (beyond `touches`).
+- Commit 642e2c3e6e; CI run 52270308390 passed.
 
 ## Log
 

@@ -25,13 +25,17 @@ where curl's is 197. An HTTPS proxy behaves the same.
 
 ## Acceptance criteria
 
-- [ ] With an HTTP and an HTTPS proxy, the CONNECT requests the proxy receives and the `-D` file equal curl 8.24.0's.
-- [ ] A focused unit test pins that the data connection's first CONNECT carries the credentials.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] With an HTTP and an HTTPS proxy, the CONNECT requests the proxy receives and the `-D` file equal curl 8.24.0's.
+- [x] A focused unit test pins that the data connection's first CONNECT carries the credentials.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- curl 8.24.0 on Windows and Linux: the data CONNECT carries the picked Basic or Digest (nc=2) credential at once; stale gets one retry; a new URL starts without. Curl compared on Windows; Linux curl orders Digest fields as OpenSSL builds do.
+- Credentials go only to the proxy: they are set on the CONNECT request. Changed Abstractions, Engine and PoolingConnector beyond `touches`. An HTTP/2 proxy (--proxy-http2) does not keep the credential yet.
+- Commit ac1a10f56b; CI run 52270308390 passed.
 
 ## Log
 

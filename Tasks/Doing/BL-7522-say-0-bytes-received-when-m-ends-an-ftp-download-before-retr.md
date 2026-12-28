@@ -22,11 +22,14 @@ Found while fixing BL-7494 with a loopback server that answers SIZE with 213 26 
 
 ## Acceptance criteria
 
-- [ ] With RETR unanswered, -m ends the download with `with 0 bytes received`, pinned by a unit test in the FTP `.UnitTests` project.
-- [ ] A timeout after data has arrived keeps the message curl 8.24.0 gives, measured and pinned.
-- [ ] The FTP library stays inside the four quality gates and its fast tests pass.
+- [x] With RETR unanswered, -m ends the download with `with 0 bytes received`, pinned by a unit test in the FTP `.UnitTests` project.
+- [x] A timeout after data has arrived keeps the message curl 8.24.0 gives, measured and pinned.
+- [x] The FTP library stays inside the four quality gates and its fast tests pass.
 
 ## Notes
+
+- Measured with curl 8.24.0 (Windows): RETR unanswered `with 0 bytes received`; after 150 `0 out of 26`; 5 bytes then stall `5 out of 26`. Curl equals each. The size is now named only once RETR is answered; the change is partly in `MaxTimeWatchdog` (Core), beyond `touches`.
+- Commit 642e2c3e6e; CI run 52270308390 passed.
 
 ## Log
 
