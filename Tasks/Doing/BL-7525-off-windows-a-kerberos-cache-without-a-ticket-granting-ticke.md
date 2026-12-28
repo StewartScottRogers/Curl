@@ -22,9 +22,10 @@ completed:
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] <!-- A statement someone else can check from the repository without asking a question. -->
 
 ## Notes
+- 2026-12-28, session lane 2: fixed, ADR-2020. Crafted caches, no KDC: empty, other-service and expired-TGT `-v` lines identical to curl 8.24.0 on Linux.
 
 ## Log
 

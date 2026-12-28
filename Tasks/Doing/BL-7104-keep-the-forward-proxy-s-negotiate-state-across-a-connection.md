@@ -22,9 +22,10 @@ curl keeps `proxy_negotiate_state` on the connection (`lib/http_negotiate.c`, `C
 
 ## Acceptance criteria
 
-- [ ] Measured curl 8.24.0 `-v` output for two URLs through an accepting Negotiate proxy is pinned by a unit test.
+- [x] Measured curl 8.24.0 `-v` output for two URLs through an accepting Negotiate proxy is pinned by a unit test.
 
 ## Notes
+- 2026-12-28, session lane 2: fixed, ADR-2020. Two URLs through a mock accepting proxy, crafted service ticket, no KDC: identical to curl 8.24.0, with and without Persistent-Auth. A proxy needing more than one round was not measured.
 
 ## Log
 
