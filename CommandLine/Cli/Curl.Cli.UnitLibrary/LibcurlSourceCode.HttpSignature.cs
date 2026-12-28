@@ -20,24 +20,34 @@ public static partial class LibcurlSourceCode
             return [];
         }
 
-        int algorithm = HttpSignatureAlgorithmNumber(options.HttpSignatureAlgorithm ?? "ed25519");
-        if (options.HttpSignatureKey is not { } key || options.HttpSignatureKeyId is not { } keyId || algorithm == 0)
+        int algorithm = HttpSignatureAlgorithmNumber(options.HttpSignatureAlgorithm);
+        if (!HasKeyAndKeyId(options) || algorithm == 0)
         {
             return [StopSetopts(variables)];
         }
 
         List<string> lines = [Setopt("CURLOPT_HTTPSIG_ALGORITHM", $"{algorithm}L")];
         AddStringIf(lines, "CURLOPT_HTTPSIG_HEADERS", options.HttpSignatureHeaders);
-        lines.Add(Setopt("CURLOPT_HTTPSIG_KEYID", QuoteCString(keyId)));
-        lines.Add(HttpSignatureKeyLine(key.StartsWith('@') ? transfer.HttpSignatureKeyText : key, variables));
+        lines.Add(Setopt("CURLOPT_HTTPSIG_KEYID", QuoteCString(options.HttpSignatureKeyId!)));
+        lines.Add(HttpSignatureKeyLine(transfer, variables));
         return lines;
     }
 
-    /// <summary><c>CURLOPT_HTTPSIG_KEY</c>, its line endings removed, or the stop of the setopts without a key.</summary>
-    private static string HttpSignatureKeyLine(string? key, LibcurlSourceVariables variables) =>
-        key is null
+    private static bool HasKeyAndKeyId(CommandLineOptions options) =>
+        options.HttpSignatureKey is not null && options.HttpSignatureKeyId is not null;
+
+    /// <summary>
+    /// <c>CURLOPT_HTTPSIG_KEY</c>: the key as given, or its <c>@file</c>'s text, line endings removed; the stop of the
+    /// setopts when the file gave none.
+    /// </summary>
+    private static string HttpSignatureKeyLine(LibcurlTransfer transfer, LibcurlSourceVariables variables)
+    {
+        string given = transfer.Options.HttpSignatureKey!;
+        string? key = given.StartsWith('@') ? transfer.HttpSignatureKeyText : given;
+        return key is null
             ? StopSetopts(variables)
             : Setopt("CURLOPT_HTTPSIG_KEY", QuoteCString(key.Replace("\r", string.Empty).Replace("\n", string.Empty)));
+    }
 
     private static bool IsHttpSignatureRequested(CommandLineOptions options) =>
         options.HttpSignatureAlgorithm is not null
@@ -45,9 +55,12 @@ public static partial class LibcurlSourceCode
         || options.HttpSignatureKeyId is not null
         || options.HttpSignatureHeaders is not null;
 
-    /// <summary>libcurl's <c>CURLHTTPSIG_*</c> number of an algorithm's name, in any case; 0 for one it does not support.</summary>
-    private static int HttpSignatureAlgorithmNumber(string name) =>
-        name.Equals("ed25519", StringComparison.OrdinalIgnoreCase) ? 1
+    /// <summary>
+    /// libcurl's <c>CURLHTTPSIG_*</c> number of an algorithm's name, in any case, <c>ed25519</c> when none is given;
+    /// 0 for one it does not support.
+    /// </summary>
+    private static int HttpSignatureAlgorithmNumber(string? name) =>
+        name is null || name.Equals("ed25519", StringComparison.OrdinalIgnoreCase) ? 1
         : name.Equals("hmac-sha256", StringComparison.OrdinalIgnoreCase) ? 2
         : 0;
 }
