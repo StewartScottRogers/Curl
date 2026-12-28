@@ -1,5 +1,5 @@
 ---
-id: BL-7553
+id: BL-7559
 title: Find why the loopback TLS client-certificate test once failed its handshake on Windows
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7553 — Find why the loopback TLS client-certificate test once failed its handshake on Windows
+# BL-7559 — Find why the loopback TLS client-certificate test once failed its handshake on Windows
 
 ## Goal
 

@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Decided by Claude under Stewart's delegation
-- Task: BL-7552
+- Task: BL-7558
 
 ## Context
 

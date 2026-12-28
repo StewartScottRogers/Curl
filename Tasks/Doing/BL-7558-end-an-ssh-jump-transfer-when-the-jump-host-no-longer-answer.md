@@ -1,5 +1,5 @@
 ---
-id: BL-7552
+id: BL-7558
 title: End an --ssh-jump transfer when the jump host no longer answers the channel close
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7552 — End an --ssh-jump transfer when the jump host no longer answers the channel close
+# BL-7558 — End an --ssh-jump transfer when the jump host no longer answers the channel close
 
 ## Goal
 

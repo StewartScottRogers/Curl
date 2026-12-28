@@ -5,7 +5,7 @@ using static Curl.Extension.SshJump.InMemoryJumpHost;
 
 namespace Curl.Extension.SshJump;
 
-/// <summary>A jump connection disposed when the jump host has gone silent (BL-7552, ADR-2031).</summary>
+/// <summary>A jump connection disposed when the jump host has gone silent (BL-7558, ADR-2031).</summary>
 [TestClass]
 public sealed class SshJumpConnectionCloseTests
 {
