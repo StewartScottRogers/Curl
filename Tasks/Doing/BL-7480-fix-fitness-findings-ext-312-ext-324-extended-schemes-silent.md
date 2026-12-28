@@ -54,14 +54,20 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-312's acceptance check holds on the platforms it names.
-- [ ] EXT-324's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] EXT-312's acceptance check holds on the platforms it names.
+- [x] EXT-324's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Fixed in one shared place: each extension handler declares the request options it understands (`IDeclaresRequestOptions`), and composition refuses any other with exit 4 before the handler runs (`UnderstoodRequestOptionRefusal`, ADR-2006, extending ADR-1557 and ADR-1765).
+- Real runs on Windows against loopback listeners: every EXT-312 and EXT-324 repro (coap, webtransport, mcp, grpc, socketio, a curl-proto-demo helper, -I on amqp, amqp1, stomp) exits 4 naming the option; no connection, datagram or helper start. Platform-neutral code; not rerun on Linux.
+- The focused tests are those of the shared fix, in Curl.Extension.Abstractions.UnitTests and Curl.Extension.Composition.UnitTests (the table fails when a new scheme declares nothing).
+- -I on a queue is refused: no queue client looks without taking.
+- -A, -e and cookie files are unchanged (Curl.Api sets them for every URL; the storage schemes refuse them themselves). memcached keeps exit 2 for data given to get: its specification cases pin it.
 
 ## Log
 
