@@ -455,14 +455,14 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
     private static CachedCredential TicketGrantingTicket() =>
         Cached(KerberosKdcClient.TicketGrantingServer(FakeKdc.Realm), new KerberosKey(18, [.. FakeKdc.TicketGrantingSessionKey]));
 
-    private static CachedCredential Cached(KerberosPrincipal server, KerberosKey sessionKey, KerberosTicketFlags flags = KerberosTicketFlags.Forwardable) => new()
+    private static CachedCredential Cached(KerberosPrincipal server, KerberosKey sessionKey, KerberosTicketFlags flags = KerberosTicketFlags.Forwardable, DateTimeOffset? endTime = null) => new()
     {
         Client = FakeKdc.Alice,
         Server = server,
         SessionKey = sessionKey,
         AuthenticationTime = FakeKdc.Now.AddHours(-1),
         StartTime = DateTimeOffset.UnixEpoch,
-        EndTime = FakeKdc.Now.AddHours(1),
+        EndTime = endTime ?? FakeKdc.Now.AddHours(1),
         RenewUntil = DateTimeOffset.UnixEpoch,
         IsEncryptedInSessionKey = false,
         Flags = flags,

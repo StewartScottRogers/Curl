@@ -370,6 +370,9 @@ public sealed class KerberosKdcClient
     /// <summary>The time the cache's tickets are judged live at: now plus the cache's KDC time offset.</summary>
     private DateTimeOffset NowAtKdc(CredentialCache cache) => timeProvider.GetUtcNow() + (cache.KdcTimeOffset ?? TimeSpan.Zero);
 
+    /// <summary>The realm MIT gives the entries of a cache that hold its settings rather than tickets.</summary>
+    private const string CacheConfigurationRealm = "X-CACHECONF:";
+
     /// <summary>Copies the cache's own live ticket for <paramref name="server" /> out of it; <see langword="null" /> when it has none.</summary>
     private KerberosCredential? LiveServiceTicketIn(CredentialCache cache, KerberosPrincipal server)
     {
@@ -384,12 +387,33 @@ public sealed class KerberosKdcClient
         return await GetTicketFromTicketGrantingServiceAsync(granting, server, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Copies the cache's live ticket-granting ticket for its default principal's realm out of it, or fails with <see cref="KerberosKdcError.NoCredentials" />.</summary>
+    /// <summary>
+    /// Copies the cache's live ticket-granting ticket for its default principal's realm out of it, or fails as
+    /// <see cref="WhyNoTicketGrantingTicket" /> says.
+    /// </summary>
     private KerberosCredential CachedTicketGrantingTicket(CredentialCache cache)
     {
         CachedCredential ticketGrantingTicket = FindLive(cache, TicketGrantingServer(cache.DefaultPrincipal.Realm), NowAtKdc(cache))
-            ?? throw new KerberosKdcException(KerberosKdcError.NoCredentials);
+            ?? throw new KerberosKdcException(WhyNoTicketGrantingTicket(cache));
         return KerberosCredential.FromCache(ticketGrantingTicket);
+    }
+
+    /// <summary>
+    /// Says why a cache has no live ticket-granting ticket, as MIT 1.22.3 words the three apart (measured, BL-7525):
+    /// it holds no credential (configuration entries aside), its ticket-granting ticket is out of date, or it holds
+    /// other tickets only.
+    /// </summary>
+    private static KerberosKdcError WhyNoTicketGrantingTicket(CredentialCache cache)
+    {
+        if (cache.Credentials.All(credential => credential.Server.Realm == CacheConfigurationRealm))
+        {
+            return KerberosKdcError.CredentialCacheEmpty;
+        }
+
+        KerberosPrincipal granting = TicketGrantingServer(cache.DefaultPrincipal.Realm);
+        return cache.Credentials.Any(credential => SamePrincipal(credential.Server, granting))
+            ? KerberosKdcError.CachedTicketExpired
+            : KerberosKdcError.NoCredentials;
     }
 
     private static CachedCredential? FindLive(CredentialCache cache, KerberosPrincipal server, DateTimeOffset now) =>
