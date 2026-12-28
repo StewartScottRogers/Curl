@@ -264,15 +264,9 @@ public sealed class MaxTimeWatchdog : IDisposable
             }
         }
 
-        public void ReportDownloadSizeKnown(long expectedTotal)
-        {
-            lock (watchdog.gate)
-            {
-                watchdog.expectedTotal = expectedTotal;
-            }
-
-            inner.ReportDownloadSizeKnown(expectedTotal);
-        }
+        // A size only announced is not named in the message: curl 8.24.0 says "0 bytes received" until the download it
+        // belongs to has started, which ReportDownloaded tells (BL-7522).
+        public void ReportDownloadSizeKnown(long expectedTotal) => inner.ReportDownloadSizeKnown(expectedTotal);
 
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal)
         {

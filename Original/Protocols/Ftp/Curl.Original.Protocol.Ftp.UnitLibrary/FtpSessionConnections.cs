@@ -12,10 +12,12 @@ namespace Curl.Original.Protocol.Ftp;
 /// <param name="DnsResolver">Resolves a host name given to <c>-P</c> to the address to listen on and announce.</param>
 /// <param name="InterfaceLookup">Finds the addresses of a network interface named by <c>-P</c>, tried before <paramref name="DnsResolver" />.</param>
 /// <param name="ControlOpened">The control connection's <c>Established connection</c> event, reported again once <c>AUTH</c>'s handshake completes; <see langword="null" /> when the connect reported none.</param>
+/// <param name="ActiveAddresses">The <c>-P</c> addresses the run has resolved, shared by all its sessions.</param>
 internal sealed record FtpSessionConnections(
     IConnector DataConnector,
     IConnectionListener Listener,
     ITlsProvider TlsProvider,
     IDnsResolver DnsResolver,
     INetworkInterfaceLookup InterfaceLookup,
-    ConnectionOpenedEvent? ControlOpened);
+    ConnectionOpenedEvent? ControlOpened,
+    FtpActiveAddressCache ActiveAddresses);

@@ -603,4 +603,7 @@ internal static class FtpTransferMessages
     internal static string RequestedUrlReturnedError(int statusCode) => Format($"The requested URL returned error: {statusCode}");
 
     private static string Format(FormattableString message) => message.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>curl's <c>-v</c> line for a <c>-P</c> address its DNS cache still holds (BL-7517).</summary>
+    internal static string FoundInDnsCache(string host) => "Hostname " + host + " was found in DNS cache";
 }
