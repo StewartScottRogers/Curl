@@ -424,7 +424,9 @@ Each attempt `--retry` runs again is a transfer of its own, as in curl 8.21.0: i
 `%{xfer_id}` (`RunningTransferState.RetryTransferId`) and a new `%{conn_id}`, unless an `http` or
 `https` attempt reports it opened no connection, when it keeps the retried attempt's; so 503, 503,
 200 prints `2 2` on closed connections and `2 0` on one kept alive, and the next URL counts on from
-there (BL-799). The `--trace-ids` markers keep the first attempt's `xfer_id`. A retried attempt
+there (BL-799). The `--trace-ids` markers carry the running attempt's `xfer_id`. A transfer refused before it has a
+connection - its URL, a `--resolve` entry, its proxy or its credentials - is retried by `RetryRefusalAsync` and takes no
+`%{conn_id}`; one the tool refuses at set-up (`SetUpRefusals`) is not retried and has no `%{xfer_id}` either (ADR-2010). A retried attempt
 whose `-o` file could not be opened is reported for itself (`DeferredOutputFileStream.SettleRetriedAttempt`):
 its `Warning: Failed to open the file` line (wrapped at the terminal width, under `-v` too, BL-7269) and `client returned ERROR on write of N bytes`, before
 the retry warning. A `-J` name lasts for the whole transfer (`NamedByContentDisposition`, curl's

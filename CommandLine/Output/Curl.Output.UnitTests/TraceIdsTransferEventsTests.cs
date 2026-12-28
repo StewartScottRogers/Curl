@@ -43,7 +43,7 @@ public sealed class TraceIdsTransferEventsTests
         TraceIdsPrefix prefix = new();
         MarkerRecordingEvents recorder = new(prefix);
         long? connectionId = null;
-        TraceIdsTransferEvents events = new(recorder, prefix, 7, () => connectionId);
+        TraceIdsTransferEvents events = new(recorder, prefix, () => 7, () => connectionId);
 
         diagnostics.Arrange("transfer id and connection id", "7, then 3 after the first event");
         events.ReportInfo("info");
@@ -102,8 +102,8 @@ public sealed class TraceIdsTransferEventsTests
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         TraceIdsPrefix prefix = new();
         VerboseTransferEventWriter writer = new(output, true, false, TimeProvider.System, TlsBackend.Schannel, prefix);
-        TraceIdsTransferEvents first = new(writer, prefix, 0, () => 0);
-        TraceIdsTransferEvents second = new(writer, prefix, 1, () => 1);
+        TraceIdsTransferEvents first = new(writer, prefix, () => 0, () => 0);
+        TraceIdsTransferEvents second = new(writer, prefix, () => 1, () => 1);
 
         first.ReportInfo("using HTTP/1.x");
         first.ReportRequestHeader("GET /a HTTP/1.1\r\nHost: h\r\n\r\n"u8);
@@ -143,7 +143,7 @@ public sealed class TraceIdsTransferEventsTests
         VerboseTransferEventWriter writer = new(output, true, true, clock, TlsBackend.Schannel, prefix);
 
         diagnostics.Arrange("clock", "2026-09-29T04:09:46.314Z");
-        new TraceIdsTransferEvents(writer, prefix, 0, () => 0).ReportInfo("Request completely sent off");
+        new TraceIdsTransferEvents(writer, prefix, () => 0, () => 0).ReportInfo("Request completely sent off");
         string rendered = Encoding.ASCII.GetString(output.ToArray());
         Check(diagnostics, "04:09:46.314000 [0-0] * Request completely sent off\n", rendered);
 
@@ -158,7 +158,7 @@ public sealed class TraceIdsTransferEventsTests
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
         TraceIdsPrefix prefix = new();
         TraceTransferEventWriter writer = new(output, TraceDumpFormat.TextOnly, false, TimeProvider.System, TlsBackend.Schannel, prefix);
-        TraceIdsTransferEvents events = new(writer, prefix, 0, () => 0);
+        TraceIdsTransferEvents events = new(writer, prefix, () => 0, () => 0);
 
         events.ReportInfo("using HTTP/1.x");
         events.ReportRequestHeader("GET /a HTTP/1.1\r\n\r\n"u8);

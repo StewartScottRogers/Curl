@@ -397,12 +397,27 @@ public sealed partial class TransferPerformerTests
         performer.TakeTransferId();
         EngineTransferState state = NewState();
 
-        performer.TakeNextAttemptIds(state);
+        performer.TakeNextAttemptIds(state, retriedUsedAConnection: true);
 
         Assert.AreEqual(0, state.RetriedConnectionId);
         Assert.IsNull(state.ConnectionId);
         Assert.AreEqual(1, state.RetryTransferId);
         Assert.AreEqual(1, performer.TakeConnectionId());
+    }
+
+    /// <summary>curl 8.24.0 gives an attempt refused before it has a connection an xfer_id and no conn_id (STD-640).</summary>
+    [TestMethod]
+    public void TakeNextAttemptIds_AttemptRefusedBeforeAConnection_TakesATransferIdOnly()
+    {
+        TransferPerformer performer = new(clock, EasyErrorText);
+        performer.TakeTransferId();
+        EngineTransferState state = NewState();
+
+        performer.TakeNextAttemptIds(state, retriedUsedAConnection: false);
+
+        Assert.IsNull(state.RetriedConnectionId);
+        Assert.AreEqual(1, state.RetryTransferId);
+        Assert.AreEqual(0, performer.TakeConnectionId());
     }
 
     [TestMethod]
@@ -412,7 +427,7 @@ public sealed partial class TransferPerformerTests
         EngineTransferState state = NewState();
         state.ConnectionId = 5;
 
-        performer.TakeNextAttemptIds(state);
+        performer.TakeNextAttemptIds(state, retriedUsedAConnection: true);
 
         Assert.AreEqual(5, state.RetriedConnectionId);
         Assert.IsNull(state.ConnectionId);
@@ -421,19 +436,32 @@ public sealed partial class TransferPerformerTests
     }
 
     [TestMethod]
-    [DataRow("http://h/", 0, true, DisplayName = "http reusing the connection keeps its id")]
-    [DataRow("https://h/", 0, true, DisplayName = "https reusing the connection keeps its id")]
-    [DataRow("http://h/", 1, false, DisplayName = "http opening a connection takes a new id")]
-    [DataRow("ftp://h/", 0, false, DisplayName = "another scheme is taken to have opened one")]
-    public void KeepRetriedConnectionIdWhenReused_Attempt_KeepsIdOnlyWhenReused(string url, int connections, bool keeps)
+    [DataRow("http://h/", 0, 9, true, DisplayName = "http reusing the connection keeps its id")]
+    [DataRow("https://h/", 0, 9, true, DisplayName = "https reusing the connection keeps its id")]
+    [DataRow("http://h/", 1, 9, false, DisplayName = "http opening a connection takes a new id")]
+    [DataRow("http://h/", 0, 0, false, DisplayName = "http that sent no request, its connect refused, takes a new id (STD-640)")]
+    [DataRow("ftp://h/", 0, 9, false, DisplayName = "another scheme is taken to have opened one")]
+    public void KeepRetriedConnectionIdWhenReused_Attempt_KeepsIdOnlyWhenReused(string url, int connections, int requestSize, bool keeps)
     {
         EngineTransferState state = NewState();
         state.RetriedConnectionId = 3;
-        TransferResult attempt = TransferResult.Success(0) with { Report = new TransferReport { ConnectionCount = connections } };
+        TransferResult attempt = TransferResult.Success(0) with { Report = new TransferReport { ConnectionCount = connections, RequestSize = requestSize } };
 
         TransferPerformer.KeepRetriedConnectionIdWhenReused(state, new TransferContext { Url = CurlUrl.Parse(url), Output = Stream.Null }, attempt);
 
         Assert.AreEqual(keeps ? 3 : null, state.ConnectionId);
+    }
+
+    [TestMethod]
+    public void KeepRetriedConnectionIdWhenReused_RedirectedAttemptThatFailedToConnect_TakesANewId()
+    {
+        EngineTransferState state = NewState();
+        state.RetriedConnectionId = 1;
+        TransferResult attempt = TransferResult.Failure(CurlExitCode.CouldntConnect, "refused") with { Report = new TransferReport { ConnectionCount = 0, RequestSize = 9, RedirectCount = 1 } };
+
+        TransferPerformer.KeepRetriedConnectionIdWhenReused(state, new TransferContext { Url = CurlUrl.Parse("http://h/"), Output = Stream.Null }, attempt);
+
+        Assert.IsNull(state.ConnectionId);
     }
 
     [TestMethod]

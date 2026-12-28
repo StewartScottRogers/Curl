@@ -9,7 +9,7 @@ namespace Curl.Output;
 /// </summary>
 /// <param name="writer">The writer shared by every transfer of the run, built with <paramref name="prefix"/>.</param>
 /// <param name="prefix">The marker <paramref name="writer"/> reads.</param>
-/// <param name="transferId">The transfer's <c>%{xfer_id}</c>.</param>
+/// <param name="transferId">Read at each event: the transfer's <c>%{xfer_id}</c>, which each <c>--retry</c> attempt takes anew.</param>
 /// <param name="connectionId">
 /// Read at each event: the transfer's <c>%{conn_id}</c>, or <see langword="null"/> while it has no connection.
 /// </param>
@@ -20,7 +20,7 @@ namespace Curl.Output;
 public sealed class TraceIdsTransferEvents(
     ITransferEvents writer,
     TraceIdsPrefix prefix,
-    long transferId,
+    Func<long> transferId,
     Func<long?> connectionId) : ITransferEvents
 {
     /// <inheritdoc />
@@ -28,7 +28,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportInfo(text);
         }
     }
@@ -38,7 +38,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportConnectionOpened(opened);
         }
     }
@@ -48,7 +48,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportConnectionReused(reused);
         }
     }
@@ -58,7 +58,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportTlsHandshake(handshake);
         }
     }
@@ -68,7 +68,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportTlsData(bytes, sent);
         }
     }
@@ -78,7 +78,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportTlsMessage(message);
         }
     }
@@ -88,7 +88,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportTlsTrust(trust);
         }
     }
@@ -98,7 +98,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportWarning(text);
         }
     }
@@ -108,7 +108,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportRequestHeader(bytes);
         }
     }
@@ -118,7 +118,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportResponseHeader(bytes);
         }
     }
@@ -128,7 +128,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportDataSent(bytes);
         }
     }
@@ -138,7 +138,7 @@ public sealed class TraceIdsTransferEvents(
     {
         lock (prefix)
         {
-            prefix.Set(transferId, connectionId());
+            prefix.Set(transferId(), connectionId());
             writer.ReportDataReceived(bytes);
         }
     }

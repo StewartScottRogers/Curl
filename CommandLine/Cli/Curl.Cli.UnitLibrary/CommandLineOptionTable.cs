@@ -876,7 +876,7 @@ public static partial class CommandLineOptionTable
     /// </summary>
     private static CommandLineRefusal? AddUrl(CommandLineOptions options, string value, string spelledOption, Func<string, bool> pathExists, IDataFileReader dataFileReader) =>
         value.Length == 0
-            ? CommandLineRefusal.BlankArgument(spelledOption)
+            ? options.RefuseBlankUrl(spelledOption)
             : value[0] == '@'
                 ? AddUrlsFromFile(options, value[1..], spelledOption, dataFileReader)
                 : options.AddUrl(value, spelledOption);

@@ -2326,8 +2326,14 @@ public sealed class CommandLineOptions
     internal byte[]? FindVariable(string name) => globals.Variables.GetValueOrDefault(name);
 
     /// <summary>
+    /// Gets a value indicating whether a blank URL ended this group's <see cref="Urls"/> (<see cref="RefuseBlankUrl"/>). Only
+    /// the default config file gets this far, as a blank URL anywhere else refuses the command line.
+    /// </summary>
+    internal bool UrlsEndAtBlankUrl { get; private set; }
+
+    /// <summary>
     /// Appends <paramref name="url"/> to <see cref="Urls"/>, unchanged and unvalidated, then refuses it as
-    /// <see cref="RefuseEtagOptionsWithSeveralUrls"/> does.
+    /// <see cref="RefuseEtagOptionsWithSeveralUrls"/> does; after a blank URL (<see cref="RefuseBlankUrl"/>) it is dropped.
     /// </summary>
     /// <param name="url">A positional argument or a <c>--url</c> value.</param>
     /// <param name="spelledOption">The argument as typed: the URL itself, or <c>--url</c>.</param>
@@ -2339,12 +2345,30 @@ public sealed class CommandLineOptions
     /// <returns><see langword="null"/>, or the refusal of a second URL beside an etag option.</returns>
     internal CommandLineRefusal? AddUrl(string url, string spelledOption, bool readFromUrlFile = false)
     {
+        if (UrlsEndAtBlankUrl)
+        {
+            return null;
+        }
+
         urls.Add(url);
         UrlOutput output = urlOutputs.Find(output => output.Url is null) ?? AddUrlOutput();
         output.Url = url;
         output.UsesRemoteName |= readFromUrlFile;
         output.IsUnglobbed = readFromUrlFile;
         return RefuseEtagOptionsWithSeveralUrls(spelledOption);
+    }
+
+    /// <summary>
+    /// Refuses a blank URL and ends this group's <see cref="Urls"/> there: curl 8.24.0 leaves an empty entry in its URL list and
+    /// transfers only what comes before it. The run goes on only when the line was in the default config file, whose refused line
+    /// refuses nothing (measured, STD-639, BL-7502).
+    /// </summary>
+    /// <param name="spelledOption">The option as typed, or as written in the config file.</param>
+    /// <returns>The refusal.</returns>
+    internal CommandLineRefusal RefuseBlankUrl(string spelledOption)
+    {
+        UrlsEndAtBlankUrl = true;
+        return CommandLineRefusal.BlankArgument(spelledOption);
     }
 
     /// <summary>
