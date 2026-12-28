@@ -61,6 +61,23 @@ public sealed class CoapBlockwiseTransferTests
         Assert.HasCount(4, channel.Sent);
     }
 
+    // EXT-329: a server answering every request with block 0 was asked for block 1 for ever.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ExecuteAsync_TheFirstBlockOverAndOver_FailsWithExit56(bool laterCopiesSayMore)
+    {
+        var channel = new ScriptedDatagramChannel((count, sent) => [Response(sent, CoapCode.Content, [Block(CoapOptionNumber.Block2, 0, count == 1 || laterCopiesSayMore, 3)], Representation[..128])]);
+        var output = new MemoryStream();
+
+        TransferResult result = await Handler(channel).ExecuteAsync(Context("coap://h/status", output));
+
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual("CoAP server sent block 0 again in place of the next block", result.ErrorMessage);
+        Assert.AreEqual(0, output.Length);
+        Assert.HasCount(3, channel.Sent);
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_ABlockPastTheNextOne_FailsWithExit56()
     {
