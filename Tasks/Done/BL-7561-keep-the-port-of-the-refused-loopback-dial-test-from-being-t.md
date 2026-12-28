@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/TcpDialerFailedConnectLocalEndTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7561 — Keep the port of the refused loopback dial test from being taken
 
@@ -39,3 +39,4 @@ It failed once in lane 6's full local run on 2026-12-28 and then passed 4 of 4. 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: cad3c483 31393953 efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52399292969 passed
