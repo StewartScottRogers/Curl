@@ -48,6 +48,7 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     {
         recorder.Clear(context.Http?.RedirectsFollowed > 0);
         recorder.TransferClock = context.TimeProvider;
+        recorder.LeavesConnectReplyHeadersUncounted = context.Url.Scheme is "ftp" or "ftps" or "gopher" or "gophers" or "imap" or "imaps" or "pop3" or "pop3s" or "smtp" or "smtps";
         long started = context.TimeProvider.GetTimestamp();
         long uploadStart = UploadPosition(context);
         TransferTlsRefusal tlsRefusal = TransferTlsRefusal.Watch();
