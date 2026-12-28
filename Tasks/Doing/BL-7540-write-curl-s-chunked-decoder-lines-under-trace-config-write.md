@@ -30,3 +30,4 @@ Seen in BL-7523: for a chunked response curl writes `[WRITE] looking for transfe
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 4e999220 aa16e487.

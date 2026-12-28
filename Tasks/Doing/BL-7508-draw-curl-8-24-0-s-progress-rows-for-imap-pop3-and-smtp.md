@@ -38,3 +38,4 @@ three after it.
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: c3a2e8a3 8e3fc219 02e81ff9 722cb6df c271975f efc6e1b7.

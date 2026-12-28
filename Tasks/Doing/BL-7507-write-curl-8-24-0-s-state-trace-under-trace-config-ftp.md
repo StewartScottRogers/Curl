@@ -37,3 +37,4 @@ after a `--max-filesize` stop, writes no `[PASS] done, result=67` line when the 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 22a10a9e f7a75e5c 722cb6df c271975f efc6e1b7.
