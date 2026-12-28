@@ -401,6 +401,51 @@ public sealed class TcpConnectionTests
     }
 
     [TestMethod]
+    public async Task DisposeAsync_PeerSilentAfterTheData_SendsFinAndEndsAfterTheCloseAcknowledgementLimit()
+    {
+        ScriptedTcpPeer peer = new();
+        var connection = await peer.ConnectAsync();
+        var waiting = peer.Clock.NextTimerAsync();
+
+        var closing = connection.DisposeAsync().AsTask();
+        var finish = await peer.ReceiveAsync();
+        await waiting;
+        peer.Clock.Advance(TcpConnection.CloseAcknowledgementLimit - TimeSpan.FromTicks(1));
+        var endedEarly = closing.IsCompleted;
+        peer.Clock.Advance(TimeSpan.FromTicks(1));
+        await closing;
+
+        Assert.AreEqual(TcpFlags.Fin | TcpFlags.Ack, finish.Flags);
+        Assert.IsFalse(endedEarly);
+    }
+
+    [TestMethod]
+    public async Task DisposeAsync_DataUnacknowledged_WaitsWhileThePeerAcknowledgesMoreThenGivesUp()
+    {
+        ScriptedTcpPeer peer = new();
+        var connection = await peer.ConnectAsync();
+        await connection.WriteAsync("ab"u8.ToArray(), CancellationToken.None);
+        await connection.WriteAsync("cd"u8.ToArray(), CancellationToken.None);
+        await peer.ReceiveAsync();
+        await peer.ReceiveAsync();
+        var waiting = peer.Clock.NextTimerAsync();
+
+        var closing = connection.DisposeAsync().AsTask();
+        await peer.ReceiveAsync();
+        await waiting;
+        peer.Clock.Advance(TcpConnection.UnacknowledgedDataLimit - TimeSpan.FromSeconds(1));
+        var waitingAgain = peer.Clock.NextTimerAsync();
+        peer.Send(TcpFlags.Ack, ServerNext, ClientNext + 2);
+        await waitingAgain;
+        peer.Clock.Advance(TcpConnection.UnacknowledgedDataLimit - TimeSpan.FromTicks(1));
+        var endedEarly = closing.IsCompleted;
+        peer.Clock.Advance(TimeSpan.FromTicks(1));
+        await closing;
+
+        Assert.IsFalse(endedEarly);
+    }
+
+    [TestMethod]
     public async Task DisposeAsync_AfterReset_SendsNothing()
     {
         ScriptedTcpPeer peer = new();

@@ -24,6 +24,12 @@ public sealed class TcpConnection : IAsyncDisposable
     /// <summary>How many times a segment is retransmitted, once connected, before the connection times out.</summary>
     public const int MaximumDataRetransmissions = 15;
 
+    /// <summary>How long a close waits for the peer to acknowledge the FIN alone, once all data is acknowledged (ADR-2029).</summary>
+    public static readonly TimeSpan CloseAcknowledgementLimit = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long a close waits for the peer to acknowledge more of the data still outstanding (ADR-2029).</summary>
+    public static readonly TimeSpan UnacknowledgedDataLimit = TimeSpan.FromSeconds(10);
+
     private readonly IIpPacketChannel channel;
     private readonly TcpConnectionParameters parameters;
     private readonly TimeProvider timeProvider;
@@ -141,7 +147,10 @@ public sealed class TcpConnection : IAsyncDisposable
         }
     }
 
-    /// <summary>Closes the connection: sends FIN, waits until everything sent is acknowledged or the connection fails, then stops receiving.</summary>
+    /// <summary>
+    /// Closes the connection: sends FIN, waits until everything sent is acknowledged, the connection fails or the peer
+    /// goes silent (<see cref="CloseAcknowledgementLimit" />, <see cref="UnacknowledgedDataLimit" />), then stops receiving.
+    /// </summary>
     /// <returns>A task that completes when the connection is closed.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -233,7 +242,35 @@ public sealed class TcpConnection : IAsyncDisposable
             gate.Release();
         }
 
-        await WaitUntilAsync(() => unacknowledged.Count == 0 || failure is not null, CancellationToken.None);
+        await WaitForAcknowledgementsAsync();
+    }
+
+    // curl does not wait for the peer to answer its close: the kernel retransmits after the program has ended. This stack
+    // ends with the program, so it waits, but only while the peer keeps acknowledging (ADR-2029).
+    private async Task WaitForAcknowledgementsAsync()
+    {
+        bool progressed;
+        do
+        {
+            var (acknowledged, limit) = await ReadCloseProgressAsync();
+            using CancellationTokenSource expiry = new(limit, timeProvider);
+            var wait = WaitUntilAsync(() => IsClosedOrPast(acknowledged), expiry.Token);
+            await wait.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            progressed = wait.IsCompletedSuccessfully && sendUnacknowledged != acknowledged;
+        }
+        while (progressed);
+    }
+
+    private bool IsClosedOrPast(uint acknowledged) =>
+        unacknowledged.Count == 0 || failure is not null || sendUnacknowledged != acknowledged;
+
+    private async Task<(uint Acknowledged, TimeSpan Limit)> ReadCloseProgressAsync()
+    {
+        await gate.WaitAsync(CancellationToken.None);
+        var onlyFinishOutstanding = unacknowledged is [var first, ..] && first.Flags.HasFlag(TcpFlags.Fin);
+        var progress = (sendUnacknowledged, onlyFinishOutstanding ? CloseAcknowledgementLimit : UnacknowledgedDataLimit);
+        gate.Release();
+        return progress;
     }
 
     private async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
