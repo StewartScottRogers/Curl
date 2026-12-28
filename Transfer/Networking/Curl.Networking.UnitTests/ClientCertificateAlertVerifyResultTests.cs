@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Security;
-using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
+using Curl.Networking.Fakes.Tls13Server;
 using Curl.Protocol.Abstractions;
 using Curl.Testing;
 
@@ -18,7 +18,7 @@ namespace Curl.Networking;
 /// (<c>X509_V_ERR_UNSPECIFIED</c>, what OpenSSL leaves when the handshake aborts) with
 /// <c>--cacert</c> naming the root and under <c>-k</c>; curl 8.24.0 refuses a chain it cannot anchor
 /// before the server's alert (STD-471, BL-6880). The server alerts inside the
-/// handshake through <see cref="ClientCertificateRefusingServerStream" />. The Schannel build
+/// handshake through <see cref="InMemoryTls12TestServer" />. The Schannel build
 /// prints <c>0</c> whatever it found, so nothing is reported there.
 /// </summary>
 [TestClass]
@@ -79,41 +79,25 @@ public sealed class ClientCertificateAlertVerifyResultTests
         try
         {
             var (client, server) = InMemoryDuplexStream.CreatePair();
-            var refusingServer = new ClientCertificateRefusingServerStream(server);
-            var serverTask = Task.Run(async () =>
+            // An SslStream server would add the intermediate to the certificate store of the user on Windows (BL-7521).
+            var refusingServer = new InMemoryTls12TestServer(TestServerCredential.OfRsaCertificate(leaf))
             {
-                await using var sslStream = new SslStream(refusingServer);
-                await sslStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions
-                {
-                    ServerCertificateContext = SslStreamCertificateContext.Create(leaf, [intermediate]),
-                    ClientCertificateRequired = true,
-                    EnabledSslProtocols = SslProtocols.Tls12,
-                });
-            });
+                IssuerCertificates = [intermediate.RawData],
+                Group = Curl.Tls.TlsNamedGroup.Secp256r1,
+            };
+            var serverTask = Task.Run(() => refusingServer.RefuseForWantOfAClientCertificateAsync(server));
             var options = new TlsClientOptions(CaCertificateFile: namesRootInCaFile ? caFile : null, Insecure: insecure, SkipRevocationCheck: true);
             var provider = new SslStreamTlsProvider(options, matchesSchannelBuild);
             var events = new RecordingTransferEvents();
 
             var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), Host, events, CancellationToken.None);
 
-            await IgnoreFailureAsync(serverTask);
+            await serverTask;
             return (result, events);
         }
         finally
         {
             File.Delete(caFile);
-        }
-    }
-
-    private static async Task IgnoreFailureAsync(Task serverTask)
-    {
-        try
-        {
-            await serverTask;
-        }
-        catch (Exception exception) when (exception is AuthenticationException or IOException or InvalidOperationException)
-        {
-            // The server ends the handshake for want of a client certificate; that is the point.
         }
     }
 

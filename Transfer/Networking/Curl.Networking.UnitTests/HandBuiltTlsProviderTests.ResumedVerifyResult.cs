@@ -69,7 +69,7 @@ public sealed partial class HandBuiltTlsProviderTests
     {
         using ResumptionFixture fixture = new();
         var provider = SessionProvider(new TlsClientOptions(Insecure: true), new TlsSessionCache(TimeProvider.System));
-        ResumingTls12TestServer server = new(fixture.Pki.LeafCredential);
+        InMemoryTls12TestServer server = new(fixture.Pki.LeafCredential);
         RecordingTransferEvents events = new();
         var (control, _) = await ConnectResumingAsync(provider, server, sessionSource: null);
 
