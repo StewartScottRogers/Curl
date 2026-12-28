@@ -217,7 +217,8 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Reports a timed-out exchange's held header lines, and gives the attempt's outcome: exit
-    /// 28 with the report as far as the exchange got, on a connection that is not kept.
+    /// 28 with the report as far as the exchange got, on a connection that is not kept. When the upload's own read gave up
+    /// at <c>-m</c> (<see cref="IRewindableUpload.WaitsInReadThatMaxTimeAborts" />) the lines are those of the aborted read.
     /// </summary>
     private static HttpAttemptOutcome OutcomeOfTimeout(
         HttpRequestPlan plan,
@@ -231,8 +232,11 @@ public sealed partial class HttpProtocolHandler
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
         long? size = exchange.Head is null ? headReader.SizeOfCutHead : body.ExpectedLength;
-        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, size);
-        plan.Context.Events.ReportInfo(message);
+        string timedOutMessage = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, size);
+        (string message, string infoLine) = plan.Context.Upload is IRewindableUpload { WaitsInReadThatMaxTimeAborts: true }
+            ? (HttpTransferMessages.TimeoutWasReached, HttpTransferMessages.OperationAbortedByCallback)
+            : (timedOutMessage, timedOutMessage);
+        plan.Context.Events.ReportInfo(infoLine);
         TransferReport report = exchange.ReportOfTimeout(body);
         if (exchange.Head is null)
         {

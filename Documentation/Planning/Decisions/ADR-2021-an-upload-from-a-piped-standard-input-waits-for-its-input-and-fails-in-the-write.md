@@ -34,3 +34,9 @@ out together, and curl then meets the end in its read as for `-T .`.
 - No piped data is lost silently: the transfer fails, with exit 55 or 65, whenever a part of the pipe was read and not delivered. curl on Windows sends the
   rest of the pipe as if it were all; that stays a recorded defect (`Documentation/Known-Upstream-Curl-Defects.md`).
 - A transfer whose server has gone waits for its input as curl's does, until `-m` if the input never comes.
+
+## Amendment, 2026-12-28 (BL-7549): the words when `-m` ends the wait
+
+Decided by Claude under Stewart's delegation. Off Windows curl 8.24.0's read of standard input gives up itself when `-m` passes: exit 28 `Timeout was reached`,
+and `-v` `operation aborted by callback`, for `-T -` and `-T .`. `IRewindableUpload.WaitsInReadThatMaxTimeAborts` tells the HTTP handler so. On Windows, and
+when the time passes anywhere else, the message stays `Operation timed out after N milliseconds ...`. Only HTTP was measured.

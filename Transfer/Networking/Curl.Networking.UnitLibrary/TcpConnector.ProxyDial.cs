@@ -172,5 +172,12 @@ public sealed partial class TcpConnector
         /// <c>%{num_headers}</c> when a later CONNECT fails with no status of its own (STD-168).
         /// </summary>
         public StrongBox<(int StatusCode, int HeaderCount)> LastStatusReply { get; init; } = new();
+
+        /// <summary>
+        /// Gets whether a CONNECT or CONNECT-UDP for this tunnel was answered with Digest, shared by the redials: curl
+        /// then holds the proxy's nonce, and a further Digest challenge without <c>stale=true</c> ends the tunnel,
+        /// whatever was sent last (curl 8.24.0, BL-7549).
+        /// </summary>
+        public StrongBox<bool> HoldsDigestNonce { get; init; } = new();
     }
 }
