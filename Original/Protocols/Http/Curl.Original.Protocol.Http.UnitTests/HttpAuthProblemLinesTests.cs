@@ -34,7 +34,7 @@ public sealed class HttpAuthProblemLinesTests
         Diagnostics.Arrange("status, proxy, authorization", $"{statusCode}, {isProxy}, {authorization ?? "none"}");
         Diagnostics.Arrange("header", $"{name}: {value}");
 
-        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, new HttpResponseHeader(name, value))];
+        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, new HttpResponseHeader(name, value), holdsDigestNonce: false)];
 
         Diagnostics.Act("lines", string.Join(" | ", lines));
         Diagnostics.Assert("line count", expected, lines.Count);
@@ -65,7 +65,7 @@ public sealed class HttpAuthProblemLinesTests
         Diagnostics.Arrange("status, proxy, authorization", $"{statusCode}, {isProxy}, {authorization ?? "none"}");
         Diagnostics.Arrange("header", $"{name}: {value}");
 
-        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, new HttpResponseHeader(name, value))];
+        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, new HttpResponseHeader(name, value), holdsDigestNonce: false)];
 
         Diagnostics.Act("lines", string.Join(" | ", lines));
         Diagnostics.Assert("lines", string.Join(" | ", expected), string.Join(" | ", lines));
@@ -90,7 +90,7 @@ public sealed class HttpAuthProblemLinesTests
 
         Diagnostics.Arrange("authorization", authorization ?? "none");
 
-        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, header)];
+        List<string> lines = [.. new HttpAuthProblemLines().LinesBefore(request, authorization, statusLine, header, holdsDigestNonce: true)];
 
         Diagnostics.Act("lines", string.Join(" | ", lines));
         Diagnostics.Assert("lines", string.Join(" | ", expected), string.Join(" | ", lines));
@@ -105,8 +105,8 @@ public sealed class HttpAuthProblemLinesTests
         HttpAuthRequest request = new("GET", CurlUrl.Parse("http://127.0.0.1/"), "/", null, null, HttpAuthSchemes.Digest, false);
         HttpAuthProblemLines head = new();
 
-        List<string> first = [.. head.LinesBefore(request, "Digest username=\"u\"", statusLine, new HttpResponseHeader("WWW-Authenticate", "Digest realm=\"r\", nonce=\"b\""))];
-        List<string> second = [.. head.LinesBefore(request, "Digest username=\"u\"", statusLine, new HttpResponseHeader("WWW-Authenticate", "Digest realm=\"s\", nonce=\"c\""))];
+        List<string> first = [.. head.LinesBefore(request, "Digest username=\"u\"", statusLine, new HttpResponseHeader("WWW-Authenticate", "Digest realm=\"r\", nonce=\"b\""), holdsDigestNonce: true)];
+        List<string> second = [.. head.LinesBefore(request, "Digest username=\"u\"", statusLine, new HttpResponseHeader("WWW-Authenticate", "Digest realm=\"s\", nonce=\"c\""), holdsDigestNonce: true)];
 
         Diagnostics.Arrange("headers", "two Digest WWW-Authenticate headers in one 401 head");
         Diagnostics.Act("lines for each header", $"{string.Join(" | ", first)}; {string.Join(" | ", second)}");

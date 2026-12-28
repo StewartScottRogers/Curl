@@ -66,8 +66,8 @@ public sealed partial class HttpProtocolHandler
     /// Makes the authentication request for a forward proxy, or gives <see langword="null" />
     /// when there is none.
     /// </summary>
-    private HttpAuthRequest? ProxyAuthRequestOrNull(HttpAuthRequest authRequest, ProxyEndpoint? forwardProxy) =>
-        forwardProxy is null ? null : ProxyAuthRequestOf(authRequest, forwardProxy);
+    private HttpAuthRequest? ProxyAuthRequestOrNull(HttpAuthRequest authRequest, ProxyEndpoint? forwardProxy, HttpAuthSchemes picked) =>
+        forwardProxy is null ? null : ProxyAuthRequestOf(authRequest, forwardProxy, picked);
 
     /// <summary>
     /// Decides whether the transfer's first request goes as a probe with an empty body: a Digest
@@ -126,10 +126,12 @@ public sealed partial class HttpProtocolHandler
     /// probes again (upstream test90, BL-2059; measured on curl 8.21.0 with <c>--anyauth -L</c>).
     /// </summary>
     private static HttpAuthSchemes AllowedSchemesOf(HttpRequestOptions options) =>
-        options.AuthSchemePicked is not (HttpAuthSchemes.None or HttpAuthSchemes.Ntlm or HttpAuthSchemes.Negotiate)
-        && (options.AuthSchemes & options.AuthSchemePicked) == options.AuthSchemePicked
-            ? options.AuthSchemePicked
-            : options.AuthSchemes;
+        PickedOrEvery(options.AuthSchemePicked, options.AuthSchemes);
+
+    private static HttpAuthSchemes PickedOrEvery(HttpAuthSchemes picked, HttpAuthSchemes allowed) =>
+        picked is not (HttpAuthSchemes.None or HttpAuthSchemes.Ntlm or HttpAuthSchemes.Negotiate) && (allowed & picked) == picked
+            ? picked
+            : allowed;
 
     /// <summary>
     /// Makes the Digest value an earlier hop sent (<see cref="HttpRequestOptions.KeptDigestAuthorization" />)
@@ -203,8 +205,11 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static HttpAuthSchemes SchemesChallengedBy(HttpResponseHead head, int statusCode, string headerName) =>
         head.StatusLine.StatusCode == statusCode
-            ? ValuesOf(head, headerName).Aggregate(HttpAuthSchemes.None, (schemes, challenge) => schemes | SchemeOfAuthorization(challenge))
+            ? SchemesOfferedIn(ValuesOf(head, headerName))
             : HttpAuthSchemes.None;
+
+    private static HttpAuthSchemes SchemesOfferedIn(string[] challenges) =>
+        challenges.Aggregate(HttpAuthSchemes.None, (schemes, challenge) => schemes | SchemeOfAuthorization(challenge));
 
     /// <summary>
     /// Gives the scheme an <c>Authorization</c> value starts with, or
@@ -261,12 +266,13 @@ public sealed partial class HttpProtocolHandler
     /// method and request target (Digest's <c>uri</c> is the origin form, as curl 8.21.0
     /// sends it), the proxy's own URL (NTLM and Negotiate ask for <c>HTTP</c> on the proxy's
     /// host, as curl's Type 3 names <c>HTTP/&lt;proxy&gt;</c>, BL-604 Notes), the proxy's
-    /// credential, no bearer token, and <see cref="ProxyAuthSchemes" />. Answered with no
+    /// credential, no bearer token, and <see cref="ProxyAuthSchemes" />, or alone the Basic or Digest an
+    /// earlier hop or attempt picked (BL-7542). Answered with no
     /// challenges it gives the pre-emptive <c>Proxy-Authorization</c>: Basic's, or NTLM's Type 1
     /// or Negotiate's first token when that is the one scheme allowed (ADR-0270).
     /// </summary>
-    private HttpAuthRequest ProxyAuthRequestOf(HttpAuthRequest originRequest, ProxyEndpoint proxy) =>
-        originRequest with { Url = ProxyUrlOf(proxy), Credential = proxy.Credential, BearerToken = null, AllowedSchemes = ProxyAuthSchemes, IsProxy = true, AwsSigV4 = null, HttpSignature = null };
+    private HttpAuthRequest ProxyAuthRequestOf(HttpAuthRequest originRequest, ProxyEndpoint proxy, HttpAuthSchemes picked) =>
+        originRequest with { Url = ProxyUrlOf(proxy), Credential = proxy.Credential, BearerToken = null, AllowedSchemes = PickedOrEvery(picked, ProxyAuthSchemes), IsProxy = true, AwsSigV4 = null, HttpSignature = null };
 
     /// <summary>
     /// Gives <paramref name="proxy" />'s own URL, <c>http://host:port/</c> (<c>https</c> for an

@@ -98,6 +98,10 @@ namespace Curl.Core;
 /// hop again with its nonce counted on, as curl 8.22.0 sends <c>nc=00000002</c> after a same-host
 /// redirect (upstream test1286, BL-2252); any other hop, even one <c>--location-trusted</c> sends
 /// credentials to, is sent none and waits for its own challenge (CGR-072, BL-3601).
+/// <see cref="TransferReport.HoldsDigestNonce" />, whether the server gave a nonce, goes to the same hops.
+/// The forward proxy's answer, picked scheme and whether it gave a nonce
+/// (<see cref="TransferReport.ProxyDigestAuthorizationSent" />, <see cref="TransferReport.ProxyAuthSchemePicked" />,
+/// <see cref="TransferReport.HoldsProxyDigestNonce" />) go to every hop, as curl 8.24.0 keeps them (BL-7542, ADR-2024).
 /// </para>
 /// <para>
 /// Every hop after one whose response was HTTP/1.0 is sent
@@ -294,7 +298,7 @@ public sealed class RedirectFollower(
             chain.Followed(target);
 
             // No stop means the target parsed, so next is set.
-            hop = NextHop(context, hop.Url, next!, HopMethod(http, methodDropped, policy) with { RedirectsFollowed = chain.RedirectCount, ResponseHeadersStored = result.Report.ResponseHeadersStored, AuthSchemePicked = result.Report.AuthSchemePicked, KeptDigestAuthorization = KeptDigestAuthorization(hop.Url, next!, result.Report), KeptProxyDigestAuthorization = result.Report.ProxyDigestAuthorizationSent, EarlierResponseWasHttp10 = receivedHttp10 }, hopProxy, bodyDropped, policy.LocationTrusted || IsSameOrigin(context.Url, next!), operationStarted, selectHopAltSvc, selectHopCredentials);
+            hop = NextHop(context, hop.Url, next!, HopMethod(http, methodDropped, policy) with { RedirectsFollowed = chain.RedirectCount, ResponseHeadersStored = result.Report.ResponseHeadersStored, AuthSchemePicked = result.Report.AuthSchemePicked, KeptDigestAuthorization = KeptDigestAuthorization(hop.Url, next!, result.Report), HoldsDigestNonce = result.Report.HoldsDigestNonce && IsSameOrigin(hop.Url, next!), KeptProxyDigestAuthorization = result.Report.ProxyDigestAuthorizationSent, ProxyAuthSchemePicked = result.Report.ProxyAuthSchemePicked, HoldsProxyDigestNonce = result.Report.HoldsProxyDigestNonce, EarlierResponseWasHttp10 = receivedHttp10 }, hopProxy, bodyDropped, policy.LocationTrusted || IsSameOrigin(context.Url, next!), operationStarted, selectHopAltSvc, selectHopCredentials);
         }
     }
 

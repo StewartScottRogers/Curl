@@ -104,10 +104,11 @@ public sealed partial class HttpProtocolHandler
             ResponseConnection = timedConnection,
             RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
             AuthSchemePicked = AuthSchemePickedBy(plan),
-            ProxyAuthSchemePicked = plan.ProxyAuthorizationAnswersChallenge ? SchemeOfAuthorization(plan.ProxyAuthorization) : HttpAuthSchemes.None,
+            ProxyAuthSchemePicked = plan.ProxyAuthorizationAnswersChallenge ? SchemeOfAuthorization(plan.ProxyAuthorization) : plan.Options.ProxyAuthSchemePicked,
             DigestAuthorizationSent = DigestAuthorizationSentBy(plan.Authorization),
             ProxyDigestAuthorizationSent = DigestAuthorizationSentBy(plan.ProxyAuthorization),
             HeldDigestNonce = plan.HoldsDigestNonce,
+            HeldProxyDigestNonce = plan.HoldsProxyDigestNonce,
             SentNtlmAuthorization = SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Ntlm,
         };
 
