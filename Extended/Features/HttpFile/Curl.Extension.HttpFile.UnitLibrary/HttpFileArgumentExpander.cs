@@ -35,7 +35,7 @@ public sealed class HttpFileArgumentExpander : ITrailingArgumentExpander
             HttpFileEnvironment.Load(HttpFileEnvironment.PathBeside(claimed.Value), environment.Value, context, variables);
         }
 
-        IReadOnlyList<HttpFileRequest> requests = HttpFileParser.Parse(Encoding.UTF8.GetString(bytes).TrimStart('﻿'), variables, path => context.ReadFile(HttpFilePaths.Beside(claimed.Value, path)));
+        IReadOnlyList<HttpFileRequest> requests = HttpFileParser.Parse(Encoding.UTF8.GetString(bytes).TrimStart('﻿'), variables, path => context.ReadFile(HttpFilePaths.Beside(claimed.Value, path)), claimed.Value);
         if (requests.Count == 0)
         {
             throw new ArgumentExpansionException($"http-file: no request in {claimed.Value}", CurlExitCode.FailedInit);
