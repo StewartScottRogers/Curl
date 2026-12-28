@@ -144,7 +144,6 @@ public sealed class EngineCompositionDnsTraceTests
     [TestMethod]
     [DataRow("-v", "--trace-config", "setup,haproxy")]
     [DataRow("-v", "--trace-config", "setup,proxy")]
-    [DataRow("-vvvv")]
     public async Task Connect_WithTheSetupAndHaproxyComponents_WritesTheHaproxyFilterLinesAfterTheSetupLines(params string[] arguments)
     {
         // curl -s -v --trace-config setup,haproxy --haproxy-protocol http://127.0.0.1:18475/x (BL-1160 Notes),
@@ -263,7 +262,14 @@ public sealed class EngineCompositionDnsTraceTests
         List<string> lines = await ConnectAsync("-v", "--trace-config", "timer");
 
         CollectionAssert.AreEqual(
-            new[] { "  Trying 127.0.0.1:47110...", "[TIMER] [HAPPY_EYEBALLS] cleared", "Established connection" },
+            new[]
+            {
+                "[TIMER] [CONNECTTIMEOUT] set for 300000000us",
+                "  Trying 127.0.0.1:47110...",
+                "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 300000ms",
+                "[TIMER] [HAPPY_EYEBALLS] cleared",
+                "Established connection",
+            },
             lines);
     }
 
@@ -276,7 +282,7 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[TIMER] [CONNECTTIMEOUT] set for 1000000ns",
+                "[TIMER] [CONNECTTIMEOUT] set for 1000000us",
                 "  Trying 127.0.0.1:47110...",
                 "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms",
                 "[TIMER] [HAPPY_EYEBALLS] cleared",
@@ -299,8 +305,8 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[TIMER] [CONNECTTIMEOUT] set for 1000000ns",
-                "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns",
+                "[TIMER] [CONNECTTIMEOUT] set for 1000000us",
+                "[TIMER] [CONNECTTIMEOUT] expires in 1000000us",
                 "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms",
             },
             timerLines);
@@ -315,7 +321,8 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[TIMER] [TIMEOUT] set for 5000000ns",
+                "[TIMER] [TIMEOUT] set for 5000000us",
+                "[TIMER] [CONNECTTIMEOUT] set for 300000000us",
                 "  Trying 127.0.0.1:47110...",
                 "[TIMER] [TIMEOUT] gives multi timeout in 5000ms",
                 "[TIMER] [HAPPY_EYEBALLS] cleared",
@@ -336,8 +343,8 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                $"[TIMER] [TIMEOUT] set for {maxTime}000000ns",
-                $"[TIMER] [CONNECTTIMEOUT] set for {connectTimeout}000000ns",
+                $"[TIMER] [TIMEOUT] set for {maxTime}000000us",
+                $"[TIMER] [CONNECTTIMEOUT] set for {connectTimeout}000000us",
                 "  Trying 127.0.0.1:47110...",
                 $"[TIMER] [{nearest}] gives multi timeout in 1000ms",
                 "[TIMER] [HAPPY_EYEBALLS] cleared",
@@ -358,12 +365,12 @@ public sealed class EngineCompositionDnsTraceTests
     [DataRow("-v", "--trace-config", "timer")]
     [DataRow("-v", "--trace-config", "network")]
     [DataRow("-v", "--trace-config", "timer", "--connect-timeout", "0")]
-    public async Task Connect_WithoutAConnectTimeout_WritesNoConnectTimeoutLine(params string[] arguments)
+    public async Task Connect_WithoutAConnectTimeout_WritesTheDefaultConnectTimeoutsLine(params string[] arguments)
     {
-        // curl's default 300-second connect timeout writes no [TIMER] line (BL-1210 Notes).
+        // curl 8.24.0 sets its default 300-second connect timeout's timer too (BL-7366 Notes).
         List<string> lines = await ConnectAsync(arguments);
 
-        Assert.IsFalse(lines.Any(line => line.Contains("CONNECTTIMEOUT", StringComparison.Ordinal)));
+        CollectionAssert.Contains(lines, "[TIMER] [CONNECTTIMEOUT] set for 300000000us");
     }
 
     [TestMethod]

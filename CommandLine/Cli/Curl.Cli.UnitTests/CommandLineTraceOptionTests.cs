@@ -47,12 +47,8 @@ public sealed class CommandLineTraceOptionTests
     [DataRow("-vv", 2)]
     [DataRow("-vsv", 2)]
     [DataRow("-svv", 2)]
-    [DataRow("-vvv", 3)]
-    [DataRow("-vvvv", 4)]
-    [DataRow("-vvvvv", 4)]
     [DataRow("-vv -v", 1)]
     [DataRow("-vv --verbose", 1)]
-    [DataRow("-vv -sv", 3)]
     [DataRow("-vv --no-verbose -v", 1)]
     public void Parse_Verbose_CountsVerbosityAsCurlDoes(string arguments, int expectedVerbosity)
     {
@@ -63,6 +59,22 @@ public sealed class CommandLineTraceOptionTests
         Diagnostics.Assert("verbosity", expectedVerbosity, options.Verbosity);
         Assert.AreEqual(TraceKind.Verbose, options.Trace);
         Assert.IsNull(options.TraceFile);
+        Assert.AreEqual(expectedVerbosity, options.Verbosity);
+    }
+
+    [TestMethod]
+    [DataRow("-vvv", 3)]
+    [DataRow("-vvvv", 4)]
+    [DataRow("-vvvvv", 4)]
+    [DataRow("-vv -sv", 3)]
+    public void Parse_VerboseThreeTimesOrMore_WritesTheAsciiDumpToStandardError(string arguments, int expectedVerbosity)
+    {
+        CommandLineOptions options = Accept(arguments);
+
+        Diagnostics.Assert("trace", TraceKind.AsciiDump, options.Trace);
+        Diagnostics.Assert("verbosity", expectedVerbosity, options.Verbosity);
+        Assert.AreEqual(TraceKind.AsciiDump, options.Trace);
+        Assert.AreEqual("%", options.TraceFile);
         Assert.AreEqual(expectedVerbosity, options.Verbosity);
     }
 

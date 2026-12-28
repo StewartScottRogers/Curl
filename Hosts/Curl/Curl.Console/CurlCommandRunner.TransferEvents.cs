@@ -148,7 +148,14 @@ internal sealed partial class CurlCommandRunner
         IReadOnlyList<string> waitLines = EngineComposition.TracesTimer(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? timers.WaitLines(tracesMulti) : [];
         if (tracesMulti)
         {
-            return new MultiStateTraceEvents(inner, timeProvider, takeConnectionId, timers, waitLines);
+            return new MultiStateTraceEvents(
+                inner,
+                timeProvider,
+                takeConnectionId,
+                timers,
+                waitLines,
+                runsOnWindows,
+                options.HttpVersion == RequestedHttpVersion.Http2PriorKnowledge);
         }
 
         return waitLines.Count > 0 ? new ResponseWaitTimerTraceEvents(inner, waitLines) : inner;
@@ -163,18 +170,24 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="eventsBeforeConnecting">The transfer's events before it has a connection.</param>
-    private static void TraceTransferStart(CommandLineOptions options, ITransferEvents eventsBeforeConnecting)
+    private void TraceTransferStart(CommandLineOptions options, ITransferEvents eventsBeforeConnecting)
     {
-        if (EngineComposition.TracesMulti(EasyOptionsFromCommandLine.TraceComponentsOf(options)))
+        EngineTraceComponents traces = EasyOptionsFromCommandLine.TraceComponentsOf(options);
+        bool tracesRead = EngineComposition.TracesRead(traces);
+        if (EngineComposition.TracesMulti(traces))
         {
-            foreach (string line in MultiStateTraceEvents.StartLines)
+            IReadOnlyList<string> timerSetLines = EngineComposition.TracesTimer(traces)
+                ? TransferTimers.Of(EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.TransferOf(options)).SetLines
+                : [];
+            foreach (string line in MultiStateTraceEvents.StartLines(runsOnWindows, tracesRead, timerSetLines))
             {
                 eventsBeforeConnecting.ReportInfo(line);
             }
         }
-
-        if (EngineComposition.TracesRead(EasyOptionsFromCommandLine.TraceComponentsOf(options)))
+        else if (tracesRead)
         {
+            // curl resets its client readers as it sets the transfer up and again as it starts to connect.
+            eventsBeforeConnecting.ReportInfo(ClientReaderResetTraceEvents.ResetLine);
             eventsBeforeConnecting.ReportInfo(ClientReaderResetTraceEvents.ResetLine);
         }
     }

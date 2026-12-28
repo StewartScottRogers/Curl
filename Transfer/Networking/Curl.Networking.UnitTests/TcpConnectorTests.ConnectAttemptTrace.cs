@@ -28,11 +28,12 @@ public sealed partial class TcpConnectorTests
             TracesDnsFilter = true,
             TracesHappyEyeballsFilter = true,
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 48764, UseTls: false) { Events = events });
 
-        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:48764, transport=3", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:48764", "[DNS] cache lookup 127.0.0.1:48764 queries=A+AAAA -> 0 not found", "[DNS] [A+AAAA] hostip_resolv started -> 0", "[DNS] cached entry for 127.0.0.1:48764 queries=A+AAAA", "[SETUP] happy eyeballing to origin 127.0.0.1:48764", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] get 0th result for 127.0.0.1:48764, family=2, dns=1", "[HAPPY-EYEBALLS] init ip ballers for transport 3", "[HAPPY-EYEBALLS] want to do more", "[HAPPY-EYEBALLS] check for next AAAA address: none", "[HAPPY-EYEBALLS] check for next A address: found", "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0", "  Trying 127.0.0.1:48764...", "[TCP] Set TCP_KEEP* on fd=3", "[TCP] cf_socket_open() -> 0, fd=3", "[TCP] local address 0.0.0.0 port 0...", "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive", "[DNS] get 1th result for 127.0.0.1:48764, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] get 1th result for 127.0.0.1:48764, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[TCP] adjust_pollset, !connected, POLLOUT fd=3", "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks", "[TCP] connected on fd=3", "[HAPPY-EYEBALLS] connect attempt #0 successful", "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48764", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", "[SETUP] removing connected setup filter", "[SETUP] destroy", "[HAPPY-EYEBALLS] removing connected setup filter", "[HAPPY-EYEBALLS] destroy" }), string.Join(" | ", events.Calls));
+        Diagnostics.Assert("events.Calls", string.Join(" | ", new[] { "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:48764, transport=3", "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:48764", "[DNS] cache lookup 127.0.0.1:48764 queries=A+AAAA -> 0 not found", "[DNS] [A+AAAA] hostip_resolv started -> 0", "[DNS] cached entry for 127.0.0.1:48764 queries=A+AAAA", "[SETUP] happy eyeballing to origin 127.0.0.1:48764", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] get 0th result for 127.0.0.1:48764, family=2, dns=1", "[HAPPY-EYEBALLS] init ip ballers for transport 3", "[HAPPY-EYEBALLS] want to do more", "[HAPPY-EYEBALLS] check for next AAAA address: none", "[HAPPY-EYEBALLS] check for next A address: found", "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0", "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]", "  Trying 127.0.0.1:48764...", "[TCP] Set TCP_KEEP* on fd=3", "[TCP] cf_socket_open() -> 0, fd=3", "[TCP] local address 0.0.0.0 port 0...", "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive", "[DNS] get 1th result for 127.0.0.1:48764, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] get 1th result for 127.0.0.1:48764, family=2, dns=1", $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1", "[DNS] Curl_conn_connect(block=0) -> 0, done=0", "[TCP] adjust_pollset, !connected, POLLOUT fd=3", "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks", "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=3>", "[TCP] connected on fd=3", "[HAPPY-EYEBALLS] connect attempt #0 successful", "[HAPPY-EYEBALLS] merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd=3>", "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48764", "[DNS] connected filter chain below", "[DNS] Curl_conn_connect(block=0) -> 0, done=1", "opened", "[DNS] removing connected setup filter", "[DNS] destroy", "[SETUP] removing connected setup filter", "[SETUP] destroy", "[HAPPY-EYEBALLS] removing connected setup filter", "[HAPPY-EYEBALLS] destroy" }), string.Join(" | ", events.Calls));
         CollectionAssert.AreEqual(
             new[]
             {
@@ -42,13 +43,14 @@ public sealed partial class TcpConnectorTests
                 "[DNS] [A+AAAA] hostip_resolv started -> 0",
                 "[DNS] cached entry for 127.0.0.1:48764 queries=A+AAAA",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:48764",
-                $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1",
-                "[DNS] get 0th result for 127.0.0.1:48764, family=2, dns=1",
                 "[HAPPY-EYEBALLS] init ip ballers for transport 3",
                 "[HAPPY-EYEBALLS] want to do more",
+                $"[DNS] get 0th result for 127.0.0.1:48764, family={Ipv6Family}, dns=1",
                 "[HAPPY-EYEBALLS] check for next AAAA address: none",
+                "[DNS] get 0th result for 127.0.0.1:48764, family=2, dns=1",
                 "[HAPPY-EYEBALLS] check for next A address: found",
                 "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0",
+                "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
                 "  Trying 127.0.0.1:48764...",
                 "[TCP] Set TCP_KEEP* on fd=3",
                 "[TCP] cf_socket_open() -> 0, fd=3",
@@ -61,8 +63,10 @@ public sealed partial class TcpConnectorTests
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
                 "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
+                "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=3>",
                 "[TCP] connected on fd=3",
                 "[HAPPY-EYEBALLS] connect attempt #0 successful",
+                "[HAPPY-EYEBALLS] merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd=3>",
                 "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48764",
                 "[DNS] connected filter chain below",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=1",
@@ -151,14 +155,16 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Act("exit code", (await connecting).ExitCode);
 
         var lines = events.Info.Where(line => line.StartsWith("  Trying ", StringComparison.Ordinal) || line.StartsWith('[')).ToList();
-        Diagnostics.Assert("lines", string.Join(" | ", new[] { "  Trying [::1]:18644...", "[TIMER] [HAPPY_EYEBALLS] set for 200000ns", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", "  Trying 127.0.0.1:18644...", "[TIMER] [HAPPY_EYEBALLS] cleared", }), string.Join(" | ", lines));
+        Diagnostics.Assert("lines", string.Join(" | ", new[] { "  Trying [::1]:18644...", "[TIMER] [HAPPY_EYEBALLS] set for 200000us", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", "  Trying 127.0.0.1:18644...", "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 299800ms", "[TIMER] [HAPPY_EYEBALLS] cleared", }), string.Join(" | ", lines));
         CollectionAssert.AreEqual(
             new[]
             {
+                "[TIMER] [CONNECTTIMEOUT] set for 300000000us",
                 "  Trying [::1]:18644...",
-                "[TIMER] [HAPPY_EYEBALLS] set for 200000ns",
+                "[TIMER] [HAPPY_EYEBALLS] set for 200000us",
                 "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms",
                 "  Trying 127.0.0.1:18644...",
+                "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 299800ms",
                 "[TIMER] [HAPPY_EYEBALLS] cleared",
             },
             lines);
@@ -189,18 +195,18 @@ public sealed partial class TcpConnectorTests
 
         Assert.StartsWith("[DNS] ", events.Info[1]);
         var lines = events.Info.Where(line => line.StartsWith("  Trying ", StringComparison.Ordinal) || line.StartsWith("[TIMER]", StringComparison.Ordinal)).ToList();
-        Diagnostics.Assert("lines", string.Join(" | ", new[] { "[TIMER] [CONNECTTIMEOUT] set for 1000000ns", "  Trying [::1]:18644...", "[TIMER] [HAPPY_EYEBALLS] set for 200000ns", "[TIMER] [HAPPY_EYEBALLS] expires in 200000ns", "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", "  Trying 127.0.0.1:18644...", "[TIMER] [CONNECTTIMEOUT] expires in 800000ns", "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 800ms", "[TIMER] [HAPPY_EYEBALLS] cleared", }), string.Join(" | ", lines));
+        Diagnostics.Assert("lines", string.Join(" | ", new[] { "[TIMER] [CONNECTTIMEOUT] set for 1000000us", "  Trying [::1]:18644...", "[TIMER] [HAPPY_EYEBALLS] set for 200000us", "[TIMER] [HAPPY_EYEBALLS] expires in 200000us", "[TIMER] [CONNECTTIMEOUT] expires in 1000000us", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", "  Trying 127.0.0.1:18644...", "[TIMER] [CONNECTTIMEOUT] expires in 800000us", "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 800ms", "[TIMER] [HAPPY_EYEBALLS] cleared", }), string.Join(" | ", lines));
         CollectionAssert.AreEqual(
             new[]
             {
-                "[TIMER] [CONNECTTIMEOUT] set for 1000000ns",
+                "[TIMER] [CONNECTTIMEOUT] set for 1000000us",
                 "  Trying [::1]:18644...",
-                "[TIMER] [HAPPY_EYEBALLS] set for 200000ns",
-                "[TIMER] [HAPPY_EYEBALLS] expires in 200000ns",
-                "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns",
+                "[TIMER] [HAPPY_EYEBALLS] set for 200000us",
+                "[TIMER] [HAPPY_EYEBALLS] expires in 200000us",
+                "[TIMER] [CONNECTTIMEOUT] expires in 1000000us",
                 "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms",
                 "  Trying 127.0.0.1:18644...",
-                "[TIMER] [CONNECTTIMEOUT] expires in 800000ns",
+                "[TIMER] [CONNECTTIMEOUT] expires in 800000us",
                 "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 800ms",
                 "[TIMER] [HAPPY_EYEBALLS] cleared",
             },
@@ -208,7 +214,7 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    public async Task ConnectAsync_TracingTheHappyEyeballsTimerWhenTheDialIsRefused_WritesNoTimerLine()
+    public async Task ConnectAsync_TracingTheHappyEyeballsTimerWhenTheDialIsRefused_WritesOnlyTheConnectTimeoutsLines()
     {
         // curl -s -v --trace-config timer http://127.0.0.1:1/ (BL-1159 and BL-1186 Notes).
         var events = new CountingTransferEvents();
@@ -219,25 +225,25 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.IsFalse(events.Calls.Any(line => line.StartsWith('[')));
+        Assert.IsFalse(events.Calls.Any(line => line.StartsWith('[') && !line.Contains("[CONNECTTIMEOUT]", StringComparison.Ordinal)));
     }
 
     [TestMethod]
-    public async Task ConnectAsync_TracingTheTcpFilterForPlainHttp_QueriesAlpnAndTracesTheConnectionsIo()
+    public async Task ConnectAsync_TracingTheTcpFilterForPlainHttp_TracesTheConnectionsIoWithNoQueryAlpnLine()
     {
         // curl -s -v --trace-config tcp http://127.0.0.1:47195/ (BL-1195 Notes).
         var events = new CountingTransferEvents();
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection([]) }, new FakeTlsProvider(), new ManualTimeProvider())
         {
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
 
         var result = await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47195, UseTls: false) { Events = events, PoolScheme = "http" });
         await result.Connection!.WriteAsync(new byte[79], CancellationToken.None);
 
-        Diagnostics.Assert("events.Calls.Skip(5).ToArray()", string.Join(" | ", new[] { "[TCP] connected on fd=3", "opened", TcpConnector.QueryAlpnLine, "[TCP] send(len=79) -> 0, 79" }), string.Join(" | ", events.Calls.Skip(5).ToArray()));
         CollectionAssert.AreEqual(
-            new[] { "[TCP] connected on fd=3", "opened", TcpConnector.QueryAlpnLine, "[TCP] send(len=79) -> 0, 79" },
+            new[] { "[TCP] connected on fd=3", "opened", "[TCP] send(len=79) -> 0, 79" },
             events.Calls.Skip(5).ToArray());
     }
 
@@ -250,6 +256,7 @@ public sealed partial class TcpConnectorTests
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection([]) }, new FakeTlsProvider(), new ManualTimeProvider())
         {
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
 
         var result = await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47195, UseTls: false) { Events = events, PoolScheme = poolScheme });
@@ -267,6 +274,7 @@ public sealed partial class TcpConnectorTests
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection("hello"u8.ToArray()) }, new FakeTlsProvider(), new ManualTimeProvider())
         {
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
         var lines = new TcpIoTraceLines("TCP-1", ReceiveLength: null, WritesWouldBlockReads: true);
 
@@ -300,6 +308,7 @@ public sealed partial class TcpConnectorTests
         var connector = new TcpConnector(new FakeDnsResolver(Loopback), new FakeTcpDialer { DialOutcome = _ => new FakeConnection() }, new FakeTlsProvider(), new ManualTimeProvider())
         {
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
 
         await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 48761, UseTls: false) { Events = events });

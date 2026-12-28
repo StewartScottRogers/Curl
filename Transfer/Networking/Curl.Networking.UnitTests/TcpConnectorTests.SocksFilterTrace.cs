@@ -239,7 +239,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("SOCKS query ALPN line written", true, events.Info.Contains(TcpConnector.SocksQueryAlpnLine));
         CollectionAssert.Contains(events.Info, TcpConnector.SocksQueryAlpnLine);
-        CollectionAssert.DoesNotContain(events.Info, TcpConnector.QueryAlpnLine);
+        CollectionAssert.DoesNotContain(events.Info, "[TCP] query ALPN");
     }
 
     [TestMethod]

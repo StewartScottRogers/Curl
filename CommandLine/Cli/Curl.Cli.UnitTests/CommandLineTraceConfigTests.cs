@@ -136,12 +136,12 @@ public sealed class CommandLineTraceConfigTests
     [TestMethod]
     [DataRow(new[] { "-vv" }, new[] { "setup", "protocol" })]
     [DataRow(new[] { "-vsv" }, new[] { "setup", "protocol" })]
-    [DataRow(new[] { "-vvv" }, new[] { "setup", "protocol", "read", "write" })]
-    [DataRow(new[] { "-vvvv" }, new[] { "setup", "protocol", "read", "write", "all" })]
-    [DataRow(new[] { "-vvvvv" }, new[] { "setup", "protocol", "read", "write", "all" })]
+    [DataRow(new[] { "-vvv" }, new[] { "setup", "protocol", "ssl", "read", "write" })]
+    [DataRow(new[] { "-vvvv" }, new[] { "setup", "protocol", "ssl", "read", "write", "network" })]
+    [DataRow(new[] { "-vvvvv" }, new[] { "setup", "protocol", "ssl", "read", "write", "network" })]
     [DataRow(new[] { "--trace-config", "-setup", "-vv" }, new[] { "setup", "protocol" })]
     [DataRow(new[] { "-vv", "--trace-config", "-network" }, new[] { "setup", "protocol" })]
-    [DataRow(new[] { "-vvv", "--trace-config", "-read" }, new[] { "setup", "protocol", "write" })]
+    [DataRow(new[] { "-vvv", "--trace-config", "-read" }, new[] { "setup", "protocol", "ssl", "write" })]
     [DataRow(new[] { "-vv", "--trace-config", "-setup" }, new[] { "protocol" })]
     [DataRow(new[] { "-vv", "--trace-config", "-all" }, new string[0])]
     [DataRow(new[] { "-vv", "-v" }, new string[0])]
@@ -158,13 +158,13 @@ public sealed class CommandLineTraceConfigTests
     }
 
     [TestMethod]
-    [DataRow(new[] { "-vvvv" }, new[] { "setup", "protocol", "read", "write", "all" })]
-    [DataRow(new[] { "-vvvv", "--trace-config", "all" }, new[] { "setup", "protocol", "read", "write" })]
-    [DataRow(new[] { "--trace-config", "all", "-vvvv" }, new[] { "setup", "protocol", "read", "write" })]
+    [DataRow(new[] { "-vvvv" }, new[] { "setup", "protocol", "ssl", "read", "write", "network" })]
+    [DataRow(new[] { "-vvvv", "--trace-config", "all" }, new[] { "setup", "protocol", "ssl", "read", "write", "network" })]
+    [DataRow(new[] { "--trace-config", "all", "-vvvv" }, new[] { "setup", "protocol", "ssl", "read", "write", "network" })]
     [DataRow(new[] { "-v", "--trace-config", "socks" }, new string[0])]
     public void Parse_VerbosityAndTraceConfig_KeepsTheComponentsOnlyVerbosityTurnedOn(string[] arguments, string[] expected)
     {
-        // -vvvv's all does not write [SOCKS] lines, --trace-config all does (BL-1191 Notes).
+        // -vvvv is curl 8.24.0's network, never all, so only --trace-config all writes [SOCKS] lines (BL-7523).
         CommandLineOptions options = Accept(arguments);
 
         Diagnostics.Assert("verbosity trace components", SortedAndQuoted(expected), SortedAndQuoted(options.VerbosityTraceComponents));

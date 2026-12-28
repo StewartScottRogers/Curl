@@ -411,8 +411,8 @@ public sealed class CommandLineOptions
 
     /// <summary>
     /// The names in <see cref="TraceComponents"/> that only <c>-vv</c> and up put there, not a
-    /// <c>--trace-config</c>: <c>all</c> here came from <c>-vvvv</c>, which curl 8.21.0 does not let
-    /// write the <c>[SOCKS]</c> lines that <c>--trace-config all</c> writes (measured, BL-1191 Notes).
+    /// <c>--trace-config</c>: these came from a repeated <c>-v</c>, not from
+    /// <c>--trace-config</c>.
     /// </summary>
     public IReadOnlySet<string> VerbosityTraceComponents => globals.VerbosityTraceComponents;
 
@@ -529,17 +529,16 @@ public sealed class CommandLineOptions
     }
 
     /// <summary>
-    /// The trace components curl 8.21.0 turns on at each <see cref="Verbosity"/> (measured 2026-10-02 with
-    /// <c>Record-CurlExchange.ps1</c>, BL-1103 Notes): <c>-vv</c> writes the <c>[SETUP]</c> lines and the protocols' (<c>[FTP]</c>, measured BL-1162), <c>-vvv</c>
-    /// adds <c>[READ]</c> and <c>[WRITE]</c>, and <c>-vvvv</c> every component, as <c>all</c> does.
+    /// The trace components curl 8.24.0 turns on at each <see cref="Verbosity"/> (its <c>parse_verbose</c>, BL-7523): <c>-vv</c> writes the <c>[SETUP]</c> lines and the protocols' (<c>[FTP]</c>, measured BL-1162), <c>-vvv</c>
+    /// adds the TLS records, <c>[READ]</c> and <c>[WRITE]</c>, and <c>-vvvv</c> the <c>network</c> category.
     /// </summary>
     /// <param name="verbosity">The verbosity just reached, 2 to 4.</param>
     /// <returns>The component names to turn on.</returns>
     private static string[] VerbosityTraceComponentsAt(int verbosity) => verbosity switch
     {
         2 => ["setup", "protocol"],
-        3 => ["read", "write"],
-        _ => ["all"],
+        3 => ["ssl", "read", "write"],
+        _ => ["network"],
     };
 
     /// <summary>Turns on the components <paramref name="verbosity"/> brings, remembering them as <c>-v</c>'s own.</summary>
@@ -2233,6 +2232,11 @@ public sealed class CommandLineOptions
         }
     }
 
+    private const int AsciiDumpVerbosity = 3;
+
+    // The name curl gives its standard error as a trace file.
+    private const string StandardErrorTraceFile = "%";
+
     /// <summary>Takes <see cref="Verbosity"/> one step up, to at most 4, as one more <c>v</c> does.</summary>
     private void RaiseVerbosity()
     {
@@ -2250,6 +2254,13 @@ public sealed class CommandLineOptions
         if (Verbosity < MostVerbose)
         {
             Verbosity++;
+            if (Verbosity == AsciiDumpVerbosity)
+            {
+                // curl 8.24.0's -vvv writes the --trace-ascii dump to standard error, with no warning (BL-7523).
+                Trace = TraceKind.AsciiDump;
+                TraceFile = StandardErrorTraceFile;
+            }
+
             if (Verbosity > 1)
             {
                 AddVerbosityTraceComponents(Verbosity);
