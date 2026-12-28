@@ -53,3 +53,9 @@ Claude under Stewart's delegation.
 - **Chunked Oblivious HTTP** (the later chunked-ohttp draft) is not an RFC and is not implemented.
 - **SVCB discovery** of the `ohttp` parameter (RFC 9540 section on the SvcParamKey) is not used: the user names the
   relay, and the gateway is the `--ohttp-keys` source or the target's well-known gateway.
+
+## Amendment, 2026-12-27 (BL-7481)
+
+`-L` and `-c` are refused with exit 2. Following a redirect would need another encapsulated request, and it must never be fetched around the relay; `-w '%{redirect_url}'` says where it pointed. A jar would give the relay and the keys' server cookies to send back, linking requests Oblivious HTTP keeps apart, and a hook cannot keep the run's jar off its own requests. `-b name=value` still goes, inside the encapsulated request only. `-w` reports the sizes written and HTTP version 1.1, as the written head says.
+
+Decided by Claude under Stewart's delegation.

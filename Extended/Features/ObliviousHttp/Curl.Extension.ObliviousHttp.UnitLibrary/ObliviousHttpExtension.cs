@@ -29,7 +29,7 @@ public static class ObliviousHttpExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "ohttp-relay",
-        "Sends HTTP requests as Oblivious HTTP through a relay, encapsulated to a gateway's key configuration (RFC 9458, RFC 9540). --ohttp-relay needs --ohttp-keys, the file or URL of that configuration, and --ohttp-keys needs --ohttp-relay.",
+        "Sends HTTP requests as Oblivious HTTP through a relay, encapsulated to a gateway's key configuration (RFC 9458, RFC 9540). --ohttp-relay needs --ohttp-keys, the file or URL of that configuration, and --ohttp-keys needs --ohttp-relay. Cookies are sent only as given by -b <name=value>, inside the encapsulated request; a cookie file or jar (-b <file>, -c) is refused, so that no cookie links one request to another; put the same -b string on two requests and you link them yourself. Redirects are not followed: -L is refused.",
         [],
         [RelayOption, KeysOption],
         new Uri("https://www.rfc-editor.org/rfc/rfc9458"));

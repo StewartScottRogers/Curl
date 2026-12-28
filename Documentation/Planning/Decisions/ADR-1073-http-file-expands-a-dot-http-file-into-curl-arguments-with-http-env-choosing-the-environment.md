@@ -58,3 +58,9 @@ ADR-1051), not a transfer hook: curl's own option parser and transfers do the re
 - `curl --http-file api.http --http-env dev` runs every request of a checked-in .http file with curl's own options,
   output and exit codes, and `-v`, `-o` and the rest apply to the first request as they would after `--next`.
 - Adding request variables later needs a hook that runs after a transfer, not this expander.
+
+## Amendment, 2026-12-27 (BL-7483)
+
+The URL of a request line is one URL, requested as written: curl gets `--globoff`, spaces go as `%20`, and only a trailing `HTTP/x` is taken off. The line is split before variables are substituted. A path is requested from the `Host` header's server (https for ports 443 and 8443). `Authorization: Basic user pass` and `user:pass` are encoded, and `&` lines of a form body continue the line before. A control character in the URL, a URL starting with `-`, a header name that is not a token and CR, LF or NUL in a header value are refused with the file and line; nothing is shortened.
+
+Decided by Claude under Stewart's delegation.

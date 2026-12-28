@@ -21,7 +21,7 @@ public static class HttpFileOptions
     /// <summary>Gets what <c>curl --extended-help</c> and <c>curl --ai-help extensions</c> say about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "http-file",
-        "Runs the requests in a Visual Studio / VS Code REST Client .http file, with file variables, {{$processEnv}} and named environments from http-client.env.json. A body line < file sends the file as it is, <@ file sends it with variables substituted, alone in the body or, in a multipart/* body, on any line; a relative file is read from the .http file's folder. Command line only: a -K config file refuses --http-file and --http-env.",
+        "Runs the requests in a Visual Studio / VS Code REST Client .http file, with file variables, {{$processEnv}} and named environments from http-client.env.json. A body line < file sends the file as it is, <@ file sends it with variables substituted, alone in the body or, in a multipart/* body, on any line; a relative file is read from the .http file's folder. A URL is requested as written, with each space as %20 and {} and [] not expanded; a URL that is a path is requested from the Host header's server; Authorization: Basic user password is encoded; in a form body a line starting with & continues the line before. Command line only: a -K config file refuses --http-file and --http-env.",
         [],
         [File, Environment],
         new Uri("https://learn.microsoft.com/aspnet/core/test/http-files"));
