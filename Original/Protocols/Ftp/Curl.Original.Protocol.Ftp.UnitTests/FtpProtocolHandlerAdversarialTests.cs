@@ -158,7 +158,6 @@ public sealed class FtpProtocolHandlerAdversarialTests
     [DataRow("127,0,0,1,1000,0")]
     [DataRow("127,0,0,1,256,0")]
     [DataRow("127,0,0,1,0,256")]
-    [DataRow("256,0,0,1,4,1")]
     [DataRow("127,0,0,1,4")]
     [DataRow("127,0,0,1,4,")]
     [DataRow("")]

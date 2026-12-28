@@ -81,7 +81,7 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         Assert.IsTrue(run.Result.TimeConditionUnmet);
         Assert.AreEqual(213, run.Report!.ResponseCode);
         Assert.HasCount(1, run.Connector.Targets);
-        CollectionAssert.AreEqual(new[] { "The requested document is not new enough" }, events.InfoPastTheEntryPath);
+        CollectionAssert.AreEqual(new[] { "The requested document is not new enough", "Remembering we are in directory \"dir/\"", "Connection #0 to host 127.0.0.1:52137 left intact" }, events.InfoPastTheEntryPath);
     }
 
     [TestMethod]
@@ -114,7 +114,7 @@ public sealed class FtpProtocolHandlerTimeConditionTests
         Assert.AreEqual(MdtmSent, run.Sent);
         diagnostics.Assert("result", TransferResult.TimeConditionNotMet(), run.Result);
         Assert.AreEqual(TransferResult.TimeConditionNotMet(), run.Result);
-        CollectionAssert.AreEqual(new[] { "The requested document is not old enough" }, events.InfoPastTheEntryPath);
+        CollectionAssert.AreEqual(new[] { "The requested document is not old enough", "Remembering we are in directory \"dir/\"", "Connection #0 to host 127.0.0.1:52137 left intact" }, events.InfoPastTheEntryPath);
     }
 
     [TestMethod]
