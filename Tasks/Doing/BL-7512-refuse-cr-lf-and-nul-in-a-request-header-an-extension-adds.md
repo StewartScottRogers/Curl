@@ -30,3 +30,4 @@ Found by session lane 4 while fixing BL-7462 (ADR-1996). `TransferContextRequest
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: e00df2da aa16e487.
