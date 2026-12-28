@@ -31,3 +31,4 @@ Found by session lane 3 on 2026-12-27. When the server refuses a Digest answer a
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 702988af 93ec4497 c271975f.
