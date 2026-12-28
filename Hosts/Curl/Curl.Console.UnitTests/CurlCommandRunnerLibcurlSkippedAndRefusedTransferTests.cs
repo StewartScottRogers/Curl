@@ -31,6 +31,15 @@ public sealed class CurlCommandRunnerLibcurlSkippedAndRefusedTransferTests
     }
 
     [TestMethod]
+    public async Task RunAsync_SignedTransfer_WritesItsKey()
+    {
+        (int exitCode, string output) = await RunAsync(new InMemoryFileSystem(), "-s", "--httpsig-key", "aabb", "--httpsig-keyid", "k", "--libcurl", "-", "http://127.0.0.1:1/x");
+
+        Assert.AreEqual(1, exitCode);
+        Assert.Contains("CURLOPT_HTTPSIG_KEY, \"aabb\");", output);
+    }
+
+    [TestMethod]
     public async Task RunAsync_SignatureWithoutAKey_StopsTheSourceAtItsOptions()
     {
         (int exitCode, string output) = await RunAsync(new InMemoryFileSystem(), "-s", "--httpsig-headers", "a", "--libcurl", "-", "http://127.0.0.1:1/x");

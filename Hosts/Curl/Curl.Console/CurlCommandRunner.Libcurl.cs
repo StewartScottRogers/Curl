@@ -29,7 +29,7 @@ internal sealed partial class CurlCommandRunner
             int index = Running.LibcurlTransferIndex ?? libcurlTransfers.Count;
             Running.LibcurlTransferIndex = index;
             // Nothing of it is written until its URL, remote name and ETag files pass their checks.
-            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SshKnownHostsFile = knownHostsFile, HttpSignatureKeyFileText = LibcurlHttpSignatureKeyFileTextOf(options), SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
+            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SshKnownHostsFile = knownHostsFile, HttpSignatureKeyText = HttpSignatureKeyOf(options), SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
             libcurlTransfers.RemoveRange(index, Math.Min(1, libcurlTransfers.Count - index));
             libcurlTransfers.Insert(index, entry);
         }
@@ -48,13 +48,13 @@ internal sealed partial class CurlCommandRunner
 
         lock (libcurlTransfers)
         {
-            libcurlTransfers.Add(new(options, givenUrl) { SshKnownHostsFile = LibcurlKnownHostsFileOf(options), HttpSignatureKeyFileText = LibcurlHttpSignatureKeyFileTextOf(options) });
+            libcurlTransfers.Add(new(options, givenUrl) { SshKnownHostsFile = LibcurlKnownHostsFileOf(options), HttpSignatureKeyText = HttpSignatureKeyOf(options) });
         }
     }
 
-    /// <summary>The key read from the file <c>--httpsig-key @file</c> names, or <see langword="null" />.</summary>
-    private static string? LibcurlHttpSignatureKeyFileTextOf(CommandLineOptions options) =>
-        options.HttpSignatureKey is ['@', ..] ? HttpSignatureSetup.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)).Settings?.Key : null;
+    /// <summary>The key the <c>--httpsig-*</c> setup gives (<see cref="HttpSignatureSetup.Of" />), or <see langword="null" />.</summary>
+    private static string? HttpSignatureKeyOf(CommandLineOptions options) =>
+        HttpSignatureSetup.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)).Settings?.Key;
 
     /// <summary>
     /// The known-hosts file curl 8.24.0's tool sets: none with <c>-k</c>; else the one named or one found; else
