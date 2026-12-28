@@ -28,7 +28,7 @@ public sealed class FtpRateLimitedWriteCancelledTests
             new string('x', 100),
             adjust: context => new TransferContext { Url = context.Url, Output = output, Progress = progress }));
 
-        Assert.AreEqual((30L, (long?)100), progress.Downloaded.Single());
+        CollectionAssert.AreEqual(new[] { (0L, (long?)100), (30L, (long?)100) }, progress.Downloaded);
     }
 
     [TestMethod]
@@ -43,7 +43,7 @@ public sealed class FtpRateLimitedWriteCancelledTests
             new string('x', 100),
             adjust: context => new TransferContext { Url = context.Url, Output = output, Progress = progress }));
 
-        Assert.AreEqual((100L, (long?)100), progress.Downloaded.Single());
+        CollectionAssert.AreEqual(new[] { (0L, (long?)100), (100L, (long?)100) }, progress.Downloaded);
     }
 
     /// <summary>An output that takes <c>accepted</c> bytes of the first write and is then cancelled, as a rate-limited one is.</summary>

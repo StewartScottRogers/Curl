@@ -251,7 +251,7 @@ public sealed class FtpProtocolHandlerTimeLimitTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         await Assert.ThrowsExactlyAsync<TaskCanceledException>(() => run);
-        CollectionAssert.AreEqual(new[] { (5L, (long?)100) }, progress.Downloaded);
+        CollectionAssert.AreEqual(new[] { (0L, (long?)100), (5L, (long?)100) }, progress.Downloaded);
     }
 
     [TestMethod]

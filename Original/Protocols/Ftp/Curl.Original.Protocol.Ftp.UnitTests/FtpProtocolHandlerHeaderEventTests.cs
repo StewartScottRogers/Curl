@@ -187,7 +187,7 @@ public sealed class FtpProtocolHandlerHeaderEventTests
         diagnostics.Act("steps before the checks", "completed");
         diagnostics.Assert("outcome checked by the assertions below", "passes", "checking");
         CollectionAssert.AreEqual(
-            new[] { "< 220 Recorder ready\r\n", "> AUTH SSL\r\n", "< 234 AUTH accepted\r\n", "> USER anonymous\r\n", "< 331 Password required\r\n", "> PASS ftp@example.com\r\n", "< 230 Logged in\r\n", "> PBSZ 0\r\n" },
+            new[] { "< 220 Recorder ready\r\n", "> AUTH SSL\r\n", "< 234 AUTH accepted\r\n", "< 331 Password required\r\n", "> PASS ftp@example.com\r\n", "< 230 Logged in\r\n", "> PBSZ 0\r\n" },
             events.Headers.Take(8).ToArray());
     }
 

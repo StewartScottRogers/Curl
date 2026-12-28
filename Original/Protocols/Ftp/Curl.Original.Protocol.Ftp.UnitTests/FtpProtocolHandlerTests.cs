@@ -182,8 +182,8 @@ public sealed class FtpProtocolHandlerTests
         diagnostics.Act("progress started", progress.Started);
         diagnostics.Assert("progress started", true, progress.Started);
         Assert.IsTrue(progress.Started);
-        diagnostics.Assert("downloaded", "3 of 3", string.Join(",", progress.Downloaded.Select(step => $"{step.Item1} of {step.Item2}")));
-        CollectionAssert.AreEqual(new[] { (3L, (long?)3) }, progress.Downloaded);
+        diagnostics.Assert("downloaded", "0 of 3,3 of 3", string.Join(",", progress.Downloaded.Select(step => $"{step.Item1} of {step.Item2}")));
+        CollectionAssert.AreEqual(new[] { (0L, (long?)3), (3L, (long?)3) }, progress.Downloaded);
     }
 
     [TestMethod]

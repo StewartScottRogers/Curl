@@ -557,7 +557,6 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "> AUTH SSL",
             "* [FTP] [WAIT220] -> [AUTH]",
             "< 234 AUTH accepted",
-            "> USER anonymous",
             "* [FTP] [AUTH] -> [USER]",
             "< 331 Password required",
             "> PASS ftp@example.com",

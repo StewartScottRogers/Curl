@@ -80,6 +80,8 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
     private readonly string[] schemes;
 
+    private readonly FtpActiveAddressCache activeAddresses = new();
+
     /// <summary>
     /// Initializes a handler that serves <c>ftp</c> in passive mode over plaintext only: with
     /// no listener, <c>-P</c> fails with exit 30, and with no TLS, an accepted <c>AUTH</c> or
@@ -415,7 +417,7 @@ public sealed class FtpProtocolHandler : IProtocolHandler
 
     private async ValueTask<FtpConnectOnlyOutcome> TransferAsync(IConnection control, FtpControlConnectionName name, ConnectionOpenedEvent? controlOpened, ITransferContext context, bool implicitTls, long started, ConnectTimings? controlConnectTimings, IReadOnlyList<ReadOnlyMemory<byte>> controlPeerCertificates, FtpStateTrace trace, FtpKeptConnection? reused, Func<FtpSession, ValueTask<FtpConnectOnlyOutcome>> run)
     {
-        var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened);
+        var connections = new FtpSessionConnections(dataConnector, listener, tlsProvider, dnsResolver, interfaceLookup, controlOpened, activeAddresses);
         using var connectPhase = new FtpConnectPhaseLimit(context, started);
         var session = new FtpSession(connections, new FtpControlChannel(control, context.Events, connectPhase.Token, new FtpDiagnosticLog(context.DiagnosticLog), context.DumpHeaderOutput), name, context, implicitTls, connectPhase, trace, reused, WildcardHooks) { StopsBeforeEntryPath = StopsBeforeEntryPath, TransferStarted = started, ControlConnectTimings = controlConnectTimings, ControlPeerCertificates = controlPeerCertificates };
         await using (session.ConfigureAwait(false))

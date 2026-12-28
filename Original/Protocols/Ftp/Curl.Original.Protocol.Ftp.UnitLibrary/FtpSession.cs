@@ -879,6 +879,7 @@ internal sealed class FtpSession(
         securedControl = connection;
         controlUpgrade = new InPlaceTlsUpgrade(connection, secured.PeerCertificates);
         control.SwitchTo(connection);
+        control.LeaveNextCommandUnreported();
         controlSecured = true;
         log.ControlSecured();
         return null;
@@ -1831,9 +1832,21 @@ internal sealed class FtpSession(
                 : EndAndFailReportingDirectory(CurlExitCode.FtpPortFailed, FtpTransferMessages.FailedToDoPort);
         }
 
-        return await ActiveAddressOfAsync(argument).ConfigureAwait(false) is { } address
-            ? await AnnounceActivePortAsync(address, argument).ConfigureAwait(false)
-            : await RefuseActiveAddressAsync(argument).ConfigureAwait(false);
+        if (await ActiveAddressOfAsync(argument).ConfigureAwait(false) is not { } address)
+        {
+            return await RefuseActiveAddressAsync(argument).ConfigureAwait(false);
+        }
+
+        ReportCachedActiveAddress(argument.UsesControlAddress ? address.ToString() : argument.Address);
+        return await AnnounceActivePortAsync(address, argument).ConfigureAwait(false);
+    }
+
+    private void ReportCachedActiveAddress(string host)
+    {
+        if (connections.ActiveAddresses.FindOrRemember(host, context.TimeProvider))
+        {
+            context.Events.ReportInfo(FtpTransferMessages.FoundInDnsCache(host));
+        }
     }
 
     /// <summary>
@@ -2818,6 +2831,18 @@ internal sealed class FtpSession(
         }
     }
 
+    /// <summary>
+    /// Tells the progress sink, once the <c>150</c> or <c>125</c> has come, that a download of a known size has started with
+    /// nothing received, from when a <c>-m</c> message names the size (curl 8.24.0, BL-7522).
+    /// </summary>
+    private void ReportDownloadStarted()
+    {
+        if (expectedSize is { } size)
+        {
+            context.Progress.ReportDownloaded(0, size);
+        }
+    }
+
     private async ValueTask<TransferResult> RetrieveAsync(string command, bool listing)
     {
         AnnounceDownloadSize(listing);
@@ -2832,6 +2857,7 @@ internal sealed class FtpSession(
             if (!listing)
             {
                 context.Events.ReportInfo(FtpTransferMessages.GettingFile(expectedSize));
+                ReportDownloadStarted();
             }
 
             if (await ReadyDataConnectionAsync().ConfigureAwait(false) is { } notReady)
