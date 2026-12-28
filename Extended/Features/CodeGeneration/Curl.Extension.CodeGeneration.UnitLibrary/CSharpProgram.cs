@@ -35,6 +35,7 @@ internal static class CSharpProgram
     {
         var text = new StringBuilder();
         text.Append("// Written by curl --csharp: the requests this command line sends, with HttpClient.\n")
+            .Append("// Left out: ").Append(LeftOutSettings.UnseenSettings).Append('\n')
             .Append("using System.Net;\nusing System.Text;\n\n");
         if (requests.Select(request => request.Refusal).FirstOrDefault(refusal => refusal is not null) is { } refusal)
         {

@@ -36,6 +36,7 @@ internal static class PowerShellScript
     internal static string For(IReadOnlyList<GeneratedRequest> requests)
     {
         var text = new StringBuilder("# Written by curl --powershell: the requests this command line sends, with Invoke-RestMethod.\n");
+        text.Append("# Left out: ").Append(LeftOutSettings.UnseenSettings).Append('\n');
         if (requests.Select(request => request.Refusal).FirstOrDefault(refusal => refusal is not null) is { } refusal)
         {
             return text.Append("\nthrow ").Append(Literal(refusal)).Append('\n').ToString();
