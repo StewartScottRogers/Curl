@@ -24,11 +24,24 @@ Also, on Windows: `--create-dirs --etag-save f/x/h -w ...` where `f` is a file e
 
 ## Acceptance criteria
 
-- [ ] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each behaviour above is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins each fix (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Fixed by session lane 3 on 2026-12-28 in b1fb325ef7 (proxy) and c9a93f419d (`--etag-save`); ADR-2024 is amended. Measured with curl 8.24.0 on Windows and Linux.
+
+Forward proxy, `--proxy-anyauth`:
+
+- A 407 to a Basic answer that offers only Digest, or the reverse, is answered with the other scheme. While a nonce is held, Digest without `stale=true` ends the transfer with the 407; with it, it is answered.
+- The picked scheme goes to the proxy with the first request of the next redirect hop or `--retry` attempt, and the proxy's nonce stays held there. Both hold for any host. The server's nonce stays held for the same scheme, host and port only.
+- Proxy credentials go only into `Proxy-Authorization`.
+- The requests the proxy received and the `-v` lines are equal in every forward proxy case.
+
+Different and left, filed as a follow-up task: a `-p` tunnel whose proxy asks for Digest, then Basic, then Digest again. A forward proxy hop followed by an `https` tunnel hop was not measured.
+
+`--create-dirs --etag-save` whose directory cannot be made: only `curl: Error creating directory f/x`, no `(23)` line and no `-w` text, exit 23, and the run ends. Under `-Z` a first batch is abandoned: the transfers before it are reported with exit 23. Past the first batch curl writes the directory line twice; that is now in `Known-Upstream-Curl-Defects.md`.
 
 ## Log
 

@@ -22,11 +22,15 @@ Left over from BL-6989 (ADR-1692): `--retry` now keeps them, but `--remove-on-er
 
 ## Acceptance criteria
 
-- [ ] A test pins the behaviour, and an ADR and the option help state it.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test pins the behaviour, and an ADR and the option help state it.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Decided and done on 2026-12-28 by session lane 3 in 2dcb83081f; ADR-2028. `--remove-on-error` keeps deleting the `-o` file when the transfer finally fails, acknowledged messages included, because the user asked for exactly that.
+
+A test pins it with and without `--retry`. `--ai-help output` says in the option's section that such messages are lost with the file and how to keep them. `--help --remove-on-error` and `--manual` stay curl's bytes, so they do not mention it (ADR-1008). No behaviour changed.
 
 ## Log
 
