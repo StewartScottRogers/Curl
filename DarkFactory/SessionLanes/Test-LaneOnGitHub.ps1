@@ -25,7 +25,8 @@ $slug = Get-RepositorySlug
 $end = [DateTime]::UtcNow.AddHours(3)
 while ($true) {
     $json = gh run list -R $slug --workflow CI --limit 60 --json headBranch,status
-    $others = if ($LASTEXITCODE) { $null } else { @(($json | ConvertFrom-Json) | Where-Object { $_.status -ne 'completed' -and $_.headBranch -like 'lane-check/*' -and $_.headBranch -ne $branch }) }
+    $others = $null   # stays $null when GitHub did not answer; an "if" used as a value would turn an empty list into $null too
+    if (-not $LASTEXITCODE) { $others = @(($json | ConvertFrom-Json) | Where-Object { $_.status -ne 'completed' -and $_.headBranch -like 'lane-check/*' -and $_.headBranch -ne $branch }) }
     if ($null -ne $others -and $others.Count -lt 2) { break }
     if ([DateTime]::UtcNow -gt $end) { throw 'Two other lane checks were still running after 3 hours.' }
     Start-Sleep -Seconds 60
