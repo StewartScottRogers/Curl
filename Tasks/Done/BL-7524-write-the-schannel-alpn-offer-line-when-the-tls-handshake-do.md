@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, CommandLine/Output/Curl.Output.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7524 — Write the Schannel ALPN offer line when the TLS handshake does not finish
 
@@ -33,3 +33,4 @@ Measured 2026-12-28, listener that never answers: Windows curl 8.23.0 (Schannel)
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 5c82c0f8.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

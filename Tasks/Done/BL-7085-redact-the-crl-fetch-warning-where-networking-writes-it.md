@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-28
 ---
 # BL-7085 — Redact the CRL fetch warning where Networking writes it
 
@@ -34,3 +34,4 @@ Reported by the lane that fixed BL-6994 (ADR-1689): only the log sink redacts th
 
 - 2026-12-22: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 38afafd2 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

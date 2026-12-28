@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ClientHelloProfile.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7231 — Decide whether the OpenSSL build offers the SLH-DSA and SM2 signature schemes OpenSSL 4 adds to the ClientHello
 
@@ -39,3 +39,4 @@ now that 8.24.0 is the reference. A scheme that is offered must also be checkabl
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 10101846 e85cb926 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

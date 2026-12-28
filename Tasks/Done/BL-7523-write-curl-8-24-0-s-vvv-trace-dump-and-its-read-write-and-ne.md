@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console, CommandLine/Output/Curl.Output.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7523 — Write curl 8.24.0's -vvv trace dump and its read, write and network component lines
 
@@ -34,3 +34,4 @@ Measured 2026-12-28 with `curlimages/curl:8.24.0`: `-vvv` and `--trace-config re
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: e13b451f.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

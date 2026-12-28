@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console, Hosts/Curl/Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-28
 ---
 # BL-7366 — Match curl 8.24.0's --trace-config multi lines
 
@@ -158,3 +158,4 @@ Measured 2026-12-28 with `curlimages/curl:8.24.0` against a loopback server; Cur
 
 - 2026-12-24: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 60181e31.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

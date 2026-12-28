@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/NoCryptoEngines.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.Setup.cs, Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7532 — Load --engine only for a TLS connection off Windows, as curl's OpenSSL build does
 
@@ -35,3 +35,6 @@ curl 8.24.0 loads the engine only for a TLS connection; Curl failed every transf
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: fbecace0.
+- 2026-12-28: Doing -> Backlog. Filed with the empty template criterion; lane 2 replaced it with the real one. Claimed again so that the board records it.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 104312b3.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed.

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.SecurityLevel.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7513 — Check the server's certificate chain under the OpenSSL build's Suite B mode as curl does
 
@@ -35,3 +35,4 @@ BL-7460 (amendment to ADR-0817) matches the ClientHello only. In Suite B mode Op
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: aed29f5b aa16e487.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed

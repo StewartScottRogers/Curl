@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-28
 ---
 # BL-7514 — Write the DoH sub-transfer lines curl writes under --trace-config network
 
@@ -35,3 +35,4 @@ Measured 2026-12-28 with `curlimages/curl:8.24.0`, DoH over https on this comput
 
 - 2026-12-27: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 344f3059 aa16e487.
+- 2026-12-28: Doing -> Done. CI run 52294906878 passed
