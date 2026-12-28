@@ -263,7 +263,8 @@ public sealed class HttpProxyTunnelTests
             : HttpProxyTunnel.BuildConnectRequest("example.com", 21, proxy, options, null));
 
         Diagnostics.Act("request", request);
-        StringAssert.Contains(request, "\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n");
+        StringAssert.Contains(request, "\r\nUser-Agent: curl/8.24.0\r\n");
+        StringAssert.Contains(request, "\r\nProxy-Connection: Keep-Alive\r\n");
         Assert.DoesNotContain("X-B", request);
     }
 
@@ -936,13 +937,13 @@ public sealed class HttpProxyTunnelTests
 
         AssertRequest(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/example.com/443/ HTTP/1.1\r\n"
-                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
-                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
+                + "Host: 127.0.0.1:18942\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nUser-Agent: curl/8.24.0\r\n\r\n",
             request);
         Assert.AreEqual(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/example.com/443/ HTTP/1.1\r\n"
-                + "Host: 127.0.0.1:18942\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
-                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n",
+                + "Host: 127.0.0.1:18942\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nUser-Agent: curl/8.24.0\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 
@@ -962,13 +963,13 @@ public sealed class HttpProxyTunnelTests
 
         AssertRequest(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/%3A%3A1/8443/ HTTP/1.0\r\n"
-                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
-                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nX-P: q\r\n\r\n",
+                + "Host: 127.0.0.1:18942\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nProxy-Authorization: Basic dTpw\r\nCapsule-Protocol: ?1\r\nUser-Agent: curl/8.24.0\r\nX-P: q\r\n\r\n",
             request);
         Assert.AreEqual(
             "GET http://127.0.0.1:18942/.well-known/masque/udp/%3A%3A1/8443/ HTTP/1.0\r\n"
-                + "Host: 127.0.0.1:18942\r\nProxy-Authorization: Basic dTpw\r\nUser-Agent: curl/8.24.0\r\nProxy-Connection: Keep-Alive\r\n"
-                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\nX-P: q\r\n\r\n",
+                + "Host: 127.0.0.1:18942\r\nProxy-Connection: Keep-Alive\r\n"
+                + "Connection: Upgrade\r\nUpgrade: connect-udp\r\nProxy-Authorization: Basic dTpw\r\nCapsule-Protocol: ?1\r\nUser-Agent: curl/8.24.0\r\nX-P: q\r\n\r\n",
             Encoding.Latin1.GetString(request));
     }
 

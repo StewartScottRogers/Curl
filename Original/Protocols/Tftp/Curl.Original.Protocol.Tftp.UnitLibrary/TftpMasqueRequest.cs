@@ -14,15 +14,15 @@ namespace Curl.Original.Protocol.Tftp;
 /// <c>http://proxy/.well-known/masque/udp/host/port/</c> (<c>https://proxy/…</c> through an
 /// HTTPS proxy), <c>HTTP/1.0</c> for
 /// <c>--proxy1.0</c>, else <c>HTTP/1.1</c>; the target host is percent-encoded, so
-/// <c>::1</c> is <c>%3A%3A1</c>. The headers are <c>Host</c> (the proxy),
-/// <c>Proxy-Authorization</c> (only with a proxy credential), <c>User-Agent</c> (the
-/// <c>-A</c> value, none for an empty one, else <c>curl/8.21.0</c>),
-/// <c>Proxy-Connection: Keep-Alive</c>, <c>Connection: Upgrade</c>,
-/// <c>Upgrade: connect-udp</c> and <c>Capsule-Protocol: ?1</c>.
+/// <c>::1</c> is <c>%3A%3A1</c>. The headers, in curl 8.24.0's order (measured, BL-7501), are
+/// <c>Host</c> (the proxy), <c>Proxy-Connection: Keep-Alive</c>, <c>Connection: Upgrade</c>,
+/// <c>Upgrade: connect-udp</c>, <c>Proxy-Authorization</c> (only with a proxy credential),
+/// <c>Capsule-Protocol: ?1</c> and <c>User-Agent</c> (the <c>-A</c> value, none for an empty
+/// one, else <c>curl/8.24.0</c>).
 /// </remarks>
 internal static class TftpMasqueRequest
 {
-    /// <summary>The <c>User-Agent</c> curl 8.21.0 sends when <c>-A</c> is not given.</summary>
+    /// <summary>The <c>User-Agent</c> curl 8.24.0 sends when <c>-A</c> is not given.</summary>
     private const string DefaultUserAgent = "curl/8.24.0";
 
     /// <summary>
@@ -42,7 +42,8 @@ internal static class TftpMasqueRequest
         var version = proxy.Kind == ProxyKind.Http10 ? "HTTP/1.0" : "HTTP/1.1";
         var request = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"GET {scheme}://{proxyAuthority}/.well-known/masque/udp/{Uri.EscapeDataString(host)}/{port}/ {version}\r\n")
-            .Append(CultureInfo.InvariantCulture, $"Host: {proxyAuthority}\r\n");
+            .Append(CultureInfo.InvariantCulture, $"Host: {proxyAuthority}\r\n")
+            .Append("Proxy-Connection: Keep-Alive\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\n");
 
         if (proxy.Credential is { } credential)
         {
@@ -50,13 +51,14 @@ internal static class TftpMasqueRequest
             request.Append(CultureInfo.InvariantCulture, $"Proxy-Authorization: Basic {basic}\r\n");
         }
 
+        request.Append("Capsule-Protocol: ?1\r\n");
         userAgent ??= DefaultUserAgent;
         if (userAgent.Length > 0)
         {
             request.Append(CultureInfo.InvariantCulture, $"User-Agent: {userAgent}\r\n");
         }
 
-        request.Append("Proxy-Connection: Keep-Alive\r\nConnection: Upgrade\r\nUpgrade: connect-udp\r\nCapsule-Protocol: ?1\r\n\r\n");
+        request.Append("\r\n");
         return Encoding.Latin1.GetBytes(request.ToString());
     }
 

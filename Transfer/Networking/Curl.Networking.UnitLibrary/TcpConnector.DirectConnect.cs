@@ -69,7 +69,7 @@ public sealed partial class TcpConnector
         var ((addresses, failure), fromCache) = await ResolveNotingCacheAsync(destination.Host, destination.Port, target, cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
-            return NothingToDial(target, destination, failure, fromCache);
+            return HostNotResolved(target, destination, failure, fromCache);
         }
 
         var nameResolved = timeProvider.GetTimestamp();
