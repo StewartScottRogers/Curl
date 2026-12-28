@@ -51,15 +51,22 @@ public sealed class LdapWinLdapServerClosedTests
     }
 
     [TestMethod]
-    [DataRow(null)]
-    [DataRow(RefusedBind)]
-    public async Task ExecuteAsync_ServerClosesAfterTheSimpleBindAndTheRebindFails_FailsWith39Unavailable(string? rebindReply)
+    public async Task ExecuteAsync_ServerClosesAfterTheSimpleBindAndAtTheRebind_FailsWith39Unavailable()
     {
-        ConnectResult second = rebindReply is null ? Opened() : Opened(rebindReply);
-
-        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), second);
+        TransferResult result = await RunAsync("ldaps://example.test/dc=x", true, Opened(BindSuccess), Opened());
 
         Assert.AreEqual(SearchFailure("Unavailable"), result);
+    }
+
+    // curl 8.24.0 (Windows): resultCode 1, 8, 49 and 53, over ldap and ldaps, the connection then closed or left open (BL-7545).
+    [TestMethod]
+    [DataRow("ldap://example.test/dc=x", 1)]
+    [DataRow("ldaps://example.test/dc=x", 0)]
+    public async Task ExecuteAsync_ServerClosesAfterTheSimpleBindAndRefusesTheRebind_FailsWith39ServerDown(string url, int idleConnections)
+    {
+        TransferResult result = await RunAsync(url, true, [.. Idle(idleConnections), Opened(BindSuccess), Opened(RefusedBind)]);
+
+        Assert.AreEqual(SearchFailure("Server Down"), result);
     }
 
     [TestMethod]
