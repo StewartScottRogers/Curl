@@ -8,7 +8,7 @@ public sealed partial class KnownHostsFileTests
     {
         FakeFileSystem fileSystem = new($"\uFEFF[127.0.0.1]:2222 ecdsa-sha2-nistp256 {HostKeyBase64}\n");
 
-        KnownHostsFile file = await KnownHostsFile.LoadAsync(fileSystem, "known_hosts", CancellationToken.None);
+        KnownHostsFile file = await KnownHostsFile.LoadAsync(fileSystem, "known_hosts", readsInTextMode: false, CancellationToken.None);
 
         Assert.AreEqual(KnownHostsCheck.NotFound, file.Check(Host, Port, HostKey));
     }
