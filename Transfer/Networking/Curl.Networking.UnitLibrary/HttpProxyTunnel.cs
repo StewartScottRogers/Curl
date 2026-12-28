@@ -66,7 +66,7 @@ internal static class HttpProxyTunnel
         var scheme = proxy.Kind == ProxyKind.Https ? "https" : "http";
         var version = proxy.Kind == ProxyKind.Http10 ? "HTTP/1.0" : "HTTP/1.1";
         HttpProxyTunnelHeader[] proxyHeaders = ProxyHeadersOf(proxy, options);
-        var target = string.Create(CultureInfo.InvariantCulture, $"/.well-known/masque/udp/{Uri.EscapeDataString(host.Trim('[', ']'))}/{port}/");
+        var target = ConnectUdpPath(host, port);
         var request = new StringBuilder()
             .Append(CultureInfo.InvariantCulture, $"GET {scheme}://{proxyAuthority}{target} {version}\r\n");
 
@@ -79,6 +79,10 @@ internal static class HttpProxyTunnel
         AppendUnlessNamed(request, proxyHeaders, "User-Agent", UserAgentText(options));
         return EndRequest(request, proxyHeaders);
     }
+
+    /// <summary>The well-known path of a CONNECT-UDP request to <paramref name="host" />:<paramref name="port" /> (RFC 9298 section 2).</summary>
+    internal static string ConnectUdpPath(string host, int port) =>
+        string.Create(CultureInfo.InvariantCulture, $"/.well-known/masque/udp/{Uri.EscapeDataString(host.Trim('[', ']'))}/{port}/");
 
     // The --proxy-header values both tunnel requests carry: none when the transfer's proxy says so
     // (ADR-1511).
