@@ -145,7 +145,7 @@ public sealed class SshProtocolHandler : IProtocolHandler
     /// <summary>
     /// Gets a value indicating whether a CR LF line end in the known-hosts file reads as LF, as curl's text-mode
     /// read does on Windows. The default is the platform's; elsewhere the CR stays on the line, so a key that ends
-    /// it does not match (curl 8.24.0, STD-577, ADR-2012).
+    /// it does not match (curl 8.24.0, STD-577, ADR-2016).
     /// </summary>
     internal bool ReadsKnownHostsInTextMode { get; init; } = OperatingSystem.IsWindows();
 

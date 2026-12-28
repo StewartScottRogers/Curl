@@ -1,4 +1,4 @@
-# ADR-2012: Known-hosts line ends follow the platform, and Windows keeps comparing `--hostpubmd5`
+# ADR-2016: Known-hosts line ends follow the platform, and Windows keeps comparing `--hostpubmd5`
 
 - Status: Accepted
 - Date: 2026-12-27
