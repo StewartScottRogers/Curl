@@ -126,6 +126,18 @@ public sealed class Http2ProxyTunnelConnectionTests
     }
 
     [TestMethod]
+    public async Task ReadAsync_WhenTheProxyClosesAndATextIsSetForThat_FailsWithIt()
+    {
+        var tunnel = await OpenTunnelAsync(new ScriptedConnection(TcpConnectorTests.ProxyFrames(TcpConnectorTests.StatusHeaders(1, "200"))));
+        tunnel.ProxyClosedMessage = "closed under TLS";
+
+        var exception = await Assert.ThrowsExactlyAsync<HttpProxyTunnelEndedException>(async () =>
+            await tunnel.ReadAsync(new byte[4], CancellationToken.None));
+
+        Assert.AreEqual("closed under TLS", exception.CurlMessage);
+    }
+
+    [TestMethod]
     public async Task WriteAsync_WhenTheWindowsAreSpent_WaitsForWindowUpdatesAndKeepsDataThatArrivesMeanwhile()
     {
         var proxy = new ScriptedConnection(TcpConnectorTests.ProxyFrames(

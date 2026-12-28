@@ -51,6 +51,12 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         _streamId = streamId;
     }
 
+    /// <summary>
+    /// Gets or sets the message of the failure a read reports once the proxy closed its connection cleanly without
+    /// ending the stream; <see langword="null" /> for exit 56's own text.
+    /// </summary>
+    internal string? ProxyClosedMessage { get; set; }
+
     /// <inheritdoc />
     public bool IsSecure => _proxyConnection.IsSecure;
 
@@ -127,12 +133,12 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     private static bool NamesTrailers(string value) =>
         value.Split(',').Any(token => token.Trim(' ', '\t').Equals("trailers", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Sends the request and reads the reply as <see cref="OpenAsync(IConnection, IReadOnlyList{HeaderField}, Action{IReadOnlyList{HeaderField}}, CancellationToken)" /> does, reporting no reply fields.</summary>
+    /// <summary>Sends the request and reads the reply as <see cref="OpenAsync(IConnection, IReadOnlyList{HeaderField}, Action{IReadOnlyList{HeaderField}}, Action{string}, CancellationToken)" /> does, reporting nothing.</summary>
     internal static ValueTask<(int StatusCode, Http2ProxyTunnelConnection? Tunnel)> OpenAsync(
         IConnection proxyConnection,
         IReadOnlyList<HeaderField> headerFields,
         CancellationToken cancellationToken) =>
-        OpenAsync(proxyConnection, headerFields, reportReplyFields: null, cancellationToken);
+        OpenAsync(proxyConnection, headerFields, reportReplyFields: null, reportGoAway: null, cancellationToken);
 
     /// <summary>
     /// Sends the HTTP/2 preface and the CONNECT on stream 1 of <paramref name="proxyConnection" />,
@@ -141,6 +147,7 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
     /// <param name="proxyConnection">The proxy's TLS connection, which agreed on <c>h2</c>.</param>
     /// <param name="headerFields">The CONNECT's header fields (<see cref="ConnectHeaderFields" /> or <see cref="ConnectUdpHeaderFields" />).</param>
     /// <param name="reportReplyFields">Takes the final reply's header fields, <c>:status</c> first; <see langword="null" /> to drop them.</param>
+    /// <param name="reportGoAway">Takes curl's <c>-v</c> line for each GOAWAY read, then and later; <see langword="null" /> to drop them.</param>
     /// <param name="cancellationToken">Cancels the exchange.</param>
     /// <returns>
     /// The proxy's status code, <c>0</c> when it closed the connection before one, and the
@@ -154,9 +161,10 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         IConnection proxyConnection,
         IReadOnlyList<HeaderField> headerFields,
         Action<IReadOnlyList<HeaderField>>? reportReplyFields,
+        Action<string>? reportGoAway,
         CancellationToken cancellationToken)
     {
-        var frames = new Http2TunnelFrameConnection(proxyConnection);
+        var frames = new Http2TunnelFrameConnection(proxyConnection, reportGoAway);
         var http2 = new Http2Connection(new ConnectionStream(frames));
         var streamId = await SendConnectAsync(proxyConnection, frames, http2, headerFields, cancellationToken).ConfigureAwait(false);
         var statusCode = await ReadConnectStatusAsync(frames, http2, reportReplyFields, cancellationToken).ConfigureAwait(false);
@@ -426,7 +434,7 @@ internal sealed class Http2ProxyTunnelConnection : IConnection
         _ended |= frame is { IsEndStream: true };
         if (_http2.IsClosedByPeer)
         {
-            _failure = new HttpProxyTunnelEndedException(null);
+            _failure = new HttpProxyTunnelEndedException(ProxyClosedMessage);
         }
     }
 
