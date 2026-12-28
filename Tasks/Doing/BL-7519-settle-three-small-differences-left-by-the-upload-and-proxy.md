@@ -39,7 +39,8 @@ Measured 2026-12-28 against curl 8.24.0 (Windows LibreSSL build; Linux `i81b4u/b
 - `--libcurl` without a URL: fixed by BL-7503.
 - `--httpsig-*` lines: wider than reported. Curl wrote no `CURLOPT_HTTPSIG_*` line at all, nor curl's `CURLAUTH_NONE | 256UL` for `--httpsig-algo`, nor the partial source of a refused setup, and refused non-HTTP URLs that curl performs. Fixed. The Linux reference builds have no httpsig, so these are measured on Windows only; the code does not differ by platform.
 - `--skip-existing`: a skipped transfer writes its setopts, no list and no `curl_easy_perform`; its list is printed with the next performed transfer's, and no `curl_easy_reset` follows it. Fixed; equal on both platforms.
-- `--engine x` off Windows is a real difference (the OpenSSL reference has engine support and lists `rdrand`, `dynamic`): curl loads the engine only for a TLS connection, after TCP connects, so `http://` ignores it and a refused `https://` is exit 7, where Curl fails 53 or 66 before connecting. Filed as BL-7532.
+- `--engine x` off Windows is a real difference (the OpenSSL reference has engine support and lists `rdrand`, `dynamic`): curl loads the engine only for a TLS connection, after TCP connects, so `http://` ignores it and a refused `https://` is exit 7, where Curl fails 53 or 66 before connecting. Filed as BL-7532. (BL-7532 was fixed the same day in 363336cf58.)
+- Commits on work/dark-factory: 5f82fdda8f, 5d1bc261c1, 362c2e9507. The whole CI run 52296581827 passed before the last two rebases; Cli, Http, Console and Conformance tests passed again after the first of them.
 
 ## Log
 
