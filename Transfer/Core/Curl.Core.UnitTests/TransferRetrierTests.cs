@@ -330,6 +330,20 @@ public sealed class TransferRetrierTests
         Assert.AreEqual(CurlExitCode.Ok, run.Result.ExitCode);
     }
 
+    // EXT-327: mcp and signalr end a refused status with exit 8.
+    [TestMethod]
+    [DataRow("mcp://h/mcp", true, 2)]
+    [DataRow("signalr://h/hub", true, 2)]
+    [DataRow("mcp://h/mcp", false, 1)]
+    public async Task RunAsync_AnExtensionsRefusedStatusWithExit8_IsRetriedOnlyWhenAnsweredOverHttp(string url, bool answeredOverHttp, int attempts)
+    {
+        TransferResult refused = Failed(CurlExitCode.WeirdServerReply, 503) with { Report = Report(503, "1") with { AnsweredOverHttp = answeredOverHttp } };
+
+        Run run = await Retry(new RetryPolicy { Retries = 1 }, CurlUrl.Parse(url), refused, Http(200));
+
+        Assert.AreEqual(attempts, run.Attempts);
+    }
+
     [TestMethod]
     [DataRow(true, 404)]
     [DataRow(false, 503)]
