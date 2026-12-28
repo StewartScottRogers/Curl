@@ -79,6 +79,7 @@ public sealed partial class TcpConnector
             : ConnectTunnelVerboseLines.NoAlpnNegotiated);
         if (securedProxy.ApplicationProtocol == Http2ApplicationProtocol)
         {
+            tunnel.AuthenticatorEvents.ReleaseHeldInfoLines();
             return (await OpenHttp2TunnelAsync(dialed with { Connection = proxyConnection }, tunnel, proxyAuthorization, cancellationToken).ConfigureAwait(false), null);
         }
 
@@ -229,6 +230,7 @@ public sealed partial class TcpConnector
         {
             var destination = tunnel.Destination;
             var events = tunnel.Target.Events;
+            tunnel.AuthenticatorEvents.ReleaseHeldInfoLines();
             ConnectTunnelVerboseLines.ReportBeforeConnect(events, ProxyAuthRequestOf(destination, tunnel.Proxy), proxyAuthorization, answersChallenge);
             trace.ReportSending(events);
             var request = HttpProxyTunnel.BuildConnectRequest(destination.Host, destination.Port, tunnel.Proxy, _proxyTunnelOptions, proxyAuthorization);

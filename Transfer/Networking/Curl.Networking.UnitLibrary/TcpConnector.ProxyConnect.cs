@@ -96,10 +96,18 @@ public sealed partial class TcpConnector
 
         var nameResolved = timeProvider.GetTimestamp();
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
+<<<<<<< HEAD
         // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
         var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
         var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
         var answersChallenge = kept is not null;
+=======
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
+        var proxyAuthorization = await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var answersChallenge = false;
+>>>>>>> a20a63c6d4 (fix(networking): BL-7103 write curl's proxy Negotiate lines where curl does when no token is made)
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastStatusReply = new StrongBox<(int StatusCode, int HeaderCount)>();

@@ -23,6 +23,22 @@ internal sealed class SspiFailureRecordingTransferEvents(ITransferEvents inner) 
     public bool SawSchannelFailure { get; private set; }
 
     /// <inheritdoc />
+    private List<string>? held;
+
+    /// <summary>Holds the info lines reported from now on until <see cref="ReleaseHeldInfoLines" />; they are recorded at once.</summary>
+    internal void HoldInfoLines() => held = [];
+
+    /// <summary>Reports the lines held since <see cref="HoldInfoLines" />, in order, and holds no more.</summary>
+    internal void ReleaseHeldInfoLines()
+    {
+        foreach (var line in held ?? [])
+        {
+            inner.ReportInfo(line);
+        }
+
+        held = null;
+    }
+
     public void ReportInfo(string text)
     {
         if (FirstSspiFailure is null && text.StartsWith(SspiFailurePrefix, StringComparison.Ordinal))
@@ -31,7 +47,14 @@ internal sealed class SspiFailureRecordingTransferEvents(ITransferEvents inner) 
         }
 
         SawSchannelFailure |= text.StartsWith("schannel: " + SspiFailurePrefix, StringComparison.Ordinal);
-        inner.ReportInfo(text);
+        if (held is null)
+        {
+            inner.ReportInfo(text);
+        }
+        else
+        {
+            held.Add(text);
+        }
     }
 
     /// <inheritdoc />
