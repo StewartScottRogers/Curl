@@ -22,7 +22,7 @@ completed:
 
 ## Acceptance criteria
 
-- [x] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] Where `libgssapi_krb5` cannot be loaded, Negotiate and Kerberos take the hand-built route and make no `NegotiateAuthentication`, pinned in `SystemGssApiLibraryTests.cs`.
 
 ## Notes
 - 2026-12-28, session lane 2: fixed, ADR-2020. Without `libgssapi_krb5` in the dotnet alpine image, `--negotiate` and `--proxy-negotiate` now end with the connect error (exit 7), no runtime lines. curl links the library, so nothing to measure.

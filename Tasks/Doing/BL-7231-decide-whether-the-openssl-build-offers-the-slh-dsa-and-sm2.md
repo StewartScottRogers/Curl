@@ -27,11 +27,13 @@ now that 8.24.0 is the reference. A scheme that is offered must also be checkabl
 
 ## Acceptance criteria
 
-- [ ] An ADR says which OpenSSL release the default list follows, and the list matches that release, pinned by a unit test.
-- [ ] Curl offers no scheme it cannot verify.
+- [x] An ADR says which OpenSSL release the default list follows, and the list matches that release, pinned by a unit test.
+- [x] Curl offers no scheme it cannot verify.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- ADR-2023: OpenSSL 3.5. `curlimages/curl:8.24.0` and built Curl send the same 26 schemes (`openssl s_server -trace`).
 
 ## Log
 

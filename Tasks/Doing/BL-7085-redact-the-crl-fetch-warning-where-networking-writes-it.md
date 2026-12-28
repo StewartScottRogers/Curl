@@ -22,11 +22,13 @@ Reported by the lane that fixed BL-6994 (ADR-1689): only the log sink redacts th
 
 ## Acceptance criteria
 
-- [ ] A Networking unit test shows a credential in the CRL URL never reaches the warning text.
+- [x] A Networking unit test shows a credential in the CRL URL never reaches the warning text.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- The warning is redacted where it is written: user, password and credential parameters, in the address and in the reason.
 
 ## Log
 
