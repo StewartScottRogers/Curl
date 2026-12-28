@@ -31,3 +31,4 @@ Found while fixing BL-7465 (ADR-2005). Curl has no SASL NTLM mechanism. Git for 
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: d168ff27 5ccb8876 aa16e487.
