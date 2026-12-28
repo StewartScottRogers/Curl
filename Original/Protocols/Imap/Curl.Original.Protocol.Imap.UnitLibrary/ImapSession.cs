@@ -167,7 +167,7 @@ internal sealed class ImapSession(
 
     private async ValueTask<TransferResult> RunTurningExceptionsIntoFailuresAsync(Func<ImapLoginOptions, ValueTask<TransferResult>> run)
     {
-        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.DecodedOptions) is not { } loginOptions)
+        if (ImapLoginOptions.Parse(context.Mail?.LoginOptions ?? context.Url.DecodedOptions, SaslMechanismPreference.SchemesOf(context)) is not { } loginOptions)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, ImapSessionMessages.MalformedUrl);
         }

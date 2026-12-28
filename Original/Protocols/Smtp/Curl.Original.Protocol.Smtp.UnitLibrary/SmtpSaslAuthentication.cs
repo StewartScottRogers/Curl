@@ -122,10 +122,11 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     /// byte is sent (measured, CGR-104).
     /// </summary>
     /// <param name="loginOptions">The login options, or <see langword="null" /> for none.</param>
+    /// <param name="authSchemes">The schemes the auth options allow (<see cref="SaslMechanismPreference" />).</param>
     /// <returns>The mechanisms they prefer, or <see langword="null" /> when curl refuses them.</returns>
-    internal static SaslMechanismPreference? ReadLoginOptions(string? loginOptions)
+    internal static SaslMechanismPreference? ReadLoginOptions(string? loginOptions, HttpAuthSchemes authSchemes = HttpAuthSchemes.Basic)
     {
-        var preference = new SaslMechanismPreference();
+        var preference = new SaslMechanismPreference(authSchemes);
         foreach (string option in SaslMechanismPreference.SplitLoginOptions(loginOptions) ?? [string.Empty])
         {
             if (!option.StartsWith(AuthOption, StringComparison.OrdinalIgnoreCase) || !preference.TryAdd(option[AuthOption.Length..]))
@@ -239,7 +240,7 @@ internal sealed class SmtpSaslAuthentication(SmtpControlChannel channel, ISaslAu
     {
         MailRequestOptions mail = context.Mail ?? new MailRequestOptions();
         // The handler refused invalid login options with exit 3 before it got here.
-        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.DecodedOptions)!;
+        SaslMechanismPreference preference = ReadLoginOptions(mail.LoginOptions ?? context.Url.DecodedOptions, SaslMechanismPreference.SchemesOf(context))!;
         // With --oauth2-bearer and no user, curl 8.22.0 sends an empty user and password to a
         // mechanism an AUTH= option allows (measured, BL-5963).
         return new SaslRequest(
