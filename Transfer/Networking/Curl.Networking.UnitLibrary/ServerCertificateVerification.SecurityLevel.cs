@@ -44,7 +44,7 @@ internal sealed partial class ServerCertificateVerification
     {
         if (SecurityLevelVerifyResult(chain, anchorsBesideSystemStore, judged.Observed.VerifyResult) is not { } verifyResult)
         {
-            return judged;
+            return WithSuiteBRefusal(judged, chain, anchorsBesideSystemStore, peerCertificates);
         }
 
         return options.Insecure
@@ -66,7 +66,9 @@ internal sealed partial class ServerCertificateVerification
             return OpenSslVerifyResult.ServerKeyTooWeak;
         }
 
-        return VerificationStopsBeforeSecurityLevel(otherVerifyResult) ? null : WeakIssuerOrSignature(chain!, anchorsBesideSystemStore);
+        return VerificationStopsBeforeSecurityLevel(otherVerifyResult)
+            ? null
+            : OnVerifiedCertificates(chain!, anchorsBesideSystemStore, WeakIssuerOrSignature);
     }
 
     private bool VerificationStopsBeforeSecurityLevel(long? otherVerifyResult) =>
@@ -74,10 +76,10 @@ internal sealed partial class ServerCertificateVerification
 
     // With --capath roots beside the system store, the chain rebuilt against them is the one OpenSSL verifies when
     // it reaches one of them.
-    private long? WeakIssuerOrSignature(X509Chain chain, X509Certificate2Collection anchorsBesideSystemStore)
+    private long? OnVerifiedCertificates(X509Chain chain, X509Certificate2Collection anchorsBesideSystemStore, Func<X509Certificate2[], long?> judge)
     {
         using var rebuilt = RebuildAgainstAnchors(chain, anchorsBesideSystemStore, requireServerAuthentication: true, out _);
-        return WeakIssuerOrSignature(CertificatesThroughTrustAnchor(rebuilt is not null && ListsAnAnchorCandidate(rebuilt) ? rebuilt : chain));
+        return judge(CertificatesThroughTrustAnchor(rebuilt is not null && ListsAnAnchorCandidate(rebuilt) ? rebuilt : chain));
     }
 
     // OpenSSL's check_auth_level: up the chain, each issuer's key and then the signature over the certificate.

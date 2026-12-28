@@ -42,6 +42,11 @@ internal sealed class OpenSslSuiteB
     /// <summary>Gets the TLS 1.2 suites it offers.</summary>
     public IReadOnlyList<TlsCipherSuite> Suites { get; }
 
+    /// <summary>Returns whether the mode allows keys on the curve of <paramref name="group" />.</summary>
+    /// <param name="group">A TLS named group.</param>
+    /// <returns>Whether the mode offers the group.</returns>
+    public bool Allows(ushort group) => _groups.Contains(group);
+
     /// <summary>Returns the mode a cipher string starts with, or <see langword="null" />.</summary>
     /// <param name="cipherString">A <c>--ciphers</c> or <c>CipherString</c> value.</param>
     /// <returns>The mode.</returns>
