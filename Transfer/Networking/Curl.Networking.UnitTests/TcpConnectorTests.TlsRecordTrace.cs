@@ -26,6 +26,7 @@ public sealed partial class TcpConnectorTests
             new ManualTimeProvider())
         {
             TracesTcpFilter = true,
+            WritesKeepAliveLine = true,
         };
 
         var result = await ConnectLoggedAsync(connector, new ConnectTarget("127.0.0.1", 47195, UseTls: true) { Events = events, PoolScheme = "https" });
