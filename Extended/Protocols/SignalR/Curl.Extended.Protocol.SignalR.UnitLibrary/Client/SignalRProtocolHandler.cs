@@ -17,7 +17,7 @@ namespace Curl.Extended.Protocol.SignalR.Client;
 public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource, TimeProvider? timeProvider = null) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
 
     private const string SecureScheme = "signalrs";
 

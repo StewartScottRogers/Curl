@@ -19,7 +19,7 @@ namespace Curl.Extended.Protocol.WebTransport;
 public sealed class WebTransportProtocolHandler : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
 
     // The dial for a transfer, or null when it would bypass the transfer's proxy.
     private readonly Func<ITransferContext, Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>>?> dialFor;
