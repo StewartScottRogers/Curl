@@ -26,9 +26,10 @@ internal static class SaslDigestMd5
         """\G(?<=\A|,)[ \t]*(?<key>[^=]*)=(?:"(?<quoted>(?:\\.|[^"\\])*)"|(?<plain>(?!")[^,]*)),?""",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
-    // One directive as SSPI reads it, with the end of the text or the commas after it.
+    // One directive as SSPI reads it, with the end of the text or the one comma after it. A key
+    // runs to "=" and so takes in any further comma and any element without "=" (BL-7218).
     private static readonly Regex SspiDirective = new(
-        """\G[ \t]*(?<key>[^=,]+)=[ \t]*(?:"(?<quoted>(?:\\.|[^"\\])*)"[ \t]*|(?<plain>(?![ \t"])[^,]*)|)(?:\z|,[ \t,]*(?!\z))""",
+        """\G[ \t]*(?<key>[^=]*)=[ \t]*(?:"(?<quoted>(?:\\.|[^"\\])*)"[ \t]*|(?<plain>(?![ \t"])[^,]*)|)(?:\z|,(?!\z))""",
         RegexOptions.Singleline | RegexOptions.CultureInvariant);
 
     // A backslash and the character it escapes in a quoted value.
@@ -98,28 +99,36 @@ internal static class SaslDigestMd5
     /// <param name="clientNonce">The client nonce.</param>
     /// <returns>
     /// The response, with a double quote and a backslash in the user name and realm escaped by a backslash and hashed as given (BL-6814), which ends <c>,charset=utf-8</c> when the challenge gives that charset;
+    /// empty for a challenge of exactly one byte, which curl 8.24.0 answers with bytes SSPI never
+    /// set (BL-7218);
     /// <see langword="null" /> when the challenge is not a list of <c>key=value</c>
-    /// directives, repeats <c>nonce</c>, <c>algorithm</c> or <c>charset</c>, has no
+    /// directives (a key, which may hold commas, is not empty and holds no blank inside),
+    /// repeats <c>nonce</c>, <c>algorithm</c> or <c>charset</c>, has no
     /// <c>nonce</c> or an empty one, a DEL (0x7f) in the user name or domain, an <c>algorithm</c> other than <c>md5-sess</c> in any
     /// case, or a <c>qop</c> without <c>auth</c>. SSPI fails those with exit 94, not 67,
     /// which <see cref="SaslAuthenticator" /> throws as a
     /// <see cref="Curl.Protocol.Abstractions.SaslAuthenticationFailedException" /> (BL-781).
     /// </returns>
     internal static byte[]? AnswerAsSspi(byte[] challenge, Encoding credentialEncoding, string userWithDomain, string password, string digestUri, string clientNonce)
-        => userWithDomain.Contains('\u007f') ? null : AnswerAsSspiWithoutDelete(challenge, credentialEncoding, userWithDomain, password, digestUri, clientNonce);
+        => challenge.Length == 1 ? []
+            : userWithDomain.Contains('\u007f') ? null
+            : AnswerAsSspiWithoutDelete(challenge, credentialEncoding, userWithDomain, password, digestUri, clientNonce);
 
     private const string IllegalMessageStatus = "SEC_E_ILLEGAL_MESSAGE (0x80090326) - This error usually occurs when a fatal SSL/TLS alert is received (e.g. handshake failed). More detail may be available in the Windows System event log.";
 
     private const string InvalidTokenStatus = "SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid";
 
+    private const string InternalErrorStatus = "SEC_E_INTERNAL_ERROR (0x80090304) - The Local Security Authority cannot be contacted";
+
     private const string QopNotSupportedStatus = "SEC_E_QOP_NOT_SUPPORTED (0x8009030a) - The per-message Quality of Protection is not supported by the security package";
 
     /// <summary>
     /// Gets the SSPI status, as curl words it, of a challenge or user name <see cref="AnswerAsSspi" /> refuses,
-    /// measured with curl 8.24.0 (STD-589): <c>SEC_E_ILLEGAL_MESSAGE</c> for a challenge that is not a list of
-    /// directives, or ends in <c>=</c>; <c>SEC_E_QOP_NOT_SUPPORTED</c> for one whose <c>algorithm</c> or
-    /// <c>qop</c> it cannot use, whatever its nonce; <c>SEC_E_INVALID_TOKEN</c> otherwise, a challenge that
-    /// starts with a comma and a DEL in the user name included.
+    /// measured with curl 8.24.0 (STD-589, BL-7218): <c>SEC_E_INTERNAL_ERROR</c> for a challenge with an
+    /// empty key that a value or a comma follows; <c>SEC_E_ILLEGAL_MESSAGE</c> for an empty one, one that is
+    /// not a list of directives, or ends in <c>=</c>; <c>SEC_E_QOP_NOT_SUPPORTED</c> for one whose
+    /// <c>algorithm</c> or <c>qop</c> it cannot use, whatever its nonce; <c>SEC_E_INVALID_TOKEN</c>
+    /// otherwise, a DEL in the user name included.
     /// </summary>
     /// <param name="challenge">The decoded challenge.</param>
     /// <param name="userWithDomain">The user name as given to curl.</param>
@@ -127,15 +136,22 @@ internal static class SaslDigestMd5
     internal static string SspiRefusalStatusOf(byte[] challenge, string userWithDomain)
     {
         string text = ChallengeText(challenge);
-        if (userWithDomain.Contains('\u007f') || text.TrimStart(' ', '\t').StartsWith(','))
+        if (userWithDomain.Contains('\u007f'))
         {
             return InvalidTokenStatus;
         }
 
-        return SspiDirectives(text) is { } directives && !text.EndsWith('=')
+        return HasEmptyKey(text) ? InternalErrorStatus : SspiStatusOfNamedKeys(text);
+    }
+
+    // An empty key that a value or a comma follows; a lone "=" at the end is an illegal message.
+    private static bool HasEmptyKey(string text) =>
+        SspiDirective.Matches(text).Any(directive => directive.Groups["key"].Length == 0 && !directive.Value.EndsWith('='));
+
+    private static string SspiStatusOfNamedKeys(string text) =>
+        text.Length > 0 && !text.EndsWith('=') && SspiDirectives(text) is { } directives
             ? SspiStatusOfReadableChallenge(directives)
             : IllegalMessageStatus;
-    }
 
     private static string SspiStatusOfReadableChallenge(ILookup<string, string> directives) =>
         IsMd5Session(directives["algorithm"].FirstOrDefault()) && SspiOffersAuth(directives["qop"].LastOrDefault())
@@ -185,18 +201,23 @@ internal static class SaslDigestMd5
 
     // The challenge's directive values by key, or null when any of the text is not a
     // directive: each is key=value, blanks allowed around both, the value quoted or running
-    // to a comma; a comma separates them, further commas allowed, none before the first or
-    // after the last.
+    // to a comma; one comma separates them, none after the last. A key runs to "=", so a second
+    // comma or an element without "=" is part of the next key, which then names nothing SSPI
+    // reads; a key that is empty or holds a blank inside is no directive (BL-7218).
     private static ILookup<string, string>? SspiDirectives(string text)
     {
         IReadOnlyList<Match> directives = SspiDirective.Matches(text);
-        return directives.Sum(directive => directive.Length) == text.Length
+        return directives.Sum(directive => directive.Length) == text.Length && directives.All(HasNamedKey)
             ? directives.ToLookup(
                 directive => directive.Groups["key"].Value.Trim(' ', '\t'),
                 directive => DirectiveValue(directive).TrimEnd(' ', '\t'),
                 StringComparer.OrdinalIgnoreCase)
             : null;
     }
+
+    private static bool HasNamedKey(Match directive) =>
+        directive.Groups["key"].Value.Trim(' ', '\t') is { Length: > 0 } key && !key.Contains(' ') && !key.Contains('\t');
+
     // As curl's Schannel build splits a user name for SSPI: the domain up to the first
     // backslash, or else the first slash; no domain without either.
     private static (string Domain, string User) SplitDomain(string userWithDomain)

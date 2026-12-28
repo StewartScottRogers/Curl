@@ -22,9 +22,11 @@ Measured with curl 8.24.0 (LibreSSL Windows build) while fixing BL-7058: a chall
 
 ## Acceptance criteria
 
-- [ ] A focused unit test in `Curl.Authentication.UnitTests` pins each of the four challenges to what curl 8.24.0 was measured to do.
+- [x] A focused unit test in `Curl.Authentication.UnitTests` pins each of the four challenges to what curl 8.24.0 was measured to do.
 
 ## Notes
+
+- Session lane 2, 2026-12-28, curl 8.24.0 (LibreSSL Windows build) over SMTP: an empty key that a value or comma follows is SEC_E_INTERNAL_ERROR; a challenge of exactly one byte (NUL, comma, blank, `=`, `x`) is answered with unset bytes and exit 67, Curl sends an empty line (Known-Upstream-Curl-Defects); a key runs to `=`, so after `,,` the next element is under a key SSPI does not read, and a blank inside a key is illegal. Test `AnswerAsSspi_EmptyKeysAndExtraCommas_AnswersOrRefusesAsCurlSchannel`; Authentication tests 1232 passed. HTTP Digest is a different SSPI package and was not changed.
 
 ## Log
 
