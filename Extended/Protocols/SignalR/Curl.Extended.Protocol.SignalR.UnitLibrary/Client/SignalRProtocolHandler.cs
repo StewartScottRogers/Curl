@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.SignalR.Client;
 /// <param name="connector">Opens each connection, with TLS for <c>https</c> and <c>wss</c>.</param>
 /// <param name="randomSource">The source of the <c>Sec-WebSocket-Key</c> and each frame's mask.</param>
 /// <param name="timeProvider">The clock of the keep-alive Ping; the system clock when <see langword="null"/>.</param>
-public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource, TimeProvider? timeProvider = null) : IProtocolHandler
+public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRandomSource randomSource, TimeProvider? timeProvider = null) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+
     private const string SecureScheme = "signalrs";
 
     private const string ConnectionReset = "Recv failure: Connection was reset";
