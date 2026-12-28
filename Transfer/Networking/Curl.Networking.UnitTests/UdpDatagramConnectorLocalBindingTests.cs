@@ -19,7 +19,6 @@ public sealed class UdpDatagramConnectorLocalBindingTests
             LocalBinding = binding,
             BoundChannelOpener = opener,
             NetworkInterfaceLookup = new Interfaces(interfaceAddresses),
-            FiltersAddressLiterals = false,
         };
 
     [TestMethod]
