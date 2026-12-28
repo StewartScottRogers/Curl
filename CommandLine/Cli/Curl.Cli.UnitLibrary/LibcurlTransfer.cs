@@ -26,8 +26,11 @@ public sealed record LibcurlTransfer(CommandLineOptions Options, string Url)
     /// <summary>Whether <c>--skip-existing</c> skipped the transfer, which then is set up and not performed.</summary>
     public bool SkipsExistingOutputFile { get; init; }
 
-    /// <summary>The text of the file <c>--httpsig-key @file</c> names; <see langword="null" /> when it names none or it gave no key.</summary>
-    public string? HttpSignatureKeyFileText { get; init; }
+    /// <summary>
+    /// The key the <c>--httpsig-*</c> setup gave, read for a <c>--httpsig-key @file</c>, whose source line quotes it;
+    /// <see langword="null" /> when the setup gave none.
+    /// </summary>
+    public string? HttpSignatureKeyText { get; init; }
 
     /// <summary>Where setting the transfer up failed, if it did.</summary>
     public LibcurlSetupFailure SetupFailure { get; init; }

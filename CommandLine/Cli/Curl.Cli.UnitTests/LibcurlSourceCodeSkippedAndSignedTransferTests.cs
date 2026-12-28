@@ -107,7 +107,7 @@ public sealed class LibcurlSourceCodeSkippedAndSignedTransferTests
     [TestMethod]
     public void Generate_KeyFileText_IsWrittenWithoutItsLineEndings()
     {
-        LibcurlTransfer transfer = Transfer("--httpsig-key", "@key", "--httpsig-keyid", "k") with { HttpSignatureKeyFileText = "aa\r\nbb\n" };
+        LibcurlTransfer transfer = Transfer("--httpsig-key", "@key", "--httpsig-keyid", "k") with { HttpSignatureKeyText = "aa\r\nbb\n" };
 
         string source = Source(transfer);
 
