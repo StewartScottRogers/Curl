@@ -323,7 +323,7 @@ Method: each repro run 2026-12-28 with curl 8.24.0 and a build of this branch ag
 | STD-578 `-v`, write-out, MQTT items 1-4 | fixed; the text has no item 5 | BL-7222 |
 | STD-589 mail `-v` | fixed | BL-7058 |
 
-Seen beside them, not one of the 22: when a mock server closes only its sending side, curl 8.24.0 still sends `QUIT`/`LOGOUT` and Curl does not (BL-7542).
+Seen beside them, not one of the 22: when a mock server closes only its sending side, curl 8.24.0 still sends `QUIT`/`LOGOUT` and Curl does not (BL-7544).
 
 ## Log
 
