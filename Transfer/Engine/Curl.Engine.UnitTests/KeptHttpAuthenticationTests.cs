@@ -6,7 +6,7 @@ namespace Curl.Engine.UnitTests;
 
 /// <summary>
 /// Pins what an easy handle keeps of its HTTP authentication from one perform to the next, each <c>--retry</c> attempt included
-/// (BL-7518, ADR-2024).
+/// (BL-7518, BL-7542, ADR-2024).
 /// </summary>
 [TestClass]
 public sealed class KeptHttpAuthenticationTests
@@ -18,6 +18,9 @@ public sealed class KeptHttpAuthenticationTests
         SchemePicked = HttpAuthSchemes.Digest,
         DigestAuthorization = "Digest kept",
         ProxyDigestAuthorization = "Digest proxy",
+        ProxySchemePicked = HttpAuthSchemes.Basic,
+        HoldsDigestNonce = true,
+        HoldsProxyDigestNonce = true,
     };
 
     [TestMethod]
@@ -30,10 +33,13 @@ public sealed class KeptHttpAuthenticationTests
         Assert.AreEqual(HttpAuthSchemes.Digest, options.AuthSchemePicked);
         Assert.AreEqual("Digest kept", options.KeptDigestAuthorization);
         Assert.AreEqual("Digest proxy", options.KeptProxyDigestAuthorization);
+        Assert.AreEqual(HttpAuthSchemes.Basic, options.ProxyAuthSchemePicked);
+        Assert.IsTrue(options.HoldsDigestNonce);
+        Assert.IsTrue(options.HoldsProxyDigestNonce);
     }
 
     [TestMethod]
-    public void ForAnotherOrigin_KeptState_KeepsOnlyTheSchemeAndTheProxysAnswer()
+    public void ForAnotherOrigin_KeptState_KeepsOnlyTheSchemeAndTheProxysState()
     {
         KeptHttpAuthentication other = Kept.ForAnotherOrigin();
 
@@ -42,6 +48,9 @@ public sealed class KeptHttpAuthenticationTests
         Assert.IsNull(other.DigestAuthorization);
         Assert.AreEqual(HttpAuthSchemes.Digest, other.SchemePicked);
         Assert.AreEqual("Digest proxy", other.ProxyDigestAuthorization);
+        Assert.IsFalse(other.HoldsDigestNonce);
+        Assert.IsTrue(other.HoldsProxyDigestNonce);
+        Assert.AreEqual(HttpAuthSchemes.Basic, other.ProxySchemePicked);
     }
 
     [TestMethod]
@@ -56,6 +65,8 @@ public sealed class KeptHttpAuthenticationTests
 
         Assert.AreEqual(keepsServers ? "Digest kept" : null, next.DigestAuthorization);
         Assert.AreEqual(keepsProxys ? "Digest proxy" : null, next.ProxyDigestAuthorization);
+        Assert.AreEqual(keepsServers, next.HoldsDigestNonce);
+        Assert.AreEqual(keepsProxys, next.HoldsProxyDigestNonce);
     }
 
     private static EasyOptions OptionsOf(string user, string proxy, int port, string proxyUser) => new()
@@ -75,17 +86,23 @@ public sealed class KeptHttpAuthenticationTests
             Assert.AreEqual("Digest kept", after.DigestAuthorization);
             Assert.AreEqual("Digest proxy", after.ProxyDigestAuthorization);
             Assert.AreEqual(HttpAuthSchemes.Digest, after.SchemePicked);
+            Assert.AreEqual(HttpAuthSchemes.Basic, after.ProxySchemePicked);
+            Assert.IsTrue(after.HoldsDigestNonce);
+            Assert.IsTrue(after.HoldsProxyDigestNonce);
         }
     }
 
     [TestMethod]
     public void AuthenticationKeptAfter_AnswersSent_KeepsThem()
     {
-        TransferReport report = new() { DigestAuthorizationSent = "Digest sent", ProxyDigestAuthorizationSent = "Digest proxy sent" };
+        TransferReport report = new() { DigestAuthorizationSent = "Digest sent", ProxyDigestAuthorizationSent = "Digest proxy sent", ProxyAuthSchemePicked = HttpAuthSchemes.Digest, HoldsDigestNonce = true, HoldsProxyDigestNonce = true };
 
         KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = report }, KeptHttpAuthentication.None);
 
         Assert.AreEqual("Digest sent", after.DigestAuthorization);
         Assert.AreEqual("Digest proxy sent", after.ProxyDigestAuthorization);
+        Assert.AreEqual(HttpAuthSchemes.Digest, after.ProxySchemePicked);
+        Assert.IsTrue(after.HoldsDigestNonce);
+        Assert.IsTrue(after.HoldsProxyDigestNonce);
     }
 }

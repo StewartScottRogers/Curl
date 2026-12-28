@@ -170,19 +170,24 @@ internal sealed partial class ManagedEasyTransfer
     internal static KeptHttpAuthentication AuthenticationKeptAfter(TransferResult? result, KeptHttpAuthentication kept)
     {
         IReadOnlyList<string> challenges = ChallengesOfLast401(result);
-        TransferReport? report = result?.Report;
-        return new()
+        KeptHttpAuthentication sent = result?.Report is { } report ? AuthenticationStateOf(report) : kept;
+        return sent with
         {
             DigestChallenges = challenges,
             DigestStaysAvailable = DigestStaysAvailableAfter(result),
             SchemePicked = AuthSchemeKeptAfter(result, kept.SchemePicked),
-            DigestAuthorization = challenges.Any(OffersDigest) ? null : (report is null ? kept : AuthorizationsSentBy(report)).DigestAuthorization,
-            ProxyDigestAuthorization = (report is null ? kept : AuthorizationsSentBy(report)).ProxyDigestAuthorization,
+            DigestAuthorization = challenges.Any(OffersDigest) ? null : sent.DigestAuthorization,
         };
     }
 
-    private static KeptHttpAuthentication AuthorizationsSentBy(TransferReport report) =>
-        new() { DigestAuthorization = report.DigestAuthorizationSent, ProxyDigestAuthorization = report.ProxyDigestAuthorizationSent };
+    private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
+    {
+        DigestAuthorization = report.DigestAuthorizationSent,
+        ProxyDigestAuthorization = report.ProxyDigestAuthorizationSent,
+        ProxySchemePicked = report.ProxyAuthSchemePicked,
+        HoldsDigestNonce = report.HoldsDigestNonce,
+        HoldsProxyDigestNonce = report.HoldsProxyDigestNonce,
+    };
 
     private static bool OffersDigest(string challenge) => challenge.StartsWith("Digest ", StringComparison.OrdinalIgnoreCase);
 

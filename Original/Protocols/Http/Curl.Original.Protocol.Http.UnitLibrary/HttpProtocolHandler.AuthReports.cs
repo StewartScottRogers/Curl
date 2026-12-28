@@ -75,7 +75,7 @@ public sealed partial class HttpProtocolHandler
     {
         if (plan.ProxyAuthRequest is { } proxyRequest)
         {
-            ReportInfoLines(plan.Context.Events, [.. proxyProblems.LinesBefore(proxyRequest, plan.ProxyAuthorization, statusLine, header)]);
+            ReportInfoLines(plan.Context.Events, [.. proxyProblems.LinesBefore(proxyRequest, plan.ProxyAuthorization, statusLine, header, plan.HoldsProxyDigestNonce)]);
         }
 
         ReportInfoLines(plan.Context.Events, [.. originProblems.LinesBefore(plan.AuthRequest, plan.Authorization, statusLine, header, plan.HoldsDigestNonce)]);

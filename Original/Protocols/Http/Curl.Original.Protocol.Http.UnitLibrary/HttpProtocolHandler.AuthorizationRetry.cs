@@ -62,7 +62,7 @@ public sealed partial class HttpProtocolHandler
             return null;
         }
 
-        if (AnswersWithTheOtherScheme(plan, head))
+        if (plan.Authorization is null || AnswersWithTheOtherScheme(plan, head))
         {
             plan.AllowEveryScheme();
         }
@@ -92,7 +92,7 @@ public sealed partial class HttpProtocolHandler
             return null;
         }
 
-        HttpRequestPlan retry = plan.WithAuthorization(authorization, retryLines.Lines, RepeatProxyAuthorization(plan)).HoldingDigestNonceAfter(head);
+        HttpRequestPlan retry = plan.WithAuthorization(authorization, retryLines.Lines, RepeatProxyAuthorization(plan));
         retry.RereadsUrl = true;
         return retry;
     }
@@ -106,6 +106,12 @@ public sealed partial class HttpProtocolHandler
     /// <exception cref="HttpTransferException">The authenticator fails the transfer for any other reason.</exception>
     private async ValueTask<HttpRequestPlan?> RetryWithProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken)
     {
+        bool answersAfresh = plan.ProxyAuthorization is null || AnswersProxyWithTheOtherScheme(plan, head);
+        if (answersAfresh)
+        {
+            plan.AllowEveryProxyScheme(ProxyAuthSchemes);
+        }
+
         HttpInfoLineRecorder lines = new();
 
         // A Negotiate context keeps the events it was made with, so it reports to the transfer's own (ADR-0231).
@@ -114,7 +120,7 @@ public sealed partial class HttpProtocolHandler
             : lines;
         try
         {
-            string? proxyAuthorization = await RetryProxyAuthorizationAsync(plan, head, bodyUnread, events, cancellationToken).ConfigureAwait(false);
+            string? proxyAuthorization = await RetryProxyAuthorizationAsync(plan, head, answersAfresh ? null : plan.ProxyAuthorization, bodyUnread, events, cancellationToken).ConfigureAwait(false);
             ReportInfoLines(plan.Context.Events, lines.Lines);
             return proxyAuthorization is null ? null : plan.WithProxyAuthorization(proxyAuthorization, KeptAuthorizationForProxyRetry(plan));
         }
@@ -236,12 +242,13 @@ public sealed partial class HttpProtocolHandler
     /// <c>Proxy-Authorization</c> value: only a 407 from a forward proxy, on the same terms as
     /// <see cref="RetryAuthorizationAsync" /> sets for a 401, with the response's
     /// <c>Proxy-Authenticate</c> challenges and the proxy's request (ADR-0239), whose authenticator
-    /// reports to <paramref name="events" />.
+    /// reports to <paramref name="events" />; <paramref name="sent" /> is the value the challenges refuse, or
+    /// <see langword="null" /> to answer them afresh.
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
-    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, bool bodyUnread, ITransferEvents events, CancellationToken cancellationToken) =>
+    private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, string? sent, bool bodyUnread, ITransferEvents events, CancellationToken cancellationToken) =>
         plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407, bodyUnread)
-            ? AnswerChallengesAsync(proxyRequest with { Events = events }, plan.ProxyAuthorization, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
+            ? AnswerChallengesAsync(proxyRequest with { Events = events }, sent, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
             : ValueTask.FromResult<string?>(null);
 
     /// <summary>
