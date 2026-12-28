@@ -1,0 +1,10 @@
+heavy: slot 1 of 3 after waiting 0 s
+gate Curl.Extension.ObliviousDoh.UnitLibrary exit 0
+gate Curl.Extension.QuicMigration.UnitLibrary exit 0
+gate Curl.Extension.SshJump.UnitLibrary exit 0
+gate Curl.Extension.VirtualMachineSocket.UnitLibrary exit 0
+gate Curl.Extension.WireGuard.UnitLibrary exit 0
+gate Curl.Original.Protocol.Ftp.UnitLibrary exit 0
+gate Curl.Engine.UnitLibrary exit 0
+gate Curl.Networking.UnitLibrary exit 0
+gate Curl.Console exit 0
