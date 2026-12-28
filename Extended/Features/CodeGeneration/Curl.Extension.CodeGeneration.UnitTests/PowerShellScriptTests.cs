@@ -12,7 +12,8 @@ public sealed class PowerShellScriptTests
         var script = PowerShellScript.For([CodeGenerationExtensionTests.Request()]);
 
         Assert.AreEqual(
-            "# Written by curl --powershell: the requests this command line sends, with Invoke-RestMethod.\n\n"
+            "# Written by curl --powershell: the requests this command line sends, with Invoke-RestMethod.\n"
+            + "# Left out: " + LeftOutSettings.UnseenSettings + "\n\n"
             + "Invoke-RestMethod -Uri 'https://example.com/' -Method Get -MaximumRedirection 0 -SkipHeaderValidation -SkipHttpErrorCheck\n",
             script);
     }
