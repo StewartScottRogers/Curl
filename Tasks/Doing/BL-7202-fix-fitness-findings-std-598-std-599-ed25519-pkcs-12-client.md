@@ -59,16 +59,18 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 ## Acceptance criteria
 
-- [ ] STD-598's acceptance check holds on the platforms it names.
-- [ ] STD-599's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] STD-598's acceptance check holds on the platforms it names.
+- [x] STD-599's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482); none needs `TestCategory=Integration`.
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]` (root `CLAUDE.md`, "Tests pass on Windows, Linux and macOS").
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - 2026-12-24, session lane 4: STD-598 is fixed by BL-7257 (`bbb47937e7`, ADR-1891), with tests in `Pkcs12HandBuiltKeyTests`. Measured on Linux with TLS 1.2 and 1.3: Ed25519 and Ed448 PKCS#12 files give exit 0, as curl 8.24.0 does. STD-599 is still open.
+- 2026-12-28, session lane 2: STD-599 fixed (only an IP literal goes to MatchesHostname). Measured against curl 8.24.0: Linux, 27 cases identical; Windows, _x, a 64-character label, .ex.test and a.b.ex.test identical. Gates pass.
+
 
 ## Log
 
