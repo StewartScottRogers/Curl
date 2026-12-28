@@ -22,10 +22,16 @@ Found by BL-7210. With a mock that half-closes at MAIL, RCPT or end-of-data (SMT
 
 ## Acceptance criteria
 
-- [ ] In each case above the server receives the same commands from Curl as from curl 8.24.0, pinned by unit tests.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] In each case above the server receives the same commands from Curl as from curl 8.24.0, pinned by unit tests.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Measured against curl 8.24.0 on Windows and Linux with a local mock that closes only its sending side, then again against the rebuilt Curl: the commands received, stderr and exit codes are equal in every case.
+
+- curl says goodbye once authentication is over: SMTP at MAIL, RCPT, DATA, end of data, a partial end-of-data reply, a custom command and VRFY; POP3 at RETR, LIST, a custom command and a non-status line; IMAP at SELECT, FETCH, after the FETCH literal, APPEND, LIST, SEARCH and a custom command.
+- It says nothing at the greeting, EHLO, CAPABILITY, CAPA, AUTH, AUTHENTICATE, or inside a FETCH literal. Curl already matched those.
+- POP3 behaved the same way, so `Curl.Original.Protocol.Pop3` changed too, beyond `touches`.
 
 ## Log
 

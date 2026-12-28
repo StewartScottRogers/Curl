@@ -47,11 +47,20 @@ It normally takes about 2 minutes and ends first. In a stalled run it gets going
 
 ## Acceptance criteria
 
-- [ ] A slow case's text, in a passing run too, also names the process's priority class, its threads by state and wait reason, and the whole machine's processor use, so that starved and blocked can be told apart.
+- [x] A slow case's text, in a passing run too, also names the process's priority class, its threads by state and wait reason, and the whole machine's processor use, so that starved and blocked can be told apart.
 - [ ] The cause is named in Notes from such a text, and removed; the 20-second limit is unchanged.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+The next step is in place: the cause is not yet known.
+
+- A case that is late now records the process's priority class, its threads by state and wait reason, its processor time and the whole machine's processor use (`ProcessSchedulingSample`), with samples at 9, 10, 20 and 30 s. A case that passes but ran late writes them as a test warning, so a passing CI run shows them.
+- Nothing is sampled while cases finish in time.
+- Files beyond `touches`: `ProcessSchedulingSample.cs` (new), `Internals.md`, and the two test files.
+- The 20-second limit is unchanged, no retry was added, and `ci.yml` was not changed.
+- Criterion 2 stays open until a stall is recorded: look for the warning in the Windows test job's log.
+
 ## Log
 
 - 2026-12-28: Created.
