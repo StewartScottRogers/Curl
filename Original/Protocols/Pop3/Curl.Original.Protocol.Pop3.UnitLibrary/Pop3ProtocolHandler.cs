@@ -154,6 +154,7 @@ public sealed class Pop3ProtocolHandler : IProtocolHandler
                 }
             }
 
+            context.Progress.ReportTransferDone();
             ReportConnectionEnd(context.Events, result, session.IsOpen, target, connected.ConnectionNumber);
             return StampTimings(WithColonResponseLines(result, session), context, started, connected, connectEnded, session);
         }
