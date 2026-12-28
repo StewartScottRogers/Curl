@@ -1087,14 +1087,10 @@ internal sealed class ImapSession(
 
     private async ValueTask ExchangeLogoutAsync()
     {
+        await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
         try
         {
-            await channel.SendCommandAsync("LOGOUT").ConfigureAwait(false);
             await channel.ReadResponseAsync(NoUntagged).ConfigureAwait(false);
-        }
-        catch (ImapSendFailedException)
-        {
-            // A server that closed may refuse the LOGOUT; the transfer's own result stands (BL-7544).
         }
         catch (InvalidDataException)
         {
