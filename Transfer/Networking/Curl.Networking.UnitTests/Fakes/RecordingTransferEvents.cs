@@ -34,19 +34,26 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
-        Info.Add(text);
-        Transcript.Add("* " + text);
+        lock (_recording)
+        {
+            Info.Add(text);
+            Transcript.Add("* " + text);
+        }
+
         OnInfo?.Invoke(text);
     }
+
+    // The two dials of a race report from their own threads, so every list is added to under this lock (BL-7392).
+    private readonly Lock _recording = new();
 
     /// <summary>Gets every <see cref="ReportConnectionOpened" /> event, in order.</summary>
     public List<ConnectionOpenedEvent> Opened { get; } = [];
 
     /// <inheritdoc />
-    public void ReportConnectionOpened(ConnectionOpenedEvent opened) => Opened.Add(opened);
+    public void ReportConnectionOpened(ConnectionOpenedEvent opened) => Record(() => Opened.Add(opened));
 
     /// <inheritdoc />
-    public void ReportConnectionReused(ConnectionReusedEvent reused) => Reused.Add(reused);
+    public void ReportConnectionReused(ConnectionReusedEvent reused) => Record(() => Reused.Add(reused));
 
     /// <summary>
     /// Gets every <see cref="ReportTlsTrust" /> and <see cref="ReportTlsHandshake" /> event, in
@@ -57,28 +64,34 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportTlsHandshake(TlsHandshakeEvent handshake)
     {
-        Handshakes.Add(handshake);
-        TlsEvents.Add(handshake);
+        lock (_recording)
+        {
+            Handshakes.Add(handshake);
+            TlsEvents.Add(handshake);
+        }
     }
 
     /// <inheritdoc />
     public void ReportTlsTrust(TlsTrustEvent trust)
     {
-        TlsEvents.Add(trust);
-        TlsOrder.Add("trust");
+        lock (_recording)
+        {
+            TlsEvents.Add(trust);
+            TlsOrder.Add("trust");
+        }
     }
 
     /// <summary>Gets every <see cref="ReportCertificateVerifyResult" /> code with whether it was the proxy's, in order.</summary>
     public List<(long VerifyResult, bool IsProxy)> VerifyResults { get; } = [];
 
     /// <inheritdoc />
-    public void ReportCertificateVerifyResult(long verifyResult, bool isProxy) => VerifyResults.Add((verifyResult, isProxy));
+    public void ReportCertificateVerifyResult(long verifyResult, bool isProxy) => Record(() => VerifyResults.Add((verifyResult, isProxy)));
 
     /// <summary>Gets every <see cref="ReportTlsEarlyData" /> byte count, in order.</summary>
     public List<long> EarlyDataSent { get; } = [];
 
     /// <inheritdoc />
-    public void ReportTlsEarlyData(long bytes) => EarlyDataSent.Add(bytes);
+    public void ReportTlsEarlyData(long bytes) => Record(() => EarlyDataSent.Add(bytes));
 
     /// <summary>Gets every <see cref="ReportTlsMessage" /> message but the record headers, in the order reported.</summary>
     public List<TlsMessageEvent> TlsMessages { get; } = [];
@@ -89,15 +102,12 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportTlsMessage(TlsMessageEvent message)
     {
-        if (message.ContentType == TlsContentType.RecordHeader)
+        var isHeader = message.ContentType == TlsContentType.RecordHeader;
+        lock (_recording)
         {
-            TlsRecordHeaders.Add(message);
-            TlsOrder.Add("header");
-            return;
+            (isHeader ? TlsRecordHeaders : TlsMessages).Add(message);
+            TlsOrder.Add(isHeader ? "header" : "message");
         }
-
-        TlsMessages.Add(message);
-        TlsOrder.Add("message");
     }
 
     /// <summary>
@@ -115,12 +125,15 @@ public sealed class RecordingTransferEvents : ITransferEvents
     public void ReportRequestHeader(ReadOnlySpan<byte> bytes)
     {
         var head = Encoding.Latin1.GetString(bytes);
-        Transcript.AddRange(head[..^2].Split("\r\n").Select(line => "> " + line));
+        Record(() => Transcript.AddRange(head[..^2].Split("\r\n").Select(line => "> " + line)));
     }
 
     /// <inheritdoc />
-    public void ReportResponseHeader(ReadOnlySpan<byte> bytes) =>
-        Transcript.Add("< " + Encoding.Latin1.GetString(bytes).TrimEnd('\r', '\n'));
+    public void ReportResponseHeader(ReadOnlySpan<byte> bytes)
+    {
+        var line = "< " + Encoding.Latin1.GetString(bytes).TrimEnd('\r', '\n');
+        Record(() => Transcript.Add(line));
+    }
 
     /// <inheritdoc />
     public void ReportDataSent(ReadOnlySpan<byte> bytes)
@@ -130,5 +143,13 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportDataReceived(ReadOnlySpan<byte> bytes)
     {
+    }
+
+    private void Record(Action add)
+    {
+        lock (_recording)
+        {
+            add();
+        }
     }
 }

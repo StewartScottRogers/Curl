@@ -61,6 +61,23 @@ internal static class OAuth2JsonBody
     /// <param name="body">The body's top-level object.</param>
     /// <param name="name">The member's name.</param>
     /// <returns>The member's value.</returns>
+    /// <summary>
+    /// Returns a token a later request carries, refused when it holds a character outside RFC 6749 appendix A's
+    /// <c>VSCHAR</c>: a CR LF in it would add headers, or a whole request, to that one (BL-7462). The reason never
+    /// quotes the token.
+    /// </summary>
+    public static string ReadRequiredToken(JsonElement body, string name) =>
+        ReadOptionalToken(body, name) ?? throw new OAuth2MemberException($"The body has no \"{name}\".");
+
+    /// <summary>The same for a token that may be left out.</summary>
+    public static string? ReadOptionalToken(JsonElement body, string name)
+    {
+        var token = ReadOptionalString(body, name);
+        return token is null || OAuth2TokenCharacters.AreAllVisible(token)
+            ? token
+            : throw new OAuth2MemberException($"The body's \"{name}\" holds a character other than printable ASCII.");
+    }
+
     public static long ReadRequiredInteger(JsonElement body, string name) =>
         ReadOptionalInteger(body, name) ?? throw new OAuth2MemberException($"The body has no \"{name}\".");
 

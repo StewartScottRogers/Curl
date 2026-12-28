@@ -27,7 +27,6 @@ public sealed partial class TcpConnectorTests
         AssertTunnelLines(
             new[]
             {
-                "* [SETUP] added",
                 "* [SETUP] happy eyeballing to proxy 192.0.2.10:3128",
                 "*   Trying 192.0.2.10:3128...",
                 "* [SETUP] added SSL filter for HTTP proxy",
@@ -43,7 +42,7 @@ public sealed partial class TcpConnectorTests
                 "* [H1-PROXY] new tunnel state 'connect'",
                 "* [H1-PROXY] CONNECT send",
             },
-            events.Transcript.Take(15).ToArray());
+            events.Transcript.Take(14).ToArray());
         AssertTunnelLines(
             new[]
             {
@@ -90,8 +89,6 @@ public sealed partial class TcpConnectorTests
 
         await ConnectLoggedAsync(connector, target);
 
-        Diagnostics.Assert("setup added line written", false, events.Info.Contains(SetupFilterTraceEvents.AddedLine));
-        Assert.DoesNotContain(SetupFilterTraceEvents.AddedLine, events.Info);
         Assert.AreEqual("[SETUP] happy eyeballing to proxy 192.0.2.10:3128", events.Info[0]);
         var failed = events.Info.IndexOf("[H1-PROXY] new tunnel state 'failed'");
         Assert.AreEqual(failed + 1, events.Info.IndexOf(TcpConnector.SslFilterAddedLine));
@@ -157,7 +154,7 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         AssertTunnelLines(
-            new[] { SetupFilterTraceEvents.AddedLine, "[SETUP] happy eyeballing to proxy 192.0.2.10:3128" },
+            new[] { "[SETUP] happy eyeballing to proxy 192.0.2.10:3128" },
             events.Info.Where(line => line.StartsWith('[')).ToArray());
     }
 

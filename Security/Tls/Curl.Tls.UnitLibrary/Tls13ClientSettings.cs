@@ -58,6 +58,12 @@ public sealed record Tls13ClientSettings
     /// <summary>Gets the groups the first ClientHello sends a key share for, each one of <see cref="SupportedGroups" /> that <see cref="TlsNamedGroup.CanShare" /> accepts.</summary>
     public IReadOnlyList<ushort> KeyShareGroups { get; init; } = [TlsNamedGroup.X25519];
 
+    /// <summary>
+    /// Gets a value indicating whether a key share may be sent for a group <see cref="SupportedGroups" /> does not list,
+    /// as OpenSSL does in Suite B mode (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7460).
+    /// </summary>
+    public bool MayShareUnlistedGroups { get; init; }
+
     /// <summary>Gets the signature schemes offered in <c>signature_algorithms</c>; the server's CertificateVerify must use one of them.</summary>
     public IReadOnlyList<ushort> SignatureAlgorithms { get; init; } =
     [
@@ -125,6 +131,12 @@ public sealed record Tls13ClientSettings
     public bool RequestOcspStatus { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether an alert or an empty record during the handshake is taken as OpenSSL takes it
+    /// (<see cref="OpenSslHandshakeRecordRules" />): a warning alert does not end the handshake. Without it every alert does,
+    /// and an empty handshake record is refused under TLS 1.3 (ADR-1997).
+    /// </summary>
+    public bool AppliesOpenSslRecordRules { get; init; }
+    /// <summary>
     /// Gets a value indicating whether a <see cref="RequestOcspStatus" /> check that does not find the response good leaves the
     /// handshake to finish, with the outcome in the handshake's <c>CertificateStatus</c> for the caller to refuse once it is
     /// over, as curl's OpenSSL build checks the stapled status only after <c>SSL_connect</c> (STD-401, BL-6710).
@@ -147,6 +159,13 @@ public sealed record Tls13ClientSettings
     public bool RefusesUndecodableOcspResponse { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a CertificateRequest during the handshake may carry a context, which the client's Certificate
+    /// then echoes, as in OpenSSL (measured with curl 8.24.0, ADR-1990). RFC 8446 section 4.3.2 leaves it empty there, and Schannel
+    /// refuses any other.
+    /// </summary>
+    public bool AcceptsCertificateRequestContextInHandshake { get; init; }
+
+    /// <summary>
     /// Gets the extensions the TLS library being matched knows. One it does not know, sent in EncryptedExtensions or beside a
     /// certificate without having been offered, is passed over, as OpenSSL and LibreSSL do (measured with curl 8.24.0, ADR-1895).
     /// <see langword="null" /> refuses every extension that was not offered, as RFC 8446 section 4.2 says.
@@ -161,6 +180,12 @@ public sealed record Tls13ClientSettings
     /// <c>compress_certificate</c> must be in <see cref="ExtensionOrder" />.
     /// </summary>
     public IReadOnlyList<ushort> CertificateCompressionAlgorithms { get; init; } = [];
+
+    /// <summary>
+    /// Gets the longest Certificate body read; a longer one is refused from its header. OpenSSL's 102,400 by default
+    /// (ADR-1898), LibreSSL's 262,144 over QUIC in the build that matches curl for Windows (BL-7347).
+    /// </summary>
+    public int LongestCertificateBody { get; init; } = HandshakeMessageLimits.LongestCertificateBody;
 
     /// <summary>
     /// Gets the clock a stapled OCSP response's <c>thisUpdate</c> and <c>nextUpdate</c>, a
@@ -291,6 +316,6 @@ public sealed record Tls13ClientSettings
         Require(CertificateCompressionAlgorithms.All(CertificateCompressionAlgorithm.CanDecompress), "Offer only certificate compression algorithms the client can decompress.", nameof(CertificateCompressionAlgorithms));
         Require(CipherSuites.Count > 0 && CipherSuites.All(code => Tls13CipherSuite.Find(code) is not null), "Offer at least one cipher suite, and only TLS 1.3 suites.", nameof(CipherSuites));
         Require(SupportedGroups.All(CanOffer), "Every supported group must be one the client can make a key share for or agree ECDHE on in TLS 1.2.", nameof(SupportedGroups));
-        Require(KeyShareGroups.All(group => SupportedGroups.Contains(group) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
+        Require(KeyShareGroups.All(group => (MayShareUnlistedGroups || SupportedGroups.Contains(group)) && CanShare(group)), "Every key share group must be one of the supported groups the client can make a key share for.", nameof(KeyShareGroups));
     }
 }

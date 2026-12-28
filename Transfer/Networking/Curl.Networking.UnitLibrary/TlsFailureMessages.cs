@@ -150,6 +150,18 @@ internal static class TlsFailureMessages
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>
+    /// The Schannel build's exit 35 message for a read that failed on a handshake message sent once connected, such as a malformed
+    /// TLS 1.3 session ticket, or <see langword="null" /> when the failure is another. curl hands the message back to
+    /// <c>InitializeSecurityContext</c>, so its failure is worded as the handshake's (measured with curl 8.24.0, BL-7414, ADR-1991).
+    /// </summary>
+    /// <param name="failure">What the read threw: <c>SslStream</c> wraps the handshake's own exception in it.</param>
+    /// <returns>The message curl prints, or <see langword="null" />.</returns>
+    internal static string? SchannelHandshakeMessageReadFailure(IOException failure) =>
+        FindInnerException<AuthenticationException>(failure) is not null && FindSecurityStatus(failure) is not null
+            ? SchannelStatusOrAlertFailure(failure)
+            : InternalExceptionStatusLine(failure);
+
+    /// <summary>
     /// Tells whether curl 8.23.0's Schannel build would have lost the alert this read decrypted to a reset
     /// that follows it: verifying the server, curl reads only after the chain was judged and the request
     /// sent, so a TLS 1.3 server that refuses the client certificate and resets the socket at once (a Python
@@ -234,12 +246,15 @@ internal static class TlsFailureMessages
         {
             if (current.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal))
             {
-                return current.Message;
+                return InCurlsAlertWords(current.Message);
             }
         }
 
         return null;
     }
+
+    // An OpenSSL before the 3.5.10 of curl 8.24.0 says "sslv3 alert ..." for the alerts it calls "ssl/tls alert ..." (BL-7095, ADR-1982).
+    private static string InCurlsAlertWords(string openSslError) => openSslError.Replace("::sslv3 alert ", "::ssl/tls alert ", StringComparison.Ordinal);
 
     // .NET's OpenSSL refuses an oversized record with "packet length too long"; curl's OpenSSL refuses an encrypted one,
     // which every record is once the handshake is over, with "encrypted length too long" (STD-497, measured).
@@ -261,6 +276,23 @@ internal static class TlsFailureMessages
 
     // How .NET on Linux words the handshake that ended on the server's close_notify.
     private const string OpenSslZeroReturnNamed = "SSL_ERROR_ZERO_RETURN";
+
+    /// <summary>
+    /// The <c>-v</c> line the OpenSSL build ends a handshake with that the server's <c>close_notify</c> ended (measured with
+    /// curl 8.24.0, STD-497).
+    /// </summary>
+    /// <param name="host">The server's host.</param>
+    /// <param name="port">The server's port.</param>
+    /// <returns>The line, which ends in a space.</returns>
+    internal static string OpenSslHandshakeEndedByCloseNotify(string host, int port) =>
+        string.Create(CultureInfo.InvariantCulture, $"OpenSSL SSL_connect: {OpenSslZeroReturnNamed} in connection to {host}:{port} ");
+
+    /// <summary>
+    /// The <c>-v</c> line the OpenSSL build writes for a read the server ended without <c>close_notify</c>, ahead of
+    /// <see cref="OpenSslMissingCloseNotify" /> (measured with curl 8.24.0, STD-497).
+    /// </summary>
+    internal const string OpenSslUnexpectedEofReadFailure =
+        "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000126:SSL routines::unexpected eof while reading";
     // The SEC_E_* and SEC_I_* names curl's Schannel build prints for a security status; any other is
     // "Unknown error", as curl's own table falls back to. A warning close_notify during the handshake
     // is SEC_I_CONTEXT_EXPIRED (STD-340, measured with curl 8.23.0).
@@ -321,6 +353,8 @@ internal static class TlsFailureMessages
     private static readonly FrozenDictionary<long, string> OpenSslChainCheckErrorTexts = new Dictionary<long, string>
     {
         [OpenSslVerifyResult.CertificateSignatureFailure] = "certificate signature failure",
+        [OpenSslVerifyResult.CertificateNotYetValid] = "certificate is not yet valid",
+        [OpenSslVerifyResult.CertificateHasExpired] = "certificate has expired",
         [OpenSslVerifyResult.PathLengthExceeded] = "path length constraint exceeded",
         [OpenSslVerifyResult.PermittedSubtreeViolation] = "permitted subtree violation",
         [OpenSslVerifyResult.ExcludedSubtreeViolation] = "excluded subtree violation",
@@ -425,23 +459,24 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
     internal static string? OpenSslHandBuiltRecordReadFailure(TlsAlertDescription alert) => alert switch
     {
-        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf("error:0A000119:SSL routines::decryption failed or bad record mac"),
+        TlsAlertDescription.BadRecordMac => OpenSslReadFailureOf(OpenSslUndecryptableRecord),
         TlsAlertDescription.RecordOverflow => OpenSslReadFailureOf(OpenSslEncryptedLengthTooLong),
         _ => null,
     };
 
     /// <summary>
-    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as
-    /// <see cref="OpenSslHandBuiltRecordReadFailure" /> words it, or a handshake message its header shows to be out of place
-    /// or too long, or one that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7327, BL-7346).
+    /// The OpenSSL build's exit 56 message for what the client itself refused after the handshake: a record, as its
+    /// cipher suite has it (measured with curl 8.24.0 on OpenSSL 3.5.10, BL-7360) or <see cref="OpenSslHandBuiltRecordReadFailure" />
+    /// words it, or a handshake message its header shows to be out of place or too long, or one that is wrong inside (measured
+    /// with curl 8.24.0 on OpenSSL 4.1.1, BL-7327, BL-7346).
     /// </summary>
     /// <param name="refusal">The alert the client sent, and why.</param>
     /// <returns>The message curl prints, or <see langword="null" /> when it is unmeasured.</returns>
     internal static string? OpenSslHandBuiltRefusalReadFailure(TlsAlertException refusal)
     {
-        if (refusal.MessageFault is { } fault)
+        if (refusal.ReadFault is { } fault)
         {
-            return OpenSslReadFailureOf(OpenSslMessageFaults[fault]);
+            return OpenSslReadFailureOf(OpenSslReadFaults[fault]);
         }
 
         if (!refusal.IsMessageRefusedByHeader)
@@ -575,7 +610,8 @@ internal static class TlsFailureMessages
     /// <c>unsupported protocol</c>, a record naming a major version other than 3 (an HTTP reply on a TLS port) is
     /// <c>wrong version number</c>, an <c>unexpected_message</c> or <c>decode_error</c> alert the client sent is the local
     /// reason OpenSSL gave for it (<c>unexpected message</c>, <c>length mismatch</c>), as is one for a message or certificate of the wrong
-    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), and any other alert is OpenSSL's
+    /// length (<c>excessive message size</c>, <c>cert length mismatch</c>), a server's signature that does not verify is the
+    /// first error of <see cref="OpenSslSignatureFailure" />, and any other alert is OpenSSL's
     /// error string for it, reason code 1000 plus the alert, named as OpenSSL 3 names it, or <c>reason(N)</c> as OpenSSL
     /// prints a reason it has no string for. A server's <c>certificate_expired</c> and <c>certificate_required</c> alerts
     /// have the lines <see cref="OpenSslSslConnectError" /> gives them.
@@ -584,6 +620,11 @@ internal static class TlsFailureMessages
     /// <returns>The message curl prints.</returns>
     public static string OpenSslHandBuiltHandshakeFailure(TlsHandshakeFailure failure)
     {
+        if (failure.RefusedSignature is { } signature)
+        {
+            return OpenSslSignatureFailure.MessageOf(signature);
+        }
+
         if (OpenSslLocalFailureError(failure) is { } localError)
         {
             return $"TLS connect error: {localError}";
@@ -655,7 +696,8 @@ internal static class TlsFailureMessages
     }
 
     // The error for an extension in a message it does not belong in, for a certificate followed by other bytes, for a message wrong
-    // inside, or for one refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327, BL-7346).
+    // inside, or for one refused by the length its header names (measured with curl 8.24.0 on OpenSSL 4.1.1, BL-7282, BL-7327, BL-7346),
+    // or for a record that does not decrypt (BL-7360).
     private static string? OpenSslRefusedMessageError(TlsHandshakeFailure failure)
     {
         if (failure.ExtensionMisplaced)
@@ -674,31 +716,40 @@ internal static class TlsFailureMessages
     // The error for a message wrong inside, or refused by the length its header names.
     private static string? OpenSslMessageContentError(TlsHandshakeFailure failure)
     {
-        if (failure.MessageFault is { } fault)
+        if (failure.ReadFault is { } fault)
         {
-            return OpenSslMessageFaults[fault];
+            return OpenSslReadFaults[fault];
         }
 
         return failure is { MessageRefusedByHeader: true, Alert: TlsAlertDescription.IllegalParameter } ? OpenSslExcessiveMessageSize : null;
     }
 
-    // What OpenSSL queues for a handshake message that is wrong inside (measured with curl 8.24.0 on OpenSSL 4.1.1, ADR-1967).
-    private static readonly FrozenDictionary<TlsMessageFault, string> OpenSslMessageFaults = new Dictionary<TlsMessageFault, string>
+    // What OpenSSL 3.5.10 queues for a handshake message that is wrong inside (ADR-1967), a record that does not decrypt (ADR-1982) or an alert or empty record it does not take (ADR-1997),
+    // measured with curl 8.24.0.
+    private static readonly FrozenDictionary<TlsReadFault, string> OpenSslReadFaults = new Dictionary<TlsReadFault, string>
     {
-        [TlsMessageFault.BadLength] = "error:0A00010F:SSL routines::bad length",
-        [TlsMessageFault.BadExtension] = OpenSslBadExtension,
-        [TlsMessageFault.BadPacket] = OpenSslBadPacket,
-        [TlsMessageFault.LengthMismatch] = OpenSslLengthMismatch,
-        [TlsMessageFault.LengthTooShort] = "error:0A0000A0:SSL routines::length too short",
-        [TlsMessageFault.UnsafeLegacyRenegotiation] = "error:0A000152:SSL routines::unsafe legacy renegotiation disabled",
-        [TlsMessageFault.BadDigestLength] = "error:0A00006F:SSL routines::bad digest length",
-        [TlsMessageFault.DigestCheckFailed] = "error:0A000095:SSL routines::digest check failed",
-        [TlsMessageFault.MissingSignatureAlgorithms] = "error:0A000070:SSL routines::missing sigalgs extension",
-        [TlsMessageFault.SignatureAlgorithmsError] = "error:0A000168:SSL routines::signature algorithms error",
-        [TlsMessageFault.UnsupportedStatusType] = "error:0A000149:SSL routines::unsupported status type",
-        [TlsMessageFault.WrongCurve] = "error:0A00017A:SSL routines::wrong curve",
-        [TlsMessageFault.WrongSignatureType] = "error:0A000172:SSL routines::wrong signature type",
+        [TlsReadFault.InvalidAlert] = "error:0A0000CD:SSL routines::invalid alert",
+        [TlsReadFault.UnknownAlertType] = "error:0A0000F6:SSL routines::unknown alert type",
+        [TlsReadFault.TooManyWarningAlerts] = "error:0A000199:SSL routines::too many warn alerts",
+        [TlsReadFault.NoRenegotiation] = "error:0A000153:SSL routines::no renegotiation",
+        [TlsReadFault.RecordTooSmall] = "error:0A00012A:SSL routines::record too small",
+        [TlsReadFault.BadLength] = "error:0A00010F:SSL routines::bad length",
+        [TlsReadFault.BadExtension] = OpenSslBadExtension,
+        [TlsReadFault.BadPacket] = OpenSslBadPacket,
+        [TlsReadFault.CipherOperationFailed] = "error:1C800066:Provider routines::cipher operation failed",
+        [TlsReadFault.LengthMismatch] = OpenSslLengthMismatch,
+        [TlsReadFault.LengthTooShort] = "error:0A0000A0:SSL routines::length too short",
+        [TlsReadFault.UnsafeLegacyRenegotiation] = "error:0A000152:SSL routines::unsafe legacy renegotiation disabled",
+        [TlsReadFault.BadDigestLength] = "error:0A00006F:SSL routines::bad digest length",
+        [TlsReadFault.DigestCheckFailed] = "error:0A000095:SSL routines::digest check failed",
+        [TlsReadFault.MissingSignatureAlgorithms] = "error:0A000070:SSL routines::missing sigalgs extension",
+        [TlsReadFault.SignatureAlgorithmsError] = "error:0A000168:SSL routines::signature algorithms error",
+        [TlsReadFault.UnsupportedStatusType] = "error:0A000149:SSL routines::unsupported status type",
+        [TlsReadFault.WrongCurve] = "error:0A00017A:SSL routines::wrong curve",
+        [TlsReadFault.WrongSignatureType] = "error:0A000172:SSL routines::wrong signature type",
     }.ToFrozenDictionary();
+
+    private const string OpenSslUndecryptableRecord = "error:0A000119:SSL routines::decryption failed or bad record mac";
 
     private const string OpenSslExcessiveMessageSize = "error:0A000098:SSL routines::excessive message size";
 
@@ -733,6 +784,7 @@ internal static class TlsFailureMessages
     {
         [TlsAlertDescription.ProtocolVersion] = OpenSslUnsupportedProtocol,
         [TlsAlertDescription.UnexpectedMessage] = OpenSslUnexpectedMessage,
+        [TlsAlertDescription.BadRecordMac] = OpenSslUndecryptableRecord,
         [TlsAlertDescription.RecordOverflow] = OpenSslDataLengthTooLong,
         [TlsAlertDescription.DecodeError] = OpenSslLengthMismatch,
         [TlsAlertDescription.UnsupportedExtension] = OpenSslUnsolicitedExtension,
@@ -911,7 +963,7 @@ internal static class TlsFailureMessages
         var securityStatus = FindInnerException<Win32Exception>(exception);
         if (securityStatus is null)
         {
-            return NamedAlertLine(exception) ?? RevokedStatusLine(exception) ?? SchannelHandshakeNotReceived;
+            return NamedAlertLine(exception) ?? InternalExceptionStatusLine(exception) ?? SchannelHandshakeNotReceived;
         }
 
         return securityStatus.NativeErrorCode == SecEIllegalMessage
@@ -937,19 +989,25 @@ internal static class TlsFailureMessages
 
     private const string ReceivedAlertNamePrefix = "TLS alert: '";
 
-    // The status CRYPT_E_REVOKED as a signed decimal, the form System.Net.InternalException's message ends with.
-    private const string CryptERevokedNamedByInternalException = " -2146885616";
+    // SslStream hands a status it has no name for over as an internal exception that holds only the status, a signed decimal, as
+    // the last word of its message: no Win32Exception, no alert name and no HResult of its own. Schannel returns CRYPT_E_REVOKED
+    // for a server's certificate_revoked alert on some handshakes (STD-444, measured with a server that sent the alert after the
+    // ClientHello), and SEC_E_INVALID_PARAMETER for an empty TLS 1.3 CertificateRequest (BL-7414).
+    private static readonly (string LastWord, string? Line)[] InternalExceptionStatusLines =
+    [
+        (" -2146885616", SchannelReceivedAlertStatuses.FatalAlertLine(TlsAlertDescription.CertificateRevoked)),
+        (" -2146892963", SchannelInvalidParameter),
+    ];
 
-    // SslStream hands a server's certificate_revoked alert over, on some handshakes, as an internal exception that holds only the
-    // status Schannel returned for it, CRYPT_E_REVOKED, as the last word of its message: no Win32Exception, no alert name and
-    // no HResult of its own (STD-444, measured with a server that sent the alert after the ClientHello).
-    private static string? RevokedStatusLine(Exception exception)
+    private static string? InternalExceptionStatusLine(Exception exception)
     {
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
-            if (current.Message.EndsWith(CryptERevokedNamedByInternalException, StringComparison.Ordinal))
+            var message = current.Message;
+            var named = Array.Find(InternalExceptionStatusLines, status => message.EndsWith(status.LastWord, StringComparison.Ordinal));
+            if (named.Line is not null)
             {
-                return SchannelReceivedAlertStatuses.FatalAlertLine(TlsAlertDescription.CertificateRevoked);
+                return named.Line;
             }
         }
 
@@ -1080,7 +1138,7 @@ internal static class TlsFailureMessages
     // and so is a proxy that closed the HTTP/2 tunnel under the handshake (STD-523, measured with curl 8.24.0).
     private static string? OpenSslNamedError(Exception exception) =>
         exception.Message.StartsWith(OpenSslPacketLengthTooLongCode, StringComparison.Ordinal) ? OpenSslDataLengthTooLong
-        : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? exception.Message
+        : exception.Message.StartsWith(OpenSslErrorStringPrefix, StringComparison.Ordinal) ? InCurlsAlertWords(exception.Message)
         : exception is HttpProxyTunnelEndedException || exception.Message.Contains(OpenSslZeroReturnNamed, StringComparison.Ordinal) ? OpenSslEmptyErrorQueue
         : null;
 
@@ -1623,26 +1681,28 @@ internal static class TlsFailureMessages
             return "unsuitable certificate purpose (26)";
         }
 
-        return OpenSslExtensionOrSignatureError(status, OpenSslVerifyResult.CertificatesOf(chain))
-            ?? (status == X509ChainStatusFlags.NotTimeValid ? OpenSslValidityError(chain) : OpenSslTrustError(chain));
+        return OpenSslTrustedChainFaultError(status, OpenSslVerifyResult.CertificatesOf(chain), chain.ChainPolicy.VerificationTime.ToUniversalTime())
+            ?? OpenSslTrustError(chain);
     }
 
     /// <summary>
     /// The OpenSSL build's verify result for a chain it could build to a trusted root but whose
-    /// issuer may not act as a CA, whose path length is exceeded, which names a host outside a
-    /// permitted subtree or whose signature does not verify (BL-5104).
+    /// issuer may not act as a CA, whose path length is exceeded, whose signature does not verify, which is out of date
+    /// or which names a host outside a permitted subtree (BL-5104, ADR-1997).
     /// </summary>
     /// <param name="status">Every status flag of the chain, combined.</param>
     /// <param name="certificates">The chain's certificates, the server's own first.</param>
+    /// <param name="moment">The moment, in UTC, the chain was built for.</param>
     /// <returns>The verify result as <c>text (code)</c>, or <see langword="null" /> when none applies.</returns>
-    internal static string? OpenSslExtensionOrSignatureError(X509ChainStatusFlags status, IReadOnlyList<X509Certificate2> certificates)
+    internal static string? OpenSslTrustedChainFaultError(X509ChainStatusFlags status, IReadOnlyList<X509Certificate2> certificates, DateTime moment)
     {
         if ((status & (X509ChainStatusFlags.UntrustedRoot | X509ChainStatusFlags.PartialChain)) != X509ChainStatusFlags.NoError)
         {
             return null;
         }
 
-        return OpenSslVerifyResult.OfExtensionsOrSignature(status, OpenSslVerifyResult.ExceedsAPathLength(certificates)) is { } code
+        var pathLengthExceeded = OpenSslVerifyResult.ExceedsAPathLength(certificates);
+        return OpenSslVerifyResult.OfTrustedChainFault(status, pathLengthExceeded, OpenSslVerifyResult.IsAnyNotYetValid(certificates, moment)) is { } code
             ? string.Create(CultureInfo.InvariantCulture, $"{OpenSslChainCheckErrorTexts[code]} ({code})")
             : null;
     }
@@ -1715,16 +1775,6 @@ internal static class TlsFailureMessages
         }
 
         return elements.Count == 1 ? "self-signed certificate (18)" : "self-signed certificate in certificate chain (19)";
-    }
-
-    private static string OpenSslValidityError(X509Chain chain)
-    {
-        var outOfDate = chain.ChainElements
-            .First(element => element.ChainElementStatus.Any(status => status.Status == X509ChainStatusFlags.NotTimeValid))
-            .Certificate;
-        return outOfDate.NotBefore > chain.ChainPolicy.VerificationTime
-            ? "certificate is not yet valid (9)"
-            : "certificate has expired (10)";
     }
 
     // curl's OpenSSL build shows an IPv6 target in brackets except an IPv4-mapped one (CGR-227).

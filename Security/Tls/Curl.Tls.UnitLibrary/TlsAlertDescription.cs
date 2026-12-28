@@ -66,6 +66,9 @@ public enum TlsAlertDescription : byte
     /// <summary><c>user_canceled</c>: the handshake is being cancelled.</summary>
     UserCanceled = 90,
 
+    /// <summary>The server declines to renegotiate, which TLS 1.2 and below send as a warning.</summary>
+    NoRenegotiation = 100,
+
     /// <summary><c>missing_extension</c>: a required extension is absent.</summary>
     MissingExtension = 109,
 

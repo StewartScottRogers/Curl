@@ -52,6 +52,15 @@ internal sealed class HttpResponseHeadBuilder
     /// </summary>
     internal int HeaderCountWithPending => headers.Count + (hasPendingHeader ? 1 : 0);
 
+    /// <summary>Gets the head's headers, one still awaiting a continuation included.</summary>
+    internal IReadOnlyList<HttpResponseHeader> HeadersWithPending => hasPendingHeader ? [.. headers, PendingHeader] : [.. headers];
+
+    /// <summary>Gets the current head's headers, one still awaiting a continuation left out.</summary>
+    internal IReadOnlyList<HttpResponseHeader> WholeHeaders => [.. headers];
+
+    /// <summary>Gets the status code of the last status line, 0 before the first.</summary>
+    internal int StatusCode => headStatusCode;
+
     /// <summary>
     /// Starts the next response's head with its status line, dropping the previous head's
     /// headers but keeping its bytes.
@@ -102,9 +111,50 @@ internal sealed class HttpResponseHeadBuilder
         }
 
         KeepLocation(ToHeader(content));
-        pendingHeader.Clear().Append(content);
+        HoldAsPending(line);
+    }
+
+    /// <summary>
+    /// Tells whether <see cref="AddLine" /> or <see cref="HttpLine.RefuseCarriageReturn" /> would refuse the line, a
+    /// colon apart: it holds a CR or a NUL, or it is a second, different <c>Location</c>.
+    /// </summary>
+    internal bool Refuses(HttpLine line) =>
+        line.Content.AsSpan().ContainsAny('\r', '\0') || (!FoldsIntoPendingHeader(line) && ContradictsLocation(line.Content));
+
+    /// <summary>
+    /// Adds, unrefused, the last header line of a head cut off before the next byte, which is when curl judges a line
+    /// (measured, BL-7404). The line has a colon, or continues a header.
+    /// </summary>
+    internal void AddCutLine(HttpLine line)
+    {
+        if (FoldsIntoPendingHeader(line))
+        {
+            Fold(line);
+            return;
+        }
+
+        CommitPendingHeader();
+        HoldAsPending(line);
+    }
+
+    private void HoldAsPending(HttpLine line)
+    {
+        pendingHeader.Clear().Append(line.Content);
         pendingTerminator = line.Terminator;
         hasPendingHeader = true;
+    }
+
+    // The pending header is not committed yet, so its Location counts beside the committed one.
+    private bool ContradictsLocation(string content)
+    {
+        int colon = content.IndexOf(':', StringComparison.Ordinal);
+        if (headStatusCode < 200 || colon < 0 || !content.AsSpan(0, colon).Trim(" \t").Equals("Location", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string value = content[(colon + 1)..].Trim(' ', '\t');
+        return value.Length > 0 && location is not null && !location.Equals(value, StringComparison.Ordinal);
     }
 
     /// <summary>Drops the header still waiting for a line that may fold into it, so it is not part of the head.</summary>

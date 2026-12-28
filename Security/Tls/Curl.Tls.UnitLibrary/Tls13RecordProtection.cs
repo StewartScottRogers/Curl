@@ -27,15 +27,19 @@ public sealed class Tls13RecordProtection : IDisposable
 
     private readonly int tagLength;
 
+    // What OpenSSL names as wrong with a record long enough for its tag that does not decrypt; null when the alert says it (ADR-1982).
+    private readonly TlsReadFault? undecryptableFault;
+
     private readonly ITlsAead aead;
 
     private readonly byte[] iv;
 
-    private Tls13RecordProtection(ITlsAead aead, byte[] iv, int tagLength)
+    private Tls13RecordProtection(ITlsAead aead, byte[] iv, int tagLength, TlsReadFault? undecryptableFault)
     {
         this.aead = aead;
         this.iv = iv;
         this.tagLength = tagLength;
+        this.undecryptableFault = undecryptableFault;
     }
 
     /// <summary>Gets the sequence number the next record is protected or checked with.</summary>
@@ -72,7 +76,7 @@ public sealed class Tls13RecordProtection : IDisposable
             0x1304 or 0x1305 => new AesCcmTlsAead(keys.Key),
             _ => new AesGcmTlsAead(keys.Key),
         };
-        return new Tls13RecordProtection(aead, keys.Iv, TagLengthOf(cipherSuite.Code));
+        return new Tls13RecordProtection(aead, keys.Iv, TagLengthOf(cipherSuite.Code), aead is AesCcmTlsAead ? TlsReadFault.CipherOperationFailed : null);
     }
 
     /// <summary>Returns the AEAD tag length of a suite: 8 bytes for <c>TLS_AES_128_CCM_8_SHA256</c>, 16 for the rest.</summary>
@@ -121,7 +125,7 @@ public sealed class Tls13RecordProtection : IDisposable
         byte[]? plaintext = Open(record[..RecordHeaderLength], fragment);
         SequenceNumber++;
         return plaintext is null
-            ? TlsDecodeResult<Tls13RecordContent>.Failure(TlsAlertDescription.BadRecordMac)
+            ? TlsDecodeResult<Tls13RecordContent>.Failure(TlsAlertDescription.BadRecordMac, fragment.Length < tagLength ? null : undecryptableFault)
             : ReadInnerPlaintext(plaintext);
     }
 

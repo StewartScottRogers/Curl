@@ -29,13 +29,17 @@ internal static class ClientCertificateLoader
     private const string EncryptedPrivateKeyLabel = "ENCRYPTED PRIVATE KEY";
 
     // A PKCS#12 key is loaded exportable: on Windows the default refuses to export its private
-    // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946).
-    private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable;
+    // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946). The key goes in the user's key set even
+    // when the file asks for the local machine's, which a user without administrator rights cannot write (BL-7375).
+    private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet;
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
-    // Has the BCL check a PKCS#12 file's MAC and decrypt nothing.
-    private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true };
+    private const string OpenSslPkcs12WrongFinalBlockLength =
+        "could not parse PKCS12 file, check password, OpenSSL error error:1C80006B:Provider routines::wrong final block length";
+
+    // Has the BCL check a PKCS#12 file's MAC and decrypt nothing. curl holds the MAC's iterations to no limit (BL-7373).
+    private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true, MacIterationLimit = null };
 
     private static readonly string[] DerPrivateKeyLabels = ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"];
 
@@ -169,8 +173,7 @@ internal static class ClientCertificateLoader
             return Failed(TlsFailureMessages.SchannelClientCertificateNotFound(path));
         }
 
-        return (SchannelPkcs12FormatRefusal(path, contents, certificateType)
-            ?? (OpensInWindows(contents, passphrase) ? null : TlsFailureMessages.SchannelClientCertificatePasswordBad(path))) is { } refusal
+        return (SchannelPkcs12FormatRefusal(path, contents, certificateType) ?? SchannelPkcs12ImportRefusal(path, contents, passphrase)) is { } refusal
             ? Failed(refusal)
             : LoadPkcs12WithEveryUsableKey(path, contents, passphrase);
     }
@@ -181,8 +184,11 @@ internal static class ClientCertificateLoader
         : IsPkcs12(contents) ? null
         : TlsFailureMessages.SchannelClientCertificateNotImported(path);
 
-    private static bool OpensInWindows(byte[] contents, string? passphrase) =>
-        OpenSslPkcs12MacRefusal(contents, passphrase) is null && !Pkcs12EncryptionSchemes.IncludeOneWindowsRefuses(contents);
+    // Curl decrypts ciphers Windows' import does not, so it refuses them itself, as the curl.exe of Windows does (ADR-1975).
+    private static string? SchannelPkcs12ImportRefusal(string path, byte[] contents, string? passphrase) =>
+        OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.SchannelClientCertificatePasswordBad(path)
+        : Pkcs12EncryptionSchemes.ErrorOfWindowsImport(contents) is { } error ? $"schannel: Failed to import cert file {path}, last error is {error}"
+        : null;
 
     // Schannel curl imports the file and presents its certificate and key (ADR-1240, measured with curl 8.22.0 Schannel on 2026-11-11).
     private static (X509Certificate2? Certificate, ConnectResult? Failure) LoadPkcs12WithEveryUsableKey(string path, byte[] contents, string? passphrase)
@@ -192,7 +198,15 @@ internal static class ClientCertificateLoader
         {
             // Windows' own import gets only keys already decrypted: it ends the process for some that do not decrypt (ADR-1933).
             decrypted = Pkcs12Decryption.WithEveryUsableKey(contents, passphrase ?? string.Empty);
-            return (X509CertificateLoader.LoadPkcs12(decrypted, null, Pkcs12KeyStorage), null);
+            var certificate = X509CertificateLoader.LoadPkcs12(decrypted, null, Pkcs12KeyStorage);
+            if (certificate.HasPrivateKey)
+            {
+                return (certificate, null);
+            }
+
+            // Windows' import takes such a file, and curl then finds no certificate with a key in it (BL-7372).
+            certificate.Dispose();
+            return Failed(TlsFailureMessages.SchannelClientCertificateNotInFile(path));
         }
         catch (Exception exception) when (exception is AsnContentException or CryptographicException)
         {
@@ -259,17 +273,25 @@ internal static class ClientCertificateLoader
             return LoadPkcs12AsOpenSslBuild(path, passphrase, securityLevel, library);
         }
 
-        var (certificatePem, failure) = certificateFileType switch
-        {
-            ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificates(path, securityLevel), library),
-            ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel, library),
-            _ => (null, OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
-        };
-
+        var (certificatePem, failure) = CertificateFileAsOpenSslBuild(path, certificateFileType, certificateType, securityLevel, library);
         return certificatePem is null
             ? (null, failure)
             : CombineWithPrivateKeyFile(certificatePem, privateKeyPath ?? path, privateKeyType, passphrase ?? AskedPassPhrase(privateKeyPath ?? path, privateKeyType, passPhrasePrompt), library);
     }
+
+    // The certificate of a --cert file that is not PKCS#12, as PEM, or the failure to load it or to take its type.
+    private static (string? CertificatePem, ConnectResult? Failure) CertificateFileAsOpenSslBuild(
+        string path,
+        ClientCertificateFileType certificateFileType,
+        string? certificateType,
+        int securityLevel,
+        ClientCertificateLibrary library) =>
+        certificateFileType switch
+        {
+            ClientCertificateFileType.Pem => PemCertificate(path, ReadPemCertificatesAs(library, path, securityLevel), library),
+            ClientCertificateFileType.Der => DerCertificate(path, DerCertificateFile.Read(path), securityLevel, library),
+            _ => (null, LibreSslFileTypeRefused(certificateFileType, "certificate", library) ?? OpenSslCertificateTypeRefused(certificateFileType, certificateType!, path)),
+        };
 
     // CURLOPT_SSLCERT_BLOB and CURLOPT_SSLKEY_BLOB (BL-6300): the certificate and its key from memory, in the format
     // --cert-type and --key-type name, the key taken from the certificate's own bytes when no key blob is given.
@@ -297,13 +319,17 @@ internal static class ClientCertificateLoader
     // The certificates read from a PEM file or blob, or the exit 58 failure: they did not load, or one is too weak.
     // Signatures are not judged: curl 8.24.0 (OpenSSL 4.1.1) sends a SHA-1 or MD5 one (measured, ADR-1734).
     private static (string? CertificatePem, ConnectResult? Failure) PemCertificate(string name, (string? CertificatePem, string? OpenSslError) read, ClientCertificateLibrary library) =>
-        read.OpenSslError is { } openSslError ? (null, SslCertProblem(TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
+        read.OpenSslError is { } openSslError ? (null, SslCertProblem(LibreSslCertificateFileError.Of(library, openSslError) is { } fileError
+            ? TlsFailureMessages.LibreSslClientCertificateNotLoaded(name, fileError)
+            : TlsFailureMessages.OpenSslClientCertificateNotLoaded(name, openSslError)))
         : LibreSslKeyTypeError(read.CertificatePem!, library) is { } libreSslError ? (null, SslCertProblem(TlsFailureMessages.LibreSslClientCertificateNotLoaded(name, libreSslError)))
         : (read.CertificatePem, null);
 
     private static (string? CertificatePem, ConnectResult? Failure) DerCertificate(string name, (string? CertificatePem, string? OpenSslError) read, int securityLevel, ClientCertificateLibrary library) =>
         (read.OpenSslError ?? ClientKeyBelowSecurityLevelError(read.CertificatePem!, securityLevel)) is { } openSslError
-            ? (null, SslCertProblem(TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
+            ? (null, SslCertProblem(LibreSslCertificateFileError.Of(library, openSslError) is { } fileError
+                ? TlsFailureMessages.LibreSslDerClientCertificateNotLoaded(name, fileError)
+                : TlsFailureMessages.OpenSslDerClientCertificateNotLoaded(name, openSslError)))
         : LibreSslKeyTypeError(read.CertificatePem!, library) is { } libreSslError ? (null, SslCertProblem(TlsFailureMessages.LibreSslDerClientCertificateNotLoaded(name, libreSslError)))
         : (read.CertificatePem, null);
 
@@ -357,6 +383,18 @@ internal static class ClientCertificateLoader
     }
 
 
+    // LibreSSL has no engine or provider to hold a key outside a file, a pkcs11: URI included, and says so (BL-7367).
+    private static ConnectResult? LibreSslFileTypeRefused(ClientCertificateFileType type, string loaded, ClientCertificateLibrary library) =>
+        library == ClientCertificateLibrary.LibreSsl && type is ClientCertificateFileType.Engine or ClientCertificateFileType.Provider
+            ? SslCertProblem($"SSL_FILETYPE_{(type == ClientCertificateFileType.Engine ? "ENGINE" : "PROVIDER")} not supported for {loaded}")
+            : null;
+
+    // LibreSSL on Windows is refused a directory, where the OpenSSL build reads nothing from one (BL-7367).
+    private static (string? CertificatePem, string? OpenSslError) ReadPemCertificatesAs(ClientCertificateLibrary library, string path, int securityLevel) =>
+        library == ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
+            ? (null, TlsFailureMessages.OpenSslPermissionDenied)
+            : ReadPemCertificates(path, securityLevel);
+
     // ENG and PROV name keys held outside a file, which this build has no engine or
     // provider for; any other unknown type is a bad argument. A pkcs11: URI of either type
     // makes OpenSSL 3 try the pkcs11 provider, which no system here has (BL-2349).
@@ -402,7 +440,7 @@ internal static class ClientCertificateLoader
         ClientCertificateLibrary library)
     {
         var keyFileType = ClientCertificateFileTypeName.Parse(privateKeyType);
-        var refusal = OpenSslPrivateKeyTypeRefused(keyFileType, keyPath);
+        var refusal = LibreSslFileTypeRefused(keyFileType, "private key", library) ?? OpenSslPrivateKeyTypeRefused(keyFileType, keyPath);
         if (refusal is not null)
         {
             return (null, refusal);
@@ -438,7 +476,8 @@ internal static class ClientCertificateLoader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            return Failed(Directory.Exists(path)
+            // LibreSSL on Windows cannot open a directory at all, where OpenSSL opens it and cannot read it.
+            return Failed(library != ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
                 ? TlsFailureMessages.OpenSslPkcs12NotRead(path)
                 : TlsFailureMessages.OpenSslPkcs12NotOpened(path));
         }
@@ -498,7 +537,7 @@ internal static class ClientCertificateLoader
     private static string? LibreSslPkcs12Refusal(byte[] contents, string? passphrase) =>
         Pkcs12Structure.HasNoMac(contents) ? TlsFailureMessages.LibreSslPkcs12MacAbsent
         : Pkcs12Pbmac1.FindIn(contents) is not null ? TlsFailureMessages.LibreSslPkcs12MacUnknown
-        : OpenSslPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.LibreSslPkcs12PassphraseBad
+        : BaseClassLibraryPkcs12MacRefusal(contents, passphrase) is not null ? TlsFailureMessages.LibreSslPkcs12PassphraseBad
         : Pkcs12EncryptionSchemes.RefusalByLibreSsl(contents);
 
     // The BCL does not load every key that LibreSSL reads but has no certificate type for, such as a DSA one (ADR-1914).
@@ -532,8 +571,16 @@ internal static class ClientCertificateLoader
         Pkcs12EncryptionSchemes.IncludeOneOpenSslRefuses(contents) ? Failed(OpenSslPkcs12MacRefusal(contents, passphrase) ?? TlsFailureMessages.OpenSslPkcs12EncryptionUnsupported)
         : LoadPkcs12DecryptedByHand(contents, passphrase, securityLevel);
 
-    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to refuse.
-    private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase)
+    // OpenSSL checks the MAC before it decrypts, so a wrong passphrase is reported as one (ADR-1893). A file without a MAC has none to
+    // refuse. The BCL refuses the right passphrase when it holds a character outside the basic multilingual plane, so that MAC is checked
+    // by hand, as OpenSSL and Windows check it (BL-7374).
+    private static string? OpenSslPkcs12MacRefusal(byte[] contents, string? passphrase) =>
+        passphrase is not null && passphrase.Any(char.IsSurrogate) && Pkcs12MacCheck.Verifies(contents, passphrase)
+            ? null
+            : BaseClassLibraryPkcs12MacRefusal(contents, passphrase);
+
+    // LibreSSL refuses a passphrase outside the basic multilingual plane, as the BCL does, so it asks the BCL alone.
+    private static string? BaseClassLibraryPkcs12MacRefusal(byte[] contents, string? passphrase)
     {
         try
         {
@@ -558,8 +605,13 @@ internal static class ClientCertificateLoader
         byte[] decrypted = [];
         try
         {
-            decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes);
-            return LoadDecryptedPkcs12(decrypted, securityLevel);
+            decrypted = Pkcs12Decryption.WithFirstKeyAlone(contents, passphrase ?? string.Empty, withLegacySchemes, out var signsWrongly);
+            var loaded = LoadDecryptedPkcs12(decrypted, securityLevel);
+            return signsWrongly && loaded.Certificate is { } certificate ? (WithSpoiledSignatures(certificate), null) : loaded;
+        }
+        catch (CipherFinalBlockLengthException)
+        {
+            return Failed(OpenSslPkcs12WrongFinalBlockLength);
         }
         catch (AsnContentException)
         {
@@ -573,6 +625,21 @@ internal static class ClientCertificateLoader
         finally
         {
             CryptographicOperations.ZeroMemory(decrypted);
+        }
+    }
+
+    // The certificate with a key that signs what the server refuses, as curl's OpenSSL build signs with a key whose private
+    // exponent and CRT parts are all wrong (BL-7378). The loaded key is the one recomputed from the primes, which only RSA has.
+    private static HandBuiltKeyCertificate WithSpoiledSignatures(X509Certificate2 certificate)
+    {
+        using (certificate)
+        {
+            var withChain = certificate as ClientCertificateWithChain;
+            SpoiledSignatureTlsSigningKey signingKey = new(new RsaTlsSigningKey(certificate.GetRSAPrivateKey()!));
+            return new(certificate, withChain?.FurtherCertificates ?? [], signingKey)
+            {
+                HasFurtherKeyBelowSecurityLevel = withChain?.HasFurtherKeyBelowSecurityLevel ?? false,
+            };
         }
     }
 
@@ -599,9 +666,10 @@ internal static class ClientCertificateLoader
         byte[] contents,
         int securityLevel)
     {
-        // Without a certificate that has its private key in the file, the BCL gives one without a key.
+        // Without a certificate that has its private key in the file, the BCL gives one without a key. It pairs the two by their
+        // localKeyID alone, where OpenSSL takes a certificate only when the key is its own (BL-7378).
         var certificate = X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage);
-        if (!certificate.HasPrivateKey)
+        if (!certificate.HasPrivateKey || !IsKeyOfItsCertificate(certificate))
         {
             certificate.Dispose();
             return Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing);
@@ -614,6 +682,27 @@ internal static class ClientCertificateLoader
         }
 
         return (WithFurtherCertificates(certificate, CertificatesBeside(certificate, certificates), securityLevel), null);
+    }
+
+    // Whether what the RSA or EC private key signs verifies with the certificate's public key. Other algorithms are left unchecked.
+    private static bool IsKeyOfItsCertificate(X509Certificate2 certificate)
+    {
+        byte[] signed = [1];
+        using var rsa = certificate.GetRSAPrivateKey();
+        if (rsa is not null)
+        {
+            using var publicKey = certificate.GetRSAPublicKey()!;
+            return publicKey.VerifyData(signed, rsa.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        }
+
+        using var ecdsa = certificate.GetECDsaPrivateKey();
+        if (ecdsa is null)
+        {
+            return true;
+        }
+
+        using var ecPublicKey = certificate.GetECDsaPublicKey()!;
+        return ecPublicKey.VerifyData(signed, ecdsa.SignData(signed, HashAlgorithmName.SHA256), HashAlgorithmName.SHA256);
     }
 
     // The PKCS#12 file's key when it is one HandBuiltPrivateKeyReader reads, which the BCL's loader refuses (BL-7257), or null.

@@ -96,29 +96,35 @@ public sealed partial class HttpProtocolHandler
     /// BL-2001 Notes). Nothing for a body still held for <c>100 Continue</c>: curl 8.23.0 then gives it up and,
     /// when the response leaves the connection open, closes it instead
     /// (<see cref="ReportHeldUploadAbandonedForAuthRetry" />, measured, BL-6481 and BL-6534 Notes).
+    /// The lines of a body cut short while it was being sent follow (<see cref="ReportRunningUploadAtAuthRetry" />).
     /// </summary>
-    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, IConnection responseConnection)
+    private static void ReportAuthRetryRewind(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending, IConnection responseConnection)
     {
         if (IsAuthChallengeRetried(head, retry) && SentNonEmptyBody(plan) && !AbandonsHeldUpload(plan, head, responseConnection))
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.NeedToRewindUpload);
+            ReportRunningUploadAtAuthRetry(plan, head, upload, sending);
         }
     }
 
     /// <summary>Tells whether <paramref name="head" /> is a 401 or 407 that is answered with <paramref name="retry" />.</summary>
     private static bool IsAuthChallengeRetried(HttpResponseHead head, HttpRequestPlan? retry) =>
-        retry is not null && head.StatusLine.StatusCode is 401 or 407;
+        retry is not null && IsAuthChallengeResponse(head);
+
+    /// <summary>Tells whether <paramref name="head" /> is a 401 or 407.</summary>
+    private static bool IsAuthChallengeResponse(HttpResponseHead head) => head.StatusLine.StatusCode is 401 or 407;
 
     /// <summary>
     /// Tells whether the retry gives up a body <paramref name="responseConnection" /> still holds for
     /// <c>100 Continue</c>, which curl has read no byte of and so has nothing to rewind: one the
     /// response leaves the connection open for (<see cref="AbandonsHeldUploadForAuthRetry" />), or a
     /// body of known length, a file or a form, whose response closes it (measured, BL-6534 Notes).
-    /// An upload of unknown length that closes keeps the line, as measured for stdin (BL-2337).
+    /// An upload of unknown length that closes keeps the line, as measured for stdin (BL-2337). Nothing was read either of a
+    /// body an HTTP/2 or HTTP/3 stream left unsent (measured, BL-7440 Notes).
     /// </summary>
     private static bool AbandonsHeldUpload(HttpRequestPlan plan, HttpResponseHead head, IConnection responseConnection) =>
-        responseConnection is HttpContinueWaitConnection { HoldsBody: true }
-            && (AbandonsHeldUploadForAuthRetry(plan, head) || plan.Framing.KnownLength is not null);
+        responseConnection is HttpContinueWaitConnection waiting
+            && (waiting.StoppedStreamUpload || (waiting.HoldsBody && (AbandonsHeldUploadForAuthRetry(plan, head) || plan.Framing.KnownLength is not null)));
 
     /// <summary>
     /// Tells whether the request carries a body that is not known to be empty.

@@ -98,6 +98,19 @@ internal sealed class SslStreamConnection(
         return failureText;
     }
 
+    // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
+    // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
+    // measured, curl 8.24.0). As a MissingCloseNotifyException it is what a failed send reports in its place.
+    private string? MetByTheReadAhead(IOException failure) =>
+        transport.HasReadAheadBytes && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, MatchesSchannelBuild) : null;
+
+    // Inside a proxy's TLS tunnel the Schannel build reports a failed read as aborted (BL-5388), which AlertReadFailure words.
+    private string? HandshakeMessageReadFailure(IOException failure) =>
+        MatchesSchannelBuild && !plaintext.IsSecure ? TlsFailureMessages.SchannelHandshakeMessageReadFailure(failure) : null;
+
+    private static MissingCloseNotifyException RefusedHandshakeMessage(string text) =>
+        TransferTlsRefusal.Note(new MissingCloseNotifyException(text) { ExitCode = CurlExitCode.SslConnectError });
+
     /// <summary>
     /// Gets the detector that tells, at the first read returning plaintext, how many session
     /// ticket records came before it; <see langword="null" /> when none is watching (BL-1089).
@@ -135,7 +148,8 @@ internal sealed class SslStreamConnection(
     /// <inheritdoc />
     /// <exception cref="MissingCloseNotifyException">
     /// The connection ended without <c>close_notify</c>, at a record boundary (where
-    /// <see cref="SslStream" /> returns 0) or inside a record (where it throws).
+    /// <see cref="SslStream" /> returns 0) or inside a record (where it throws); or the server's alert, or a malformed handshake
+    /// message, which is exit 35 in the Schannel build, ended the read.
     /// </exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -146,7 +160,12 @@ internal sealed class SslStreamConnection(
         }
         catch (IOException) when (transport.TransportEnded)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
+        }
+        catch (IOException failure) when (HandshakeMessageReadFailure(failure) is { } text)
+        {
+            TicketEvents.ReportInfo(text);
+            throw RefusedHandshakeMessage(text);
         }
         catch (IOException failure) when (
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
@@ -154,18 +173,26 @@ internal sealed class SslStreamConnection(
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
             throw new MissingCloseNotifyException(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
         }
-
-        if (read == 0 && !buffer.IsEmpty && transport.TransportEnded)
+        catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage);
+            throw new MissingCloseNotifyException(received);
         }
 
+        ThrowIfEndedWithoutCloseNotify(read, buffer.IsEmpty);
         _plaintextReceived |= read > 0;
         await ObserveUnreadTransportBytesBeforeFirstPlaintextAsync(read).ConfigureAwait(false);
         TicketRecords?.ReportTicketRecords(read, TicketEvents);
         ReportShutdownAfterCloseNotify(read, buffer.IsEmpty, TicketRecords, TicketEvents);
         TicketRecords?.ReportCloseNotifyAlert(TicketEvents);
         return read;
+    }
+
+    private void ThrowIfEndedWithoutCloseNotify(int read, bool bufferIsEmpty)
+    {
+        if (read == 0 && !bufferIsEmpty && transport.TransportEnded)
+        {
+            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
+        }
     }
 
     // What a record after the last plaintext returned failed with; every later read fails with it.
@@ -199,6 +226,11 @@ internal sealed class SslStreamConnection(
         catch (IOException failure)
         {
             _failureAfterPlaintext = ExceptionDispatchInfo.Capture(failure);
+            if (HandshakeMessageReadFailure(failure) is { } text)
+            {
+                // SslStream fails every send from here on, and a protocol that sends next never comes to the read that names it.
+                RefusedHandshakeMessage(text);
+            }
         }
         finally
         {

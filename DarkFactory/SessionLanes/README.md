@@ -28,6 +28,7 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 | `Set-LaneStatus.ps1` | Records what a lane is doing and publishes the board. |
 | `Publish-LaneBoard.ps1` | Publishes the lanes' state to the `board` branch. |
 | `Wait-CiRun.ps1` | Waits until a CI run passes or has a failed job. |
+| `Test-LaneOnGitHub.ps1` | Has GitHub's computers run the full CI workflow on a lane's committed work before it is pushed. |
 | `Close-PassedTasks.ps1` | Moves tasks to `Done` when a fully green run contains their code and their criteria are ticked. |
 | `Save-LaneWork.ps1` | Copies a lane's unfinished work to GitHub. |
 | `Initialize-Workstation.ps1` | Checks a new computer and makes the lane worktrees. |

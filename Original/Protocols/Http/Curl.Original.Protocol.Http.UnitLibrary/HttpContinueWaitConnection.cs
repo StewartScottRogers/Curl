@@ -211,6 +211,7 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
         if (Http2Stream is { } http2)
         {
             http2.StopsUploadAtErrorStatus = WaitRanOut;
+            http2.WithholdsStoppedData = true;
         }
 
         if (Http3Stream is { } http3)
@@ -278,9 +279,14 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
     /// Gets a value indicating whether the first status line received is a final 2xx, which lets
     /// the body go on: a send that then fails still delivers that response first, as curl 8.22.0
     /// does (BL-4909). Its bytes stay in this connection's replay buffer, so a reset the send
-    /// causes does not lose them.
+    /// causes does not lose them. An HTTP/2 or HTTP/3 stream that has received the head answers for it at once, since the body write
+    /// that takes the head's frame can fail before the wait's own read of the status line has run (BL-7426, BL-7430).
     /// </summary>
-    internal bool AnsweredWithFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
+    internal bool AnsweredWithFinal2xx => StreamReceivedFinal2xx || StatusLineReadFinal2xx;
+
+    private bool StreamReceivedFinal2xx => Http2Stream is { HasReceivedFinal2xx: true } || Http3Stream is { HasReceivedFinal2xx: true };
+
+    private bool StatusLineReadFinal2xx => statusLineRead is { IsCompletedSuccessfully: true } && firstStatusCode is >= 200 and < 300;
 
     /// <summary>Gets a value indicating whether the server ended the connection while the wait read it.</summary>
     internal bool EndedByServer { get; private set; }
@@ -354,10 +360,22 @@ internal sealed class HttpContinueWaitConnection(IConnection connection) : IConn
             return await ReadConnectionAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
 
-        int length = Math.Min(buffer.Length, receivedLength - replayed);
+        int length = Math.Min(buffer.Length, NextReplayLength());
         received.AsSpan(replayed, length).CopyTo(buffer.Span);
         replayed += length;
         return length;
+    }
+
+    /// <summary>
+    /// Gives how many of the bytes not yet replayed the next read may take: over HTTP/1.x only one line once a <c>100 Continue</c>
+    /// has arrived, so that the reader of that head takes nothing of a final response behind it, which has to stop the upload
+    /// (<see cref="ReadsOfWaitAsync" />, BL-7418).
+    /// </summary>
+    private int NextReplayLength()
+    {
+        ReadOnlySpan<byte> rest = received.AsSpan(replayed, receivedLength - replayed);
+        int lineFeed = !IsMultiplexedStream && AnsweredWithInformational ? rest.IndexOf((byte)'\n') : -1;
+        return lineFeed < 0 ? rest.Length : lineFeed + 1;
     }
 
     /// <summary>

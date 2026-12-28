@@ -16,7 +16,8 @@ public sealed class AsyncResolveTeardownTraceEvents(ITransferEvents inner) : ITr
     /// <summary>The line curl writes as its filter shuts a failed asynchronous resolve down.</summary>
     public const string ShutdownLine = "[DNS] [1] shutdown async";
 
-    private const string DestroyLine = "[DNS] [1] destroy async";
+    /// <summary>The line curl writes as an asynchronous resolve is destroyed.</summary>
+    public const string DestroyLine = "[DNS] [1] destroy async";
     private const string ClosingConnectionPrefix = "closing connection #";
 
     private bool _shutDown;

@@ -72,14 +72,14 @@ public sealed class FitnessStd441Tests
     }
 
     [TestMethod]
-    public void ReportTrustBeforeCipherListFailure_InTheSchannelBuild_ReportsTheTrustWithoutTheCipherWarning()
+    public void ReportTrustBeforeCipherListFailure_InTheSchannelBuild_ReportsTheTrustWithTheCipherWarning()
     {
         var events = new RecordingTransferEvents();
 
-        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, new TlsClientOptions(Ciphers: "NOPE"), "127.0.0.1", matchesSchannelBuild: true);
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, SslStreamTlsProvider.DescribeTrust(new TlsClientOptions(Ciphers: "NOPE"), "127.0.0.1"), matchesSchannelBuild: true);
 
         var trust = (TlsTrustEvent)events.TlsEvents.Single();
-        Assert.IsFalse(trust.HasCipherList);
+        Assert.IsTrue(trust.HasCipherList);
         Assert.IsFalse(trust.TargetsIpAddress);
     }
 
@@ -88,7 +88,7 @@ public sealed class FitnessStd441Tests
     {
         var events = new RecordingTransferEvents();
 
-        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, new TlsClientOptions(Ciphers: "NOPE"), "localhost", matchesSchannelBuild: false);
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, SslStreamTlsProvider.DescribeTrust(new TlsClientOptions(Ciphers: "NOPE"), "localhost"), matchesSchannelBuild: false);
 
         Assert.IsEmpty(events.TlsEvents);
     }

@@ -9,15 +9,15 @@ namespace Curl.Output;
 /// BL-2973; ADR-0380): the structured events - a connection opened or reused, a TLS handshake, message
 /// and trust - are worded here as <see cref="TransferEventInfoText" /> words them for
 /// <paramref name="tlsBackend" /> and reported as prefixed info lines, so a DNS filter line such as
-/// <c>[DNS] added</c> becomes <c>[DoH] [DNS] added</c>. The header and data lines (<c>&gt;</c>,
+/// <c>[DNS] destroy</c> becomes <c>[DoH] [DNS] destroy</c>. The header and data lines (<c>&gt;</c>,
 /// <c>&lt;</c>, <c>}</c>, <c>{</c>) and the TLS bytes pass on unprefixed, as curl writes them.
 /// </summary>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="tlsBackend">The curl build whose wording the TLS events get (ADR-0085).</param>
-/// <param name="writesDnsFilterLines">Whether the <c>[DNS]</c> filter lines are written: curl writes them under the <c>dns</c> component, not <c>doh</c> alone (BL-3814).</param>
+/// <param name="writesDnsFilterLines">Whether the <c>[DNS]</c> filter lines are written: curl writes them under the <c>dns</c> and <c>doh</c> components both, neither alone (curl 8.24.0, BL-7454).</param>
 /// <param name="writesSubTransferLines">Whether the sub-transfer's own lines, headers and TLS bytes are written: curl writes them under the <c>doh</c> component, not <c>dns</c> alone (BL-3814).</param>
 /// <remarks>
-/// The one exception is the DNS filter's creation line, <c>[DNS] created DNS filter for ...</c>,
+/// The one exception is the DNS filter's creation line, <c>[DNS] [A+AAAA] created DNS filter for ...</c>,
 /// which curl writes through its DNS trace feature rather than the filter, so it keeps its one
 /// prefix.
 /// </remarks>
@@ -28,7 +28,7 @@ public sealed class DohSubTransferEvents(ITransferEvents inner, TlsBackend tlsBa
 
     private const string DnsLinePrefix = "[DNS] ";
 
-    private const string FilterCreatedLineStart = "[DNS] created DNS filter for ";
+    private const string FilterCreatedLineMark = "] created DNS filter for ";
 
     /// <inheritdoc />
     public void ReportInfo(string text)
@@ -39,7 +39,7 @@ public sealed class DohSubTransferEvents(ITransferEvents inner, TlsBackend tlsBa
             return;
         }
 
-        inner.ReportInfo(text.StartsWith(FilterCreatedLineStart, StringComparison.Ordinal) ? text : Prefix + text);
+        inner.ReportInfo(isDnsLine && text.Contains(FilterCreatedLineMark, StringComparison.Ordinal) ? text : Prefix + text);
     }
 
     /// <inheritdoc />

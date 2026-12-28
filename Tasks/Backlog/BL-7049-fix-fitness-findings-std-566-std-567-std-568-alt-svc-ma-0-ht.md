@@ -102,6 +102,28 @@ The review of 2026-12-23T0615, run against `23b14fca0e` (`v0.4.0-preview.30`), f
 - **Source:** `Http3StreamConnection`.
 - **Acceptance check:** both FIN cases exit 56.
 
+The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against `0de3079344`, found it again. Its newer wording, verbatim, wins where the two differ:
+
+### STD-567 [Low] (NOT FIXED): --http3 through an HTTP/2 proxy uses HTTP/1.1 CONNECT-UDP
+
+- Confidence: Confirmed
+- Protocol/area: HTTP/3 through a proxy
+- Repro: TLS proxy offering h2 and http/1.1 that logs requests, refuses UDP, tunnels CONNECT; `curl -sS -k -x https://127.0.0.1:PP --proxy-insecure --proxy-http2 --http3 -D head.txt https://127.0.0.1:P/`
+- Expected: an h2 extended CONNECT with `:protocol connect-udp`, then fallback to a TCP CONNECT.
+- Actual: the proxy first gets `GET https://127.0.0.1:PP/.well-known/masque/udp/127.0.0.1/P/ HTTP/1.1` on a separate HTTP/1.1 connection, then the h2 CONNECT. Body and exit 0 correct.
+- Likely location: TcpConnector.UdpTunnel.cs; ADR-0250 point 6.
+- Acceptance check: the proxy sees the extended CONNECT.
+
+### STD-568 [Low] (NOT FIXED): HTTP/3 stream ending before response headers exits 95, not 56
+
+- Confidence: Confirmed (port on Windows and Linux; reference official 8.24.0 Windows)
+- Protocol/area: HTTP/3
+- Repro: HTTP/3 server (aioquic, raw frames) that ends the request stream with FIN and no HEADERS, or after only a 103. `curl -sS -m 3 -k --http3-only -w "[%{http_code} %{exitcode}]" https://IP:P/`
+- Expected: exit 56, `ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE`
+- Actual: exit 95, `HTTP/3 stream 0 was closed cleanly, but before getting all response header fields, treated as error`. For DATA-before-HEADERS and bad QPACK both exit 56 but the port's text is `nghttp3_conn_read_stream returned error: ...`.
+- Likely location: Http3StreamConnection.
+- Acceptance check: both FIN cases exit 56.
+
 ## Acceptance criteria
 
 - [ ] STD-566's acceptance check holds on the platforms it names.

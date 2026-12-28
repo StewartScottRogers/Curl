@@ -20,6 +20,9 @@ internal sealed class ResumingTls12TestServer(TestServerCredential credential)
 
     private readonly Dictionary<string, byte[]> _masterSecrets = [];
 
+    /// <summary>Whether the ServerHello carries <c>renegotiation_info</c>; a legacy server's does not.</summary>
+    public bool SendsRenegotiationInfo { get; init; } = true;
+
     /// <summary>Handshakes once with the client on <paramref name="transport" />.</summary>
     /// <param name="transport">The server's end of the connection.</param>
     /// <returns>Whether the handshake resumed the session the client offered.</returns>
@@ -34,7 +37,7 @@ internal sealed class ResumingTls12TestServer(TestServerCredential credential)
         byte[] sessionId = isResumed ? hello.LegacySessionId : RandomNumberGenerator.GetBytes(32);
         // A client that takes tickets gets one with each handshake, and can resume by it alone.
         bool givesTicket = hello.Extensions.Any(extension => extension.Type == TlsExtensionType.SessionTicket);
-        await handshake.SendAsync(new ServerHello((ushort)TlsProtocolVersion.Tls12, serverRandom, sessionId, CipherSuite, 0, ServerHelloExtensions(givesTicket)).Encode());
+        await handshake.SendAsync(new ServerHello((ushort)TlsProtocolVersion.Tls12, serverRandom, sessionId, CipherSuite, 0, [.. ServerHelloExtensions(givesTicket).Where(extension => SendsRenegotiationInfo || extension.Type != TlsExtensionType.RenegotiationInfo)]).Encode());
         if (masterSecret is null)
         {
             masterSecret = await ExchangeKeysAsync(handshake, hello, serverRandom);

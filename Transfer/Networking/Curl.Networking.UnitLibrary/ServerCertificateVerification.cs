@@ -635,7 +635,8 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
             ? null
             : (CurlExitCode.PeerFailedVerification, OpenSslUnsuitablePurposeRefusal);
 
-    // The first refusal: a rejected --cacert or --capath certificate unless the name is refused too, a revoked staple, the chain or name, then a --crlfile list. A list's
+    // The first refusal: a rejected --cacert or --capath certificate unless the name is refused too, a revoked staple, the chain or name, then a --crlfile list,
+    // which goes before a chain's signature, dates and name constraints and before the name (ADR-1997). A list's
     // refusal is OpenSSL's verify result too, so %{ssl_verify_result} reports its code, 23 for
     // a revoked certificate and 12 for an expired list (measured with curl 8.18.0, CGR-168).
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) Refusal(
@@ -649,14 +650,64 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         X509Chain? reasonChain)
     {
         var purposeRefusal = PurposeRefusal(anchoredErrors, chain, anchorsBesideSystemStore);
-        var refusal = RejectedCaCertificateOrRevokedStapleRefusal(anchoredErrors, chain, stapled, anchorsBesideSystemStore) ?? purposeRefusal ?? VerifyPeer(anchoredErrors, chain, targetHost, [], reasonChain);
-        if (refusal is not null)
+        if ((RejectedCaCertificateOrRevokedStapleRefusal(anchoredErrors, chain, stapled, anchorsBesideSystemStore) ?? purposeRefusal) is { } first)
         {
-            return (WithRefusalVerifyResult(observed, refusal.Value.Message), refusal);
+            return (WithRefusalVerifyResult(observed, first.Message), first);
         }
 
-        return RevocationListVerdict(observed, chain, anchorsBesideSystemStore, revocationLists);
+        return RefusalOfPeerOrRevocationLists(observed, anchoredErrors, chain, targetHost, revocationLists, anchorsBesideSystemStore, reasonChain);
     }
+
+    private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) RefusalOfPeerOrRevocationLists(
+        PeerVerification observed,
+        SslPolicyErrors anchoredErrors,
+        X509Chain? chain,
+        string targetHost,
+        CertificateRevocationListFile? revocationLists,
+        X509Certificate2Collection anchorsBesideSystemStore,
+        X509Chain? reasonChain)
+    {
+        var refusal = VerifyPeer(anchoredErrors, chain, targetHost, [], reasonChain);
+        if (refusal is null || ReadsRevocationListsBefore(refusal.Value.Message, anchoredErrors, reasonChain ?? chain))
+        {
+            var verdict = RevocationListVerdict(observed, chain, anchorsBesideSystemStore, revocationLists);
+            if (refusal is null || verdict.Failure is not null)
+            {
+                return verdict;
+            }
+        }
+
+        return (WithRefusalVerifyResult(observed, refusal.Value.Message), refusal);
+    }
+
+    // The verify results OpenSSL comes to after it has read the --crlfile lists; Ok is a chain curl refuses for the name alone.
+    private static readonly long?[] VerifyResultsAfterRevocationLists =
+    [
+        OpenSslVerifyResult.Ok,
+        OpenSslVerifyResult.Unspecified,
+        OpenSslVerifyResult.CertificateSignatureFailure,
+        OpenSslVerifyResult.CertificateNotYetValid,
+        OpenSslVerifyResult.CertificateHasExpired,
+        OpenSslVerifyResult.PermittedSubtreeViolation,
+        OpenSslVerifyResult.ExcludedSubtreeViolation,
+        OpenSslVerifyResult.UnsupportedConstraintType,
+        OpenSslVerifyResult.UnsupportedNameSyntax,
+    ];
+
+    // Whether OpenSSL reads the lists before it finds what refuses the chain. With lists it takes no partial chain either, so one
+    // that ends at a listed intermediate fails for want of an issuer before anything else (measured with curl 8.24.0, STD-551).
+    private bool ReadsRevocationListsBefore(string refusalMessage, SslPolicyErrors errors, X509Chain? chain) =>
+        !matchesSchannelBuild
+        && refusalMessage != OpenSslUnsuitablePurposeRefusal
+        && chain is { ChainElements.Count: > 0 }
+        && IsRefusedAfterRevocationLists(errors, chain);
+
+    private bool IsRefusedAfterRevocationLists(SslPolicyErrors errors, X509Chain chain) =>
+        EndsAtAListedIntermediate(chain)
+        || VerifyResultsAfterRevocationLists.Contains(OpenSslVerifyResult.Of(errors & SslPolicyErrors.RemoteCertificateChainErrors, chain, timeProvider.GetUtcNow()));
+
+    private static bool EndsAtAListedIntermediate(X509Chain chain) =>
+        !IsSelfSigned(chain.ChainElements[^1].Certificate) && ListsAnAnchorCandidate(chain);
 
     // curl checks the name before OpenSSL's verify result, so a refused name outranks a
     // rejected --cacert or --capath certificate (curl 8.18.0 on OpenSSL 3.5.5, BL-5926).

@@ -1,0 +1,38 @@
+---
+id: BL-7509
+title: Send the proxy credentials on the FTP data connection's first CONNECT
+priority: Low
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.HttpProxyTunnel.cs]
+requirement: none
+created: 2026-12-27
+completed:
+---
+# BL-7509 — Send the proxy credentials on the FTP data connection's first CONNECT
+
+## Goal
+
+FTP through an HTTP proxy that asks for credentials gets one 407, not one for each connection.
+
+## Context
+
+Found by session lane 6 on 2026-12-27 beside BL-7458, on Linux against curl 8.24.0 with `-p -x http://127.0.0.1:P -U a:b --proxy-anyauth
+-D file`. After the control connection's CONNECT was answered 407 and then 200, curl sends the data connection's CONNECT with the credentials
+at once. Curl sends it without them, gets a second 407 and asks again. So the `-D` file holds one more 407 head, and `%{size_header}` is 286
+where curl's is 197. An HTTPS proxy behaves the same.
+
+## Acceptance criteria
+
+- [ ] With an HTTP and an HTTPS proxy, the CONNECT requests the proxy receives and the `-D` file equal curl 8.24.0's.
+- [ ] A focused unit test pins that the data connection's first CONNECT carries the credentials.
+- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+
+## Notes
+
+## Log
+
+- 2026-12-27: Created.

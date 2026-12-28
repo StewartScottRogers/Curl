@@ -52,10 +52,11 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     /// Reads <paramref name="options" />.
     /// </summary>
     /// <param name="options">The login options, such as <c>AUTH=PLAIN</c>, or <see langword="null" /> for none.</param>
+    /// <param name="authSchemes">The schemes the auth options allow (<see cref="SaslMechanismPreference" />).</param>
     /// <returns>What they allow, or <see langword="null" /> when curl refuses them with exit 3.</returns>
-    public static Pop3LoginOptions? Read(string? options)
+    public static Pop3LoginOptions? Read(string? options, HttpAuthSchemes authSchemes = HttpAuthSchemes.Basic)
     {
-        var preference = new SaslMechanismPreference();
+        var preference = new SaslMechanismPreference(authSchemes);
         IReadOnlyList<string>? optionList = SaslMechanismPreference.SplitLoginOptions(options);
         if (optionList is null || !optionList.All(option => TryReadOption(option, preference)))
         {
@@ -90,6 +91,11 @@ internal sealed record Pop3LoginOptions(Pop3LoginMethod Method, string? Required
     }
 
     private static Pop3LoginOptions From(SaslMechanismPreference preference) =>
+        !preference.OptionsGiven && !preference.AllowsLoginWithoutSasl
+            ? new Pop3LoginOptions(Pop3LoginMethod.Sasl, preference.RequiredMechanism, preference.AllowedMechanisms)
+            : FromOptions(preference);
+
+    private static Pop3LoginOptions FromOptions(SaslMechanismPreference preference) =>
         preference.RequiredMechanism switch
         {
             null => Any,

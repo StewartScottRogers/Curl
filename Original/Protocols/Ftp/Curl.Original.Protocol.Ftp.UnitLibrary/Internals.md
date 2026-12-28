@@ -43,7 +43,7 @@ the OpenSSL build, exit 81 with no `QUIT` on the Schannel build, ADR-0280, BL-63
 `FtpConnectPhaseLimit` holds the greeting, login, `PBSZ`, `PROT` and `PWD` to
 `--connect-timeout` (300 s when not given): exit 28 with `server response timeout`, or `Connection timed out`
 in the control TLS handshake. The control connection's `Established connection` line is written when the
-connect phase ends, and a `PROT P` data connection's after its handshake (ADR-1766, BL-7052). A download with
+connect phase ends, and a `PROT P` data connection's after its handshake (ADR-1766, BL-7052). A passive data connection is dialled on the control connection's peer address, never on the URL's name again, unless a `--connect-to` entry gave the control connection its host, which the data connection then takes too, or a proxy is asked for the URL's host; `-v` names it by the host the control connection connected to (BL-7468). An active one's TLS handshake starts once its accept lines are written, before or after the `150`; one a time limit ends is `Operation timed out after N milliseconds with 0 out of S bytes received`. A download with
 nothing left to fetch under `-r` sends `ABOR` and reads no reply; one of unknown size that ends short of its range
 sends no `ABOR`. A `PROT P` data connection is ended by `close_notify` and then read until the server closes it,
 for at most 2 s (ADR-0891, BL-7253); after `ABOR` it is closed without that wait. A data handshake a transfer never used is cancelled before its connection closes. `-v` and
@@ -95,3 +95,9 @@ Wildcard names (upstream test2805, BL-6279): a matched file is requested as the 
 `FtpUrlPath.PercentEncode(name)` (curl's `curl_easy_escape`), so the decoding `FtpUrlPath.Parse` does hands the server the
 listed name, a `%` in it included; a listed name holding a `/` is dropped before the match callback is asked, as curl 8.23.0's
 `ftp_pl_insert_finfo` does.
+
+Every `-v` line that says what became of the control connection (`left intact`, `shutting down`, `closing`) goes
+through `FtpSession.ReportConnectionEnd`, which reports the transfer done to `ITransferProgress` first, so the meter's
+last lines come before it. The transfer phase reports `ReportCountersReset` once, with its first command or, when it
+sends none, as it ends: curl's `ftp_regular_transfer` calls `Curl_pgrsReset`, which draws a second zero row (BL-7215).
+`FtpDataConnectEvents` passes the CONNECT reply head of the data connection on, so `-D` holds it too (BL-7458).

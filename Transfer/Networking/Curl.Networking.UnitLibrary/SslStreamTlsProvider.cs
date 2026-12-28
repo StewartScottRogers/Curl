@@ -519,7 +519,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
         {
-            ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
+            ReportTrustBeforeCipherListFailure(events, DescribeTrust(_options, targetHost), _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return FailSetup(events, cipherFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
@@ -527,7 +527,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (clientCertificates, clientCertificateFailure) = LoadClientCertificates();
         if (clientCertificateFailure is not null)
         {
-            ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
+            ReportTrustBeforeClientCertificateFailure(events, DescribeTrust(_options, targetHost), _matchesSchannelBuild);
             await plaintext.DisposeAsync().ConfigureAwait(false);
             return FailSetup(events, clientCertificateFailure, offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
@@ -605,7 +605,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             // Where the certificate was chosen before the handshake, .NET on Linux calls no second time: sending it shows the request.
             clientCertificateRequested |= sslStream.IsMutuallyAuthenticated;
-            ReadAheadForRefusalAlert(transport, clientCertificateRequested, plaintext.IsSecure, sslStream.SslProtocol);
+            ReadAheadUnderInsecure(transport, plaintext.IsSecure, sslStream.SslProtocol);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
@@ -653,20 +653,20 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     /// <summary>
-    /// Starts <paramref name="transport" />'s read-ahead for the Schannel build under <c>-k</c> when a TLS 1.3
-    /// server asked for a client certificate outside a TLS tunnel: curl is reading by the time such a server
-    /// sends the alert that refuses the certificate, so it reads that alert's status even when the server
-    /// resets the socket at once (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
-    /// later and the reset has discarded the alert, so no read is posted early then.
+    /// Starts <paramref name="transport" />'s read-ahead for the Schannel build under <c>-k</c> after a TLS 1.3
+    /// handshake outside a TLS tunnel, whether or not the server asked for a client certificate: curl is reading
+    /// by the time such a server resets the socket at once, so it ends with the failed receive rather than a
+    /// failed send (BL-7416; measured, curl 8.24.0), and it reads the alert that refuses a client certificate
+    /// before the reset discards it (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
+    /// later, so no read is posted early then.
     /// </summary>
     /// <param name="transport">The stream the TLS runs over.</param>
-    /// <param name="clientCertificateRequested">Whether the handshake carried a client-certificate request.</param>
     /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>
     /// <param name="protocol">The negotiated protocol.</param>
     /// <returns><see langword="true" /> when the read-ahead was started.</returns>
-    internal bool ReadAheadForRefusalAlert(ConnectionStream transport, bool clientCertificateRequested, bool insideTlsTunnel, SslProtocols protocol)
+    internal bool ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, SslProtocols protocol)
     {
-        var readsAhead = _matchesSchannelBuild && _options.Insecure && clientCertificateRequested && !insideTlsTunnel && protocol == SslProtocols.Tls13;
+        var readsAhead = _matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && protocol == SslProtocols.Tls13;
         if (readsAhead)
         {
             transport.StartReadAhead();
@@ -1072,7 +1072,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal static TlsTrustEvent DescribeTrust(TlsClientOptions options, string targetHost) => new()
     {
         UsesAutomaticClientCertificate = options.AutoClientCertificate,
-        HasCipherList = options.Ciphers is not null,
+        HasCipherList = GivesUpTls13ForCipherList(options),
         CipherSelection = options.MinimumVersion == TlsVersion.Tls13 ? null : options.Ciphers,
         Tls13CipherSelection = Tls13CipherSelectionOf(options),
         TargetsIpAddress = IPAddress.TryParse(targetHost.Trim('[', ']'), out _),
@@ -1082,6 +1082,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CertificateRevocationListFile = options.CertificateRevocationListFile,
         HasCaCertificateBlob = options.CaCertificateBlob is not null,
     };
+
+    /// <summary>Whether <c>--ciphers</c> makes curl's Schannel build offer TLS 1.2 at most, where it would offer TLS 1.3 beside an earlier version without it.</summary>
+    /// <param name="options">The handshake's settings, as given.</param>
+    /// <returns><see langword="true" /> when the Schannel build's <c>-v</c> warns of it.</returns>
+    internal static bool GivesUpTls13ForCipherList(TlsClientOptions options) =>
+        options.Ciphers is not null
+        && options.MinimumVersion != TlsVersion.Tls13
+        && options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13;
 
     private static string? Tls13CipherSelectionOf(TlsClientOptions options) =>
         options.MaximumVersion is TlsVersion.SystemDefault or TlsVersion.Tls13 ? options.Tls13Ciphers : null;
@@ -1157,31 +1165,29 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// (measured with curl 8.21.0, BL-1088, ADR-0305). The OpenSSL build reports nothing.
     /// </summary>
     /// <param name="events">Where the trust is reported.</param>
-    /// <param name="options">The handshake's settings.</param>
-    /// <param name="targetHost">The host the handshake connects to.</param>
+    /// <param name="trust">The trust the handshake would verify against.</param>
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
-    internal static void ReportTrustBeforeClientCertificateFailure(ITransferEvents events, TlsClientOptions options, string targetHost, bool matchesSchannelBuild)
+    internal static void ReportTrustBeforeClientCertificateFailure(ITransferEvents events, TlsTrustEvent trust, bool matchesSchannelBuild)
     {
         if (matchesSchannelBuild)
         {
-            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false });
+            events.ReportTlsTrust(trust with { TargetsIpAddress = false });
         }
     }
 
     /// <summary>
     /// Reports, in the Schannel build only, the trust curl writes before a <c>--ciphers</c> list it refuses: the
-    /// automatic-client-certificate line alone, for the less-secure-TLS warning follows a list that was accepted
-    /// (STD-441, measured with curl 8.23.0).
+    /// automatic-client-certificate line and, when it would offer TLS 1.3 beside an earlier version, the less-secure-TLS
+    /// warning (STD-441, STD-495, measured with curl 8.24.0 and 8.23.0, ADR-1998).
     /// </summary>
     /// <param name="events">Where the trust is reported.</param>
-    /// <param name="options">The handshake's settings.</param>
-    /// <param name="targetHost">The host the handshake connects to.</param>
+    /// <param name="trust">The trust the handshake would verify against.</param>
     /// <param name="matchesSchannelBuild">Whether the Schannel build is reproduced.</param>
-    internal static void ReportTrustBeforeCipherListFailure(ITransferEvents events, TlsClientOptions options, string targetHost, bool matchesSchannelBuild)
+    internal static void ReportTrustBeforeCipherListFailure(ITransferEvents events, TlsTrustEvent trust, bool matchesSchannelBuild)
     {
         if (matchesSchannelBuild)
         {
-            events.ReportTlsTrust(DescribeTrust(options, targetHost) with { TargetsIpAddress = false, HasCipherList = false });
+            events.ReportTlsTrust(trust with { TargetsIpAddress = false });
         }
     }
 

@@ -88,6 +88,7 @@ public sealed partial class HttpProtocolHandler
             try
             {
                 retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, sending, cancellationToken).ConfigureAwait(false);
+                await GiveUpLastBytesUnlessRetriedAsync(plan, actedOn, retry, sending).ConfigureAwait(false);
             }
             finally
             {
@@ -99,16 +100,20 @@ public sealed partial class HttpProtocolHandler
             fail = FailModeOf(plan, retry, actedOn);
             ThrowIfFailingBeforeBody(fail, actedOn, headReader.EndedAtEmptyLine);
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
-            ReportAuthRetryRewind(plan, actedOn, retry, responseConnection);
+            ReportAuthRetryRewind(plan, actedOn, retry, upload, sending, responseConnection);
             SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);
-            ReportIgnoredBody(plan, actedOn, discardsBody && !upload.CutShort);
-            ReportUploadStopped(context.Events, upload, retry, discardsBody);
+            ReportUploadStopped(plan, actedOn, upload, retry, discardsBody);
+            bool isStoppedAtHead = upload.CutShort;
+            ReportIgnoredBody(plan, actedOn, upload, discardsBody);
             delivery = DeliveryOf(plan, actedOn, discardsBody);
             HttpDownloadConditions.ReportUndeliveredBody(context, actedOn, delivery);
             bool ignoresBody = IgnoresBody(plan, actedOn, delivery, discardsBody);
             headReader.ReportHeldLines();
             await ReadBodyAsync(plan, actedOn, body, TrailerStreamOf(requestStream, connection), delivery, ignoresBody, cancellationToken).ConfigureAwait(false);
             await FinishSendingBodyAsync(plan, actedOn, upload, watch, sending, responseConnection, sendFailedAfter2xx, cancellationToken).ConfigureAwait(false);
+            ReportUploadStoppedByClosingResponse(plan, actedOn, upload, isStoppedAtHead, discardsBody);
+            retry = RewindAfterLastBytes(plan, retry, upload, sending);
+            ReportStreamUploadAbortedForAuthRetry(plan, actedOn, retry, upload);
         }
         catch (HttpTransferException failure)
         {

@@ -21,10 +21,14 @@ public sealed class Tls13ClientConnection
     private int earlyDataSent;
     private ushort receivedRecordVersion;
 
+    // What OpenSSL makes of alerts and empty records; null to end the handshake at the first of either.
+    private readonly OpenSslHandshakeRecordRules? recordRules;
+
     private Tls13ClientConnection(Tls13ClientSettings settings, Tls13ClientHandshake handshake, Stream transport)
     {
         this.settings = settings;
         this.handshake = handshake;
+        recordRules = settings.AppliesOpenSslRecordRules ? new OpenSslHandshakeRecordRules() : null;
         layer = new Tls13RecordLayer(transport, handshake, ObservePostHandshakeFlight);
         handshake.MessageReceived = message => Observe(TlsTrafficDirection.Read, TlsContentType.Handshake, receivedRecordVersion, message);
     }
@@ -188,7 +192,7 @@ public sealed class Tls13ClientConnection
         catch (TlsAlertException alert)
         {
             await layer.SendAlertAsync(alert.Alert, cancellationToken).ConfigureAwait(false);
-            return new TlsHandshakeFailure(alert.Alert, null) { ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord, ReceivedRecordOfAnotherMajorVersion = alert.IsRecordOfAnotherMajorVersion };
+            return new TlsHandshakeFailure(alert.Alert, null) { ReadFault = alert.ReadFault, ReceivedMalformedRecord = alert.IsMalformedRecord, ReceivedRecordVersionAboveTls = alert.IsRecordVersionAboveTls, MalformedRecordContentType = alert.MalformedRecordContentType, ReceivedUnacceptableRecord = alert.IsUnacceptableRecord, ReceivedRecordOfAnotherMajorVersion = alert.IsRecordOfAnotherMajorVersion };
         }
     }
 
@@ -226,12 +230,17 @@ public sealed class Tls13ClientConnection
     private Task SendClientHelloUnlessSentAsync(CancellationToken cancellationToken) =>
         clientHelloSent ? Task.CompletedTask : SendClientHelloAsync(cancellationToken);
 
-    /// <summary>Takes one record from the server; returns what the handshake asks for, or <see langword="null" /> for an ignored <c>change_cipher_spec</c>.</summary>
+    /// <summary>Takes one record from the server; returns what the handshake asks for, or <see langword="null" /> for an ignored <c>change_cipher_spec</c>, alert or empty record.</summary>
     private Tls13HandshakeOutput? Receive(byte[] record)
     {
         TlsContentType type = (TlsContentType)record[0];
         ReadOnlySpan<byte> fragment = record.AsSpan(Tls13RecordProtection.RecordHeaderLength);
         receivedRecordVersion = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(1));
+        if (PassesOverPlaintextRecord(type, fragment.IsEmpty))
+        {
+            return null;
+        }
+
         if (type == TlsContentType.ChangeCipherSpec)
         {
             CheckCompatibilityChangeCipherSpec(fragment);
@@ -246,12 +255,17 @@ public sealed class Tls13ClientConnection
                 : throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false);
         }
 
-        return fragment.Length > Tls13RecordProtection.MaximumPlaintextLength
-            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true }
-            : ReceiveContent(new Tls13RecordContent(type, fragment.ToArray()));
+        return ReceivePlaintext(type, fragment);
     }
 
-    private Tls13HandshakeOutput ReceiveContent(Tls13RecordContent content)
+    private bool PassesOverPlaintextRecord(TlsContentType type, bool isEmpty) =>
+        !layer.IsReadProtected && recordRules is not null && recordRules.PassesOver(type, isEmpty);
+
+    private Tls13HandshakeOutput? ReceivePlaintext(TlsContentType type, ReadOnlySpan<byte> fragment) =>
+        fragment.Length > Tls13RecordProtection.MaximumPlaintextLength
+            ? throw new TlsAlertException(TlsAlertDescription.RecordOverflow, false) { IsUnacceptableRecord = true }
+            : ReceiveContent(new Tls13RecordContent(type, fragment.ToArray()));
+    private Tls13HandshakeOutput? ReceiveContent(Tls13RecordContent content)
     {
         switch (content.Type)
         {
@@ -259,11 +273,25 @@ public sealed class Tls13ClientConnection
                 CheckHandshakeFragment(content.Content);
                 return handshake.Receive(layer.ReadLevel, content.Content);
             case TlsContentType.Alert:
-                Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content.Content);
-                throw TlsAlertRecord.FromServer(content.Content);
+                ReceiveAlert(content.Content);
+                return null;
             default:
                 throw new TlsAlertException(TlsAlertDescription.UnexpectedMessage, false) { IsUnacceptableRecord = true };
         }
+    }
+
+    // Returns only for an alert the record rules let the handshake go on after.
+    private void ReceiveAlert(byte[] content)
+    {
+        if (recordRules is null)
+        {
+            Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content);
+            throw TlsAlertRecord.FromServer(content);
+        }
+
+        OpenSslHandshakeRecordRules.CheckHoldsOneAlert(content);
+        Observe(TlsTrafficDirection.Read, TlsContentType.Alert, receivedRecordVersion, content);
+        recordRules.ThrowUnlessPassedOver(content, isTls13Negotiated: layer.IsReadProtected);
     }
 
     // Accepted early data went out before the server answered, so the server may have sent its response and closed

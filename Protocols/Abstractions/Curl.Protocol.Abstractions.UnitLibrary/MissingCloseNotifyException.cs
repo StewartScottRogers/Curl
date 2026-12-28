@@ -6,7 +6,7 @@ namespace Curl.Protocol.Abstractions;
 /// message the platform's curl build prints for it (ADR-0157, ADR-0221).
 /// </summary>
 /// <remarks>
-/// Every curl build fails such a read with exit 56 (<see cref="CurlExitCode.RecvError" />),
+/// Every curl build fails such a read with exit 56 (<see cref="ExitCode" />),
 /// whether or not the transfer knew how many bytes were still to come; a read that ends at
 /// the server's <c>close_notify</c> returns 0 instead. Protocol handlers report the message
 /// as the transfer's exit 56 failure.
@@ -15,4 +15,17 @@ namespace Curl.Protocol.Abstractions;
 /// The message curl prints, such as
 /// <c>schannel: server closed abruptly (missing close_notify)</c>.
 /// </param>
-public sealed class MissingCloseNotifyException(string message) : IOException(message);
+public sealed class MissingCloseNotifyException(string message) : IOException(message)
+{
+    /// <summary>
+    /// Gets the exit code curl gives the read: <see cref="CurlExitCode.RecvError" />, or <see cref="CurlExitCode.SslConnectError" />
+    /// for a malformed handshake message that the Schannel build met once connected (BL-7414, ADR-1991).
+    /// </summary>
+    public CurlExitCode ExitCode { get; init; } = CurlExitCode.RecvError;
+
+    /// <summary>
+    /// Gets whether the read met the end of the connection with no <c>close_notify</c> and nothing else: no alert and no
+    /// failed read. A protocol that only waits for the peer to close takes such an end as the close (ADR-2006).
+    /// </summary>
+    public bool IsEndWithoutCloseNotify { get; init; }
+}

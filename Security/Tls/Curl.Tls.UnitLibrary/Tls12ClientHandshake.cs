@@ -74,7 +74,8 @@ public sealed class Tls12ClientHandshake
     private bool dhePrimeTooSmall;
     private bool messageRefusedByHeader;
     private bool certificateLengthMismatched;
-    private TlsMessageFault? messageFault;
+    private TlsReadFault? readFault;
+    private TlsRefusedSignature? refusedSignature;
     private bool tls13Offered;
 
     /// <summary>Creates a handshake that has not started.</summary>
@@ -234,8 +235,12 @@ public sealed class Tls12ClientHandshake
             received.AddRange(bytes);
             while (state != State.Failed && TryReadMessage(out HandshakeMessage? message, out byte[] encoded))
             {
-                MessageReceived?.Invoke(encoded);
-                ReceiveMessage(message!, encoded, output);
+                VerifyServerCertificatesBefore(message!.Type);
+                if (state != State.Failed)
+                {
+                    MessageReceived?.Invoke(encoded);
+                    ReceiveMessage(message, encoded, output);
+                }
             }
         }
 
@@ -279,12 +284,9 @@ public sealed class Tls12ClientHandshake
 
     private TlsAlertDescription? CheckRenegotiationInfo(byte[]? data)
     {
-        // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
-        // attacks, and OpenSSL, like this client, refuses it (no SSL_OP_LEGACY_SERVER_CONNECT).
         if (data is null)
         {
-            messageFault = TlsMessageFault.UnsafeLegacyRenegotiation;
-            return TlsAlertDescription.HandshakeFailure;
+            return CheckServerWithoutRenegotiationInfo();
         }
 
         TlsDecodeResult<byte[]> decoded = RenegotiationInfoExtension.Decode(data);
@@ -295,6 +297,19 @@ public sealed class Tls12ClientHandshake
 
         byte[] expected = settings.Renegotiated is { } renegotiated ? [.. renegotiated.ClientVerifyData, .. renegotiated.ServerVerifyData] : [];
         return decoded.Value.AsSpan().SequenceEqual(expected) ? null : TlsAlertDescription.HandshakeFailure;
+    }
+
+    // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
+    // attacks, and OpenSSL, like this client, refuses it unless told SSL_OP_LEGACY_SERVER_CONNECT.
+    private TlsAlertDescription? CheckServerWithoutRenegotiationInfo()
+    {
+        if (settings is { AcceptsServerWithoutRenegotiationInfo: true, Renegotiated: null })
+        {
+            return null;
+        }
+
+        readFault = TlsReadFault.UnsafeLegacyRenegotiation;
+        return TlsAlertDescription.HandshakeFailure;
     }
 
     /// <summary>OpenSSL refuses a renegotiation that drops the extended master secret ("inconsistent extms").</summary>
@@ -532,10 +547,7 @@ public sealed class Tls12ClientHandshake
     {
         Step step = StepOf(type);
         lastStep = step;
-
-        // The chain goes to the verifier once any CertificateStatus has had its chance to arrive.
-        TlsAlertDescription? alert = step > Step.CertificateStatus && certificateAwaitsVerification ? VerifyServerCertificates() : null;
-        return alert ?? step switch
+        return step switch
         {
             Step.Certificate => ReceiveCertificate(body),
             Step.CertificateStatus => ReceiveCertificateStatus(body),
@@ -543,6 +555,16 @@ public sealed class Tls12ClientHandshake
             Step.CertificateRequest => ReceiveCertificateRequest(body),
             _ => ReceiveServerHelloDone(output),
         };
+    }
+
+    // The chain goes to the verifier once any CertificateStatus has had its chance to arrive, before the observer is told of the
+    // message after it: OpenSSL refuses a chain without tracing that message (measured with curl 8.24.0, STD-549, ADR-1998).
+    private void VerifyServerCertificatesBefore(HandshakeType type)
+    {
+        if (certificateAwaitsVerification && StepOf(type) > Step.CertificateStatus && VerifyServerCertificates() is { } alert)
+        {
+            Fail(alert);
+        }
     }
 
     private static Step StepOf(HandshakeType type) => type switch
@@ -678,7 +700,7 @@ public sealed class Tls12ClientHandshake
     {
         bool signed = CipherSuite!.Authentication != Tls12Authentication.Anonymous;
         TlsDecodeResult<Tls12ServerKeyExchange> decoded =
-            Tls12ServerKeyExchange.Decode(body, CipherSuite.KeyExchange, signed, Version == TlsProtocolVersion.Tls12);
+            Tls12ServerKeyExchange.Decode(body, CipherSuite.KeyExchange, signed, Version == TlsProtocolVersion.Tls12, settings.SupportedGroups);
         if (!decoded.Succeeded)
         {
             return Refuse(decoded);
@@ -699,6 +721,7 @@ public sealed class Tls12ClientHandshake
             ? FindOfferedRule(message.SignatureAlgorithm!.Value)
             : TlsSignatureScheme.FindLegacyRule(serverKey!.AlgorithmOid);
         TlsAlertDescription? alert = serverKey!.VerifySignature(rule, message.BuildSignedContent(clientHello!.Random, serverRandom), message.Signature!);
+        refusedSignature = TlsRefusedSignature.Behind(alert, serverKey, rule, message.Signature!);
         if (alert is null)
         {
             PeerSignatureScheme = message.SignatureAlgorithm;
@@ -713,12 +736,6 @@ public sealed class Tls12ClientHandshake
 
     private TlsAlertDescription? AgreeEcdhe(Tls12EcdheParameters parameters)
     {
-        if (!settings.SupportedGroups.Contains(parameters.NamedGroup))
-        {
-            messageFault = TlsMessageFault.WrongCurve;
-            return TlsAlertDescription.IllegalParameter;
-        }
-
         using Tls13KeyShare share = random.CreateKeyShare(parameters.NamedGroup);
         byte[]? sharedSecret = share.ComputeSharedSecret(parameters.PublicKey);
         if (sharedSecret is null)
@@ -914,13 +931,13 @@ public sealed class Tls12ClientHandshake
         byte[] expected = Prf.ComputeServerVerifyData(masterSecret, Prf.HashHandshake(CollectionsMarshal.AsSpan(transcript)));
         if (body.Length != expected.Length)
         {
-            messageFault = TlsMessageFault.BadDigestLength;
+            readFault = TlsReadFault.BadDigestLength;
             return TlsAlertDescription.DecodeError;
         }
 
         if (!CryptographicOperations.FixedTimeEquals(expected, body))
         {
-            messageFault = TlsMessageFault.DigestCheckFailed;
+            readFault = TlsReadFault.DigestCheckFailed;
             return TlsAlertDescription.DecryptError;
         }
 
@@ -960,14 +977,14 @@ public sealed class Tls12ClientHandshake
     // OpenSSL calls fields that do not add up to the message a length mismatch, unless it names something closer.
     private TlsAlertDescription? Refuse<T>(TlsDecodeResult<T> decoded)
     {
-        messageFault = decoded.MessageFault ?? (decoded.Alert == TlsAlertDescription.DecodeError ? TlsMessageFault.LengthMismatch : null);
+        readFault = decoded.ReadFault ?? (decoded.Alert == TlsAlertDescription.DecodeError ? TlsReadFault.LengthMismatch : null);
         return decoded.Alert;
     }
 
     private void Fail(TlsAlertDescription alert)
     {
         state = State.Failed;
-        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, MessageFault = messageFault };
+        Failure = new TlsHandshakeFailure(alert, certificateRejection) { CertificateStatusRejection = certificateStatusRejection, ServerChoseVersionBelowMinimum = serverChoseVersionBelowMinimum, ClientCertificateChainRefused = clientCertificateChainRefused, ClientKeyRequiresLongerSalt = clientKeyRequiresLongerSalt, DhePrimeTooSmall = dhePrimeTooSmall, MessageRefusedByHeader = messageRefusedByHeader, CertificateLengthMismatched = certificateLengthMismatched, ReadFault = readFault, RefusedSignature = refusedSignature };
     }
 
     /// <summary>The rule the client's CertificateVerify signs by, and the scheme it names in TLS 1.2.</summary>

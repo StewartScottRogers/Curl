@@ -30,7 +30,8 @@ public sealed class Std418Tests
     public void RequestSchemeOf_UsernameInRedirectRefusedAfterAReport_IsTheUrlsScheme()
     {
         TransferResult result = TransferResult.Failure(CurlExitCode.LoginDenied, RedirectFollower.CredentialsInUrlMessage)
-            with { Report = new TransferReport() };
+            with
+        { Report = new TransferReport() };
 
         Assert.AreEqual("http", TransferInfoFromReport.RequestSchemeOf("http://127.0.0.1:1/", result));
     }

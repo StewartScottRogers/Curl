@@ -1,8 +1,8 @@
 using Curl.Api;
 using Curl.Api.Codes;
 using Curl.Api.Errors;
-using Curl.Original.Protocol.Ssh.Fakes;
 using Curl.Core;
+using Curl.Original.Protocol.Ssh.Fakes;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Engine;

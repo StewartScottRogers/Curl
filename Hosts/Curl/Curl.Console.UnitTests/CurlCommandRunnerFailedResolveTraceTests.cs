@@ -36,20 +36,21 @@ public sealed class CurlCommandRunnerFailedResolveTraceTests
         List<string> actualLines = StandardErrorLines();
         Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntResolveHost, exitCode);
         Diagnostics.Assert("stderr line count", 13, actualLines.Count);
-        Diagnostics.Assert("first stderr line", "* [DNS] created DNS filter for nonexistent.invalid:47114, transport=3, queries=3", actualLines[0]);
+        Diagnostics.Assert("first stderr line", "* [DNS] [A+AAAA] created DNS filter for nonexistent.invalid:47114, transport=3", actualLines[0]);
         Diagnostics.Assert("last stderr line", "* [DNS] [1] destroy async", actualLines[^1]);
         Assert.AreEqual((int)CurlExitCode.CouldntResolveHost, exitCode);
         CollectionAssert.AreEqual(
             new[]
             {
-                "* [DNS] created DNS filter for nonexistent.invalid:47114, transport=3, queries=3",
-                "* [DNS] added",
-                "* [DNS] cf_dns_start host nonexistent.invalid:47114",
+                "* [DNS] [A+AAAA] created DNS filter for nonexistent.invalid:47114, transport=3",
+                "* [DNS] [A+AAAA] cf_dns_start host nonexistent.invalid:47114",
+                "* [DNS] cache lookup nonexistent.invalid:47114 queries=A+AAAA -> 0 not found",
+                "* [DNS] [A+AAAA] hostip_resolv started -> 81",
                 "* Could not resolve host: nonexistent.invalid",
                 "* Could not resolve host: nonexistent.invalid",
                 "* [DNS] cache negative name resolve for nonexistent.invalid:47114 type=A+AAAA",
                 "* Could not resolve: nonexistent.invalid:47114",
-                "* [DNS] error resolving: 6",
+                "* [DNS] [A+AAAA] error resolving: 6",
                 "* [DNS] Curl_conn_connect(block=0) -> 6, done=0",
                 "* [DNS] Curl_conn_connect(), filter returned 6",
                 "* [DNS] [1] shutdown async",
@@ -66,9 +67,9 @@ public sealed class CurlCommandRunnerFailedResolveTraceTests
         await RunAsync("-s", "-v", "-4", "--trace-config", "dns", "http://nonexistent.invalid:47114/");
 
         List<string> lines = StandardErrorLines();
-        Diagnostics.Assert("first stderr line", "* [DNS] created DNS filter for nonexistent.invalid:47114, transport=3, queries=1", lines[0]);
+        Diagnostics.Assert("first stderr line", "* [DNS] [A] created DNS filter for nonexistent.invalid:47114, transport=3", lines[0]);
         Diagnostics.Assert("A-only negative cache line present", true, lines.Contains("* [DNS] cache negative name resolve for nonexistent.invalid:47114 type=A"));
-        Assert.AreEqual("* [DNS] created DNS filter for nonexistent.invalid:47114, transport=3, queries=1", lines[0]);
+        Assert.AreEqual("* [DNS] [A] created DNS filter for nonexistent.invalid:47114, transport=3", lines[0]);
         Assert.Contains("* [DNS] cache negative name resolve for nonexistent.invalid:47114 type=A", lines);
     }
 

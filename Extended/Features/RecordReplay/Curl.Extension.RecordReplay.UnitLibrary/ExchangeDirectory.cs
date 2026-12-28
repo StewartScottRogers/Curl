@@ -14,6 +14,8 @@ namespace Curl.Extension.RecordReplay;
 /// </remarks>
 public class ExchangeDirectory
 {
+    private static readonly Lock Moving = new();
+
     private const UnixFileMode OwnerReadWrite = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     private const UnixFileMode OwnerReadWriteSearch = OwnerReadWrite | UnixFileMode.UserExecute;
@@ -56,7 +58,24 @@ public class ExchangeDirectory
             await stream.WriteAsync(RecordedExchangeEncoding.Encode(exchange), cancellationToken);
         }
 
-        File.Move(temporaryPath, filePath, overwrite: true);
+        Replace(temporaryPath, filePath);
+    }
+
+    // Two -Z transfers of one URL record it at once, and Windows refuses a move onto a file another move holds, so
+    // the moves take turns (EXT-306). No temporary file is left when one fails.
+    private static void Replace(string temporaryPath, string filePath)
+    {
+        lock (Moving)
+        {
+            try
+            {
+                File.Move(temporaryPath, filePath, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporaryPath);
+            }
+        }
     }
 
     private void CreateTheDirectory()

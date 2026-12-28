@@ -21,6 +21,16 @@ internal static class FtpTransferMessages
     /// </summary>
     internal const string DataConnectTimeout = "connect timeout";
 
+    /// <summary>
+    /// curl 8.24.0's exit 28 message for an active data connection whose TLS handshake a time limit ended, no data byte
+    /// having arrived (measured, STD-626).
+    /// </summary>
+    /// <param name="milliseconds">The time since the operation began.</param>
+    /// <param name="expectedSize">The download's size, or <see langword="null" /> when unknown or for an upload.</param>
+    /// <returns>The message.</returns>
+    internal static string OperationTimedOutBeforeData(long milliseconds, long? expectedSize) =>
+        Format($"Operation timed out after {milliseconds} milliseconds with 0 {(expectedSize is { } size ? Format($"out of {size} ") : string.Empty)}bytes received");
+
     /// <summary>curl 8.24.0's exit 28 message for a passive data connection <c>--connect-timeout</c> ended (measured, BL-7017).</summary>
     internal static string DataConnectionTimeout(long milliseconds) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
@@ -556,6 +566,14 @@ internal static class FtpTransferMessages
     /// <returns>The line, such as <c>Connection #0 to host 127.0.0.1:21 left intact</c>.</returns>
     internal static string ConnectionLeftIntact(long connectionNumber, string host, int port) =>
         ConnectionLeftIntactLine.Format(connectionNumber, host, port);
+
+    /// <summary>The <c>-v</c> line for bytes of unknown total size that a <c>-r</c> range leaves out (measured with curl 8.24.0, BL-7215).</summary>
+    /// <param name="excess">How many bytes of the read lie past the range.</param>
+    /// <param name="maxDownload">The range's length.</param>
+    /// <param name="byteCount">The bytes written so far.</param>
+    /// <returns>The line.</returns>
+    internal static string ExcessFound(int excess, long maxDownload, long byteCount) =>
+        Format($"Excess found writing body: excess = {excess}, size = -1, maxdownload = {maxDownload}, bytecount = {byteCount}");
 
     /// <summary>The <c>-v</c> line after <see cref="PartialDownloadClosing" /> (BL-931).</summary>
     /// <param name="connectionNumber">The control connection's number.</param>

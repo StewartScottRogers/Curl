@@ -8,4 +8,4 @@ Measured with the official curl 8.24.0 for Windows against loopback servers: `--
 
 ## Decision
 
-The HTTP library writes no `using HTTP/` line. `--trace-config multi` ties its connect groups to the first stream's `OPENED` line, or to the request over HTTP/1. The DoH resolver's own `using HTTP/2` line is left to a follow-up task.
+The HTTP library writes no `using HTTP/` line. `--trace-config multi` ties its connect groups to the first stream's `OPENED` line, or to the request over HTTP/1. The DoH resolver's own `using HTTP/2` line went the same way, measured on Windows and Linux (BL-7365).

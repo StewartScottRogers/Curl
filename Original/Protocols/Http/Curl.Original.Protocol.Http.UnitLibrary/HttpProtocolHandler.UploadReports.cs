@@ -53,28 +53,62 @@ public sealed partial class HttpProtocolHandler
     /// tossed away</c> for a redirect <c>-L</c> follows; and otherwise <c>HTTP error before end of
     /// send, stop sending</c> and <c>abort upload after having sent N bytes</c>. A body stopped
     /// while it still waited for <c>100 Continue</c> writes the last two, ending <c>abort
-    /// upload</c>, for a followed redirect too (measured, BL-5960 Notes).
+    /// upload</c>, for a followed redirect too (measured, BL-5960 Notes). Nothing yet for a response that
+    /// closes its connection (<see cref="ReportUploadStoppedByClosingResponse" />).
     /// </summary>
-    private static void ReportUploadStopped(ITransferEvents events, HttpRequestBodyWriter upload, HttpRequestPlan? retry, bool discardsBody)
+    private static void ReportUploadStopped(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpRequestPlan? retry, bool discardsBody)
     {
         if (!upload.CutShort || retry is not null)
         {
             return;
         }
 
+        ITransferEvents events = plan.Context.Events;
         if (discardsBody && !upload.StoppedBeforeSending)
         {
             events.ReportInfo(HttpConnectionInfoLines.KeepSendingToTossAway);
-            return;
         }
-
-        ReportStopBeforeEndOfSend(events, upload);
+        else if (!ClosesHttp1Connection(plan, head))
+        {
+            ReportStopBeforeEndOfSend(events, upload);
+        }
     }
 
     /// <summary>
+    /// Reports what curl 8.24.0 writes once an HTTP/1.x response that closes its connection, and stopped the body part way, has
+    /// been read whole (measured, BL-7439 Notes): <c>we are done reading and this is set to close, stop send</c>, unless the
+    /// server's close ended the response's body, and <c>abort upload after having sent N bytes</c>. Nothing for a redirect
+    /// <c>-L</c> follows or a response answered with a resend.
+    /// </summary>
+    private static void ReportUploadStoppedByClosingResponse(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, bool isStoppedAtHead, bool discardsBody)
+    {
+        if (isStoppedAtHead && !discardsBody && ClosesHttp1Connection(plan, head))
+        {
+            ReportUploadGivenUpAtClose(plan, head, upload.BytesSent);
+        }
+    }
+
+    /// <summary>Reports the lines of a body given up because its response has been read and closes the connection.</summary>
+    private static void ReportUploadGivenUpAtClose(HttpRequestPlan plan, HttpResponseHead head, long bytesSent)
+    {
+        ITransferEvents events = plan.Context.Events;
+        if (!BodyRunsToClose(plan, head))
+        {
+            events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
+        }
+
+        events.ReportInfo(HttpConnectionInfoLines.AbortUpload(bytesSent));
+    }
+
+    /// <summary>Tells whether <paramref name="head" /> is an HTTP/1.x response that closes its connection.</summary>
+    private static bool ClosesHttp1Connection(HttpRequestPlan plan, HttpResponseHead head) =>
+        head.StatusLine.Version.Major < 2 && !KeepsConnectionOpen(plan, head);
+
+    /// <summary>
     /// The fewest unsent body bytes for which curl 8.23.0 writes <c>close instead of sending N more
-    /// bytes</c> when an authentication retry gives up a held body; below it, curl's
-    /// <c>little_upload_remains</c>, it writes the stop lines instead (measured, BL-6481 Notes).
+    /// bytes</c> when an authentication retry gives up a body; below it, curl's
+    /// <c>little_upload_remains</c>, it writes the stop lines instead for a held body (measured, BL-6481 Notes)
+    /// and leaves the line out for one being sent (measured, BL-7412 Notes).
     /// </summary>
     private const long LeastUnsentBytesClosedFor = 2000;
 
@@ -94,15 +128,99 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        // A chunked body's length is unknown to curl, even when Curl knows it (measured, BL-6481 Notes).
-        long? unsent = plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
-        if (unsent is null or >= LeastUnsentBytesClosedFor)
+        if (!ReportClosedForAuthRetry(plan, head, upload))
         {
-            plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(unsent, upload.BytesSent));
+            ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+        }
+    }
+
+    /// <summary>
+    /// Reports that a status on an HTTP/2 or HTTP/3 stream left the whole body unsent during the wait for <c>100 Continue</c>, as
+    /// curl 8.24.0 does: the stop lines, after <c>close instead of sending N more bytes</c> when an authentication retry answers it and
+    /// at least 2000 bytes were left (measured, BL-7440 Notes); nothing for a resend after a 417.
+    /// </summary>
+    private static void ReportStreamUploadLeftUnsent(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
+    {
+        if (IsAuthChallengeRetried(head, retry))
+        {
+            ReportClosedForAuthRetry(plan, head, upload);
+        }
+        else if (retry is not null)
+        {
             return;
         }
 
         ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+    }
+
+    /// <summary>
+    /// Reports what curl 8.24.0 writes after <c>Need to rewind upload for next request</c> when the 401 or 407 that is answered
+    /// with a retry arrived while the body was being sent and cut it short (measured, BL-7412 Notes): <c>close instead of sending
+    /// N more bytes</c>, unless the response closes the connection itself or fewer than 2000 bytes are left, and then
+    /// <c>Keep sending data to get tossed away</c>. The last bytes that are really sent get that line alone (measured, BL-7438 Notes).
+    /// </summary>
+    private static void ReportRunningUploadAtAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpUploadDuringResponse? sending)
+    {
+        if (!upload.CutShort && !IsRestSentBeforeResend(sending))
+        {
+            return;
+        }
+
+        if (LeavesConnectionOpen(plan, head))
+        {
+            ReportClosedForAuthRetry(plan, head, upload);
+        }
+
+        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.KeepSendingToTossAway);
+    }
+
+    /// <summary>
+    /// Reports <c>close instead of sending N more bytes</c>, behind the ongoing authentication's prefix, or <c>unknown amount
+    /// of</c> for a chunked body; nothing when fewer than <see cref="LeastUnsentBytesClosedFor" /> are left.
+    /// </summary>
+    /// <returns>Whether the line was reported.</returns>
+    private static bool ReportClosedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload)
+    {
+        if (HasLittleLeftToSend(plan, upload))
+        {
+            return false;
+        }
+
+        plan.Context.Events.ReportInfo(OngoingAuthPrefixOf(plan, head) + HttpConnectionInfoLines.CloseInsteadOfSending(LengthKnownToCurl(plan), upload.BytesSent));
+        return true;
+    }
+
+    /// <summary>Tells whether fewer than <see cref="LeastUnsentBytesClosedFor" /> bytes of the body are left, as far as curl knows its length.</summary>
+    private static bool HasLittleLeftToSend(HttpRequestPlan plan, HttpRequestBodyWriter upload) =>
+        LengthKnownToCurl(plan) - upload.BytesSent < LeastUnsentBytesClosedFor;
+
+    /// <summary>
+    /// Gives the body's length, or <see langword="null" /> for a chunked one, whose length is unknown to curl even when Curl knows
+    /// it (measured, BL-6481 and BL-7412 Notes).
+    /// </summary>
+    private static long? LengthKnownToCurl(HttpRequestPlan plan) => plan.Framing.IsChunked ? null : plan.Framing.KnownLength;
+
+    /// <summary>
+    /// Tells whether <paramref name="head" /> cut short, or left unsent, a body on an HTTP/2 or HTTP/3 stream that curl then closes
+    /// instead of sending the rest: the connection stays open, and the response's body counts as empty (measured, BL-7436 and
+    /// BL-7440 Notes).
+    /// </summary>
+    private static bool ClosesStreamUpload(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload) =>
+        (upload.CutShort || upload.EarlyResponseWatch is { StoppedStreamUpload: true })
+            && head.StatusLine.Version.Major >= 2
+            && !HasLittleLeftToSend(plan, upload);
+
+    /// <summary>
+    /// Reports <c>abort upload after having sent N bytes</c> once the response is over when an HTTP/2 or HTTP/3 upload was given up
+    /// for the request that answers its 401 or 407, as curl 8.24.0 does (measured, BL-7436 Notes), however little was left when
+    /// <c>--limit-rate</c> held it back (measured, BL-7441 Notes).
+    /// </summary>
+    private static void ReportStreamUploadAbortedForAuthRetry(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload)
+    {
+        if (upload.CutShort && IsAuthChallengeRetried(head, retry) && (upload.StoppedAtStreamRateWait || ClosesStreamUpload(plan, head, upload)))
+        {
+            plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
+        }
     }
 
     /// <summary>

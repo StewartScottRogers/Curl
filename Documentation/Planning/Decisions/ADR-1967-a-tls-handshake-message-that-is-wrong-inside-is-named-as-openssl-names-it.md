@@ -36,7 +36,7 @@ of another type, which it passes over. It refuses an empty list of signature sch
 
 ## Decision
 
-- `TlsMessageFault` names what was wrong. The decoder or handshake that finds it reports it beside the alert, on `TlsDecodeResult`,
+- `TlsReadFault` names what was wrong (ADR-1982 added records to it). The decoder or handshake that finds it reports it beside the alert, on `TlsDecodeResult`,
   `TlsHandshakeFailure` and `TlsAlertException`; `TlsFailureMessages` holds OpenSSL's words for each.
 - The client looks in OpenSSL's order where the order decides the reason, and sends the alert OpenSSL sends. So a TLS 1.2 CertificateRequest
   that lists no signature scheme now ends the handshake wherever this client runs; it was accepted before.
@@ -46,6 +46,6 @@ of another type, which it passes over. It refuses an empty list of signature sch
 ## Consequences
 
 - On Windows Curl leaves these messages to Schannel through `SslStream`, so it already ends the handshake with curl's text, except for an empty
-  TLS 1.3 CertificateRequest. Once connected, a malformed message is exit 35 to curl and exit 56 to Curl: BL-7414.
+  TLS 1.3 CertificateRequest. Once connected, a malformed message is exit 35 to curl and exit 56 to Curl. ADR-1991 changed both (BL-7414).
 - Two messages keep words of their own. A ServerKeyExchange that is both cut short and of a group not offered is `length mismatch`, where
-  OpenSSL looks at the group first. A CertificateRequest with a context during a TLS 1.3 handshake is refused, where OpenSSL reads on (BL-7415).
+  OpenSSL looks at the group first. A CertificateRequest with a context during a TLS 1.3 handshake is refused, where OpenSSL reads on. ADR-1990 changed both (BL-7415).

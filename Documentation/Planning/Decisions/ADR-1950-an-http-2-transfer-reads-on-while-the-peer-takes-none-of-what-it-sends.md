@@ -46,6 +46,7 @@ with `Expect: 100-continue`.
 6. An upload that an answer ended does not count as a write given up: the connection takes new streams, as curl's does. When it is closed
    with those bytes still in line they are dropped at once and no GOAWAY is sent.
 7. A 200 that ends the stream ends the transfer with exit 0. curl's wait for `-m` there is a hang, and is not copied.
+   **Replaced on 2026-12-27 by the amendment below.**
 
 ## Consequences
 
@@ -53,3 +54,34 @@ with `Expect: 100-continue`.
   writes each frame from an array of its own.
 - When a transfer is cancelled while the client preface is held up, its HEADERS are already in line behind it. They go out,
   followed by an RST_STREAM, where nothing followed the preface before.
+
+## Amendment, 2026-12-27 (BL-7417): a status under 300 does not end the upload
+
+Point 7 lost data. A server that answers `200` early and goes on reading got part of the upload, and Curl exited 0. Curl cannot
+tell that server from one that never opens its window again, so it does what curl does, as ADR-1976 does for HTTP/3.
+
+Measured on 2026-12-27 with curl 8.24.0 on Windows (the official build) and Linux (OpenSSL, nghttp2 1.71.0): a 64 MB `-T` upload
+with `-H Expect:` and `--http2-prior-knowledge` to a cleartext server on the same computer that answers early and then:
+
+| After its answer, the server | curl 8.24.0 | Curl before |
+|---|---|---|
+| reads on (`200` after 200 ms, or after 10 MB; also with GOAWAY, NO_ERROR) | all sent, exit 0 | cut, exit 0 |
+| closes the connection | exit 18 with the body | cut, exit 0 |
+| resets TCP | exit 56 on Windows; exit 18 on Linux (`Send failure: Broken pipe`) | cut, exit 0 |
+| never opens its window again, `-m 10` | exit 28 with the body | exit 0 |
+| never opens its window again, no `-m` | still running at 40 s, the body written | exit 0 |
+| answers `413` | cut, exit 0 | the same |
+| sends RST_STREAM, NO_ERROR | cut, exit 0 | the same |
+| sends RST_STREAM, INTERNAL_ERROR | exit 92 with the body | the same |
+
+Decided:
+
+- A status under 300 that ends the stream leaves the upload going until it is sent, the server resets the stream or the connection
+  ends. A status of 300 or above and any reset stop it, as before.
+- A close, a TCP reset or an error reset that comes during the rest of the upload fails the transfer once the response is read.
+- Against a server that never opens its window again, a transfer without `-m` waits for ever, as curl's does.
+
+The `200` and its body are written when they arrive, also when `-m` or a failure to write then ends the transfer (ADR-1989).
+
+On Linux a TCP reset after the early `200` is Curl's exit 55 (`Send failure: Broken pipe`) with the body, where curl gives 18: a
+write finds the reset before a read does. It was exit 0 with a cut upload before this amendment.

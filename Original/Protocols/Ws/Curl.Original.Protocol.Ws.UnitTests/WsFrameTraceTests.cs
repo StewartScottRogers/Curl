@@ -40,7 +40,7 @@ public sealed class WsFrameTraceTests
 
         new WsFrameTrace(events, enabled: true).FrameDecoded(WsOpcode.Pong, isFinal: false, 4);
 
-        string[] expected = ["* [WS] decoded decoded [PONG NON-FINAL payload=0/4]"];
+        string[] expected = ["* [WS] decoded head [PONG NON-FINAL payload=0/4]"];
         string[] actual = events.Transcript.ToArray();
         diagnostics.Act("trace lines", string.Join(" | ", actual));
         diagnostics.Assert("trace lines", string.Join(" | ", expected), string.Join(" | ", actual));

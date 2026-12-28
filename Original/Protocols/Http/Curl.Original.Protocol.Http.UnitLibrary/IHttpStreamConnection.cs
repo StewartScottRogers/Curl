@@ -38,4 +38,41 @@ internal interface IHttpStreamConnection : IConnection
     /// </summary>
     /// <returns>The bytes not sent, 0 when the write went out whole.</returns>
     long TakeBodyBytesNotSent();
+
+    /// <summary>Gets a value indicating whether the stream failed while the body was sent, which a read of the response tells once what came before is read.</summary>
+    bool IsFailureWaiting { get; }
+
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    int InterimHeadsReceived { get; }
+
+    /// <summary>
+    /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
+    /// have arrived by then; it may read this stream as far as they go. By default nothing.
+    /// </summary>
+    Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; }
+
+    /// <summary>
+    /// Gets or sets the turns the upload and the response's reading take once a final status under 300 arrived while the
+    /// upload is held up, which hands the response to its reader (<see cref="HttpUploadTurns.HandOver" />), as curl 8.24.0
+    /// writes it when it arrives (measured, BL-7428 Notes); <see langword="null" />, the default, leaves it until the upload ends.
+    /// </summary>
+    HttpUploadTurns? Turns { get; set; }
+
+    /// <summary>
+    /// Takes the frames that arrive while <c>--limit-rate</c> or a read of the body's source, <paramref name="held" />, keeps
+    /// the upload waiting, until that is over, something stops the upload, or a final status under 300 hands the response to
+    /// its reader (<see cref="Turns" />), as curl 8.24.0 reads the response meanwhile (measured, BL-7441 Notes).
+    /// </summary>
+    /// <param name="held">What keeps the upload waiting; it is not awaited to its end when something stops the upload.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns><see langword="true" /> when nothing more of the body is sent.</returns>
+    /// <exception cref="HttpTransferException">The stream failed before any response head (exit 16, 18, 56 or 92).</exception>
+    ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Fails, once the upload beside the response has ended, with a failure the upload met after the response had ended,
+    /// which no read of the response reports.
+    /// </summary>
+    /// <exception cref="HttpTransferException">The stream failed (exit 18, 56 or 92).</exception>
+    void ThrowFailureAfterUpload();
 }

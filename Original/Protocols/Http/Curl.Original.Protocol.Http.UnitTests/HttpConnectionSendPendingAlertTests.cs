@@ -37,6 +37,18 @@ public sealed class HttpConnectionSendPendingAlertTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_WhenTheWaitingFailureNamesAnotherExitCode_FailsWithThatCode()
+    {
+        ResetRequestConnection connection = new(ResetWrite(), new MissingCloseNotifyException("schannel: x") { ExitCode = CurlExitCode.SslConnectError });
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            async () => await HttpConnectionSend.WriteAsync(connection, Request, CancellationToken.None));
+
+        Assert.AreEqual(CurlExitCode.SslConnectError, failure.ExitCode);
+        Assert.AreEqual("schannel: x", failure.Message);
+    }
+
+    [TestMethod]
     [DataRow("HTTP/2 stream 1 reset by server (error 0x8 CANCEL)", "HTTP/2 stream 1 reset by server (error 0x8 CANCEL)")]
     [DataRow(null, "Failure when receiving data from the peer")]
     public async Task WriteAsync_WhenTheProxyEndedTheHttp2Tunnel_FailsAsTheReceiveThatMetItWithExit56(string? curlMessage, string expected)
@@ -204,5 +216,19 @@ public sealed class HttpConnectionSendPendingAlertTests
         public ValueTask ReadToEndAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
         public long TakeBodyBytesNotSent() => 0;
+
+        public bool IsFailureWaiting => false;
+
+        public int InterimHeadsReceived => 0;
+
+        public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
+
+        public HttpUploadTurns? Turns { get; set; }
+
+        public ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken) => ValueTask.FromResult(false);
+
+        public void ThrowFailureAfterUpload()
+        {
+        }
     }
 }

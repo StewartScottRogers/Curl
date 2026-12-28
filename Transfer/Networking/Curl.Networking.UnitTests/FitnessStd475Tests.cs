@@ -8,7 +8,8 @@ namespace Curl.Networking;
 /// <summary>
 /// STD-475: curl 8.24.0 skips the body of a <c>407</c> only when it offers again the scheme the CONNECT
 /// sent, its "authentication problem", and exits 7 at once; it reads the body of any other <c>407</c>
-/// it does not answer (measured, BL-7003 Notes, ADR-1718).
+/// it does not answer (measured, BL-7003 Notes, ADR-1718). A body the proxy cuts short is in
+/// <c>TcpConnectorTests.ProxyConnectClosure.cs</c> (ADR-1977).
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
@@ -51,11 +52,9 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
-    [DataRow("Transfer-Encoding: chunked\r\n\r\nzz\r\n", DisplayName = "a bad chunk size")]
-    [DataRow("Content-Length: 1000\r\n\r\nabc", DisplayName = "a Content-Length body cut short")]
-    public async Task ConnectAsync_WhenA407DoesNotOfferTheSentSchemeAndItsBodyIsBroken_FailsWithExit56(string framingAndBody)
+    public async Task ConnectAsync_WhenA407DoesNotOfferTheSentSchemeAndItsBodyHasABadChunkSize_FailsWithExit56()
     {
-        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, RefusalConnection(DigestOnly, framingAndBody, staysOpen: false));
+        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, RefusalConnection(DigestOnly, "Transfer-Encoding: chunked\r\n\r\nzz\r\n", staysOpen: false));
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
 

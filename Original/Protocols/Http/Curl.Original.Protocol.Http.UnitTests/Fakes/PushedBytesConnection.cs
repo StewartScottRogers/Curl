@@ -6,7 +6,7 @@ namespace Curl.Original.Protocol.Http.Fakes;
 
 /// <summary>
 /// An <see cref="IConnection" /> whose reads wait for the bytes a test pushes, one pushed chunk
-/// per read, so a test decides when the server's bytes arrive while several HTTP/2 streams wait
+/// per read, or as much of it as the read has room for, so a test decides when the server's bytes arrive while several HTTP/2 streams wait
 /// for them (BL-717). <see cref="Close" /> ends the reads; <see cref="Fail" /> makes the next
 /// read throw.
 /// </summary>
@@ -24,6 +24,13 @@ public sealed class PushedBytesConnection : IConnection
     private readonly MemoryStream written = new();
 
     private readonly Lock gate = new();
+
+    private readonly List<TaskCompletionSource> drainedWaiters = [];
+
+    // What is left of a chunk longer than the read that took it.
+    private byte[] rest = [];
+
+    private bool isDrained;
 
     private readonly List<(int Count, TaskCompletionSource Reached)> readWaiters = [];
 
@@ -62,6 +69,19 @@ public sealed class PushedBytesConnection : IConnection
         }
     }
 
+    /// <summary>Waits until a read has taken every byte pushed and another read waits for more.</summary>
+    /// <returns>A task that completes then.</returns>
+    public Task DrainedAsync()
+    {
+        lock (gate)
+        {
+            TaskCompletionSource drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            drainedWaiters.Add(drained);
+            SignalDrained();
+            return drained.Task;
+        }
+    }
+
     /// <summary>Makes <paramref name="bytes" /> the answer to the next read.</summary>
     /// <param name="bytes">The bytes.</param>
     public void Push(byte[] bytes) => Enqueue(() => bytes);
@@ -80,19 +100,37 @@ public sealed class PushedBytesConnection : IConnection
         {
             ReadCount++;
             SignalReads();
+            if (rest.Length > 0)
+            {
+                return TakeRest(buffer);
+            }
+
+            isDrained = chunks.IsEmpty;
+            SignalDrained();
         }
+
 
         // A wait that is cancelled takes no count, so the chunk stays queued for the next read.
         await chunkCount.WaitAsync(cancellationToken);
         chunks.TryDequeue(out Func<byte[]>? next);
-        byte[] chunk = next!();
-        chunk.CopyTo(buffer);
-        return chunk.Length;
+        rest = next!();
+        return TakeRest(buffer);
     }
+
+    /// <summary>Gets or sets what every later write fails with, or <see langword="null" /> while writes go out.</summary>
+    public Exception? WriteFailure { get; set; }
+
+    /// <summary>Gets or sets which writes <see cref="WriteFailure" /> fails, given the bytes: every one unless set.</summary>
+    public Func<ReadOnlyMemory<byte>, bool> FailsWrite { get; set; } = static _ => true;
 
     /// <inheritdoc />
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
+        if (WriteFailure is { } failure && FailsWrite(buffer))
+        {
+            return ValueTask.FromException(failure);
+        }
+
         lock (gate)
         {
             written.Write(buffer.Span);
@@ -110,8 +148,29 @@ public sealed class PushedBytesConnection : IConnection
     // Queues the answer to a read, then counts it.
     private void Enqueue(Func<byte[]> chunk)
     {
-        chunks.Enqueue(chunk);
+        lock (gate)
+        {
+            isDrained = false;
+            chunks.Enqueue(chunk);
+        }
+
         chunkCount.Release();
+    }
+
+    private int TakeRest(Memory<byte> buffer)
+    {
+        int count = Math.Min(rest.Length, buffer.Length);
+        rest.AsSpan(0, count).CopyTo(buffer.Span);
+        rest = rest[count..];
+        return count;
+    }
+
+    private void SignalDrained()
+    {
+        if (isDrained)
+        {
+            drainedWaiters.ForEach(static waiter => waiter.TrySetResult());
+        }
     }
 
     private void SignalReads()

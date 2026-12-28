@@ -110,32 +110,31 @@ public sealed class FitnessStd253Tests
     }
 
     [TestMethod]
-    public async Task ReadAheadForRefusalAlert_SchannelInsecureTls13CertificateRequestedOutsideATunnel_StartsTheReadAhead()
+    public async Task ReadAheadUnderInsecure_SchannelInsecureTls13OutsideATunnel_StartsTheReadAhead()
     {
         var connection = new DiscardingOnResetConnection();
         await using var stream = new ConnectionStream(connection);
         var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: true), matchesSchannelBuild: true);
 
-        var started = provider.ReadAheadForRefusalAlert(stream, clientCertificateRequested: true, insideTlsTunnel: false, SslProtocols.Tls13);
+        var started = provider.ReadAheadUnderInsecure(stream, insideTlsTunnel: false, SslProtocols.Tls13);
 
         Assert.IsTrue(started);
         Assert.IsTrue(connection.ReadPending);
     }
 
     [TestMethod]
-    [DataRow(false, true, true, false, SslProtocols.Tls13)]
-    [DataRow(true, false, true, false, SslProtocols.Tls13)]
-    [DataRow(true, true, false, false, SslProtocols.Tls13)]
-    [DataRow(true, true, true, true, SslProtocols.Tls13)]
-    [DataRow(true, true, true, false, SslProtocols.Tls12)]
-    public async Task ReadAheadForRefusalAlert_AnyConditionMissing_PostsNoRead(
-        bool matchesSchannelBuild, bool insecure, bool clientCertificateRequested, bool insideTlsTunnel, SslProtocols protocol)
+    [DataRow(false, true, false, SslProtocols.Tls13)]
+    [DataRow(true, false, false, SslProtocols.Tls13)]
+    [DataRow(true, true, true, SslProtocols.Tls13)]
+    [DataRow(true, true, false, SslProtocols.Tls12)]
+    public async Task ReadAheadUnderInsecure_AnyConditionMissing_PostsNoRead(
+        bool matchesSchannelBuild, bool insecure, bool insideTlsTunnel, SslProtocols protocol)
     {
         var connection = new DiscardingOnResetConnection();
         await using var stream = new ConnectionStream(connection);
         var provider = new SslStreamTlsProvider(new TlsClientOptions(Insecure: insecure), matchesSchannelBuild);
 
-        var started = provider.ReadAheadForRefusalAlert(stream, clientCertificateRequested, insideTlsTunnel, protocol);
+        var started = provider.ReadAheadUnderInsecure(stream, insideTlsTunnel, protocol);
 
         Assert.IsFalse(started);
         Assert.IsFalse(connection.ReadPending);

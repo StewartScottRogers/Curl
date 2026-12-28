@@ -20,19 +20,21 @@ public sealed record Tls12EcdheParameters(ushort NamedGroup, byte[] PublicKey) :
         writer.WriteOpaque(1, PublicKey);
     }
 
-    /// <summary>Reads the parameters.</summary>
-    internal static Tls12EcdheParameters Read(TlsReader reader)
+    /// <summary>Reads the parameters, judging the group ahead of what follows it, as OpenSSL does (ADR-1990).</summary>
+    /// <param name="reader">Where the parameters start.</param>
+    /// <param name="offeredGroups">The groups the client offered, any other being refused; <see langword="null" /> to take any group.</param>
+    internal static Tls12EcdheParameters Read(TlsReader reader, IReadOnlyList<ushort>? offeredGroups)
     {
         if (!reader.Holds(sizeof(byte) + sizeof(ushort)))
         {
-            reader.Fail(TlsAlertDescription.DecodeError, TlsMessageFault.LengthTooShort);
+            reader.Fail(TlsAlertDescription.DecodeError, TlsReadFault.LengthTooShort);
         }
 
         byte curveType = reader.ReadUInt8();
         ushort group = reader.ReadUInt16();
-        if (curveType != NamedCurveType)
+        if (curveType != NamedCurveType || offeredGroups?.Contains(group) == false)
         {
-            reader.Fail(TlsAlertDescription.IllegalParameter, TlsMessageFault.WrongCurve);
+            reader.Fail(TlsAlertDescription.IllegalParameter, TlsReadFault.WrongCurve);
         }
 
         return new Tls12EcdheParameters(group, reader.ReadOpaque(1));

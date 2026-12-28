@@ -247,6 +247,12 @@ public sealed partial class TcpConnector(
     public bool TracesSetupFilter { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether <c>--http2-prior-knowledge</c> makes the transfers speak HTTP/2 to an origin that
+    /// agreed no protocol through ALPN, which the setup filter's lines then say (curl 8.24.0, STD-564).
+    /// </summary>
+    public bool UsesHttp2PriorKnowledge { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether a connection that writes the <see cref="HaproxyProtocol" />
     /// line reports curl 8.21.0's <c>[HAPROXY] removing connected setup filter</c> and
     /// <c>[HAPROXY] destroy</c> after <c>Established connection</c>, under <c>--trace-config
@@ -366,7 +372,7 @@ public sealed partial class TcpConnector(
     /// </summary>
     public FlowScopedTransferEvents? ResolverEvents { get; init; }
 
-    private readonly ConditionalWeakTable<ConnectTarget, object> _altSvcReported = new();
+    private readonly ConditionalWeakTable<AltSvcRoute, object> _altSvcReported = new();
     private int _resolveEntriesLoaded;
     private long _nextConnectionNumber;
 

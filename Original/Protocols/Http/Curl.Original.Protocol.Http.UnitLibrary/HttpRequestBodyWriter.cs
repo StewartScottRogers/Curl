@@ -250,7 +250,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// Gets a value indicating whether an HTTP/2 stream failed with the body unfinished and the failure still to be
     /// read: curl then says nothing about the upload it did not finish (BL-7235).
     /// </summary>
-    internal bool IsStoppedByStreamFailure => ServerStoppableStream is Http2StreamConnection { IsFailureWaiting: true };
+    internal bool IsStoppedByStreamFailure => ServerStoppableStream is { IsFailureWaiting: true };
 
     /// <summary>Gets a value indicating whether <see cref="StopBeforeSending" /> cut the body short.</summary>
     internal bool StoppedBeforeSending { get; private set; }
@@ -339,7 +339,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal bool IsEndedByServer => !isSent && (EarlyResponseRead is { EndedByServer: true } || EarlyResponseWatch is { IsMultiplexedStream: false, EndedByServer: true });
 
     /// <summary>Gets a value indicating whether the body is, or was, sent while the response was read.</summary>
-    internal bool IsBesideTheResponse => EarlyResponseRead is { Turns.AreTaken: true };
+    internal bool IsBesideTheResponse => Turns is { AreTaken: true };
+
+    /// <summary>The turns this writer takes with the response's reading: the HTTP/1.x connection's, or the HTTP/2 or HTTP/3 stream's.</summary>
+    private HttpUploadTurns? Turns => EarlyResponseRead is { } early ? early.Turns : ServerStoppableStream?.Turns;
 
     /// <summary>
     /// Sends the rest of a stream body whose read was left pending when a status of 300 or above
@@ -491,7 +494,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// Writes a body of bytes no faster than <paramref name="rate" /> bytes a second: pieces of at
     /// most <paramref name="rate" /> bytes, each after the wait on <see cref="TimeProvider" /> that
     /// keeps the bytes sent before it within the rate, as curl's <c>CURLOPT_MAX_SEND_SPEED_LARGE</c>
-    /// pauses the send (BL-2957). A piece that had to wait is written as one after a read the writer
+    /// pauses the send (BL-2957), reading the response meanwhile (BL-7435). A piece that had to wait is written as one after a read the writer
     /// waited for (<see cref="WriteAfterWaitAsync" />), since curl polls the socket for reading while
     /// the rate holds the send (BL-4874).
     /// </summary>
@@ -502,9 +505,10 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             TimeSpan due = TimeSpan.FromSeconds((double)BytesWritten / rate) - TimeProvider.GetElapsedTime(start);
             bool waited = due > TimeSpan.Zero;
-            if (waited)
+            if (waited && !await DelayUnlessStoppedAsync(due, cancellationToken).ConfigureAwait(false))
             {
-                await AwaitOutOfTurnAsync(Task.Delay(due, TimeProvider, cancellationToken)).ConfigureAwait(false);
+                CutShort = true;
+                return;
             }
 
             int room = (int)Math.Min(NextReadRoom(isChunked), rate);
@@ -512,6 +516,34 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             ReportBufferRead(room, length, BytesWritten + length == content.Length, isChunked);
             await WriteAfterWaitAsync(content.Slice((int)BytesWritten, length), waited, isChunked, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether an HTTP/2 or HTTP/3 stream's response, or its absence, stopped the upload while
+    /// <see cref="SendBytesPerSecond" /> held the rest back, so that the rest was never on its way.
+    /// </summary>
+    internal bool StoppedAtStreamRateWait { get; private set; }
+
+    /// <summary>Waits until the rate lets the next piece go out, reading the response meanwhile.</summary>
+    /// <returns><see langword="false" /> when the response, or its absence, stopped the upload first.</returns>
+    private async ValueTask<bool> DelayUnlessStoppedAsync(TimeSpan delay, CancellationToken cancellationToken)
+    {
+        if (EarlyResponseRead is { } watch)
+        {
+            return await watch.DelayUnlessStoppedAsync(delay, TimeProvider, KeepsSendingOnError, cancellationToken).ConfigureAwait(false);
+        }
+
+        using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task delayed = Task.Delay(delay, TimeProvider, waiting.Token);
+        if (ServerStoppableStream is { } stream && await stream.IsStoppedWhileWaitingAsync(delayed, cancellationToken).ConfigureAwait(false))
+        {
+            await waiting.CancelAsync().ConfigureAwait(false);
+            StoppedAtStreamRateWait = true;
+            return false;
+        }
+
+        await AwaitOutOfTurnAsync(delayed).ConfigureAwait(false);
+        return true;
     }
 
     /// <summary>
@@ -642,7 +674,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     internal void StopAtResponse() => CutShort = true;
 
     /// <summary>Waits for <paramref name="task" />, letting the response be read meanwhile when the body is sent beside it.</summary>
-    private ValueTask AwaitOutOfTurnAsync(Task task) => EarlyResponseRead?.Turns.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
+    private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
 
     /// <summary>
     /// Reads the connection after a write that failed once the writer had waited on its upload
@@ -834,8 +866,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
     /// <summary>
     /// Starts a read of the body stream, or takes back the read <see cref="pendingRead" /> left
-    /// pending. Under <see cref="EarlyResponseRead" />, a read that does not complete at once is
-    /// raced against the response's status line (<see cref="RaceResponseAsync" />).
+    /// pending. A read that does not complete at once is raced against the response's status
+    /// (<see cref="RaceResponseAsync" />) when the connection can be read meanwhile (<see cref="RacesResponse" />).
     /// </summary>
     private ValueTask<int> ReadOrLeavePendingAsync(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -845,11 +877,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return new ValueTask<int>(pending);
         }
 
-        if (ResponseRacedAgainstReads is not { } watch)
+        if (!RacesResponse)
         {
             ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
             waitedOnSource = !plainRead.IsCompleted;
-            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask()) : plainRead;
+            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask(), cancellationToken) : plainRead;
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -861,7 +893,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return read;
         }
 
-        return RaceResponseAsync(watch, read.AsTask(), reading, cancellationToken);
+        return RaceResponseAsync(read.AsTask(), reading, cancellationToken);
     }
 
     /// <summary>
@@ -873,43 +905,61 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         stream is FileStream { IsAsync: false, CanSeek: true } file ? new(file.Read(buffer.Span)) : stream.ReadAsync(buffer, cancellationToken);
 
     /// <summary>
-    /// Gets the connection whose status line a pending read of the body is raced against, or <see langword="null" /> for a
-    /// read that is only waited for, as every one is after a wait for <c>100 Continue</c>.
+    /// Gets a value indicating whether a pending read of the body is raced against the response's status, rather than only
+    /// waited for: with a connection or a stream that reads the response meanwhile, until the rest of the body is sent after it.
     /// </summary>
-    private HttpEarlyResponseConnection? ResponseRacedAgainstReads => racesPendingReads && EarlyResponseWatch is null ? EarlyResponseRead : null;
+    private bool RacesResponse => racesPendingReads && (EarlyResponseRead is not null || ServerStoppableStream is not null);
 
-    /// <summary>Waits for a read of the body, letting the response be read meanwhile.</summary>
-    private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read)
+    /// <summary>
+    /// Waits for a pending read of the body's source until it ends, the response arrives, or something stops the upload.
+    /// </summary>
+    /// <returns><see langword="true" /> when the upload stopped first.</returns>
+    private async ValueTask<bool> IsStoppedWhileReadingAsync(Task<int> read, CancellationTokenSource reading, CancellationToken cancellationToken)
     {
-        await AwaitOutOfTurnAsync(read).ConfigureAwait(false);
-        return await read.ConfigureAwait(false);
+        if (EarlyResponseRead is { } watch)
+        {
+            return await watch.IsStoppedWhileReadingAsync(read, reading, cancellationToken).ConfigureAwait(false);
+        }
+
+        return await ServerStoppableStream!.IsStoppedWhileWaitingAsync(read, cancellationToken).ConfigureAwait(false) && !read.IsCompleted;
+    }
+
+    /// <summary>
+    /// Waits for a read of the body, letting the response be read meanwhile. A source that cannot cancel its read, as standard
+    /// input cannot, is not waited for once <paramref name="cancellationToken" /> is cancelled: curl 8.24.0 ends at a response
+    /// that closes its connection, whether or not <c>-T .</c> gets more to send (measured, BL-7433 Notes).
+    /// </summary>
+    private async ValueTask<int> ReadOutOfTurnAsync(Task<int> read, CancellationToken cancellationToken)
+    {
+        Task<int> readOrCancellation = read.WaitAsync(cancellationToken);
+        await AwaitOutOfTurnAsync(readOrCancellation).ConfigureAwait(false);
+        return await readOrCancellation.ConfigureAwait(false);
     }
 
     /// <summary>
     /// Sends the request head and what is held back, then waits for whichever comes first: the
-    /// pending <paramref name="read" />, or the response's status line. A status of 300 or above
+    /// pending <paramref name="read" />, or the response's status line. A status of 300 or above, or the connection's end,
     /// first leaves the read pending and gives <see cref="ReadLeftPending" />: under
     /// <see cref="KeepsSendingOnError" /> the read is kept in <see cref="pendingRead" /> for
     /// <see cref="WriteRestAfterResponseAsync" />, and otherwise it is cancelled and the body
     /// <see cref="CutShort" /> with nothing unsent kept, as libcurl 8.x stops sending on an early
-    /// error response (upstream case 1533, BL-2729). Any other status, or none, waits for the read.
+    /// error response (upstream case 1533, BL-2729). Any other response is delivered while the read goes on (BL-7435).
     /// </summary>
-    private async ValueTask<int> RaceResponseAsync(HttpEarlyResponseConnection watch, Task<int> read, CancellationTokenSource reading, CancellationToken cancellationToken)
+    private async ValueTask<int> RaceResponseAsync(Task<int> read, CancellationTokenSource reading, CancellationToken cancellationToken)
     {
         await WriteHeldHeadAsync(cancellationToken).ConfigureAwait(false);
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
+        await SendWatchedHeldPieceAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
         await HttpConnectionSend.FlushAsync(connection, cancellationToken).ConfigureAwait(false);
-        Task<int?> statusCode = watch.ReadStatusCodeAsync(cancellationToken);
-        await Task.WhenAny(read, statusCode).ConfigureAwait(false);
-        if (read.IsCompleted || !StopsSending(statusCode))
+        if (!await IsStoppedWhileReadingAsync(read, reading, cancellationToken).ConfigureAwait(false))
         {
             using (reading)
             {
-                return await ReadOutOfTurnAsync(read).ConfigureAwait(false);
+                return await ReadOutOfTurnAsync(read, cancellationToken).ConfigureAwait(false);
             }
         }
 
-        if (KeepsSendingOnError)
+        if (KeepsSendingOnError && EarlyResponseRead is not null)
         {
             pendingRead = read;
             pendingReading = reading;
@@ -943,9 +993,6 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         reading.Dispose();
     }
 
-    /// <summary>Tells whether the status line read has a status of 300 or above.</summary>
-    private static bool StopsSending(Task<int?> statusCode) =>
-        statusCode.IsCompletedSuccessfully && statusCode.Result >= 300;
 
     private void ThrowIfShort(long? length)
     {
@@ -1027,6 +1074,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     {
         long notSent = ServerStoppableStream?.TakeBodyBytesNotSent() ?? 0;
         CutShort |= notSent > 0;
+        handedToStream -= notSent; // Dropped, so the stream does not hold them either (-m counts what it holds).
         BytesSent += framed.Length - notSent;
         BytesWritten += piece.Length - notSent;
         Progress.ReportUploaded(BytesSent, expectedLength);

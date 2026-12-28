@@ -99,6 +99,12 @@ public sealed record Tls12ClientSettings
     public bool RequestOcspStatus { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether an alert or an empty record during the handshake is taken as OpenSSL takes it
+    /// (<see cref="OpenSslHandshakeRecordRules" />): a warning alert does not end the handshake. Without it every alert does,
+    /// and an empty handshake record is refused under TLS 1.3 (ADR-1997).
+    /// </summary>
+    public bool AppliesOpenSslRecordRules { get; init; }
+    /// <summary>
     /// Gets a value indicating whether a <see cref="RequestOcspStatus" /> check that does not find the response good leaves the
     /// handshake to finish, with the outcome in the handshake's <c>CertificateStatus</c> for the caller to refuse once it is
     /// over, as curl's OpenSSL build checks the stapled status only after <c>SSL_connect</c> (STD-401, BL-6710).
@@ -160,6 +166,13 @@ public sealed record Tls12ClientSettings
     /// for <c>--ssl-allow-beast</c>. Only <see cref="Tls12ClientConnection" /> reads it.
     /// </summary>
     public bool InsertEmptyFragment { get; init; } = true;
+
+    /// <summary>
+    /// Gets a value indicating whether a connection's first handshake goes on with a server that sends no
+    /// <c>renegotiation_info</c>, as OpenSSL does with <c>SSL_OP_LEGACY_SERVER_CONNECT</c>; by default it is refused. A
+    /// renegotiation without it is refused either way.
+    /// </summary>
+    public bool AcceptsServerWithoutRenegotiationInfo { get; init; }
 
     /// <summary>
     /// Gets where the connection's master secret is logged, as a <c>CLIENT_RANDOM</c> entry once

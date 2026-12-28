@@ -231,9 +231,15 @@ public sealed class LibcurlSourceCodeProtocolOptionTests
     }
 
     [TestMethod]
-    public void Generate_SshOptionsOnHttp_WriteOnlyTheTlsKey()
+    public void Generate_SshOptionsOnHttp_AreWrittenBeforeTheTlsKey()
     {
-        string expected = Http + "  curl_easy_setopt(curl, CURLOPT_SSLKEY, \"k\");\n" + After;
+        string expected = Http
+            + "  curl_easy_setopt(curl, CURLOPT_SSH_PRIVATE_KEYFILE, \"k\");\n"
+            + "  curl_easy_setopt(curl, CURLOPT_SSH_PUBLIC_KEYFILE, \"p\");\n"
+            + "  curl_easy_setopt(curl, CURLOPT_SSH_HOST_PUBLIC_KEY_MD5, \"0123456789abcdef0123456789abcdef\");\n"
+            + "  curl_easy_setopt(curl, CURLOPT_SSH_COMPRESSION, 1L);\n"
+            + "  curl_easy_setopt(curl, CURLOPT_SSLKEY, \"k\");\n"
+            + After;
         string actual = SetoptLinesFor("--pubkey|p|--hostpubmd5|0123456789abcdef0123456789abcdef|--compressed-ssh|--key|k|" + HttpUrl);
 
         Diagnostics.Diff("setopt lines", expected, actual);

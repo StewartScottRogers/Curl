@@ -50,7 +50,7 @@ internal sealed class Tls12AeadRecordCipher(ITlsAead aead, byte[] keyBlockIv, bo
         byte[] plaintext = new byte[ciphertext.Length];
         return aead.TryDecrypt(nonce, ciphertext, fragment[^tagLength..], plaintext, additionalData)
             ? TlsDecodeResult<byte[]>.Success(plaintext)
-            : TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.BadRecordMac);
+            : TlsDecodeResult<byte[]>.Failure(TlsAlertDescription.BadRecordMac, hasExplicitNonce ? TlsReadFault.CipherOperationFailed : null);
     }
 
     public override void Dispose() => aead.Dispose();

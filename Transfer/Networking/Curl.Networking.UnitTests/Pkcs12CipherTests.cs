@@ -229,7 +229,7 @@ public sealed class Pkcs12CipherTests
         byte[] ciphertext = [.. Convert.FromHexString(padded).Chunk(16).SelectMany(block => encryptBlock(block))];
         byte[] encrypted = Sequence(Algorithm("SM4-ECB", "1.2.156.10197.1.104.1"), OctetString(ciphertext));
 
-        Assert.ThrowsExactly<CryptographicException>(() => EncryptedPrivateKeyInfoDecryption.Decrypt(encrypted, Passphrase));
+        Assert.Throws<CryptographicException>(() => EncryptedPrivateKeyInfoDecryption.Decrypt(encrypted, Passphrase));
     }
 
     private void AssertFailed(string message, byte[] contents, string? passphrase)

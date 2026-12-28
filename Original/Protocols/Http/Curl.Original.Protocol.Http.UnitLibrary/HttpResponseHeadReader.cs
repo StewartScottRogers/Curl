@@ -270,6 +270,24 @@ internal sealed class HttpResponseHeadReader
     /// <summary>The <c>-v</c> line after <see cref="cutOffLines" />, or <see langword="null" /> for none.</summary>
     private string? cutOffInfoLine;
 
+    // What came of a status line refused as not beginning HTTP/.
+    private byte[] refusedStatusBytes = [];
+
+    // The whole header line held while the byte after it is awaited, and whether it has no colon.
+    private byte[]? lineHeld;
+
+    private bool heldLineIsColonless;
+
+    // Whether the read is among a head's header lines, where an unfinished line can be a header (BL-7443).
+    private bool readingHeaderLines;
+
+    // What -v shows after the -m timeout message (CutHeadByTimeout), and the line after it, if any.
+    private readonly List<byte[]> linesCutByTimeout = [];
+
+    private string? infoLineCutByTimeout;
+
+    private bool headCutByTimeout;
+
     private HttpTransferException? deferredCodeRefusal;
 
     /// <summary>
@@ -292,6 +310,126 @@ internal sealed class HttpResponseHeadReader
         ReportCutOffLines();
     }
 
+    /// <summary>
+    /// Gets the headers curl has stored of a head <c>-m</c> cut: the earlier heads' and this one's, a header still
+    /// awaiting a continuation included (<c>%{num_headers}</c>, measured against curl 8.24.0, BL-7401).
+    /// </summary>
+    internal int HeadersStoredSoFar => HeadersStoredBefore + informationalHeaderCount + builder.HeaderCountWithPending;
+
+    /// <summary>Gets the headers of a head <c>-m</c> cut, as <c>%{num_headers}</c> and <c>%header{}</c> read them.</summary>
+    internal IReadOnlyList<KeyValuePair<string, string>> HeadersSoFar => [.. builder.HeadersWithPending.Select(header => KeyValuePair.Create(header.Name, header.Value))];
+
+    /// <summary>
+    /// Ends a head <c>-m</c> cut as curl 8.24.0 does (measured, BL-7401, BL-7444): a line no later byte showed whole,
+    /// colon-less or not, is kept for <see cref="ReportLinesCutByTimeout" />, after the timeout message; a header line
+    /// ending in a carriage return joins the head (BL-7443), and an unfinished line starting with a blank drops the
+    /// header it would have folded into. Only the first call does anything.
+    /// </summary>
+    internal void CutHeadByTimeout()
+    {
+        if (headCutByTimeout)
+        {
+            return;
+        }
+
+        headCutByTimeout = true;
+        byte[] unfinishedLine = lines.TakeRemaining();
+        SizeOfCutHead = HttpContentLength.OfCutHead(builder.StatusCode, HeadersActedOn(lineHeld ?? unfinishedLine), IgnoresContentLength);
+        if (lineHeld is { } held)
+        {
+            lineHeld = null;
+            HoldCutOffHeldLine(held, unfinishedLine);
+        }
+        else
+        {
+            HoldLinesNotShownWhole(unfinishedLine);
+        }
+
+        linesCutByTimeout.AddRange(cutOffLines);
+        infoLineCutByTimeout ??= cutOffInfoLine;
+        ForgetCutOffLines();
+    }
+
+    /// <summary>
+    /// Gets the size curl has of a head <c>-m</c> cut, the "out of N bytes" of its message, or
+    /// <see langword="null" /> for none; set by <see cref="CutHeadByTimeout" />.
+    /// </summary>
+    internal long? SizeOfCutHead { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether a header curl acted on was a <c>Content-Length</c> too large
+    /// to hold, which curl answers by not keeping the connection.
+    /// </summary>
+    internal bool ReadOverflowingContentLength { get; private set; }
+
+    // curl acts on a header once a byte that does not continue it follows.
+    private IReadOnlyList<HttpResponseHeader> HeadersActedOn(byte[] following) =>
+        following is [not (byte)' ' and not (byte)'\t', ..] ? builder.HeadersWithPending : builder.WholeHeaders;
+
+    /// <summary>Reports, after the <c>-m</c> timeout message, the lines <see cref="CutHeadByTimeout" /> kept for it, once.</summary>
+    internal void ReportLinesCutByTimeout()
+    {
+        CutHeadByTimeout();
+        if (linesCutByTimeout.Count > 0)
+        {
+            ReportHeaderLines(linesCutByTimeout, null);
+        }
+
+        if (infoLineCutByTimeout is not null)
+        {
+            Events.ReportInfo(infoLineCutByTimeout);
+        }
+
+        linesCutByTimeout.Clear();
+        infoLineCutByTimeout = null;
+    }
+
+    // With no unfinished line the pending header is the last thing curl shows; a blank one drops it; any other shows it
+    // whole, so only the unfinished line is left.
+    private void HoldLinesNotShownWhole(byte[] unfinishedLine)
+    {
+        byte[] unfinished = readingHeaderLines ? KeepLineCutAfterCarriageReturn(unfinishedLine) : unfinishedLine;
+        if (unfinished.Length == 0)
+        {
+            cutOffLines.AddRange(heldHeaderLines);
+            heldHeaderLines.Clear();
+            heldHeaderInfoLine = null;
+        }
+        else if (HttpLine.IsBlank((char)unfinished[0]))
+        {
+            DropHeaderTheCloseLeftFolding(unfinished);
+        }
+        else
+        {
+            cutOffLines.Add(unfinished);
+            cutOffInfoLine = InfoLineAfterCutLine(unfinished);
+        }
+    }
+
+    // curl takes a header line cut after its carriage return as the head's last header (BL-7443); gives what of the
+    // unfinished line is still no part of the head.
+    private byte[] KeepLineCutAfterCarriageReturn(byte[] unfinishedLine)
+    {
+        if (!IsHeaderCutAfterCarriageReturn(unfinishedLine))
+        {
+            return unfinishedLine;
+        }
+
+        HttpLine line = HttpLine.SplitKeepingCarriageReturns(unfinishedLine);
+        bool folds = builder.FoldsIntoPendingHeader(line);
+        builder.AddCutLine(line);
+        HoldHeaderLine(headStatusLine!, unfinishedLine, line, folds);
+        return [];
+    }
+
+    // A header line has a colon or continues one; a lone carriage return begins the head's empty line.
+    private bool IsHeaderCutAfterCarriageReturn(byte[] unfinishedLine) =>
+        unfinishedLine is [.., _, (byte)'\r']
+            && (HttpLine.IsBlank((char)unfinishedLine[0]) ? builder.HeaderCountWithPending > 0 : unfinishedLine.Contains((byte)':'));
+
+    // A status line or a colon-less header line cut after its carriage return is curl's "Invalid response header".
+    private static string? InfoLineAfterCutLine(byte[] cutLine) =>
+        cutLine is [.., _, (byte)'\r'] ? HttpTransferMessages.InvalidResponseHeader : null;
     /// <summary>Reports <see cref="cutOffLines" /> and <see cref="cutOffInfoLine" />, and holds neither after.</summary>
     private void ReportCutOffLines()
     {
@@ -411,7 +549,43 @@ internal sealed class HttpResponseHeadReader
             throw EmptyReply();
         }
 
+        await WriteInterimHeadAsync(statusLine, cancellationToken).ConfigureAwait(false);
         return null;
+    }
+
+    /// <summary>
+    /// Gets what writes the heads' next bytes to the header output each time a 1xx head has been read, so that it is
+    /// written when it arrives and not with the final head, as curl 8.24.0 writes it (measured, BL-7383); by default nothing.
+    /// </summary>
+    internal Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteInterimHead { get; init; } = WriteNothing;
+
+    private static readonly Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteNothing = static (_, _) => ValueTask.CompletedTask;
+
+    /// <summary>Gets how many 1xx heads have been read.</summary>
+    internal int InterimHeadsRead { get; private set; }
+
+    /// <summary>Gets how many of the heads' bytes <see cref="WriteInterimHead" /> was given, which no later write of the heads repeats.</summary>
+    internal int InterimBytesWritten { get; private set; }
+
+    /// <summary>Gives <see cref="WriteInterimHead" /> the 1xx head just read; a write that fails fails the transfer with that head's status.</summary>
+    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    private async ValueTask WriteInterimHeadAsync(HttpStatusLine statusLine, CancellationToken cancellationToken)
+    {
+        InterimHeadsRead++;
+        byte[] heads = builder.HeadBytesSoFar();
+        ReadOnlyMemory<byte> next = heads.AsMemory(InterimBytesWritten);
+        InterimBytesWritten = heads.Length;
+        try
+        {
+            await WriteInterimHead(next, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure)
+        {
+            failure.HeadBytesBeforeFailure = heads;
+            failure.StatusLineBeforeFailure = statusLine;
+            failure.HeadersStoredBeforeFailure = HeadersStoredBefore + informationalHeaderCount;
+            throw;
+        }
     }
 
     /// <summary>
@@ -573,6 +747,29 @@ internal sealed class HttpResponseHeadReader
     /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
     /// </summary>
     /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
+    // The close came before a whole status line: what came of it is shown, and one cut after its carriage return is
+    // curl's "Invalid response header" rather than its empty reply (measured, BL-7402).
+    private HttpTransferException EndedInStatusLine()
+    {
+        byte[] cutLine = lines.TakeRemaining();
+        if (cutLine.Length == 0)
+        {
+            return EmptyReply();
+        }
+
+        Events.ReportResponseHeader(cutLine);
+        if (!IsStatusLineCutAfterCarriageReturn(cutLine))
+        {
+            return EmptyReply();
+        }
+
+        Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+        return new(CurlExitCode.GotNothing, HttpTransferMessages.InvalidResponseHeader) { HeadBytesBeforeFailure = builder.HeadBytesSoFar(), StatusLineBeforeFailure = headStatusLine };
+    }
+
+    private static bool IsStatusLineCutAfterCarriageReturn(ReadOnlySpan<byte> cutLine) =>
+        cutLine.StartsWith("HTTP/"u8) && cutLine[^1] == (byte)'\r';
+
     private async ValueTask<HttpResponseHead?> ReadHttp09HeadAsync(CancellationToken cancellationToken)
     {
         if (!AcceptsHttp09 || IsHttp2OrHttp3 || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
@@ -616,7 +813,7 @@ internal sealed class HttpResponseHeadReader
         {
             throw new HttpTransferException(CurlExitCode.WeirdServerReply, HttpTransferMessages.InvalidStatusLine)
             {
-                HeadBytesBeforeFailure = builder.HeadBytesSoFar(),
+                HeadBytesBeforeFailure = [.. builder.HeadBytesSoFar(), .. BeginsAsALineEnding(refusedStatusBytes) ? refusedStatusBytes : []],
                 StatusLineBeforeFailure = headStatusLine,
                 ContentTypeBeforeFailure = builder.ContentType,
             };
@@ -715,7 +912,7 @@ internal sealed class HttpResponseHeadReader
 
     private async ValueTask<HttpStatusLine> ReadStatusLineAsync(bool afterInterimHead, CancellationToken cancellationToken)
     {
-        byte[] bytes = await ReadStatusLineBytesReportingCutOffRefusalAsync(afterInterimHead, cancellationToken).ConfigureAwait(false) ?? throw EmptyReply();
+        byte[] bytes = await ReadStatusLineBytesReportingCutOffRefusalAsync(afterInterimHead, cancellationToken).ConfigureAwait(false) ?? throw EndedInStatusLine();
         HttpLine line = HttpLine.SplitKeepingCarriageReturns(bytes);
         HttpStatusLine statusLine = ParseStatusLineReportingHttp09Refusal(bytes, line.Content, afterInterimHead);
         RefuseCarriageReturnAfter(statusLine, line);
@@ -745,10 +942,15 @@ internal sealed class HttpResponseHeadReader
         catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
         {
             Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
-            Events.ReportResponseHeader(lines.TakeRemaining());
+            refusedStatusBytes = lines.TakeRemaining();
+            Events.ReportResponseHeader(refusedStatusBytes);
             throw;
         }
     }
+
+    // After an interim head curl keeps refused bytes that begin with a CR or LF in -D and %{size_header}, and draws no
+    // "Invalid response header" for a blank line (measured, BL-7403).
+    private static bool BeginsAsALineEnding(byte[] bytes) => bytes is [(byte)'\r' or (byte)'\n', ..];
 
     private static string Http09RefusalInfo(bool afterInterimHead) =>
         afterInterimHead ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
@@ -767,8 +969,13 @@ internal sealed class HttpResponseHeadReader
         catch (HttpTransferException refusal) when (refusal.Message == HttpTransferMessages.Http09NotAllowed)
         {
             Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
+            refusedStatusBytes = bytes;
             Events.ReportResponseHeader(bytes);
-            Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            if (!(afterInterimHead && BeginsAsALineEnding(bytes)))
+            {
+                Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
+            }
+
             throw;
         }
     }
@@ -830,11 +1037,13 @@ internal sealed class HttpResponseHeadReader
         bool informational = IsInterim(statusLine);
         holdsWholeHeaders = !informational;
         headStatusLine = statusLine;
+        readingHeaderLines = true;
         while (await lines.ReadLineAsync(false, cancellationToken).ConfigureAwait(false) is { } bytes)
         {
             HttpLine line = HttpLine.SplitHeaderLine(bytes);
             if (line.IsEmpty)
             {
+                readingHeaderLines = false;
                 builder.EndHead(line);
                 ReleaseHeldHeader();
                 heldEmptyLine = bytes;
@@ -847,20 +1056,15 @@ internal sealed class HttpResponseHeadReader
             }
 
             bool folds = builder.FoldsIntoPendingHeader(line);
-            if (IsColonlessHeader(line, folds) && await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false))
+            if (IsJudgedByTheNextByte(line, folds) && await ClosesAfterHeldLineAsync(bytes, line, folds, cancellationToken).ConfigureAwait(false))
             {
-                DropColonlessLastLine(bytes);
+                EndHeadAtHeldLine(statusLine, bytes, line, folds);
                 return true;
             }
 
+            line.RefuseCarriageReturn();
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
-            if (!folds)
-            {
-                ReleaseHeldHeader();
-                heldHeaderInfoLine = InfoLineBefore(statusLine, line.Content);
-            }
-
-            heldHeaderLines.Add(bytes);
+            HoldHeaderLine(statusLine, bytes, line, folds);
             if (HeadersStoredBefore + informationalHeaderCount == MaximumHeaderCount)
             {
                 throw TooManyHeaders();
@@ -871,8 +1075,57 @@ internal sealed class HttpResponseHeadReader
         return true;
     }
 
-    private static bool IsColonlessHeader(HttpLine line, bool folds) =>
-        !folds && !line.Content.Contains(':', StringComparison.Ordinal) && !line.Content.Contains('\0', StringComparison.Ordinal);
+    // A line curl would refuse, which it does only once the byte after it is in.
+    private bool IsJudgedByTheNextByte(HttpLine line, bool folds) => IsColonlessHeader(line, folds) || builder.Refuses(line);
+
+    // Holds the line while the next byte is awaited, so a timeout meanwhile finds it (BL-7401). A line with a colon is
+    // then part of the head; a colon-less one is not.
+    private async ValueTask<bool> ClosesAfterHeldLineAsync(byte[] bytes, HttpLine line, bool folds, CancellationToken cancellationToken)
+    {
+        bool isColonless = IsColonlessHeader(line, folds);
+        lineHeld = bytes;
+        heldLineIsColonless = isColonless;
+        bool closes;
+        try
+        {
+            closes = await lines.ClosesBeforeNextHeaderAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!isColonless)
+        {
+            builder.AddCutLine(line);
+            throw;
+        }
+
+        lineHeld = null;
+        return closes;
+    }
+
+    // The close came before the byte that would have judged the line: a colon-less one is dropped, any other is kept (BL-7404).
+    private void EndHeadAtHeldLine(HttpStatusLine statusLine, byte[] bytes, HttpLine line, bool folds)
+    {
+        if (IsColonlessHeader(line, folds))
+        {
+            DropColonlessLastLine(bytes);
+            return;
+        }
+
+        builder.AddCutLine(line);
+        HoldHeaderLine(statusLine, bytes, line, folds);
+        EndHeadAtClose();
+    }
+
+    private void HoldHeaderLine(HttpStatusLine statusLine, byte[] bytes, HttpLine line, bool folds)
+    {
+        if (!folds)
+        {
+            ReleaseHeldHeader();
+            heldHeaderInfoLine = InfoLineBefore(statusLine, line.Content);
+        }
+
+        heldHeaderLines.Add(bytes);
+    }
+
+    private static bool IsColonlessHeader(HttpLine line, bool folds) => !folds && !line.Content.Contains(':', StringComparison.Ordinal);
 
     /// <summary>
     /// Drops the colon-less line the peer closed after, which curl 8.24.0 does not refuse (measured, BL-7139):
@@ -885,6 +1138,24 @@ internal sealed class HttpResponseHeadReader
         lastHeaderShownWhole = true;
         builder.EndHeadAtClose([]);
         ReleaseHeldHeader();
+        HoldColonlessCutOffLine(bytes, unfinishedLine);
+    }
+
+    // A held line with a colon is part of the head, so only -v's showing of it is left.
+    private void HoldCutOffHeldLine(byte[] held, byte[] unfinishedLine)
+    {
+        if (heldLineIsColonless)
+        {
+            HoldColonlessCutOffLine(held, unfinishedLine);
+            return;
+        }
+
+        cutOffLines.Add(held);
+    }
+
+    // A colon-less line with a half-read continuation after it is shown without its line ending and draws no line of its own.
+    private void HoldColonlessCutOffLine(byte[] bytes, byte[] unfinishedLine)
+    {
         cutOffLines.Add(unfinishedLine.Length == 0 ? bytes : bytes.AsSpan().TrimEnd("\r\n"u8).ToArray());
         cutOffInfoLine = unfinishedLine.Length == 0 ? HttpTransferMessages.InvalidResponseHeader : null;
     }
@@ -916,7 +1187,7 @@ internal sealed class HttpResponseHeadReader
     /// </summary>
     private void EndHeadAtClose()
     {
-        byte[] unfinishedLine = lines.TakeRemaining();
+        byte[] unfinishedLine = KeepLineCutAfterCarriageReturn(lines.TakeRemaining());
         lastHeaderShownWhole = ShowsPendingHeaderWhole(unfinishedLine);
         DropHeaderTheCloseLeftFolding(unfinishedLine);
         closeEmptiesInformationalHead = EmptiesInformationalHead(unfinishedLine);
@@ -925,6 +1196,7 @@ internal sealed class HttpResponseHeadReader
         if (unfinishedLine.Length > 0 && !HttpLine.IsBlank((char)unfinishedLine[0]))
         {
             cutOffLines.Add(unfinishedLine);
+            cutOffInfoLine = InfoLineAfterCutLine(unfinishedLine);
         }
     }
 
@@ -1098,7 +1370,8 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Writes the final head to the header output as curl does, each header reported to <see cref="Events" /> just
-    /// before its lines are written: the bytes before a header go out, then that header is released. A write that
+    /// before its lines are written: the bytes before a header go out, then that header is released. The 1xx heads
+    /// <see cref="WriteInterimHead" /> has written are left out. A write that
     /// fails therefore leaves the headers after the failed line unreported and untold to <see cref="HeaderReceived" />,
     /// and the empty line unreported unless it is the line that failed (curl 8.24.0, measured 2026-12-23, BL-7229).
     /// Headers <see cref="ReadAsync" /> did not hold (<see cref="LeavesFinalHeadHeld" />) are already reported.
@@ -1109,7 +1382,7 @@ internal sealed class HttpResponseHeadReader
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
     internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
     {
-        int written = 0;
+        int written = InterimBytesWritten;
         try
         {
             while (heldHeaders is [{ IsActedOn: true } held, ..])
@@ -1195,7 +1468,7 @@ internal sealed class HttpResponseHeadReader
             HeaderReceived(headStatusLine!, held.Header);
         }
 
-        ReportHeaderLines(held.Lines, held.InfoLine);
+        ReportHeaderLines(held.Lines, held.IsActedOn ? held.InfoLine : null);
     }
 
     /// <summary>
@@ -1213,6 +1486,7 @@ internal sealed class HttpResponseHeadReader
     /// </summary>
     private void ReportHeaderLines(IReadOnlyList<byte[]> headerLines, string? infoLine)
     {
+        ReadOverflowingContentLength |= infoLine == HttpConnectionInfoLines.OverflowContentLength;
         if (infoLine is not null)
         {
             Events.ReportInfo(infoLine);

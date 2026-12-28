@@ -45,6 +45,18 @@ The findings, verbatim:
 - **Source:** `HandBuiltCertificateVerifier.MatchesAsCurlDoes`, which calls `MatchesHostname`.
 - **Acceptance:** 200 on both routes.
 
+The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against `0de3079344`, found it again. Its newer wording, verbatim, wins where the two differ:
+
+### STD-599 [Low] (NOT FIXED): Host names .NET calls invalid fail on TLS
+
+- Confidence: Confirmed
+- Protocol/area: TLS name check, Linux
+- Repro: certificate with SAN `*.ex.test`; `curl -sS --cacert root.pem --resolve _x.ex.test:P:127.0.0.1 https://_x.ex.test:P/`; also a 64-character first label.
+- Expected: 200.
+- Actual: exit 35, `TLS connect error: The provided value is not a valid DNS hostname or IP Address. (Parameter 'hostname')`
+- Likely location: HandBuiltCertificateVerifier.MatchesAsCurlDoes (calls .NET MatchesHostname).
+- Acceptance check: 200 for both names.
+
 ## Acceptance criteria
 
 - [ ] STD-598's acceptance check holds on the platforms it names.

@@ -74,14 +74,20 @@ internal static class OfferedSecurityLevel
 
     /// <summary>
     /// Returns the highest level a cipher suite is offered at: 5 for a 256-bit cipher and 3 for a 128-bit one, but at most 3
-    /// with a SHA-1 MAC and at most 2 without forward secrecy.
+    /// with a SHA-1 MAC and at most 2 without forward secrecy, and 0 for one with no encryption, an anonymous one or a CCM_8 one
+    /// (measured with curl 8.24.0 and OpenSSL 3.5.10, BL-7420).
     /// </summary>
     /// <param name="cipherSuite">The suite's code point.</param>
-    /// <returns>2 to 5.</returns>
+    /// <returns>0, or 2 to 5.</returns>
     internal static int OfSuite(ushort cipherSuite)
     {
         var suite = (TlsCipherSuite)cipherSuite;
         var name = suite.ToString();
+        if (IsOfferedAtLevelZeroOnly(name))
+        {
+            return 0;
+        }
+
         if (name.StartsWith("TLS_RSA_", StringComparison.Ordinal))
         {
             return 2;
@@ -94,6 +100,9 @@ internal static class OfferedSecurityLevel
             _ => 3,
         };
     }
+
+    private static bool IsOfferedAtLevelZeroOnly(string name) =>
+        name.Contains("_NULL_", StringComparison.Ordinal) || name.Contains("_anon_", StringComparison.Ordinal) || name.EndsWith("_CCM_8", StringComparison.Ordinal) || name.Contains("_CCM_8_", StringComparison.Ordinal);
 
     /// <summary>Returns the highest level a group is offered at.</summary>
     /// <param name="group">The group's code point.</param>

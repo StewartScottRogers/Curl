@@ -200,7 +200,7 @@ public sealed class Tls13ClientStream : Stream
         ObjectDisposedException.ThrowIf(disposed, this);
         if (failure is not null)
         {
-            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader, MessageFault = failure.MessageFault };
+            throw new TlsAlertException(failure.Alert, failure.IsFromServer) { IsMessageRefusedByHeader = failure.IsMessageRefusedByHeader, ReadFault = failure.ReadFault };
         }
     }
 
@@ -333,7 +333,7 @@ public sealed class Tls13ClientStream : Stream
             : Handshake.Receive(TlsEncryptionLevel.Application, encoded).Failure;
         if (rejected is not null)
         {
-            throw new TlsAlertException(rejected.Alert, false) { MessageFault = rejected.MessageFault };
+            throw new TlsAlertException(rejected.Alert, false) { ReadFault = rejected.ReadFault };
         }
     }
 

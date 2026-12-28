@@ -476,7 +476,8 @@ public sealed partial class TcpConnectorTests
             });
 
         Diagnostics.Assert("TLS target host", "proxy.example", tlsProvider.ReceivedTargetHost);
-        Assert.AreSame(events, tlsProvider.ReceivedEvents);
+        tlsProvider.ReceivedEvents!.ReportInfo("the proxy's handshake");
+        Assert.AreEqual("the proxy's handshake", events.Info[^1]);
         CollectionAssert.AreEqual(new[] { true }, tlsProvider.ReceivedIsProxy);
         Assert.AreEqual("proxy.example", tlsProvider.ReceivedTargetHost);
     }

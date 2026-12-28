@@ -16,13 +16,14 @@ namespace Curl.Engine;
 [TestClass]
 public sealed class EngineCompositionDnsTraceTests
 {
+    private static readonly int Ipv6Family = OperatingSystem.IsWindows() ? 23 : OperatingSystem.IsMacOS() ? 30 : 10;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
     [DataRow("dns")]
-    [DataRow("doh")]
     [DataRow("tls,DNS")]
     public async Task Connect_UnderTraceConfigDns_WritesTheDnsFilterLinesAroundTheConnect(string components)
     {
@@ -32,10 +33,18 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] cache lookup 127.0.0.1:47110 queries=A+AAAA -> 0 not found",
+                "[DNS] [A+AAAA] hostip_resolv started -> 0",
+                "[DNS] cached entry for 127.0.0.1:47110 queries=A+AAAA",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
+                "[DNS] get 0th result for 127.0.0.1:47110, family=2, dns=1",
                 "  Trying 127.0.0.1:47110...",
+                "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
+                "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[DNS] connected filter chain below",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=1",
@@ -50,6 +59,7 @@ public sealed class EngineCompositionDnsTraceTests
     [DataRow("tls")]
     [DataRow("dns,-dns")]
     [DataRow("all,-all")]
+    [DataRow("doh")]
     public async Task Connect_WithoutTheDnsComponent_WritesNoDnsLine(string components)
     {
         List<string> lines = await ConnectAsync("-v", "--trace-config", components);
@@ -71,7 +81,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "Established connection",
@@ -93,12 +102,19 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
-                "[DNS] created DNS filter for 127.0.0.1:47110, transport=3, queries=3",
-                "[DNS] added",
-                "[DNS] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] [A+AAAA] created DNS filter for 127.0.0.1:47110, transport=3",
+                "[DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47110",
+                "[DNS] cache lookup 127.0.0.1:47110 queries=A+AAAA -> 0 not found",
+                "[DNS] [A+AAAA] hostip_resolv started -> 0",
+                "[DNS] cached entry for 127.0.0.1:47110 queries=A+AAAA",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
+                "[DNS] get 0th result for 127.0.0.1:47110, family=2, dns=1",
                 "  Trying 127.0.0.1:47110...",
+                "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
+                "[DNS] get 1th result for 127.0.0.1:47110, family=2, dns=1",
+                $"[DNS] get 0th result for 127.0.0.1:47110, family={Ipv6Family}, dns=1",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=0",
                 "[DNS] connected filter chain below",
                 "[DNS] Curl_conn_connect(block=0) -> 0, done=1",
@@ -138,7 +154,6 @@ public sealed class EngineCompositionDnsTraceTests
         CollectionAssert.AreEqual(
             new[]
             {
-                "[SETUP] added",
                 "[SETUP] happy eyeballing to origin 127.0.0.1:47110",
                 "  Trying 127.0.0.1:47110...",
                 "[SETUP] added HAPROXY filter",

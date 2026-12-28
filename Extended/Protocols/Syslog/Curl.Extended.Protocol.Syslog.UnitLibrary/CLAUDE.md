@@ -1,6 +1,6 @@
 # Curl.Extended.Protocol.Syslog.UnitLibrary
 
-The syslog client extension (ADR-0999, ADR-1971, ADR-1972): `syslog://` and `syslogs://`. How the code works: `Internals.md`.
+The syslog client extension (ADR-0999, ADR-1971, ADR-1972, ADR-2006): `syslog://` and `syslogs://`. How the code works: `Internals.md`.
 
 - Reference only `Curl.Extension.Abstractions.UnitLibrary` and the shared layers; never a `Curl.Protocol.*` library or
   another extension.

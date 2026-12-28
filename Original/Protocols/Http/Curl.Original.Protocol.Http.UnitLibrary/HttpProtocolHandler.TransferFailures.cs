@@ -103,9 +103,9 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static void ReportEmptyReply(ITransferEvents events, HttpTransferException failure, HttpAttemptOutcome outcome)
     {
-        if (failure.Message == HttpTransferMessages.EmptyReply && outcome.Retry is null)
+        if (failure.Message is HttpTransferMessages.EmptyReply or HttpTransferMessages.InvalidResponseHeader && outcome.Retry is null)
         {
-            events.ReportInfo(failure.Message);
+            events.ReportInfo(HttpTransferMessages.EmptyReply);
         }
     }
 
@@ -173,14 +173,29 @@ public sealed partial class HttpProtocolHandler
     /// </summary>
     private static KeyValuePair<string, string>[] HeadersBeforeFailure(byte[] headBytes)
     {
-        List<string> lines = [.. System.Text.Encoding.Latin1.GetString(headBytes).Split('\n').SkipLast(1).Select(line => line.TrimEnd('\r'))];
-        if (lines.LastOrDefault() == string.Empty)
+        List<string> lines = HeadLinesBeforeFailure(System.Text.Encoding.Latin1.GetString(headBytes).Split('\n'));
+        return [.. lines.Skip(lines.LastIndexOf(string.Empty) + 1).Skip(1).Select(HeaderOfLine)];
+    }
+
+    // The head's lines curl took, from its bytes split at each line feed: the whole ones, and a header line cut after
+    // its carriage return (BL-7443), without an empty line a later head has not followed.
+    private static List<string> HeadLinesBeforeFailure(string[] pieces)
+    {
+        string tail = pieces[^1];
+        IEnumerable<string> taken = IsHeaderCutAfterCarriageReturn(tail) ? pieces : pieces.SkipLast(1);
+        List<string> lines = [.. taken.Select(line => line.TrimEnd('\r'))];
+        if (EndsAtAnEmptyLine(lines, tail))
         {
             lines.RemoveAt(lines.Count - 1);
         }
 
-        return [.. lines.Skip(lines.LastIndexOf(string.Empty) + 1).Skip(1).Select(HeaderOfLine)];
+        return lines;
     }
+
+    private static bool IsHeaderCutAfterCarriageReturn(string tail) => tail is [not '\r', .., '\r'];
+
+    // curl counts no header of a head whose empty line a line ending was begun after (measured, BL-7447).
+    private static bool EndsAtAnEmptyLine(List<string> lines, string tail) => lines is [.., ""] && !tail.StartsWith('\r');
 
     /// <summary>The key the engine reads a cancelled transfer's report from, spelled as <c>EndPointReportingProtocolHandler.ReportDataKey</c> spells it (BL-5862).</summary>
     private const string CancelledReportDataKey = "Curl.Engine.TransferReport";
@@ -211,13 +226,27 @@ public sealed partial class HttpProtocolHandler
         HttpResponseHeadReader headReader,
         OperationCanceledException canceled)
     {
+        headReader.CutHeadByTimeout();
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
-        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, body.ExpectedLength);
+        long? size = exchange.Head is null ? headReader.SizeOfCutHead : body.ExpectedLength;
+        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, size);
         plan.Context.Events.ReportInfo(message);
+        TransferReport report = exchange.ReportOfTimeout(body);
+        if (exchange.Head is null)
+        {
+            headReader.ReportLinesCutByTimeout();
+            report = report with
+            {
+                ResponseHeaders = headReader.HeadersSoFar,
+                ResponseHeadersStored = headReader.HeadersStoredSoFar,
+                HeaderSize = report.HeaderSize + headReader.HeadBytesReceived.Length,
+            };
+        }
+
         TransferResult timedOut = TransferResult.Failure(CurlExitCode.OperationTimedOut, message, body.BytesArrived)
             with
-        { Report = exchange.ReportOfTimeout(body) };
+        { Report = report };
         return new HttpAttemptOutcome(timedOut, null, KeepsAlive: false);
     }
 }

@@ -67,7 +67,7 @@ public static class TlsClientConnection
         ServerHelloReplayStream replay = new(transport);
         Tls13ClientConnection tls13 = Tls13ClientConnection.Create(replay, settings.Tls13 with { LowerVersions = settings.Tls12 }, random, verifier, earlyData);
         await tls13.SendClientHelloAsync(cancellationToken).ConfigureAwait(false);
-        bool serverChoseTls12 = await ReadsTls12ServerHelloAsync(replay, cancellationToken).ConfigureAwait(false);
+        bool serverChoseTls12 = await ReadsTls12ServerHelloAsync(replay, settings.Tls13.AppliesOpenSslRecordRules ? new OpenSslHandshakeRecordRules() : null, cancellationToken).ConfigureAwait(false);
         replay.Replay();
         if (!serverChoseTls12)
         {
@@ -87,10 +87,10 @@ public static class TlsClientConnection
 
     // Reads plaintext handshake records until the first message is whole; false as soon as
     // what arrives is not a TLS 1.2-or-below ServerHello, so the TLS 1.3 client judges it.
-    private static async Task<bool> ReadsTls12ServerHelloAsync(Stream transport, CancellationToken cancellationToken)
+    private static async Task<bool> ReadsTls12ServerHelloAsync(Stream transport, OpenSslHandshakeRecordRules? rules, CancellationToken cancellationToken)
     {
         List<byte> handshakeBytes = [];
-        while (await ReadHandshakeFragmentAsync(transport, cancellationToken).ConfigureAwait(false) is { } fragment)
+        while (await ReadHandshakeFragmentAsync(transport, rules, cancellationToken).ConfigureAwait(false) is { } fragment)
         {
             handshakeBytes.AddRange(fragment);
             HandshakeMessageReadResult read = HandshakeMessageReader.Read(CollectionsMarshal.AsSpan(handshakeBytes), RefusalOfFirstMessage);
@@ -108,22 +108,64 @@ public static class TlsClientConnection
         return false;
     }
 
-    // One plaintext handshake record's fragment, or null for any other record, one too long,
-    // or the transport's end.
-    private static async Task<byte[]?> ReadHandshakeFragmentAsync(Stream transport, CancellationToken cancellationToken)
+    // The next handshake record's fragment, empty for a record the rules pass over, or null for anything else.
+    private static async Task<byte[]?> ReadHandshakeFragmentAsync(Stream transport, OpenSslHandshakeRecordRules? rules, CancellationToken cancellationToken)
+    {
+        if (await ReadPlaintextRecordAsync(transport, readsAlerts: rules is not null, cancellationToken).ConfigureAwait(false) is not var (type, fragment))
+        {
+            return null;
+        }
+
+        return rules is not null && IsPassedOver(rules, type, fragment) ? [] : type == TlsContentType.Handshake ? fragment : null;
+    }
+
+    // Whether the handshake goes on after the record; false too for one that ends it, which the TLS 1.3 client judges again.
+    private static bool IsPassedOver(OpenSslHandshakeRecordRules rules, TlsContentType type, byte[] fragment)
+    {
+        try
+        {
+            if (rules.PassesOver(type, fragment.Length == 0))
+            {
+                return true;
+            }
+
+            if (type != TlsContentType.Alert)
+            {
+                return false;
+            }
+
+            OpenSslHandshakeRecordRules.CheckHoldsOneAlert(fragment);
+            rules.ThrowUnlessPassedOver(fragment, isTls13Negotiated: false);
+            return true;
+        }
+        catch (TlsAlertException)
+        {
+            return false;
+        }
+    }
+
+    // One plaintext handshake record, or also an alert or change_cipher_spec one; null for any other, whose content is not
+    // waited for, one too long, or the transport's end.
+    private static async Task<(TlsContentType Type, byte[] Fragment)?> ReadPlaintextRecordAsync(Stream transport, bool readsAlerts, CancellationToken cancellationToken)
     {
         byte[] header = new byte[Tls13RecordProtection.RecordHeaderLength];
         int headerRead = await transport.ReadAtLeastAsync(header, header.Length, false, cancellationToken).ConfigureAwait(false);
         int length = BinaryPrimitives.ReadUInt16BigEndian(header.AsSpan(3));
-        if (headerRead < header.Length || header[0] != (byte)TlsContentType.Handshake || length > Tls13RecordProtection.MaximumPlaintextLength)
+        if (headerRead < header.Length || !IsReadBeforeServerHello(header, readsAlerts) || length > Tls13RecordProtection.MaximumPlaintextLength)
         {
             return null;
         }
 
         byte[] fragment = new byte[length];
         int read = await transport.ReadAtLeastAsync(fragment, length, false, cancellationToken).ConfigureAwait(false);
-        return read < length ? null : fragment;
+        return read < length ? null : ((TlsContentType)header[0], fragment);
     }
+
+    private static bool IsReadBeforeServerHello(byte[] header, bool readsAlerts) =>
+        header[0] == (byte)TlsContentType.Handshake || (readsAlerts && IsAlertOrChangeCipherSpec(header));
+
+    private static bool IsAlertOrChangeCipherSpec(byte[] header) =>
+        (TlsContentType)header[0] is TlsContentType.Alert or TlsContentType.ChangeCipherSpec && header[1] == 3;
 
     // The server answers the ClientHello with a ServerHello; the TLS 1.3 client refuses anything else, and one too long, by the same rule.
     private static TlsAlertDescription? RefusalOfFirstMessage(HandshakeType type, int length) =>

@@ -260,7 +260,7 @@ public sealed class WsProtocolHandler(
     /// and <c>Overflow Content-Length: value</c> before each line <paramref name="overflowLineStarts" />
     /// names (<see cref="WsContentLength" />, BL-1404).
     /// </summary>
-    private static void ReportHead(ITransferEvents events, byte[] head, string? refusal, IReadOnlyList<string> challengeLines, string? problemScheme, IReadOnlyList<int> overflowLineStarts)
+    private static void ReportHead(ITransferEvents events, byte[] head, string? refusal, IReadOnlyList<string> challengeLines, string? problemScheme, IReadOnlyList<int> overflowLineStarts, bool lacksEndOfMessage = false)
     {
         bool challengeLinesPending = challengeLines.Count > 0;
         int lineStart = 0;
@@ -271,7 +271,7 @@ public sealed class WsProtocolHandler(
             challengeLinesPending = ReportAuthLinesBefore(events, line, challengeLinesPending ? challengeLines : [], problemScheme);
             if (lineEnd == head.Length && refusal is not null)
             {
-                events.ReportInfo(refusal);
+                ReportRefusal(events, refusal, lacksEndOfMessage);
             }
 
             if (overflowLineStarts.Contains(lineStart))
@@ -279,9 +279,28 @@ public sealed class WsProtocolHandler(
                 events.ReportInfo(WsContentLength.OverflowValue);
             }
 
+            ReportHttp10LineBefore(events, head.AsSpan(0, lineEnd), lineStart);
             events.ReportResponseHeader(line);
             lineStart = lineEnd;
         }
+    }
+
+    private static void ReportHttp10LineBefore(ITransferEvents events, ReadOnlySpan<byte> headSoFar, int lineStart)
+    {
+        if (WsHttp10Lines.Before(headSoFar, lineStart) is { } info)
+        {
+            events.ReportInfo(info);
+        }
+    }
+
+    private static void ReportRefusal(ITransferEvents events, string refusal, bool lacksEndOfMessage)
+    {
+        if (lacksEndOfMessage)
+        {
+            events.ReportInfo(WsEndOfMessage.MissingLine);
+        }
+
+        events.ReportInfo(refusal);
     }
 
     /// <summary>Where the line from <paramref name="lineStart" /> ends: past its line feed, or at the end of a head the close cut.</summary>
@@ -400,7 +419,7 @@ public sealed class WsProtocolHandler(
         context.Events.ReportInfo(WsInfoLines.RequestSent);
         var log = new WsTransferLog(context.DiagnosticLog);
         log.UpgradeRequested(method, WsUpgradeRequestFormatter.RequestTarget(context.Url));
-        var received = new WsReceivedReplyHeads();
+        var received = new WsReceivedReplyHeads { RefusesHead = (status, head) => RefusesHead(status, head, options, context.MaxFileSize) };
         TransferReport ReportOfLinesReceived() => new()
         {
             ResponseCode = received.StatusCode,
@@ -449,27 +468,69 @@ public sealed class WsProtocolHandler(
     }
 
     /// <summary>
-    /// Ends a transfer whose reply head the peer's close cut off, as curl 8.24.0 does (measured, BL-7127): the head is
-    /// reported and written, then <c>shutting down connection #N</c>, with no upgrade and no refusal. <c>-f</c> fails
-    /// nothing, but <c>--fail-with-body</c> fails a status of 400 or above with exit 22.
+    /// Ends a transfer whose reply head the peer's close cut off, as curl 8.24.0 does (measured, BL-7127, BL-7447): the
+    /// head is reported and written, then <c>shutting down connection #N</c>, with no upgrade and no refusal of the
+    /// upgrade. A <c>Content-Length</c> curl acts on (<see cref="WsUpgradeResponse.ActedHeadLength" />) is refused as in
+    /// a whole head, and one above zero fails with exit 18, since no body follows. <c>-f</c> fails nothing, but
+    /// <c>--fail-with-body</c> fails a status of 400 or above with exit 22.
     /// </summary>
     private static async ValueTask<TransferResult> EndAtCutHeadAsync(ITransferContext context, HttpRequestOptions options, WsUpgradeResponse response, TransferReport report, long connectionNumber)
     {
-        ReportHead(context.Events, response.Head, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
-        ReportCutOffLine(context.Events, response);
-        await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head], context.CancellationToken).ConfigureAwait(false);
-        TransferResult result = TransferResult.Success(0);
-        if (options.Fail == HttpFailMode.FailWithBody && response.StatusCode >= 400)
+        byte[] acted = response.Head[..response.ActedHeadLength];
+        WsContentLengthCheck lengths = CheckContentLength(response.StatusCode, acted, options, context.MaxFileSize);
+        if (lengths.FailureMessage is not null)
         {
-            string message = string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {response.StatusCode}");
-            context.Events.ReportInfo(message);
-            result = TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
+            return await RefuseCutHeadAsync(context, response, lengths, report, connectionNumber).ConfigureAwait(false);
         }
 
+        ReportHead(context.Events, acted, refusal: null, challengeLines: [], problemScheme: null, lengths.OverflowLineStarts);
+        string? missing = MissingBodyMessage(context, response.StatusCode, lengths.DeclaredLength);
+        if (missing is not null)
+        {
+            context.Events.ReportInfo(missing);
+        }
+
+        ReportHead(context.Events, response.Head[acted.Length..], refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        ReportCutOffLine(context.Events, response);
+        await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. response.Head], context.CancellationToken).ConfigureAwait(false);
+        if (missing is not null)
+        {
+            context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
+            return TransferResult.Failure(CurlExitCode.PartialFile, missing) with { Report = report };
+        }
+
+        TransferResult result = FailedWithBody(context, options, response.StatusCode);
         context.Events.ReportInfo(WsInfoLines.ShuttingDown(connectionNumber));
         return result with { Report = report };
     }
 
+    private static string? MissingBodyMessage(ITransferContext context, int statusCode, long? declaredLength) =>
+        declaredLength > 0 && !context.NoBody && statusCode is >= 200 and not (204 or 304)
+            ? string.Create(CultureInfo.InvariantCulture, $"transfer closed with {declaredLength} bytes remaining to read")
+            : null;
+
+    private static TransferResult FailedWithBody(ITransferContext context, HttpRequestOptions options, int statusCode)
+    {
+        if (options.Fail != HttpFailMode.FailWithBody || statusCode < 400)
+        {
+            return TransferResult.Success(0);
+        }
+
+        string message = string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {statusCode}");
+        context.Events.ReportInfo(message);
+        return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
+    }
+
+    private static async ValueTask<TransferResult> RefuseCutHeadAsync(ITransferContext context, WsUpgradeResponse response, WsContentLengthCheck lengths, TransferReport report, long connectionNumber)
+    {
+        byte[] accepted = response.Head[..lengths.AcceptedLength];
+        await WriteHeadAsync(context.HeaderOutput, [.. response.InterimHeads, .. accepted], context.CancellationToken).ConfigureAwait(false);
+        ReportHead(context.Events, accepted, refusal: null, challengeLines: [], problemScheme: null, lengths.OverflowLineStarts);
+        context.Events.ReportInfo(lengths.FailureMessage!);
+        context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
+        report = report with { HeaderSize = response.InterimHeads.Length + accepted.Length, PseudoHeaders = HeaderLines(accepted) };
+        return TransferResult.Failure(lengths.FailureExitCode, lengths.FailureMessage!) with { Report = report };
+    }
     private static void ReportCutOffLine(ITransferEvents events, WsUpgradeResponse response)
     {
         if (response.CutOffLine.Length > 0)
@@ -502,40 +563,145 @@ public sealed class WsProtocolHandler(
         long connectionNumber)
     {
         Exception stopped;
+        int shownLength = 0;
         try
         {
             return (await WsUpgradeConnectLimit.ReadHeadAsync(connection, context, transferStarted, received).ConfigureAwait(false), null);
         }
-        catch (WsTransferException failure) when (received.Length > 0)
+        catch (WsTransferException failure) when (received.Length > 0 || failure.CutStatusLine.Length > 0)
         {
             stopped = failure;
         }
-        catch (OperationCanceledException cancelled) when (received.Length > 0)
+        catch (OperationCanceledException cancelled)
         {
+            shownLength = HoldLinesCutByCancellation(cancelled, received);
+            if (received.Length == 0)
+            {
+                throw;
+            }
+
             stopped = cancelled;
         }
 
         TransferReport report = reportOfLinesReceived();
         if (stopped is WsTransferException refused)
         {
+            // curl counts no header of a head whose empty line a line ending was begun after (BL-7447).
+            report = report with
+            {
+                HeaderSize = report.HeaderSize + refused.KeptStatusBytes.Length,
+                PseudoHeaders = refused.KeptStatusBytes.Length > 0 ? [] : report.PseudoHeaders,
+            };
             EndSentAuthorization(authorization);
             TransferResult result = await EndInReplyHeadAsync(context, refused, received.ToArray(), connectionNumber).ConfigureAwait(false);
             return (null, result with { Report = report });
         }
 
-        await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), report).ConfigureAwait(false);
+        ReportSizeOfCutHead(context, received, shownLength);
+        await ReportCancelledInReplyHeadAsync(context, stopped, received.ToArray(), shownLength, report, OverflowLinesOfCutHead(context, received, shownLength)).ConfigureAwait(false);
         throw stopped;
     }
+
+    /// <summary>
+    /// Hands the engine, on the cancellation, the line <c>-m</c> or <c>-Y</c> found not yet shown whole, for
+    /// <c>-v</c> to show after the timeout message as curl 8.24.0 does (measured, BL-7401, BL-7443, BL-7444): the last
+    /// header line when nothing followed it or a continuation had only begun, which drops it from the head; a header
+    /// line cut after its carriage return, which joins the head; else the unfinished line.
+    /// </summary>
+    /// <returns>How many of the received bytes <c>-v</c> shows before the timeout message.</returns>
+    private static int HoldLinesCutByCancellation(OperationCanceledException cancelled, WsReceivedReplyHeads received)
+    {
+        ReadOnlySpan<byte> unkept = received.Unkept.Span;
+        if (unkept.IsEmpty)
+        {
+            return HoldLastHeaderLine(cancelled, received);
+        }
+
+        if (received.TryAddHeaderCutAfterCarriageReturn(unkept, out int start))
+        {
+            cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = received.ToArray()[start..];
+            return start;
+        }
+
+        if (WsUpgradeResponseReader.IsBlankStart(unkept))
+        {
+            return DropLastHeaderLine(cancelled, received);
+        }
+
+        HoldUnfinishedLine(cancelled, unkept);
+        return received.Length;
+    }
+
+    private static int HoldLastHeaderLine(OperationCanceledException cancelled, WsReceivedReplyHeads received)
+    {
+        int start = received.LastHeaderLineStart;
+        if (start < received.Length)
+        {
+            cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = received.ToArray()[start..];
+        }
+
+        return start;
+    }
+
+    private static int DropLastHeaderLine(OperationCanceledException cancelled, WsReceivedReplyHeads received)
+    {
+        int start = received.LastHeaderLineStart;
+        if (start < received.Length)
+        {
+            cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = received.ToArray().AsSpan(start).TrimEnd("\r\n"u8).ToArray();
+            received.CutTo(start);
+        }
+
+        return start;
+    }
+
+    private static void HoldUnfinishedLine(OperationCanceledException cancelled, ReadOnlySpan<byte> unkept)
+    {
+        int lineLength = unkept.IndexOf((byte)'\n') + 1;
+        cancelled.Data[HeadBytesHeldAtTimeoutDataKey] = ShownOfHeldLine(unkept, lineLength);
+        if (DrawsInvalidResponseHeader(unkept, lineLength))
+        {
+            cancelled.Data[HeadInfoLineAtTimeoutDataKey] = WsInfoLines.InvalidResponseHeader;
+        }
+    }
+    // A whole line, and one cut after its carriage return, is curl's "Invalid response header".
+    private static bool DrawsInvalidResponseHeader(ReadOnlySpan<byte> unkept, int lineLength) =>
+        lineLength == unkept.Length || (unkept.Length > 1 && unkept[^1] == (byte)'\r');
+
+    // A colon-less line with a half-read continuation after it is shown without its line ending.
+    private static byte[] ShownOfHeldLine(ReadOnlySpan<byte> unkept, int lineLength) =>
+        lineLength > 0 && lineLength < unkept.Length ? unkept[..lineLength].TrimEnd("\r\n"u8).ToArray() : unkept.ToArray();
 
     /// <summary>
     /// Keeps what curl has of a reply <c>-m</c> cut inside its heads (STD-540): the lines read are reported and written,
     /// and <paramref name="report" /> goes on the cancellation for the engine to read.
     /// </summary>
-    private static async ValueTask ReportCancelledInReplyHeadAsync(ITransferContext context, Exception cancelled, byte[] heads, TransferReport report)
+    private static async ValueTask ReportCancelledInReplyHeadAsync(ITransferContext context, Exception cancelled, byte[] heads, int shownLength, TransferReport report, IReadOnlyList<int> overflowLineStarts)
     {
-        ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
+        ReportHead(context.Events, heads[..shownLength], refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts);
         await WriteHeadAsync(context.HeaderOutput, heads, CancellationToken.None).ConfigureAwait(false);
         cancelled.Data[CancelledReportDataKey] = report with { Timings = report.Timings! with { Completed = context.TimeProvider.GetTimestamp() } };
+    }
+
+    // The engine words -m's message, "out of N bytes" once a header curl acted on told it the size (measured, BL-7456).
+    private static void ReportSizeOfCutHead(ITransferContext context, WsReceivedReplyHeads received, int shownLength)
+    {
+        if (WsContentLength.SizeOfCutHead(received.StatusCode, received.LastHeadBefore(shownLength), context.Http?.IgnoreContentLength == true) is { } size)
+        {
+            context.Progress.ReportDownloaded(0, size);
+        }
+    }
+
+    // Where, among all the bytes read, curl writes its overflow line before a header of a head -m cut (BL-7456).
+    private static IReadOnlyList<int> OverflowLinesOfCutHead(ITransferContext context, WsReceivedReplyHeads received, int shownLength)
+    {
+        byte[] head = received.LastHeadBefore(shownLength);
+        if (!WsContentLength.ReadsLengthOf(received.StatusCode) || context.Http?.IgnoreContentLength == true)
+        {
+            return [];
+        }
+
+        return [.. WsContentLength.Check(head, null).OverflowLineStarts.Select(start => start + shownLength - head.Length)];
     }
 
     /// <summary>
@@ -545,8 +711,8 @@ public sealed class WsProtocolHandler(
     private static async ValueTask<TransferResult> EndInReplyHeadAsync(ITransferContext context, WsTransferException failure, byte[] heads, long connectionNumber)
     {
         ReportHead(context.Events, heads, refusal: null, challengeLines: [], problemScheme: null, overflowLineStarts: []);
-        await WriteHeadAsync(context.HeaderOutput, heads, context.CancellationToken).ConfigureAwait(false);
-        context.Events.ReportInfo(failure.Message);
+        await WriteHeadAsync(context.HeaderOutput, [.. heads, .. failure.KeptStatusBytes], context.CancellationToken).ConfigureAwait(false);
+        ReportUpgradeFailure(context.Events, failure);
         TransferResult result = TransferResult.Failure(failure.ExitCode, failure.Message);
         ReportTransferEnd(context.Events, result, connectionNumber);
         return result;
@@ -606,12 +772,24 @@ public sealed class WsProtocolHandler(
             : lengths;
     }
 
+    // Whether curl refuses a head as it stands: an interim one has no Content-Length it reads.
+    private static bool RefusesHead(int statusCode, byte[] head, HttpRequestOptions options, long? maxFileSize)
+    {
+        if (statusCode is >= 100 and < 200 && statusCode != SwitchingProtocols)
+        {
+            WsHeaderLines.FindRefusedLine(head, out string? refusal);
+            return refusal is not null;
+        }
+
+        return CheckHead(new WsUpgradeResponse(statusCode, head, []), options, maxFileSize).FailureMessage is not null;
+    }
+
     /// <summary>
     /// Checks a refused reply's <c>Content-Length</c> headers as curl 8.21.0 does (BL-1404); a
     /// <c>101</c> is bodyless and <c>--ignore-content-length</c> skips the header, so neither is checked.
     /// </summary>
     private static WsContentLengthCheck CheckContentLength(int statusCode, byte[] head, HttpRequestOptions options, long? maxFileSize) =>
-        statusCode == SwitchingProtocols || options.IgnoreContentLength
+        statusCode is SwitchingProtocols or 204 or 304 || options.IgnoreContentLength
             ? WsContentLengthCheck.Unchecked(head.Length)
             : WsContentLength.Check(head, maxFileSize);
 
@@ -678,7 +856,8 @@ public sealed class WsProtocolHandler(
 
         IReadOnlyList<string> challengeLines = await StepNegotiateForChallengeAsync(authRequest, authorization, response, context.CancellationToken).ConfigureAwait(false);
         string message = string.Create(CultureInfo.InvariantCulture, $"Refused WebSocket upgrade: {response.StatusCode}");
-        ReportHead(context.Events, response.Head, message, challengeLines, problemScheme, lengths.OverflowLineStarts);
+        bool lacksEnd = WsEndOfMessage.IsMissing(response.Head, response.StatusCode, lengths, context.NoBody);
+        ReportHead(context.Events, response.Head, message, challengeLines, problemScheme, lengths.OverflowLineStarts, lacksEnd);
         context.Events.ReportInfo(WsInfoLines.Closing(connectionNumber));
         return TransferResult.Failure(CurlExitCode.HttpReturnedError, NegotiateErrorBufferLine.FirstOf(challengeLines) ?? message);
     }
@@ -688,6 +867,39 @@ public sealed class WsProtocolHandler(
     /// <c>shutting down connection #N</c> after the server closed the connection or for
     /// <c>Empty reply from server</c>, and <c>closing connection #N</c> for any other failure.
     /// </summary>
+    // What -v shows of a failed upgrade: a cut status line, then the failure; a cut one after its carriage return keeps
+    // curl's empty-reply line under its "Invalid response header" message.
+    private static void ReportUpgradeFailure(ITransferEvents events, WsTransferException failure)
+    {
+        if (failure.CutStatusLine.Length > 0)
+        {
+            events.ReportResponseHeader(failure.CutStatusLine);
+        }
+
+        events.ReportInfo(failure.Message);
+        if (failure.Message == WsInfoLines.InvalidResponseHeader)
+        {
+            events.ReportInfo(WsUpgradeResponseReader.EmptyReply);
+        }
+
+        ReportRefusedStatusLine(events, failure);
+    }
+
+    // The refused bytes after an interim head, and "Invalid response header" for a whole line that is not blank (BL-7403).
+    private static void ReportRefusedStatusLine(ITransferEvents events, WsTransferException failure)
+    {
+        if (failure.RefusedStatusLine.Length == 0)
+        {
+            return;
+        }
+
+        events.ReportResponseHeader(failure.RefusedStatusLine);
+        if (failure.KeptStatusBytes.Length == 0 && failure.RefusedStatusLine[^1] == (byte)'\n')
+        {
+            events.ReportInfo(WsInfoLines.InvalidResponseHeader);
+        }
+    }
+
     private static void ReportTransferEnd(ITransferEvents events, TransferResult result, long connectionNumber) =>
         events.ReportInfo(result.ExitCode is CurlExitCode.Ok or CurlExitCode.GotNothing
             ? WsInfoLines.ShuttingDown(connectionNumber)
@@ -1064,6 +1276,11 @@ public sealed class WsProtocolHandler(
             throw WsIoFailures.SendFailed(exception);
         }
     }
+
+    // The keys a cancellation carries them under, spelled as the engine's TransferPerformer spells them.
+    private const string HeadBytesHeldAtTimeoutDataKey = "Curl.Engine.HeadBytesHeldAtTimeout";
+
+    private const string HeadInfoLineAtTimeoutDataKey = "Curl.Engine.HeadInfoLineAtTimeout";
 
     private static async ValueTask WriteHeadAsync(Stream? headerOutput, byte[] head, CancellationToken cancellationToken)
     {

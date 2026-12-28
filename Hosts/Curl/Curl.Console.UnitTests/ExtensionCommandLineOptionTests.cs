@@ -91,6 +91,16 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    [DataRow("--unix-socket", "unix-socket")]
+    [DataRow("--abstract-unix-socket", "abstract-unix-socket")]
+    public async Task RunAsync_TheOptionsChoosingTheServer_ReachTheExtensionsAsRoutingOptions_Adr2002(string option, string name)
+    {
+        int exitCode = await RunAsync([option, "/run/a.sock", "--doh-url", "https://doh.test/q", "--haproxy-clientip", "192.0.2.9", "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        CollectionAssert.AreEqual(new[] { name + "=/run/a.sock", "doh-url=https://doh.test/q", "haproxy-clientip=192.0.2.9" }, transferValues!.ConnectionOverrides.RoutingOptions.ToArray());
+    }
+    [TestMethod]
     public async Task RunAsync_PreProxy_ReachesTheExtensionsAsTheTransfersConnectionOverrides()
     {
         int exitCode = await RunAsync(["--preproxy", "socks5://192.0.2.7:1080", "file:///x"], _ => null);

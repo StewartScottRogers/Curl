@@ -63,6 +63,10 @@ Stewart manages the lanes from the board page, so it must show what you are doin
 3. `powershell -NoProfile -File Measure-CodeQuality.ps1 -Library <changed library>` shows every member you changed inside
    the gates (100% lines and branches, complexity at most 10, CRAP at most 30).
 4. `dotnet format <changed project> --verify-no-changes` is clean for files you touched.
+   Points 2 and 3 may run on GitHub's computers instead, which is quicker when the build slots here are taken: commit, rebase, then run
+   `pwsh -NoProfile -File <your worktree>/DarkFactory/SessionLanes/Test-LaneOnGitHub.ps1 -Lane <n>` in the background, not through the limiter. It runs every
+   fast test on Windows and Linux and all four gates in about 15 to 40 minutes. At most two lanes are checked at a time, so measure the gates of your changed libraries here first. Point 1 and point 4 still run here first. Push when it ends
+   with `PASSED`; a rebase after it that brings in changes to your projects or what they use needs a new check.
 5. `git status` shows only your files, and `git show --stat HEAD` after committing shows the code, not just the task file.
 
 ## Commit and push
@@ -71,7 +75,7 @@ Stewart manages the lanes from the board page, so it must show what you are doin
 - `git fetch origin && git rebase origin/work/dark-factory`, then
   `powershell -NoProfile -File .claude/skills/task-board/task-board.ps1 dedupe -Since origin/work/dark-factory`, then `git push origin HEAD:work/dark-factory`.
   If refused because another lane pushed first, repeat. If the rebase brought in changes to your projects, rebuild and retest them.
-  Never force-push. Never push to another branch; only `Save-LaneWork.ps1` writes `lane-work/lane-<n>`.
+  Never force-push. Never push to another branch; only `Save-LaneWork.ps1` writes `lane-work/lane-<n>`, and only `Test-LaneOnGitHub.ps1` writes `lane-check/lane-<n>`.
 
 - A push that holds only `Tasks/` files ends its last commit message with `[skip ci]` on its own line, to save scarce runners.
   Never put it on a push that holds any code, test or document.

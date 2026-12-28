@@ -9,7 +9,7 @@ internal sealed partial class CurlCommandRunner
 {
     /// <summary>
     /// Notes a transfer for the <c>--libcurl</c> source file, in the order the transfers start; nothing
-    /// without <c>--libcurl</c>.
+    /// without <c>--libcurl</c>. curl 8.24.0's tool sets the known-hosts file for every scheme (STD-564).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="givenUrl">The URL as the glob expanded it, before any scheme is guessed.</param>
@@ -21,13 +21,14 @@ internal sealed partial class CurlCommandRunner
             return;
         }
 
+        string? knownHostsFile = options.Insecure ? null : options.SshKnownHostsFile ?? FindKnownHostsFileOrDefaultPath();
         lock (libcurlTransfers)
         {
             // A transfer of an abandoned -Z first batch that is performed after all keeps the place it was noted in.
             int index = Running.LibcurlTransferIndex ?? libcurlTransfers.Count;
             Running.LibcurlTransferIndex = index;
             // Nothing of it is written until its URL, remote name and ETag files pass their checks.
-            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
+            LibcurlTransfer entry = new(options, givenUrl) { UploadFile = uploadFile, SshKnownHostsFile = knownHostsFile, SetupFailure = LibcurlSetupFailure.BeforeAnyOption };
             libcurlTransfers.RemoveRange(index, Math.Min(1, libcurlTransfers.Count - index));
             libcurlTransfers.Insert(index, entry);
         }

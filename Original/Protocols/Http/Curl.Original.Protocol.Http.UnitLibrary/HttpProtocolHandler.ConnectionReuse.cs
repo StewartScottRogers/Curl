@@ -29,7 +29,7 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>What <see cref="KeepsAlive" /> asks of an HTTP/1.x connection beyond a whole exchange.</summary>
     private static bool PersistsOverHttp1(HttpRequestPlan plan, HttpResponseHead head, HttpResponseHeadReader headReader, bool foundExcess) =>
-        !foundExcess && !ReceivedUnwantedBody(plan, head) && HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody || !headReader.EndedAtEmptyLine, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
+        !foundExcess && !headReader.ReadOverflowingContentLength && !ReceivedUnwantedBody(plan, head) && HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody || !headReader.EndedAtEmptyLine, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
 
     /// <summary>
     /// Decides whether body bytes arrived with the head of a response to <c>-I</c>, which wants

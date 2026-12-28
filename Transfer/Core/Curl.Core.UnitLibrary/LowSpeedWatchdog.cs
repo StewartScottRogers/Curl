@@ -337,6 +337,8 @@ public sealed class LowSpeedWatchdog : IDisposable
 
         public void ReportRequestResentOnFreshConnection() => inner.ReportRequestResentOnFreshConnection();
 
+        public void ReportCountersReset() => inner.ReportCountersReset();
+
         public void ReportDownloadSizeKnown(long expectedTotal) => inner.ReportDownloadSizeKnown(expectedTotal);
 
         public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => inner.ReportDownloaded(bytesSoFar, expectedTotal);

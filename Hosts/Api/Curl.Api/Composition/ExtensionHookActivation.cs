@@ -3,6 +3,7 @@ using Curl.Api.Errors;
 using Curl.Api.Options;
 using Curl.Api.Options.Network;
 using Curl.Api.Options.Tls;
+using Curl.Core;
 using Curl.Engine;
 using Curl.Extension.Abstractions;
 using Curl.Extension.Abstractions.Certificates;
@@ -74,6 +75,7 @@ internal sealed class ExtensionHookActivation(
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
                 EndpointProxySelector = transfer.TrySelectEndpointProxy,
+                ContentDecoding = Curl.Original.Protocol.Http.HttpRecordedContent.DecodeAsync,
             },
             transfer.TrySelectEndpointProxy);
 
@@ -95,7 +97,13 @@ internal sealed class ExtensionHookActivation(
         new(
             options.ExtensionOptions,
             TlsTrustOf(options.Tls),
-            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo, options.Proxy.PreProxy),
+            new ExtensionConnectionOverrides(options.Network.Resolve, options.Network.ConnectTo, options.Proxy.PreProxy)
+            {
+                RoutingOptions = ExtensionConnectionOverrides.RoutingOptionsOf(
+                    ("unix-socket", options.Network.UnixSocketPath),
+                    ("doh-url", options.Network.DohUrl),
+                    ("dns-servers", options.Network.DnsServers)),
+            },
             ClientCertificatesOf(options.Tls),
             new ExtensionSshTrust(options.Protocols.Ssh.KnownHostsFile, options.Protocols.Ssh.HostPublicKeySha256));
 
@@ -128,8 +136,8 @@ internal sealed class ExtensionHookActivation(
         TransferHooks transferHooks = TransferHooks.ActivatedBy(values, transferActivators, services);
         ConnectionHooks connectionHooks = ConnectionHooks.ActivatedBy(values, connectionActivators);
         CurlSocketConnectionConflict.RefuseBesideCurlSocket(connectionHooks, CurlSocketOptionOf(network));
-        CertificateCheckHooks certificateChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators);
-        CertificateCheckHooks resolverChecks = CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators).RefusingLookupsBesideTunnelOf(connectionHooks);
+        CertificateCheckHooks certificateChecks = CertificateChecksOf(values, network, selectProxy);
+        CertificateCheckHooks resolverChecks = CertificateChecksOf(values, network, selectProxy).RefusingLookupsBesideTunnelOf(connectionHooks);
         ResolverHooks resolverHooks = ResolverHooks.ActivatedBy(values, resolverActivators, network.DohUrl is not null).CheckedBy(resolverChecks).Through(selectProxy);
         return new EngineExtensionHooks
         {
@@ -148,6 +156,11 @@ internal sealed class ExtensionHookActivation(
             CertificateCheckingTlsProviderOver = certificateChecks.TlsProviderOver,
         };
     }
+
+    // The checks' own lookups go through the proxy the transfer's options select for the server they ask (ADR-2004).
+    private CertificateCheckHooks CertificateChecksOf(ExtensionOptionValues values, EasyNetworkOptions network, EndpointProxySelector selectProxy) =>
+        CertificateCheckHooks.ActivatedBy(values, certificateCheckActivators)
+            .LookingUpThroughProxyOf(EndpointProxySelection.AlsoBySchemesOf(selectProxy, [UrlSchemeGuesser.AddScheme(network.Url ?? string.Empty, network.DefaultProtocol)]));
 
     // The activated checks' options, each followed by its value, and then the tunnel, if any, their lookups go through (ADR-1828).
     private static string[] CertificateCheckOptionsOf(ExtensionOptionValues values, CertificateCheckHooks checks, ConnectionHooks connectionHooks)

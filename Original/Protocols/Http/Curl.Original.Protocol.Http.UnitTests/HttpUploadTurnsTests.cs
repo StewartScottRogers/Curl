@@ -35,6 +35,33 @@ public sealed class HttpUploadTurnsTests
     }
 
     [TestMethod]
+    public async Task AwaitResponseAsync_ReadHasCompletedAndTheUploadIsToLookAgain_LetsTheUploadHaveItsTurn()
+    {
+        HttpUploadTurns turns = new();
+        turns.HandOver();
+        Task upload = turns.TakeAsync();
+
+        Task reading = turns.AwaitResponseAsync(Task.CompletedTask, isUploadToLookAgain: true).AsTask();
+        Assert.IsTrue(upload.IsCompletedSuccessfully, "The turn was given up.");
+        Assert.IsFalse(reading.IsCompleted, "The upload has the turn.");
+        turns.GiveUp();
+
+        await reading.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        Assert.IsFalse(turns.TakeAsync().IsCompleted, "The caller has the turn again.");
+    }
+
+    [TestMethod]
+    public async Task AwaitResponseAsync_ReadHasCompletedAndTheUploadHasNothingToLookAt_KeepsTheTurn()
+    {
+        HttpUploadTurns turns = new();
+        turns.HandOver();
+
+        await turns.AwaitResponseAsync(Task.CompletedTask, isUploadToLookAgain: false);
+
+        Assert.IsFalse(turns.TakeAsync().IsCompleted, "The caller still has the turn.");
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public async Task AwaitOutOfTurnAsync_TaskIsPending_GivesTheTurnUpAndHasItBackBeforeItGoesOn(bool taskFails)

@@ -21,6 +21,15 @@ internal sealed class CapsuleQuicProxyConnection(string reply, QuicTestServer? s
     private readonly List<byte> _capsules = [];
     private readonly SemaphoreSlim _readable = new(0);
 
+    /// <summary>Gets a value indicating whether a tunnel without a server stays open and silent instead of closing.</summary>
+    public bool StaysSilent { get; init; }
+
+    /// <summary>Completes when a silent tunnel has been read to the end of its reply and the next read waits.</summary>
+    public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Gets what a write after the request's head throws, or <see langword="null" /> when it succeeds.</summary>
+    public IOException? CapsuleWriteFailure { get; init; }
+
     /// <summary>Gets every byte written, the request's head first.</summary>
     public List<byte> Written { get; } = [];
 
@@ -67,10 +76,15 @@ internal sealed class CapsuleQuicProxyConnection(string reply, QuicTestServer? s
                     return count;
                 }
 
-                if (server is null)
+                if (server is null && !StaysSilent)
                 {
                     return 0;
                 }
+            }
+
+            if (StaysSilent)
+            {
+                Waiting.TrySetResult();
             }
 
             await _readable.WaitAsync(cancellationToken);
@@ -83,6 +97,11 @@ internal sealed class CapsuleQuicProxyConnection(string reply, QuicTestServer? s
         lock (_toRead)
         {
             var headWritten = Encoding.Latin1.GetString([.. Written]).Contains("\r\n\r\n", StringComparison.Ordinal);
+            if (headWritten && CapsuleWriteFailure is not null)
+            {
+                throw CapsuleWriteFailure;
+            }
+
             Written.AddRange(buffer.ToArray());
             if (headWritten && server is not null)
             {

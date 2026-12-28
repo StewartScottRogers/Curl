@@ -20,12 +20,12 @@ public sealed class FitnessStd408Tests
 
     private const string AbortedText = "Recv failure: Connection was aborted";
 
-    private static async Task<string> ReadFailureAsync(IConnection transportEnd, bool withTransport)
+    private static async Task<string> ReadFailureAsync(IConnection transportEnd, bool withTransport, TlsAlertDescription alert = TlsAlertDescription.CertificateRequired, string readAlertText = ReadAlertText)
     {
         await using var transport = new ConnectionStream(transportEnd);
-        var connection = new HandBuiltTlsConnection(new ServerAlertStream(), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
+        var connection = new HandBuiltTlsConnection(new ServerAlertStream(alert), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
         {
-            AlertReadFailureMessage = ReadAlertText,
+            AlertReadFailureMessage = readAlertText,
             ResetAfterAlertTransport = withTransport ? transport : null,
         };
 
@@ -50,7 +50,13 @@ public sealed class FitnessStd408Tests
     public async Task ReadAsync_ServerAlertWithNoTransportToAsk_IsTheStatusReadText() =>
         Assert.AreEqual(ReadAlertText, await ReadFailureAsync(new ResettingConnection(), withTransport: false));
 
-    private sealed class ServerAlertStream : Stream
+    [TestMethod]
+    [DataRow(ReadAlertText, "schannel: failed to read data from server: SEC_E_CERT_UNKNOWN (0x80090327) - An unknown error occurred while processing the certificate.", DisplayName = "read text names the status")]
+    [DataRow(AbortedText, AbortedText, DisplayName = "aborted receive stays")]
+    public async Task ReadAsync_CertificateUnknownAlert_IsSchannelsCertUnknownStatus(string readAlertText, string expected) =>
+        Assert.AreEqual(expected, await ReadFailureAsync(new ResettingConnection(), withTransport: false, TlsAlertDescription.CertificateUnknown, readAlertText));
+
+    private sealed class ServerAlertStream(TlsAlertDescription alert) : Stream
     {
         public override bool CanRead => true;
 
@@ -63,7 +69,7 @@ public sealed class FitnessStd408Tests
         public override long Position { get => 0; set => throw new NotSupportedException(); }
 
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            throw new TlsAlertException(TlsAlertDescription.CertificateRequired, isFromServer: true);
+            throw new TlsAlertException(alert, isFromServer: true);
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 

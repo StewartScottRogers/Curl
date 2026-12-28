@@ -13,6 +13,9 @@ public sealed record QuicClientSettings
     /// <summary>The length of every connection ID the client chooses, as curl's ngtcp2 build uses.</summary>
     public const int CurlConnectionIdLength = 20;
 
+    // LibreSSL reads a Certificate of up to 256 KB where OpenSSL stops at 102,400 bytes (measured with curl 8.24.0, BL-7347).
+    private const int LongestLibreSslCertificateBody = 256 * 1024;
+
     /// <summary>The ALPN protocols curl's build offers over QUIC, in order.</summary>
     public static IReadOnlyList<string> CurlApplicationProtocols { get; } = ["h3", "h3-29"];
 
@@ -54,6 +57,7 @@ public sealed record QuicClientSettings
         SupportedGroups = ClientHelloProfile.LibreSsl.SupportedGroups,
         KeyShareGroups = ClientHelloProfile.LibreSsl.KeyShareGroups,
         OffersGroupsAsLibreSsl = true,
+        LongestCertificateBody = LongestLibreSslCertificateBody,
         SignatureAlgorithms = ClientHelloProfile.LibreSsl.SignatureAlgorithms,
         ApplicationProtocols = CurlApplicationProtocols,
         ExtensionOrder =

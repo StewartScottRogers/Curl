@@ -149,7 +149,7 @@ public sealed class Http3ContinueWaitStatusTests
             },
         };
 
-        return new HttpProtocolHandler(new SessionConnector(quic), new SilentAuthenticator())
+        return new HttpProtocolHandler(new Http3SessionConnector(quic), new SilentAuthenticator())
             .ExecuteAsync(context).AsTask();
     }
 
@@ -171,21 +171,6 @@ public sealed class Http3ContinueWaitStatusTests
             int count = Read(buffer.Span);
             FirstReadLength = Reads == 1 ? count : FirstReadLength;
             return ValueTask.FromResult(count);
-        }
-    }
-
-    /// <summary>Connects every transfer to a new HTTP/3 session on <paramref name="quic" />.</summary>
-    private sealed class SessionConnector(FakeMultiplexedConnection quic) : IConnector
-    {
-        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
-            throw new NotSupportedException();
-
-        public ValueTask<ConnectResult> ConnectMultiplexedSessionAsync(ConnectTarget target, Func<IMultiplexedConnection, IConnection> openSession, CancellationToken cancellationToken)
-        {
-            IConnection session = openSession(quic);
-            SessionHoldingConnection pooled = new(session);
-            pooled.TryHoldSession((IConnectionSession)session);
-            return ValueTask.FromResult(ConnectResult.Connected(pooled));
         }
     }
 }

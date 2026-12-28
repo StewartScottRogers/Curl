@@ -15,6 +15,9 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     private SshKnownHostsFileSearch KnownHostsSearch => new(EnvironmentVariables, runsOnWindows, accountHomeDirectory);
 
+    /// <summary>Gives the known-hosts file curl's tool uses when none was named: one it found, or else the default path.</summary>
+    private string FindKnownHostsFileOrDefaultPath() => KnownHostsSearch.Find(ReadDataFile) ?? KnownHostsSearch.DefaultPath;
+
     /// <summary>
     /// Performs one checked transfer, sending <paramref name="formBody" /> when given, to the file
     /// <see cref="ResolveOutputFile" /> names when it names one, nowhere under <c>--out-null</c>
@@ -73,8 +76,7 @@ internal sealed partial class CurlCommandRunner
             EasyOptionsFromCommandLine.ProtocolOf(options).Ssh,
             url,
             Running,
-            () => KnownHostsSearch.Find(ReadDataFile) ?? KnownHostsSearch.DefaultPath,
-            knownHosts => UpdateLibcurlTransfer(entry => entry with { SshKnownHostsFile = knownHosts }));
+            FindKnownHostsFileOrDefaultPath);
 
         if (outputFile is null)
         {

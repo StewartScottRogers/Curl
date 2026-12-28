@@ -20,6 +20,7 @@ needs) that ends the send side gracefully:
 
 - `SslStreamConnection` and `HandBuiltTlsConnection` send `close_notify`, then call it on the
   plaintext connection under them.
+- (ADR-2006 moved the discard to the dispose that follows, so that a reader after the FIN loses nothing.)
 - `StreamConnection`, over a socket's `NetworkStream`, discards the bytes already received but
   unread (`Socket.Available`, so it never blocks), then calls `Socket.Shutdown(SocketShutdown.Send)`
   (FIN); a `SocketException` there means the peer is gone and is ignored. Over any other stream it

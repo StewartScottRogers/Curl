@@ -129,8 +129,7 @@ public sealed partial class TcpConnector
     }
 
     // curl 8.21.0's DNS filter resolves the proxy it dials first (measured, BL-1181 Notes). Through
-    // a plain HTTP proxy its setup filter writes [SETUP] added (not for an https:// origin, whose
-    // ALPN connect filter adds it) before the DNS filter's lines, and happy eyeballing to proxy
+    // a plain HTTP proxy its setup filter writes happy eyeballing to proxy
     // before the first Trying (measured, BL-1193 Notes), through an HTTPS proxy too (BL-1255 Notes). Through a SOCKS proxy it eyeballs to origin,
     // the SOCKS proxy it dials (measured, BL-1254 Notes). An https:// origin's ALPN connect filter
     // goes around them as for a direct connect, its added line first (measured, BL-1254 Notes).
@@ -141,7 +140,7 @@ public sealed partial class TcpConnector
             target.Events,
             IsHttpsOrigin(target),
             TracesSetupFilter,
-            below => DnsFilterTraceEvents.Start(below, firstHop.Host, firstHop.Port, addressFamily),
+            below => DnsFilterTraceEvents.Start(below, firstHop.Host, firstHop.Port, addressFamily, KindOfResolver is DohDnsResolver),
             below => new SetupFilterTraceEvents(below, firstHop.Host, firstHop.Port, peer),
             firstAttempt: TakeFirstHttpsConnectAttempt(target));
         return (target with { Events = events }, httpsConnect);

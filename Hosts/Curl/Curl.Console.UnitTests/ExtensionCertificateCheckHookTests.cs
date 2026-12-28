@@ -22,6 +22,8 @@ public sealed class ExtensionCertificateCheckHookTests
     private static readonly IReadOnlyList<ReadOnlyMemory<byte>> Chain = [new byte[] { 0x30, 0x03, 0x02, 0x01, 0x01 }];
 
     private readonly MemoryStream standardOutput = new();
+    private static readonly Curl.Core.ProxySelector NoProxyVariables = new(_ => null);
+
     private readonly MemoryStream standardError = new();
     private readonly ScriptedConnector server = new([Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\ncurl")]);
     private readonly RecordingDatagramConnector curlDatagrams = new(CurlExitCode.CouldntConnect, "unused");
@@ -64,20 +66,20 @@ public sealed class ExtensionCertificateCheckHookTests
     [TestMethod]
     public void ExtensionCertificateCheckHooksOf_NoExtensionOptionGiven_PassesCurlsConnectorAndTlsProviderUnchanged()
     {
-        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [ActivatedByDane, ActivatedByPin]);
+        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [ActivatedByDane, ActivatedByPin], NoProxyVariables);
 
         Assert.IsEmpty(hooks.Hooks);
         Assert.IsNull(CurlComposition.ExtensionCertificateConnectorOf(hooks));
         Assert.IsNull(CurlComposition.ExtensionTlsProviderOf(hooks));
         Assert.IsNull(CurlComposition.ExtensionCertificateConnectorOf(null));
         Assert.IsNull(CurlComposition.ExtensionTlsProviderOf(null));
-        Assert.IsEmpty(CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions()).Hooks);
+        Assert.IsEmpty(CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), NoProxyVariables).Hooks);
     }
 
     [TestMethod]
     public void ExtensionTlsProviderOf_CheckActivated_GivesTheChecksTlsProviderAndConnector()
     {
-        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => new RecordingCheck(DaneOption, null, checkedHosts)]);
+        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => new RecordingCheck(DaneOption, null, checkedHosts)], NoProxyVariables);
         ITlsProvider curlTlsProvider = EngineComposition.CreateTlsProvider(new TlsClientOptions(), TimeProvider.System);
 
         Assert.AreNotSame(curlTlsProvider, CurlComposition.ExtensionTlsProviderOf(hooks)!(curlTlsProvider));
@@ -89,7 +91,7 @@ public sealed class ExtensionCertificateCheckHookTests
     [DataRow(false)]
     public void TlsOptionsUnderChecks_LetsOnlyAnFtpControlSessionBeResumedUnderACheck(bool isCheckActive)
     {
-        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => isCheckActive ? new RecordingCheck(DaneOption, null, checkedHosts) : null]);
+        CertificateCheckHooks hooks = CurlComposition.ExtensionCertificateCheckHooksOf(new CommandLineOptions(), [_ => isCheckActive ? new RecordingCheck(DaneOption, null, checkedHosts) : null], NoProxyVariables);
 
         Assert.AreEqual(isCheckActive, CurlComposition.TlsOptionsUnderChecks(new CommandLineOptions(), hooks).ResumesOnlyFtpControlSession);
     }

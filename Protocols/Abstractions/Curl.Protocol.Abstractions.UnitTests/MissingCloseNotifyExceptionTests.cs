@@ -27,6 +27,20 @@ public sealed class MissingCloseNotifyExceptionTests
     }
 
     [TestMethod]
+    public void ExitCode_IsRecvErrorUnlessNamed()
+    {
+        Assert.AreEqual(CurlExitCode.RecvError, new MissingCloseNotifyException("x").ExitCode);
+        Assert.AreEqual(CurlExitCode.SslConnectError, new MissingCloseNotifyException("x") { ExitCode = CurlExitCode.SslConnectError }.ExitCode);
+    }
+
+    [TestMethod]
+    public void IsEndWithoutCloseNotify_IsFalseUnlessNamed()
+    {
+        Assert.IsFalse(new MissingCloseNotifyException("x").IsEndWithoutCloseNotify);
+        Assert.IsTrue(new MissingCloseNotifyException("x") { IsEndWithoutCloseNotify = true }.IsEndWithoutCloseNotify);
+    }
+
+    [TestMethod]
     public void ReceiveFailure_OfAMissingCloseNotify_IsItsMessageOnEveryPlatform()
     {
         var failure = new MissingCloseNotifyException("Unexpected TLS EOF (missing close_notify)");

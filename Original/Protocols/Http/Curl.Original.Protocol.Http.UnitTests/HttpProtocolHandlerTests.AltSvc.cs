@@ -35,7 +35,9 @@ public sealed partial class HttpProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         ConnectTarget target = connector.Targets.Single();
         Assert.AreEqual(("localhost", 18499, true), (target.Host, target.Port, target.UseTls));
-        Assert.AreSame(route, target.AltSvcRoute);
+        // A copy for this connect, so the connector writes the Alt-svc line again for a later one (BL-7393).
+        Assert.AreEqual(route, target.AltSvcRoute);
+        Assert.AreNotSame(route, target.AltSvcRoute);
     }
 
     [TestMethod]

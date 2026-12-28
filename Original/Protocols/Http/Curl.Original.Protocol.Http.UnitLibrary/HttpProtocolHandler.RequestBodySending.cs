@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Original.Protocol.Http;
@@ -78,12 +79,13 @@ public sealed partial class HttpProtocolHandler
             return false;
         }
 
+        FollowResponseDuringUpload(upload.ServerStoppableStream, framing, headReader);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
             await upload.WriteHeadBeforeContinueAsync(requestBody, cancellationToken).ConfigureAwait(false);
             waiting.InterimHeadArrived = headReader.ReadInterimHeadAsync;
-            waiting.SendBody = token => sending is not null && waiting.AnsweredWithFinal2xx
-                ? SendHeldBodyBesideTheResponseAsync(context.Events, framing, upload, requestBody, waiting, watch!, sending, token)
+            waiting.SendBody = token => sending is not null && watch is not null && waiting.AnsweredWithFinal2xx
+                ? SendHeldBodyBesideTheResponseAsync(context.Events, framing, upload, requestBody, waiting, watch, sending, token)
                 : SendHeldBodyAsync(context.Events, framing, upload, requestBody, waiting, token);
             if (!await waiting.WaitForContinueAsync(context.TimeProvider, cancellationToken).ConfigureAwait(false))
             {
@@ -97,16 +99,64 @@ public sealed partial class HttpProtocolHandler
             }
         }
 
-        if (sending is null)
+        // Every body goes out over HTTP/1.x with a watch or on an HTTP/2 or HTTP/3 stream, so it has a sender beside its response.
+        ReadResponseBesideUpload(responseConnection, upload, watch, sending!, headReader);
+        await sending!.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
+        return false;
+    }
+
+    /// <summary>
+    /// Readies what reads the response while the body is sent: over HTTP/1.x <paramref name="watch" />, and on an HTTP/2 or
+    /// HTTP/3 stream the stream itself, which takes turns with the upload once a final status arrives while it is held up
+    /// (<see cref="IHttpStreamConnection.Turns" />).
+    /// </summary>
+    private static void ReadResponseBesideUpload(IConnection responseConnection, HttpRequestBodyWriter upload, HttpEarlyResponseConnection? watch, HttpUploadDuringResponse sending, HttpResponseHeadReader headReader)
+    {
+        if (watch is null)
         {
-            await upload.WriteAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
-            return false;
+            upload.ServerStoppableStream!.Turns = sending.Turns;
+            return;
         }
 
-        (responseConnection as HttpContinueWaitConnection)?.ReadOnThrough(watch!);
+        (responseConnection as HttpContinueWaitConnection)?.ReadOnThrough(watch);
+        watch.InterimHeadArrived = headReader.ReadInterimHeadAsync;
         upload.EarlyResponseRead = watch;
-        await sending.SendAsync(requestBody, framing.IsChunked, cancellationToken).ConfigureAwait(false);
-        return false;
+    }
+
+    /// <summary>
+    /// Has <paramref name="stream" /> read each 1xx head that arrives while it sends the body, which reports and writes it
+    /// at once, and the stream stop the body at an error status, as curl 8.24.0 does (measured, BL-7383, BL-7382 and BL-7428);
+    /// for a request that waits for <c>100 Continue</c> <see cref="HttpContinueWaitConnection" /> decides that.
+    /// </summary>
+    private static void FollowResponseDuringUpload(IHttpStreamConnection? stream, HttpRequestFraming framing, HttpResponseHeadReader headReader)
+    {
+        if (stream is null)
+        {
+            return;
+        }
+
+        StopUploadAtErrorStatus(stream, !framing.AwaitsContinue);
+        stream.FrameTakenWhileSending = async cancellationToken =>
+        {
+            // Once the response has its own reader, that reader reads every head.
+            while (stream.Turns is not { AreTaken: true } && headReader.InterimHeadsRead < stream.InterimHeadsReceived)
+            {
+                await headReader.ReadInterimHeadAsync(cancellationToken).ConfigureAwait(false);
+            }
+        };
+    }
+
+    private static void StopUploadAtErrorStatus(IHttpStreamConnection stream, bool stops)
+    {
+        if (stream is Http3StreamConnection http3)
+        {
+            http3.StopsUploadAtErrorStatus = stops;
+        }
+
+        if (stream is Http2StreamConnection http2)
+        {
+            http2.StopsUploadAtErrorStatus = stops;
+        }
     }
 
     /// <summary>Reports the request sent, unless its body is still being sent while the response is read, which reports it itself.</summary>
@@ -123,10 +173,12 @@ public sealed partial class HttpProtocolHandler
     /// with curl 8.24.0's lines for one given up: a server that closed gets only the second (measured, BL-7363 Notes).
     /// </summary>
     /// <returns>What the sending failed with, or <see langword="null" />.</returns>
-    private static async ValueTask<HttpTransferException?> EndSendingBesideTheResponseAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpEarlyResponseConnection watch, HttpUploadDuringResponse sending)
+    private static async ValueTask<HttpTransferException?> EndSendingBesideTheResponseAsync(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, HttpEarlyResponseConnection? watch, HttpUploadDuringResponse sending, CancellationToken cancellationToken)
     {
-        (bool givenUp, HttpTransferException? failure) = await sending.FinishAsync(!KeepsConnectionOpen(plan, head)).ConfigureAwait(false);
-        if (givenUp && !watch.EndedByServer)
+        // A stream's response never closes its connection, so its upload goes on to the end.
+        (bool givenUp, HttpTransferException? failure) = await sending.FinishAsync(watch is not null && !KeepsConnectionOpen(plan, head)).ConfigureAwait(false);
+        await EndStreamUploadBesideTheResponseAsync(upload, sending, cancellationToken).ConfigureAwait(false);
+        if (givenUp && !watch!.EndedByServer)
         {
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
         }
@@ -136,7 +188,35 @@ public sealed partial class HttpProtocolHandler
             plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(upload.BytesSent));
         }
 
-        return failure;
+        return AsCurlEndsIt(failure, upload.ServerStoppableStream);
+    }
+
+    /// <summary>
+    /// Gives the failure of a body sent beside its response as curl ends the transfer: over HTTP/2 a broken pipe, which Linux
+    /// gives a write after the server has reset the connection, is exit 18 with the send's words, not 55 (curl 8.24.0,
+    /// measured, BL-7457).
+    /// </summary>
+    private static HttpTransferException? AsCurlEndsIt(HttpTransferException? failure, IHttpStreamConnection? stream) =>
+        stream is Http2StreamConnection && failure is { ExitCode: CurlExitCode.SendError } && failure.Message == BrokenPipe
+            ? HttpTransferException.Failf(CurlExitCode.PartialFile, failure.Message)
+            : failure;
+
+    // The words of a broken pipe, EPIPE, on the platform this runs on.
+    private static readonly string BrokenPipe = CurlSocketErrorText.SendFailure(new IOException(null, new SocketException((int)SocketError.Shutdown)))!;
+
+    /// <summary>
+    /// Resets an HTTP/2 or HTTP/3 stream whose upload was cut short beside its response, and fails with what that upload met
+    /// after the response had ended; nothing over HTTP/1.x or for a body not sent beside its response.
+    /// </summary>
+    private static async ValueTask EndStreamUploadBesideTheResponseAsync(HttpRequestBodyWriter upload, HttpUploadDuringResponse sending, CancellationToken cancellationToken)
+    {
+        if (upload.ServerStoppableStream is not { } stream || !sending.IsBesideTheResponse)
+        {
+            return;
+        }
+
+        stream.ThrowFailureAfterUpload();
+        await ResetStoppedStreamUploadAsync(upload, false, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -211,7 +291,7 @@ public sealed partial class HttpProtocolHandler
     /// down (<see cref="ReportUploadStopped" />); any other response leaves it held while it is
     /// read. A body left unsent on an HTTP/2 or HTTP/3 stream
     /// (<see cref="HttpContinueWaitConnection.StoppedStreamUpload" />) writes the same two stop
-    /// lines unless a resend answers it, and the connection stays open (measured, BL-5970 Notes).
+    /// lines unless a resend after a 417 answers it, and the connection stays open (measured, BL-5970 Notes).
     /// </summary>
     private static void SettleUnsentBodyAtHead(HttpRequestPlan plan, HttpResponseHead head, HttpRequestPlan? retry, HttpRequestBodyWriter upload, IConnection responseConnection)
     {
@@ -225,9 +305,9 @@ public sealed partial class HttpProtocolHandler
             LeaveEndedStreamsEmptyDataUnreported(waiting);
             StopOrKeepHolding(plan, head, retry, upload, waiting);
         }
-        else if (waiting.StoppedStreamUpload && retry is null)
+        else if (waiting.StoppedStreamUpload)
         {
-            ReportStopBeforeEndOfSend(plan.Context.Events, upload);
+            ReportStreamUploadLeftUnsent(plan, head, retry, upload);
         }
     }
 
@@ -282,16 +362,16 @@ public sealed partial class HttpProtocolHandler
         HttpTransferException? sendFailedAfter2xx,
         CancellationToken cancellationToken)
     {
+        await ResetStoppedStreamUploadAsync(upload, responseConnection is HttpContinueWaitConnection { StoppedStreamUpload: true }, cancellationToken).ConfigureAwait(false);
         if (responseConnection is HttpContinueWaitConnection waiting)
         {
-            await ResetStoppedStreamUploadAsync(waiting, cancellationToken).ConfigureAwait(false);
             await SettleHeldBodyAfterResponseAsync(plan, head, waiting, cancellationToken).ConfigureAwait(false);
             sendFailedAfter2xx ??= waiting.HeldSendFailure;
         }
 
         if (sending is not null)
         {
-            sendFailedAfter2xx ??= await EndSendingBesideTheResponseAsync(plan, head, upload, watch!, sending).ConfigureAwait(false);
+            sendFailedAfter2xx ??= await EndSendingBesideTheResponseAsync(plan, head, upload, watch, sending, cancellationToken).ConfigureAwait(false);
         }
 
         await upload.WriteRestAfterResponseAsync(cancellationToken).ConfigureAwait(false);
@@ -300,25 +380,16 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Resets the HTTP/2 or HTTP/3 stream whose upload a status stopped, during the wait for
-    /// <c>100 Continue</c> or part way through the body, once its response is read.
+    /// Resets the HTTP/2 or HTTP/3 stream whose upload was stopped, during the wait for <c>100 Continue</c>
+    /// (<paramref name="stoppedDuringWait" />) or part way through the body, once its response is read; nothing when none was.
     /// </summary>
-    private static ValueTask ResetStoppedStreamUploadAsync(HttpContinueWaitConnection waiting, CancellationToken cancellationToken) =>
-        waiting.Http3Stream is { } http3
-            ? CancelStoppedHttp3UploadAsync(waiting, http3, cancellationToken)
-            : ResetStoppedHttp2UploadAsync(waiting, cancellationToken);
-
-    /// <summary>Cancels the HTTP/3 stream of an upload a status stopped; nothing when none did.</summary>
-    private static ValueTask CancelStoppedHttp3UploadAsync(HttpContinueWaitConnection waiting, Http3StreamConnection stream, CancellationToken cancellationToken) =>
-        waiting.StoppedStreamUpload || stream.IsUploadStopped
-            ? stream.CancelUnlessEndedBothWaysAsync(cancellationToken)
-            : ValueTask.CompletedTask;
-
-    /// <summary>Resets the HTTP/2 stream of an upload a status stopped; nothing when none did, or on HTTP/1.x.</summary>
-    private static ValueTask ResetStoppedHttp2UploadAsync(HttpContinueWaitConnection waiting, CancellationToken cancellationToken) =>
-        waiting.Http2Stream is { } stream && (waiting.StoppedStreamUpload || stream.IsUploadStopped)
-            ? stream.ResetUnendedRequestAsync(cancellationToken)
-            : ValueTask.CompletedTask;
+    private static ValueTask ResetStoppedStreamUploadAsync(HttpRequestBodyWriter upload, bool stoppedDuringWait, CancellationToken cancellationToken) =>
+        (stoppedDuringWait || upload.CutShort, upload.ServerStoppableStream) switch
+        {
+            (true, Http3StreamConnection http3) => http3.CancelUnlessEndedBothWaysAsync(cancellationToken),
+            (true, Http2StreamConnection http2) => http2.ResetUnendedRequestAsync(cancellationToken),
+            _ => ValueTask.CompletedTask,
+        };
 
     /// <summary>
     /// Resets a failed exchange's HTTP/2 stream whose response ended it with the upload unsent
@@ -343,8 +414,7 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.DoneReadingStopSending);
-        plan.Context.Events.ReportInfo(HttpConnectionInfoLines.AbortUpload(0));
+        ReportUploadGivenUpAtClose(plan, head, 0);
         waiting.Dispose();
     }
 
@@ -367,6 +437,10 @@ public sealed partial class HttpProtocolHandler
     /// <summary>Tells whether <paramref name="head" /> leaves its connection open.</summary>
     private static bool KeepsConnectionOpen(HttpRequestPlan plan, HttpResponseHead head) =>
         HttpConnectionPersistence.KeepsAlive(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding, IsThroughHttpProxy(plan.Options));
+
+    /// <summary>Tells whether the body of <paramref name="head" /> runs until the server closes the connection.</summary>
+    private static bool BodyRunsToClose(HttpRequestPlan plan, HttpResponseHead head) =>
+        HttpConnectionPersistence.BodyRunsToClose(head, plan.Context.NoBody, plan.Options.PassesTransferCoding, plan.Options.IgnoreContentLength, plan.Options.TransferEncoding);
 
     /// <summary>
     /// Reports <c>Done waiting for 100-continue</c> before the body when the wait for

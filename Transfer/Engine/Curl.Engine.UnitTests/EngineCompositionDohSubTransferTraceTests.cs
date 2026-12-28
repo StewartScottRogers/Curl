@@ -24,6 +24,8 @@ namespace Curl.Engine;
 [TestClass]
 public sealed class EngineCompositionDohSubTransferTraceTests
 {
+    private static readonly int Ipv6Family = OperatingSystem.IsWindows() ? 23 : OperatingSystem.IsMacOS() ? 30 : 10;
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -53,13 +55,16 @@ public sealed class EngineCompositionDohSubTransferTraceTests
 
         string[] expected =
         [
-            "* [DNS] created DNS filter for example.test:47113, transport=3, queries=3",
-            "* [DNS] added",
-            "* [DNS] cf_dns_start host example.test:47113",
+            "* [DNS] [A+AAAA] created DNS filter for example.test:47113, transport=3",
+            "* [DNS] [A+AAAA] cf_dns_start host example.test:47113",
+            "* [DNS] cache lookup example.test:47113 queries=A+AAAA -> 0 not found",
+            "* [DNS] [A+AAAA] hostip_resolv started -> 81",
             .. SubTransferLines(1, null, 3),
             "* [DoH] [DoH] [AAAA] error decoding response: Too small",
             .. SubTransferLines(2, null, 3),
             "* [DoH] [DoH] [A] error decoding response: Too small",
+            "* [DNS] [DoH] probe done",
+            "* [DNS] [DoH] probe done",
             "* Could not resolve host: example.test",
         ];
         Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntResolveHost, result.ExitCode);
@@ -77,12 +82,16 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             .. SubTransferLines(1, null, 46),
             "* [DoH] [DoH] [AAAA] error decoding response: Unexpected TYPE",
             .. SubTransferLines(2, "0 to go", 46),
-            "* [DNS] resolve complete for example.test:47113",
+            "* [DNS] [DoH] probe done",
+            "* [DNS] cached entry for example.test:47113 queries=A+AAAA",
+            "* [DNS] [DoH] probe done",
+            "* [DNS] [A+AAAA] resolve complete for example.test:47113",
+            "* [DNS] cached entry for example.test:47113 queries=A+AAAA",
             "* Host example.test:47113 was resolved.",
         ];
         Diagnostics.Assert("result.Connection is not null", true, result.Connection is not null);
         Assert.IsNotNull(result.Connection);
-        Assert.AreEqual(string.Join('\n', expected), string.Join('\n', StandardErrorLines().Skip(3).Take(expected.Length)));
+        Assert.AreEqual(string.Join('\n', expected), string.Join('\n', StandardErrorLines().Skip(4).Take(expected.Length)));
     }
 
     [TestMethod]
@@ -102,11 +111,18 @@ public sealed class EngineCompositionDohSubTransferTraceTests
     {
         return
         [
-            "* [DNS] created DNS filter for 127.0.0.1:47112, transport=3, queries=3",
-            "* [DoH] [DNS] added",
-            "* [DoH] [DNS] cf_dns_start host 127.0.0.1:47112",
-            .. connectionNumber > 1 ? ["* [DoH] Hostname 127.0.0.1 was found in DNS cache"] : Array.Empty<string>(),
+            "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47112, transport=3",
+            "* [DoH] [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47112",
+            .. connectionNumber > 1
+                ? (string[])["* [DoH] [DNS] cache lookup 127.0.0.1:47112 queries=A+AAAA -> 0 found", "* [DoH] Hostname 127.0.0.1 was found in DNS cache"]
+                : ["* [DoH] [DNS] cache lookup 127.0.0.1:47112 queries=A+AAAA -> 0 not found", "* [DoH] [DNS] [A+AAAA] hostip_resolv started -> 0", "* [DoH] [DNS] cached entry for 127.0.0.1:47112 queries=A+AAAA"],
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
+            "* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family=2, dns=1",
             "* [DoH]   Trying 127.0.0.1:47112...",
+            "* [DoH] [DNS] get 1th result for 127.0.0.1:47112, family=2, dns=1",
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
+            "* [DoH] [DNS] get 1th result for 127.0.0.1:47112, family=2, dns=1",
+            $"* [DoH] [DNS] get 0th result for 127.0.0.1:47112, family={Ipv6Family}, dns=1",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=0",
             "* [DoH] [DNS] connected filter chain below",
             "* [DoH] [DNS] Curl_conn_connect(block=0) -> 0, done=1",
@@ -147,7 +163,7 @@ public sealed class EngineCompositionDohSubTransferTraceTests
         CommandLineParseResult parsed = CommandLineParser.Parse([.. given, "--doh-url", DohUrl, "http://example.test:47113/"], _ => true);
         Assert.IsTrue(parsed.IsAccepted);
         CommandLineOptions options = parsed.Options;
-        FlowScopedTransferEvents? resolverEvents = EngineComposition.TracesDns(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new() : null;
+        FlowScopedTransferEvents? resolverEvents = EngineComposition.TracesResolver(EasyOptionsFromCommandLine.TraceComponentsOf(options)) ? new() : null;
         TcpConnector dohConnector = EngineComposition.CreateDohConnector(EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.TlsOf(options), HttpVersion.None, new ScriptedTcpDialer(new ScriptedConnector(dohAnswers)), TimeProvider.System);
         TcpConnector connector = EngineComposition.CreateTcpConnector(
             EasyOptionsFromCommandLine.ToolOptionsOf(options), EasyOptionsFromCommandLine.TraceComponentsOf(options), EasyOptionsFromCommandLine.NetworkOf(options), EasyOptionsFromCommandLine.HttpOf(options), EasyOptionsFromCommandLine.ProxyOf(options), EasyOptionsFromCommandLine.AuthenticationOf(options),

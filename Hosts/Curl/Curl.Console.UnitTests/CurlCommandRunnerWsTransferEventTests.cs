@@ -93,10 +93,11 @@ public sealed class CurlCommandRunnerWsTransferEventTests
             + "* [WS] WS, using chunk size 65535" + InfoEnd
             + "* [WS] Received 101, switch to WebSocket" + InfoEnd
             + "{ [6 bytes data]" + InfoEnd
-            + "* [WS] decoded decoded [TEXT payload=0/2]" + InfoEnd
+            + "* [WS] decoded head [TEXT payload=0/2]" + InfoEnd
             + "* [WS] passed 2 bytes payload, 0 remain" + InfoEnd
             + "* [WS] decoded passing [TEXT payload=2/2]" + InfoEnd
-            + "* [WS] decoded decoded [CLOSE payload=0/0]" + InfoEnd
+            + "* [WS] decoded head [CLOSE payload=0/0]" + InfoEnd
+            + "* [WS] seen CLOSE from server, stop receiving" + InfoEnd
             + "* [WS] websocket established, callback mode" + InfoEnd
             + "* shutting down connection #0" + InfoEnd);
         Assert.AreEqual("hi", Encoding.Latin1.GetString(standardOutput.ToArray()));

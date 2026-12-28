@@ -22,6 +22,10 @@ public sealed class OfferedSecurityLevelTests
     [DataRow(TlsCipherSuite.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, 5)]
     [DataRow(TlsCipherSuite.TLS_AES_256_GCM_SHA384, 5)]
     [DataRow(TlsCipherSuite.TLS_CHACHA20_POLY1305_SHA256, 5)]
+    [DataRow(TlsCipherSuite.TLS_AES_128_CCM_8_SHA256, 0)]
+    [DataRow(TlsCipherSuite.TLS_RSA_WITH_AES_128_CCM_8, 0)]
+    [DataRow(TlsCipherSuite.TLS_RSA_WITH_NULL_SHA, 0)]
+    [DataRow(TlsCipherSuite.TLS_DH_anon_WITH_AES_128_CBC_SHA, 0)]
     public void OfSuite_EachKindOfSuite_IsTheMeasuredLevel(TlsCipherSuite suite, int level) => Assert.AreEqual(level, OfferedSecurityLevel.OfSuite((ushort)suite));
 
     [TestMethod]

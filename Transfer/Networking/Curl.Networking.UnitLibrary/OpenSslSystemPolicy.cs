@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Net.Security;
 
 using Curl.Tls;
@@ -8,7 +9,8 @@ namespace Curl.Networking;
 /// What the <c>system_default</c> section of the system's <c>openssl.cnf</c> holds every TLS connection of the OpenSSL
 /// build to (BL-7301, ADR-1879): OpenSSL applies it to each <c>SSL_CTX</c>, and curl's own options then replace the
 /// lists they name. Only the commands curl 8.24.0 was measured to keep are read: <c>CipherString</c>,
-/// <c>Ciphersuites</c>, <c>Groups</c> (or <c>Curves</c>) and <c>SignatureAlgorithms</c>. curl sets its own
+/// <c>Ciphersuites</c>, <c>Groups</c> (or <c>Curves</c>), <c>SignatureAlgorithms</c> and, of <c>Options</c>, the two that accept a
+/// legacy server (BL-7310). curl sets its own
 /// lowest and highest version, so <c>MinProtocol</c> and <c>MaxProtocol</c> change nothing.
 /// </summary>
 internal sealed record OpenSslSystemPolicy
@@ -48,6 +50,19 @@ internal sealed record OpenSslSystemPolicy
     /// <summary>Gets the usable <c>SignatureAlgorithms</c> value, read as <c>--sigalgs</c> is.</summary>
     internal string? SignatureAlgorithms { get; private init; }
 
+    /// <summary>
+    /// Gets a value indicating whether <c>Options</c> lets the first handshake go on with a server that sends no
+    /// <c>renegotiation_info</c>: <c>UnsafeLegacyServerConnect</c> or <c>UnsafeLegacyRenegotiation</c> is on.
+    /// </summary>
+    internal bool AcceptsServerWithoutRenegotiationInfo => UnsafeLegacyServerConnect || UnsafeLegacyRenegotiation;
+
+    private bool UnsafeLegacyServerConnect { get; init; }
+
+    private bool UnsafeLegacyRenegotiation { get; init; }
+
+    /// <summary>Gets the Suite B mode a <c>CipherString</c> turned on, which stays on, or <see langword="null" />.</summary>
+    internal OpenSslSuiteB? SuiteB { get; private init; }
+
     /// <summary>Gets a value indicating whether OpenSSL's own level and suites stand.</summary>
     internal bool KeepsDefaultSuites => this is { SecurityLevel: null, Tls12Suites: null, Tls13Suites: null };
 
@@ -56,7 +71,7 @@ internal sealed record OpenSslSystemPolicy
 
     /// <summary>Gets every setting as one text, which tells two policies apart; <see langword="null" /> when nothing is set.</summary>
     internal string? Text => this == None ? null
-        : string.Join('|', SecurityLevel, ListText(Tls12Suites), ListText(Tls13Suites), Groups, SignatureAlgorithms);
+        : string.Join('|', SecurityLevel, ListText(Tls12Suites), ListText(Tls13Suites), Groups, SignatureAlgorithms, AcceptsServerWithoutRenegotiationInfo ? "legacy-server" : null, SuiteB?.Name);
 
     /// <summary>Adds this computer's policy to the settings of the OpenSSL build.</summary>
     /// <param name="options">The settings the command line gives.</param>
@@ -129,10 +144,52 @@ internal sealed record OpenSslSystemPolicy
         {
             "CIPHERSTRING" => WithCipherString(value),
             "CIPHERSUITES" => WithTls13Suites(value),
-            "GROUPS" or "CURVES" => WithGroups(value),
-            "SIGNATUREALGORITHMS" => WithSignatureAlgorithms(value),
-            _ => this,
+            var command => WithHandshakeCommand(command, value),
         };
+
+    private OpenSslSystemPolicy WithHandshakeCommand(string command, string value) => command switch
+    {
+        "GROUPS" or "CURVES" => WithGroups(value),
+        "SIGNATUREALGORITHMS" => WithSignatureAlgorithms(value),
+        "OPTIONS" => WithOptions(value),
+        _ => this,
+    };
+
+    // The names OpenSSL 3.5 takes in a client's Options, in any case, each with + or - before it or not (measured with curl
+    // 8.24.0 on OpenSSL 3.5.10). The first it does not take - an unknown, empty or server-only one - ends the list, and
+    // those before it stand.
+    private static readonly FrozenSet<string> ClientOptionNames = new[]
+    {
+        "Bugs", "SessionTicket", "Compression", "EmptyFragments", "EncryptThenMac", "NoRenegotiation", "AllowNoDHEKEX",
+        "PreferNoDHEKEX", "PrioritizeChaCha", "MiddleboxCompat", "AntiReplay", "ExtendedMasterSecret", "CANames", "KTLS",
+        "TxCertificateCompression", "RxCertificateCompression", "KTLSTxZerocopySendfile", "IgnoreUnexpectedEOF",
+        "UnsafeLegacyRenegotiation", "UnsafeLegacyServerConnect",
+    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+
+    private OpenSslSystemPolicy WithOptions(string value)
+    {
+        var policy = this;
+        foreach (var element in value.Split(',', StringSplitOptions.TrimEntries))
+        {
+            bool turnsOff = element.StartsWith('-');
+            var name = turnsOff || element.StartsWith('+') ? element[1..] : element;
+            if (!ClientOptionNames.Contains(name))
+            {
+                break;
+            }
+
+            policy = policy.WithOption(name.ToUpperInvariant(), !turnsOff);
+        }
+
+        return policy;
+    }
+
+    private OpenSslSystemPolicy WithOption(string name, bool on) => name switch
+    {
+        "UNSAFELEGACYSERVERCONNECT" => this with { UnsafeLegacyServerConnect = on },
+        "UNSAFELEGACYRENEGOTIATION" => this with { UnsafeLegacyRenegotiation = on },
+        _ => this,
+    };
 
     private OpenSslSystemPolicy WithGroups(string value) =>
         OpenSslGroupList.Parse(value, ClientHelloProfile.OpenSsl) is null ? this : this with { Groups = value };
@@ -142,11 +199,17 @@ internal sealed record OpenSslSystemPolicy
 
     // A level is set even by a value OpenSSL then refuses, and stays until another is named. OpenSSL's own level and list
     // are kept as null, so a file that spells them out, as Ubuntu's does, sets nothing.
-    private OpenSslSystemPolicy WithCipherString(string value) => this with
+    private OpenSslSystemPolicy WithCipherString(string value)
     {
-        SecurityLevel = OpenSslCipherString.SecurityLevelIn(value) is { } level ? NullWhenDefault(level) : SecurityLevel,
-        Tls12Suites = OpenSslCipherString.Expand(value) is { } suites ? NullWhenDefault(suites, OpenSslCipherSuites.DefaultTls12Suites) : Tls12Suites,
-    };
+        var suiteB = OpenSslSuiteB.NamedBy(value) ?? SuiteB;
+        return this with
+        {
+            SuiteB = suiteB,
+            SecurityLevel = OpenSslCipherString.SecurityLevelIn(value) is { } level ? NullWhenDefault(level) : SecurityLevel,
+            Tls12Suites = suiteB?.Suites
+                ?? (OpenSslCipherString.Expand(value) is { } suites ? NullWhenDefault(suites, OpenSslCipherSuites.DefaultTls12Suites) : Tls12Suites),
+        };
+    }
 
     // An empty value offers no TLS 1.3 suite; one that names only unknown suites is refused.
     private OpenSslSystemPolicy WithTls13Suites(string value)

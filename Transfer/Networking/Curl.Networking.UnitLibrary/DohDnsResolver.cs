@@ -122,7 +122,7 @@ public sealed partial class DohDnsResolver : IHttpsOriginDnsResolver, IDnsResolv
     /// <summary>
     /// Gets the events each DoH sub-transfer reports its own <c>-v</c> lines on, as curl 8.21.0
     /// writes them under <c>--trace-config dns</c>, <c>doh</c> or <c>all</c> (BL-1180): the
-    /// connector's connect lines, <c>using HTTP/1.x</c> or <c>using HTTP/2</c> (then the
+    /// connector's connect lines, over HTTP/2 the
     /// <c>[HTTP/2] [1]</c> stream lines), the POST's head and body, <c>upload
     /// completely sent off</c>, the answer's head and body, <c>Connection #N to host H:P left
     /// intact</c> and <c>DoH request complete, K to go</c>. The composition root wraps them so

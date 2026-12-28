@@ -48,6 +48,26 @@ The finding, verbatim:
 - **Likely source:** not located, except where the option names the area.
 - **Acceptance:** each row matches the curl column.
 
+The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/5925683054e5d7a06298bad8788d767ca3562360/DockerServerTests/reports/Curl-Fitness-Review-2026-12-27T1135.md), run against `0de3079344`, found it again. Its newer wording, verbatim, wins where the two differ:
+
+### STD-616 [Low] (PARTLY FIXED): Small command-line differences
+
+- Confidence: Confirmed
+- Protocol/area: command line
+- Repro and results (U/x as above, `f` a small file):
+  - `--ignore-content-length --max-filesize 6` on an 11-byte body: refcurl prints 6 bytes, `(63) Exceeded the maximum allowed file size (6) with 6 bytes`; port prints nothing, `(63) Maximum file size exceeded`.
+  - `-sS -iOJ` on a chunked reply with trailer `X-T: 1`: refcurl file has no trailer; port appends `X-T: 1`.
+  - `--trace-config -ids --trace-ids -v`: refcurl shows `[0-0]`; port does not.
+  - `--httpsig-keyid k` alone (also the other --httpsig-* error cases): port lacks `curl: (2) Failed initialization`.
+  - `--socks5-gssapi-service ""`: refcurl exit 2 blank argument; port exit 0.
+  - `-T f http://`: refcurl exit 3; port `(6) Could not resolve host: f`, exit 6.
+  - Linux `--libcurl /dev/full`: refcurl 0 silent; port `curl: (2) No space left on device : '/dev/full'`, exit 2.
+  - Linux `--etag-compare /proc/self/mem`: refcurl sends, exit 0; port exit 2 `Input/output error`.
+  - Linux `-C - -o x`, `x` a directory: refcurl `curl: cannot open 'x'`, no request, 23; port sends the request, then `(23) client returned ERROR on write`.
+  - Linux `-m 5 -T f -C 2 file://$PWD/f` with f=abcdef: refcurl leaves `abcdefcdef`, exit 0; port appends to itself until the timeout (7 MB, exit 28).
+- Likely location: various.
+- Acceptance check: each equals refcurl.
+
 ## Acceptance criteria
 
 - [ ] STD-616's acceptance check holds on the platforms it names.

@@ -39,6 +39,8 @@ public sealed partial class TcpConnector
         string? proxyAuthorization,
         CancellationToken cancellationToken)
     {
+        tunnel = tunnel with { Target = tunnel.Target with { Events = new SharedTrustAnchorNotingTransferEvents(tunnel.Target.Events) } };
+
         // The setup filter adds the proxy's SSL filter and the tunnel filter once the socket
         // connected, and the HTTP proxy filter polls its CONNECT before, during and after the
         // proxy's handshake (measured, BL-1255 Notes; the poll rounds fixed, ADR-0357).
@@ -238,6 +240,7 @@ public sealed partial class TcpConnector
 
             trace.ReportReceiving(events);
             var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
+            reply = ProxyConnectClosure.Judge(reply, request, proxyAuthorization);
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
             tunnel.ReplyHeadBytes.Value += storedHead.Length;
             if (reply.StatusCode > 0)

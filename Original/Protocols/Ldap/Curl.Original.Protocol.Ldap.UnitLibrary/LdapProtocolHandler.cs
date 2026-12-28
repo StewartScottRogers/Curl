@@ -161,38 +161,56 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
             ? TransferResult.Failure(CurlExitCode.BadFunctionArgument, CredentialsHaveControlCode)
             : null;
 
-    // The refusals curl makes before it connects: control bytes in the credentials (exit 43) and, in the OpenLDAP build, malformed --login-options (exit 49, STD-184).
-    private TransferResult? RefuseBeforeConnecting(ITransferContext context) =>
-        RefuseControlBytes(context.Credentials)
-        ?? (dialect == LdapDialect.OpenLdap && !LdapOpenLdapSaslBind.AreWellFormed(context.Mail?.LoginOptions)
+    // The OpenLDAP build refuses malformed --login-options (exit 49, STD-184) once it has connected, having sent nothing (BL-7358).
+    private TransferResult? RefuseLoginOptions(ITransferContext context) =>
+        dialect == LdapDialect.OpenLdap && !LdapOpenLdapSaslBind.AreWellFormed(context.Mail?.LoginOptions)
             ? TransferResult.Failure(CurlExitCode.SetoptOptionSyntax, "Malformed option provided in a setopt")
-            : null);
+            : null;
+
+    // The OpenLDAP build reads the URL before it connects and again to search; the Windows build reads it only once connected.
+    private TransferResult? RefuseUrlBeforeConnecting(ITransferContext context)
+    {
+        if (dialect != LdapDialect.OpenLdap || OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is not { } refused)
+        {
+            return null;
+        }
+
+        LdapVerboseLines.ReportFailure(context.Events, refused);
+        return refused;
+    }
 
     // Reads the URL, connects, binds and searches; ExecuteAsync logs how it ended.
     private async ValueTask<TransferResult> ConnectAndSearchAsync(ITransferContext context)
     {
-        if (RefuseBeforeConnecting(context) is { } optionsRefused)
+        if ((RefuseControlBytes(context.Credentials) ?? RefuseUrlBeforeConnecting(context)) is { } refused)
         {
-            return optionsRefused;
-        }
-
-        // The OpenLDAP build reads the URL before it connects and again to search; the Windows
-        // build reads it only once connected.
-        if (dialect == LdapDialect.OpenLdap && OpenLdapUrlReader.Read(context.Url, context.UserNameGivenEmpty).Failure is { } refused)
-        {
-            LdapVerboseLines.ReportFailure(context.Events, refused);
             return refused;
         }
 
-        ConnectTarget target = TargetOf(context);
+        var connectEvents = new ConnectionOpenedCapturingTransferEvents(context.Events);
+        ConnectTarget target = StartsTls(context) ? TargetOf(context) with { Events = connectEvents } : TargetOf(context);
         (ConnectResult connect, TransferResult? connectFailure) = await ConnectAsync(target, context).ConfigureAwait(false);
         if (connect.Connection is not { } connection)
         {
             return WithPeerCertificates(connectFailure!, connect.PeerCertificates);
         }
 
+        return RefuseLoginOptions(context) is { } optionsRefused
+            ? await CloseRefusedAsync(connect, connection, context, optionsRefused).ConfigureAwait(false)
+            : await SearchOnceConnectedAsync(connect, connection, target, context, connectEvents.Opened).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<TransferResult> CloseRefusedAsync(ConnectResult connect, IConnection connection, ITransferContext context, TransferResult refused)
+    {
+        await connection.DisposeAsync().ConfigureAwait(false);
+        context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
+        return WithPeerCertificates(refused, connect.PeerCertificates);
+    }
+
+    private async ValueTask<TransferResult> SearchOnceConnectedAsync(ConnectResult connect, IConnection connection, ConnectTarget target, ITransferContext context, ConnectionOpenedEvent? opened)
+    {
         context.Progress.ReportTransferStarted();
-        LdapSearchOutcome outcome = await SearchAsync(connection, target, context).ConfigureAwait(false);
+        LdapSearchOutcome outcome = await SearchAsync(connection, target, context, opened).ConfigureAwait(false);
         ReportConnectionEnd(context.Events, outcome, connect.ConnectionNumber);
         return WithPeerCertificates(outcome.PrintedResult, connect.PeerCertificates);
     }
@@ -245,10 +263,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// <see cref="SearchesBesideCurlsConnection" /> says so, on a second connection WinLDAP opens
     /// beside it.
     /// </summary>
-    private ValueTask<LdapSearchOutcome> SearchAsync(IConnection connection, ConnectTarget target, ITransferContext context) =>
+    private ValueTask<LdapSearchOutcome> SearchAsync(IConnection connection, ConnectTarget target, ITransferContext context, ConnectionOpenedEvent? opened) =>
         SearchesBesideCurlsConnection(target, context)
             ? SearchBesideEmptyConnectionAsync(connection, target, context)
-            : SearchOnAsync(connection, context);
+            : SearchOnAsync(connection, context, opened);
 
     /// <summary>
     /// Whether the bind and search go on a second connection of WinLDAP's own: for the WinLDAP
@@ -320,12 +338,12 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         { Events = NoTransferEvents.Instance, Proxy = null, FailsOnHttpErrorStatus = false };
 
     /// <summary>Reads the URL, then binds and searches on <paramref name="connection" />, which it disposes.</summary>
-    private async ValueTask<LdapSearchOutcome> SearchOnAsync(IConnection connection, ITransferContext context)
+    private async ValueTask<LdapSearchOutcome> SearchOnAsync(IConnection connection, ITransferContext context, ConnectionOpenedEvent? opened = null)
     {
         await using (connection.ConfigureAwait(false))
         {
             (LdapSearchParameters? search, TransferResult? refused) = ReadSearch(context);
-            return search is null ? new LdapSearchOutcome(refused!) : await BindAndSearchAsync(connection, context, search).ConfigureAwait(false);
+            return search is null ? new LdapSearchOutcome(refused!) : await BindAndSearchAsync(connection, context, search, opened).ConfigureAwait(false);
         }
     }
 
@@ -405,12 +423,16 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// binds with the transfer's credentials; without them anonymously on OpenLDAP and as the
     /// logged-on user on WinLDAP; then runs the search.
     /// </summary>
-    private async ValueTask<LdapSearchOutcome> BindAndSearchAsync(IConnection connection, ITransferContext context, LdapSearchParameters search)
+    private async ValueTask<LdapSearchOutcome> BindAndSearchAsync(IConnection connection, ITransferContext context, LdapSearchParameters search, ConnectionOpenedEvent? opened)
     {
-        var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog));
+        var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog))
+        {
+            ConnectAgain = ReconnectForTheBind(context),
+            TimeProvider = context.TimeProvider,
+        };
         await using (exchange.ConfigureAwait(false))
         {
-            TransferResult? bindFailure = await StartTlsAndBindAsync(exchange, connection, context).ConfigureAwait(false);
+            TransferResult? bindFailure = await StartTlsAndBindAsync(exchange, connection, context, opened).ConfigureAwait(false);
             TransferResult result = bindFailure ?? await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
             if (bindFailure is null && ReconnectsForTheSearch(context, exchange))
             {
@@ -434,23 +456,18 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     private ValueTask<ConnectResult> ConnectAgainAsync(ITransferContext context, CancellationToken cancellationToken) =>
         connector.ConnectAsync(WinLdapTargetOf(TargetOf(context)), cancellationToken);
 
-    /// <summary>Whether another connection to the URL's server opens; it is closed again at once.</summary>
-    private async ValueTask<bool> CanConnectAgainAsync(ITransferContext context, CancellationToken cancellationToken)
-    {
-        ConnectResult again = await ConnectAgainAsync(context, cancellationToken).ConfigureAwait(false);
-        if (again.Connection is not { } connection)
-        {
-            return false;
-        }
-
-        await connection.DisposeAsync().ConfigureAwait(false);
-        return true;
-    }
-
+    /// <summary>
+    /// What reconnects a bind the server closed on: WinLDAP's over plaintext <c>ldap</c> only (measured, BL-7409).
+    /// </summary>
+    private Func<CancellationToken, ValueTask<IConnection?>>? ReconnectForTheBind(ITransferContext context) =>
+        dialect == LdapDialect.WinLdap && context.Url.Scheme != TlsScheme
+            ? async cancellationToken => (await ConnectAgainAsync(context, cancellationToken).ConfigureAwait(false)).Connection
+            : null;
     /// <summary>
     /// What WinLDAP does when the server closed the connection under a search: it connects again, binds with the same
     /// credentials and searches again. <paramref name="lost" /> (<c>Server Down</c>) stands when no connection opens; a
-    /// rebind that is not a success, or a second search the server closes on, is <c>Unavailable</c> (measured, BL-7359).
+    /// rebind that is not a success, or a second search the server closes on, is <c>Unavailable</c> (measured, BL-7359). A rebind
+    /// unanswered for 30 seconds leaves <paramref name="lost" /> (measured, BL-7409).
     /// </summary>
     private async ValueTask<TransferResult> SearchOnNewConnectionAsync(ITransferContext context, LdapSearchParameters search, TransferResult lost)
     {
@@ -463,14 +480,18 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
         TransferResult result = LdapSearch.WinLdapUnavailableAfterReconnect();
         await using (connection.ConfigureAwait(false))
         {
-            var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog));
+            var exchange = new LdapExchange(connection, new LdapBerWriter(dialect), new LdapTransferLog(context.DiagnosticLog)) { TimeProvider = context.TimeProvider };
             await using (exchange.ConfigureAwait(false))
             {
-                LdapBindReply rebound = await exchange.BindAsync(LdapBind.LdapVersion3, context.Credentials!.UserName, context.Credentials.Password, context.CancellationToken).ConfigureAwait(false);
+                LdapBindReply rebound = await exchange.BindWithinWinLdapWaitAsync(LdapBind.LdapVersion3, context.Credentials!.UserName, context.Credentials.Password, context.CancellationToken).ConfigureAwait(false);
                 if (rebound.IsSuccess)
                 {
                     TransferResult searched = await SearchAfterBindAsync(exchange, context, search).ConfigureAwait(false);
                     result = exchange.ServerClosed ? result : searched;
+                }
+                else if (rebound.Status == LdapBindReplyStatus.TimedOut)
+                {
+                    result = lost;
                 }
             }
         }
@@ -510,10 +531,10 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// the transfer's credentials, except that after StartTLS succeeds a simple bind without them
     /// is not sent; the failure that ends the transfer, or <see langword="null" />.
     /// </summary>
-    private async ValueTask<TransferResult?> StartTlsAndBindAsync(LdapExchange exchange, IConnection connection, ITransferContext context)
+    private async ValueTask<TransferResult?> StartTlsAndBindAsync(LdapExchange exchange, IConnection connection, ITransferContext context, ConnectionOpenedEvent? opened)
     {
         (TransferResult? startTlsFailure, int simpleBindVersion, bool secured) = StartsTls(context)
-            ? await LdapStartTls.UpgradeAsync(exchange, connection, tlsProvider, context).ConfigureAwait(false)
+            ? await LdapStartTls.UpgradeAsync(exchange, connection, tlsProvider, context, opened).ConfigureAwait(false)
             : (null, LdapBind.LdapVersion3, false);
         LdapBindKind bindKind = ChooseBindKind(context);
         if (startTlsFailure is not null || (secured && IsSimpleBindWithoutCredentials(bindKind, context)))
@@ -533,9 +554,9 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     private static bool IsSimpleBindWithoutCredentials(LdapBindKind bindKind, ITransferContext context) =>
         bindKind == LdapBindKind.Simple && context.Credentials is null;
 
-    /// <summary>Makes WinLDAP's bind as the Windows logon user, which may ask whether the server still accepts a connection.</summary>
+    /// <summary>Makes WinLDAP's bind as the Windows logon user.</summary>
     private ValueTask<TransferResult?> BindAsLogonUserAsync(LdapExchange exchange, ITransferContext context) =>
-        WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, cancellation => CanConnectAgainAsync(context, cancellation), context.CancellationToken);
+        WinLdapLogonBind.BindAsync(exchange, logonTokenSource, context.Url.IdnHost, context.Url.Scheme == TlsScheme, context.CancellationToken);
 
     /// <summary>Binds as <paramref name="bindKind" /> says; a simple bind starts with <paramref name="simpleBindVersion" />.</summary>
     private async ValueTask<TransferResult?> BindAsync(LdapExchange exchange, ITransferContext context, LdapBindKind bindKind, int simpleBindVersion) =>

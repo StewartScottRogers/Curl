@@ -32,7 +32,10 @@ internal static class Pbes2Cipher
     // Those OpenSSL keeps in its legacy provider and LibreSSL has. RC2's parameters give its key length.
     private static readonly Dictionary<string, Cipher> LegacyCiphers = new()
     {
+        ["1.3.14.3.2.6"] = new(Mode.Ecb, DesBlockLength, DesBlockLength, Family.Des),
         ["1.3.14.3.2.7"] = new(Mode.Cbc, DesBlockLength, DesBlockLength, Family.Des),
+        ["1.3.14.3.2.8"] = new(Mode.Ofb, DesBlockLength, DesBlockLength, Family.Des),
+        ["1.3.14.3.2.9"] = new(Mode.Cfb, DesBlockLength, DesBlockLength, Family.Des),
         [Rc2Oid] = new(Mode.Cbc, 0, DesBlockLength, Family.Rc2),
         ["1.3.6.1.4.1.3029.1.2"] = new(Mode.Cbc, 16, Blowfish.BlockSize, Family.Blowfish),
         ["1.2.840.113533.7.66.10"] = new(Mode.Cbc, Cast128.MaximumKeySize, Cast128.BlockSize, Family.Cast128),
@@ -142,8 +145,8 @@ internal static class Pbes2Cipher
         {
             return cipher.Mode switch
             {
-                Mode.Ecb => WithoutPadding(BlockCipherModes.DecryptEcb(decryptBlock, cipher.BlockLength, ciphertext), cipher.BlockLength),
-                Mode.Cbc => WithoutPadding(BlockCipherModes.DecryptCbc(decryptBlock, initializationVector, ciphertext), cipher.BlockLength),
+                Mode.Ecb => WithoutPadding(BlockCipherModes.DecryptEcb(decryptBlock, cipher.BlockLength, InWholeBlocks(ciphertext, cipher.BlockLength)), cipher.BlockLength),
+                Mode.Cbc => WithoutPadding(BlockCipherModes.DecryptCbc(decryptBlock, initializationVector, InWholeBlocks(ciphertext, cipher.BlockLength)), cipher.BlockLength),
                 Mode.Cfb => BlockCipherModes.DecryptCfb(encryptBlock, initializationVector, ciphertext),
                 Mode.Ofb => BlockCipherModes.ApplyOfb(encryptBlock, initializationVector, ciphertext),
                 _ => BlockCipherModes.ApplyCtr(encryptBlock, initializationVector, ciphertext),
@@ -151,10 +154,16 @@ internal static class Pbes2Cipher
         }
     }
 
+    // OpenSSL names a ciphertext a padded mode cannot have, before it looks at any padding (BL-7376).
+    private static byte[] InWholeBlocks(byte[] ciphertext, int blockLength) =>
+        ciphertext.Length > 0 && ciphertext.Length % blockLength == 0
+            ? ciphertext
+            : throw new CipherFinalBlockLengthException();
+
     // RFC 8018 section 6.1.1: each of the 1 to blockLength padding bytes is their number.
     private static byte[] WithoutPadding(byte[] padded, int blockLength)
     {
-        var padding = padded.Length == 0 ? (byte)0 : padded[^1];
+        var padding = padded[^1];
         if (padding == 0 || padding > blockLength || padded.AsSpan(padded.Length - padding).ContainsAnyExcept(padding))
         {
             CryptographicOperations.ZeroMemory(padded);

@@ -22,8 +22,9 @@ name: Integration tests
 on:
   push:
     # The same branches CI skips: factory/* holds lanes' partial work, gource and board hold
-    # no code to build.
-    branches-ignore: [gource, board, 'factory/**']
+    # no code to build. lane-check/* is a session lane's work, which only the CI workflow checks
+    # before it is pushed to work/dark-factory (Test-LaneOnGitHub.ps1); this one runs there after.
+    branches-ignore: [gource, board, 'factory/**', 'lane-check/**']
   pull_request:
   workflow_dispatch:
 

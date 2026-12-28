@@ -29,6 +29,9 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
 
     public bool RequestClientCertificate { get; init; }
 
+    /// <summary>Gets the context of the CertificateRequest sent during the handshake, which the client's Certificate must echo; empty in a server that keeps to RFC 8446.</summary>
+    public byte[] CertificateRequestContext { get; init; } = [];
+
     /// <summary>Gets the extensions the CertificateRequest carries after <c>signature_algorithms</c>, such as <c>certificate_authorities</c>.</summary>
     public IReadOnlyList<TlsExtension> CertificateRequestExtensions { get; init; } = [];
 
@@ -161,7 +164,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
     /// <summary>Checks the client's second flight: its Certificate and CertificateVerify when asked for, then its Finished.</summary>
     public void ReceiveClientFlight(byte[] flight)
     {
-        transcriptMessages.Add(ReceiveClientAuthentication(flight, [], ClientHandshakeTrafficSecret, RequestClientCertificate));
+        transcriptMessages.Add(ReceiveClientAuthentication(flight, CertificateRequestContext, ClientHandshakeTrafficSecret, RequestClientCertificate));
         ResumptionMasterSecret = suite.KeySchedule.DeriveResumptionMasterSecret(masterSecret, TranscriptHash());
     }
 
@@ -270,7 +273,7 @@ internal sealed class Tls13TestServer(TestServerCredential credential)
         Add(flight, new EncryptedExtensions(EncryptedExtensionsFor(hello)).Encode());
         if (RequestClientCertificate)
         {
-            Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes), .. CertificateRequestExtensions]).Encode());
+            Add(flight, new CertificateRequest(CertificateRequestContext, [SignatureAlgorithmsExtension.Encode(ClientCertificateSchemes), .. CertificateRequestExtensions]).Encode());
         }
 
         if (preSharedKey is null)

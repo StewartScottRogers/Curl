@@ -250,14 +250,12 @@ internal sealed partial class TransferPerformer
     /// <param name="url">The URL to transfer.</param>
     /// <param name="state">The running transfer, which keeps the SSH options.</param>
     /// <param name="chooseKnownHostsFile">Gives the known-hosts file curl uses when none was named: one it found, or the default path.</param>
-    /// <param name="recordKnownHostsFile">Records the file chosen, for <c>--libcurl</c>.</param>
     internal static void ResolveSshOptions(
         EngineTransferSettings settings,
         EasySshOptions ssh,
         CurlUrl url,
         EngineTransferState state,
-        Func<string> chooseKnownHostsFile,
-        Action<string?> recordKnownHostsFile)
+        Func<string> chooseKnownHostsFile)
     {
         if (!SshOptionsMapping.IsSshScheme(url.Scheme))
         {
@@ -265,7 +263,6 @@ internal sealed partial class TransferPerformer
         }
 
         string? knownHosts = settings.Insecure ? null : ssh.KnownHostsFile ?? chooseKnownHostsFile();
-        recordKnownHostsFile(knownHosts);
         state.Ssh = SshOptionsMapping.Of(ssh, settings.Passphrase, knownHosts);
     }
 

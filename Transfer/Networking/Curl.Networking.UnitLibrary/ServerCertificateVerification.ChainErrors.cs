@@ -139,13 +139,17 @@ internal sealed partial class ServerCertificateVerification
     //
     // curl's OpenSSL build sets X509_V_FLAG_PARTIAL_CHAIN, so there any certificate of the
     // chain the file lists, leaf or intermediate, anchors it (measured with curl 8.18.0 and
-    // OpenSSL 3.5.5, BL-3335).
+    // OpenSSL 3.5.5, BL-3335), unless a certificate up to that one is out of date (curl 8.24.0, STD-551).
     private bool CaCertificateFileAnchorsChain(X509Chain? chain) =>
         HasCaCertificates
         && chain is not null
         && chain.ChainElements.Count > 0
         && HasOnlyMissingRootOrAnchorRevocationStatus(chain)
         && ListsAnAnchorCandidate(chain)
+        && IsFreeOfFaultsBelowAnchor(chain);
+
+    private bool IsFreeOfFaultsBelowAnchor(X509Chain chain) =>
+        (matchesSchannelBuild || !OpenSslVerifyResult.IsOutOfDateUpToAnchor(chain))
         && CertificateNameConstraints.FindViolation(chain, matchesSchannelBuild) == 0;
 
     // With revocation checking on, a chain ending at a non-self-signed anchor also carries

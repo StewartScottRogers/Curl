@@ -25,7 +25,7 @@ public sealed partial class TcpConnector
         ProxyNegotiateStep? negotiate,
         CancellationToken cancellationToken)
     {
-        if (reply.StatusCode != 407)
+        if (!IsReadable407(reply))
         {
             EndProxyAuthorization(sentAuthorization);
             return (null, false, null);
@@ -39,12 +39,24 @@ public sealed partial class TcpConnector
 
         if (sentAuthorization is { Length: 0 })
         {
-            // curl steps the context once more for this 407, so -v shows its failure again, and sends nothing.
-            await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
-            return await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
+            return await GiveUpAfterEmptyAnswerAsync(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
         }
 
         return await AnswerUnfailed407Async(connection, reply, tunnel, sentAuthorization, sentAnswersChallenge, triedSchemes, negotiate, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsReadable407(HttpProxyTunnelReply reply) => reply.StatusCode == 407 && reply.FailureMessage is null;
+
+    // curl steps the context once more for the 407 to an empty answer, so -v shows its failure again, and sends nothing.
+    private async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> GiveUpAfterEmptyAnswerAsync(
+        IConnection connection,
+        HttpProxyTunnelReply reply,
+        TunnelRequest tunnel,
+        string sentAuthorization,
+        CancellationToken cancellationToken)
+    {
+        await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false);
+        return await GiveUpOnUnanswered407Async(connection, reply, tunnel, sentAuthorization, cancellationToken).ConfigureAwait(false);
     }
 
     // Answers a 407 that Negotiate did not fail on: with the step Negotiate already took, else with what the authenticator says now.
@@ -89,19 +101,11 @@ public sealed partial class TcpConnector
             return (null, false, null);
         }
 
-        if (!reply.IsChunked)
-        {
-            // curl 8.23.0 says it ignores the unanswered 407's Content-Length body too (measured, STD-395).
-            ConnectTunnelVerboseLines.ReportIgnoredBody(tunnel.Target.Events, reply.ContentLength);
-
-            // curl 8.24.0 reads the body of a 407 that is no authentication problem, under the transfer's timeouts, so a body
-            // that keeps arriving ends with exit 28 (upstream test5032); a body the proxy cuts short is exit 56
-            // "Proxy CONNECT aborted" (measured, STD-476).
-            var bodyRead = await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false);
-            return (null, false, bodyRead ? null : ConnectResult.Failed(CurlExitCode.RecvError, HttpProxyTunnel.ConnectAbortedMessage));
-        }
-
-        return (null, false, await DiscardChunkedBodyAsync(connection, tunnel.Target.Events, cancellationToken).ConfigureAwait(false));
+        // curl 8.24.0 reads the body of a 407 that is no authentication problem, under the transfer's timeouts, so a body
+        // that keeps arriving ends with exit 28 (upstream test5032); a body the proxy cuts short is exit 56
+        // "Proxy CONNECT aborted" (measured, STD-476), or the refusal ProxyConnectClosure tells apart (BL-7096).
+        var ending = await DiscardReplyBodyAsync(connection, reply, tunnel.Target.Events, cancellationToken).ConfigureAwait(false);
+        return (null, false, BodyFailure(ending));
     }
 
     /// <summary>
@@ -206,12 +210,10 @@ public sealed partial class TcpConnector
         sentAuthorization.StartsWith("Digest ", StringComparison.Ordinal) && DigestStaleChallenge.IsOfferedIn(reply.ProxyAuthenticate);
 
     /// <summary>
-    /// Discards the body of a reply that leaves the connection reusable, so
-    /// <paramref name="answer" /> goes on it: a <c>Content-Length</c> body the proxy cuts short is the
-    /// tunnel's exit 56 <c>Proxy CONNECT aborted</c> (measured with curl 8.24.0, STD-554), as is a chunked
-    /// body that is malformed or cut short (BL-862 Notes). The body's
-    /// <c>-v</c> lines go to <paramref name="events" /> as <see cref="ConnectTunnelVerboseLines" />
-    /// words them (BL-1144, BL-1146).
+    /// Discards the body of a reply that leaves the connection reusable, so <paramref name="answer" /> goes on it: a
+    /// body the proxy cuts short is the tunnel's exit 56 <c>Proxy CONNECT aborted</c> (measured with curl 8.24.0,
+    /// STD-554), as is a malformed chunked one with its own message (BL-862 Notes), unless
+    /// <see cref="ProxyConnectClosure" /> takes the close as a refusal: the answer then goes on a new connection.
     /// </summary>
     private static async ValueTask<(string? Answer, bool OnThisConnection, ConnectResult? Failure)> DiscardRejectedBodyAsync(
         IConnection connection,
@@ -220,29 +222,39 @@ public sealed partial class TcpConnector
         ITransferEvents events,
         CancellationToken cancellationToken)
     {
-        if (!reply.IsChunked)
-        {
-            ConnectTunnelVerboseLines.ReportIgnoredBody(events, reply.ContentLength);
-            return await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, cancellationToken).ConfigureAwait(false)
-                ? (answer, true, null)
-                : (null, false, ConnectResult.Failed(CurlExitCode.RecvError, HttpProxyTunnel.ConnectAbortedMessage));
-        }
-
-        var failure = await DiscardChunkedBodyAsync(connection, events, cancellationToken).ConfigureAwait(false);
-        return failure is null
-            ? (answer, true, null)
-            : (null, false, failure);
+        var ending = await DiscardReplyBodyAsync(connection, reply, events, cancellationToken).ConfigureAwait(false);
+        return BodyFailure(ending) is { } failure
+            ? (null, false, failure)
+            : (answer, ending is null, null);
     }
 
     /// <summary>
-    /// Discards a reply's chunked body with its <c>-v</c> lines, returning <see langword="null" />
-    /// once it has ended, else the exit 56 failure curl 8.21.0 gives up with (BL-862 Notes).
+    /// Discards a reply's body, chunked or <c>Content-Length</c>, with its <c>-v</c> lines as
+    /// <see cref="ConnectTunnelVerboseLines" /> words them (BL-1144, BL-1146, STD-395), the message it ended early with
+    /// included (measured with curl 8.24.0, STD-564).
     /// </summary>
-    private static async ValueTask<ConnectResult?> DiscardChunkedBodyAsync(IConnection connection, ITransferEvents events, CancellationToken cancellationToken)
+    /// <returns><see langword="null" /> once the body has ended, else the message.</returns>
+    private static async ValueTask<string?> DiscardReplyBodyAsync(IConnection connection, HttpProxyTunnelReply reply, ITransferEvents events, CancellationToken cancellationToken)
     {
-        events.ReportInfo(ConnectTunnelVerboseLines.IgnoreChunkedBody);
-        var failure = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, cancellationToken).ConfigureAwait(false);
-        ConnectTunnelVerboseLines.ReportChunkedBodyEnd(events, failure);
-        return failure is null ? null : ConnectResult.Failed(CurlExitCode.RecvError, failure);
+        if (reply.IsChunked)
+        {
+            events.ReportInfo(ConnectTunnelVerboseLines.IgnoreChunkedBody);
+            var chunkedEnding = await HttpProxyTunnel.DiscardChunkedBodyAsync(connection, reply.MessageWhenClosed, cancellationToken).ConfigureAwait(false);
+            ConnectTunnelVerboseLines.ReportChunkedBodyEnd(events, chunkedEnding);
+            return chunkedEnding;
+        }
+
+        ConnectTunnelVerboseLines.ReportIgnoredBody(events, reply.ContentLength);
+        var ending = await HttpProxyTunnel.DiscardBodyAsync(connection, reply.ContentLength, reply.MessageWhenClosed, cancellationToken).ConfigureAwait(false);
+        if (ending is not null)
+        {
+            events.ReportInfo(ending);
+        }
+
+        return ending;
     }
+
+    // The exit 56 failure of a body that ended early, or null when it ended, or the close is taken as a refusal.
+    private static ConnectResult? BodyFailure(string? ending) =>
+        ending is null or ProxyConnectClosure.ClosedMessage ? null : ConnectResult.Failed(CurlExitCode.RecvError, ending);
 }

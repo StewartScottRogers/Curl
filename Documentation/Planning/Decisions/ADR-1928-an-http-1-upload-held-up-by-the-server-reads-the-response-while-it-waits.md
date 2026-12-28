@@ -81,3 +81,43 @@ Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Me
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with libcurl 8.24.0 on Linux and Windows (BL-7410 Notes): a `401`
 that is answered with a resend gives up the rest of the held-up upload and closes the connection, with and without `CURLOPT_KEEP_SENDING_ON_ERROR`. Curl
 does the same: what is still being sent, or read from the body's source, has ended before the body is rewound.
+
+## Amendment, 2026-12-27 (BL-7418, BL-7413): a 1xx head is written when it arrives, and when the response is read stays as it is
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+tasks' Notes).
+
+- A 1xx head that arrives while a write, or a read of the body that is raced against the response, is held up is read and written at once, by the upload in
+  its own turn. This replaces "interim replies are read past, and once the body is sent they reach the response's reader" of the first decision. One that
+  arrives while the socket takes every write waits for the next write held up or for the end of the body.
+- The reader of a `100 Continue` that ends the wait takes nothing of what follows it. A 413 in the same segment was lost to the search for a status, and the
+  upload then waited until `-m`, where curl delivers the 413.
+- The response is still read only once a write does not complete at once. Reading it from the second write on was tried for a server that answers and resets
+  at once on Windows (BL-7413) and rejected: the native build delivers such a response as often as curl does without it, and only a build that is compiled as
+  it runs loses the race more often.
+
+## Amendment, 2026-12-27 (BL-7435): the response is also read while the rate or the body's source holds the upload
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+task's Notes).
+
+- While `--limit-rate` holds the next piece back, the response is read as it is while a write is held up, and it stops the upload, or is delivered beside it, in the
+  same cases. The wait is still one timer on the injected `TimeProvider`: an answer ends it at once, and nothing polls.
+- A read of the body's source that is not over yet is raced against the response after a wait for `100 Continue` too, and a response that does not stop the upload
+  is handed over to its reader then, not once the source gives more.
+- A reset met during either wait is the read's failure, exit 56, on every platform. The exit 52 off Windows of the amendments above is for a reset met while a
+  piece is written.
+
+## Amendment, 2026-12-27 (BL-7438, BL-7433): the last bytes of a challenged upload are sent, and an ended response waits for no source
+
+Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"). Measured with curl 8.24.0 over plain HTTP/1.1 on Linux and Windows (the
+tasks' Notes).
+
+- A 401 or 407 that arrives with fewer than 2000 bytes of a body of known length left does not stop the upload at its status line: its head is read beside the
+  upload, as a 200's is. If a second request answers it and the connection stays open, the rest is sent, the body is rewound after that, and the
+  connection is used again. If not, the rest is given up as soon as the head is read. This narrows the amendment for BL-7410.
+- What is left is counted in whole writes: one still held up counts as unsent, where curl counts the bytes the socket took.
+- What a chunked source gave after the wait for `100 Continue` is sent before the source is waited for again. It was held back for the next read, so the server
+  did not see it.
+- A read of the source that cannot be cancelled, as standard input's, is left behind when the response ends the upload or the server ends the connection. curl does this for
+  `-T .` on Windows. Elsewhere, and for `-T -`, curl is blocked in that read; Curl ends without waiting for input it would not send.

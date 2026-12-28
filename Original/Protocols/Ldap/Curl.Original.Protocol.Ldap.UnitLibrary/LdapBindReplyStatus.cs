@@ -12,6 +12,9 @@ internal enum LdapBindReplyStatus
     /// <summary>A reply arrived that is not a response to the request.</summary>
     Malformed,
 
+    /// <summary>No reply arrived within the time the WinLDAP build waits for one.</summary>
+    TimedOut,
+
     /// <summary>StartTLS was answered with a SearchResultEntry or SearchResultReference, which carries no result code.</summary>
     SearchResult,
 }

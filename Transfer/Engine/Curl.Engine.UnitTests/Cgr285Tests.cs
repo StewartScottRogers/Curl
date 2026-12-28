@@ -11,7 +11,7 @@ public sealed class Cgr285Tests
     [TestMethod]
     [DataRow(null, true, true)]
     [DataRow("doh", false, true)]
-    [DataRow("dns", true, false)]
+    [DataRow("dns", false, false)]
     [DataRow("doh,dns", true, true)]
     [DataRow("all", true, true)]
     [DataRow("network", true, true)]

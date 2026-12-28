@@ -174,8 +174,8 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     /// <inheritdoc />
     /// <remarks>
     /// Returns once <paramref name="source" /> is in line behind the writes before it, without waiting for the peer to
-    /// take it, so <paramref name="source" /> must stay unchanged until the bytes are out. Throws only the failure of a
-    /// write the connection refuses at once.
+    /// take it, so <paramref name="source" /> must stay unchanged until the bytes are out. A failure to send is not thrown
+    /// here: it is in <see cref="LastWrite" /> for whoever waits for the write.
     /// </remarks>
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> source, CancellationToken cancellationToken = default)
     {
@@ -183,7 +183,9 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         {
             lastWrite = WriteAfterAsync(lastWrite, source);
             IsWriteGivenUp |= lastWrite.IsCanceled;
-            return lastWrite.IsCompleted ? new ValueTask(lastWrite) : ValueTask.CompletedTask;
+            // A failed write is left in LastWrite, never thrown here: the frames the server sent before it closed, its
+            // answer among them, are still to be read, and reading writes too (BL-7469).
+            return lastWrite.IsCompleted && !lastWrite.IsFaulted ? new ValueTask(lastWrite) : ValueTask.CompletedTask;
         }
     }
 

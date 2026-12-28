@@ -62,6 +62,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly TlsClientOptions _options;
 
+    // Judged by the options as given, before the Schannel build's ceiling for a cipher list is applied (STD-495, ADR-1998).
+    private readonly bool _givesUpTls13ForCipherList;
+
     // The last completed handshake with each host and port, or under ResumesOnlyFtpControlSession on
     // each connection, whose session an FTP data connection resumes.
     private readonly TlsSessionSources _sessionSources = new();
@@ -136,8 +139,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         _sessions = sessions;
         _echConfigs = echConfigs;
+        ArgumentNullException.ThrowIfNull(options);
+        _givesUpTls13ForCipherList = SslStreamTlsProvider.GivesUpTls13ForCipherList(options);
         _options = WithSecurityLevelMinimum(
-            SchannelAlgorithmList.WithLegacyCredentialRange(options ?? throw new ArgumentNullException(nameof(options)), matchesSchannelBuild),
+            SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild),
             matchesSchannelBuild);
         _ = TlsVersionRange.ToSslProtocols(options.MinimumVersion, options.MaximumVersion);
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
@@ -408,9 +413,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return TlsFailureEcho.ReportSetupFailure(run.Events, trustAnchorFailure);
     }
 
+    private TlsTrustEvent DescribeTrust(string targetHost) =>
+        SslStreamTlsProvider.DescribeTrust(_options, targetHost) with { HasCipherList = _givesUpTls13ForCipherList };
+
     // The trust as far as it loaded: a --crlfile that fails follows the anchors, which are named; a --cacert that fails names nothing.
     private TlsTrustEvent TrustOfFailedAnchors(string targetHost, CurlExitCode exitCode) =>
-        SslStreamTlsProvider.DescribeTrust(_options, targetHost) with
+        DescribeTrust(targetHost) with
         {
             CertificateRevocationListFile = null,
             TrustAnchorsFailedToLoad = exitCode != CurlExitCode.SslCrlBadfile,
@@ -553,8 +561,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     // curl 8.24.0's OpenSSL build traces the alert it sends for a failure it finds itself: an unexpected_message for a record
-    // it cannot accept, a decode_error for a record or message the server cut short (measured with curl 8.24.0 on OpenSSL
-    // 3.5.10, STD-434, BL-6911). A record naming another major version is no TLS, so nothing is sent for it, and the alert
+    // it cannot accept, a decode_error for a server that closed the transport, between records too (measured with curl 8.24.0
+    // on OpenSSL 3.5.10, STD-434, STD-497, ADR-1997). A record naming another major version is no TLS, so nothing is sent for it, and the alert
     // that refuses a certificate is traced where the verifier refuses it.
     private static void HoldAlertTheClientSentOfItsOwn(HandshakeRun run, TlsHandshakeFailure? failure)
     {
@@ -569,7 +577,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
         else if (AlertTheClientSentOfItsOwn(failure) is { } alert)
         {
-            trace.HoldAlertOfItsOwn(alert);
+            trace.HoldAlertOfItsOwn(alert, failure!.ReadFault);
         }
     }
 
@@ -583,7 +591,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return failure switch
         {
             { Origin: TlsHandshakeFailureOrigin.AlertSent } => failure.Alert,
-            { ClosedInsideRecordOrMessage: true } => TlsAlertDescription.DecodeError,
+            { Origin: TlsHandshakeFailureOrigin.TransportClosed } => TlsAlertDescription.DecodeError,
             _ => null,
         };
     }
@@ -896,6 +904,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The OpenSSL build's handshake message trace; the Schannel build reports none (BL-4009).
         internal HandBuiltHandshakeMessageTrace? MessageTrace { get; init; }
 
+        // The port curl names the server by: the URL's own, else the one the connection was dialled to.
+        internal int Port { get; } = Plaintext.TlsSessionPeer?.Port ?? (Plaintext.RemoteEndPoint as IPEndPoint)?.Port ?? 0;
+
         // What the completed handshake is remembered by, for an FTP data connection to resume; null to remember none.
         internal string? SessionSourceKey { get; init; }
 
@@ -1204,9 +1215,21 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         RethrowIfCancellation(thrown);
         var echWasOffered = run.Prepared.Settings.EchConfigs is not null;
         ReportEchRejection(run, failure, echWasOffered);
-        return TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
+        var failed = TlsFailureEcho.Report(run.Events, _matchesSchannelBuild, thrown is null
             ? FailedHandshake(failure!, echWasOffered)
             : ConnectResult.Failed(CurlExitCode.SslConnectError, SslConnectError(thrown)));
+        ReportHandshakeEndedByCloseNotify(run, failure);
+        return failed;
+    }
+
+    // curl's OpenSSL build names the server and SSL_connect's own error after its failure text when a close_notify ended the
+    // handshake (measured with curl 8.24.0, STD-497, ADR-1997).
+    private void ReportHandshakeEndedByCloseNotify(HandshakeRun run, TlsHandshakeFailure? failure)
+    {
+        if (!_matchesSchannelBuild && failure is { Origin: TlsHandshakeFailureOrigin.AlertReceived, Alert: TlsAlertDescription.CloseNotify })
+        {
+            run.Events.ReportInfo(TlsFailureMessages.OpenSslHandshakeEndedByCloseNotify(run.TargetHost, run.Port));
+        }
     }
 
     // A rejected ECH offer: curl traces the server's retry_configs before its failf, or
@@ -1242,21 +1265,60 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailedBeforeHello(cipherFailure, events, messageTrace, targetHost);
         }
 
-        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options));
+        var (profile, listFailure) = CurvesAndSignatureAlgorithms.Apply(Profile, _options, _matchesSchannelBuild, OpenSslSecurityLevel.Of(_options), OpenSslSuiteB.Of(_options));
         if (listFailure is not null)
         {
             return FailedBeforeHello(listFailure, events, messageTrace, targetHost);
         }
 
+        var (signable, signatureFailure) = WithoutSuitesSigalgsLeaveUnsignable(suites, profile!);
+        if (signatureFailure is not null)
+        {
+            return FailedBeforeHello(signatureFailure, events, messageTrace, targetHost);
+        }
+
         var (clientCertificate, clientCertificateFailure) = LoadClientCertificate();
         if (clientCertificateFailure is not null)
         {
-            SslStreamTlsProvider.ReportTrustBeforeClientCertificateFailure(events, _options, targetHost, _matchesSchannelBuild);
+            SslStreamTlsProvider.ReportTrustBeforeClientCertificateFailure(events, DescribeTrust(targetHost), _matchesSchannelBuild);
             return (null, clientCertificateFailure, null);
         }
 
-        ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
-        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, suites, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
+        ReportTrust(events, messageTrace, DescribeTrust(targetHost));
+        return PrepareTrust(verification, targetHost, offeredApplicationProtocols, signable, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
+    }
+
+    private bool SharesUnlistedGroups => !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null;
+
+    private bool NarrowsSuitesBySignatureAlgorithms =>
+        !_matchesSchannelBuild && (_options.SignatureAlgorithms ?? _options.SystemPolicy.SignatureAlgorithms) is not null;
+
+    // --sigalgs, or the system's openssl.cnf list, takes out the TLS 1.2 suites none of its schemes can sign for (BL-7230);
+    // with nothing left to run that is OpenSSL's local refusal. Without a list the suites stay as they are.
+    private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesSigalgsLeaveUnsignable(IReadOnlyList<ushort>? suites, ClientHelloProfile profile)
+    {
+        if (!NarrowsSuitesBySignatureAlgorithms)
+        {
+            return (suites, null);
+        }
+
+        var signable = CurvesAndSignatureAlgorithms.WithoutUnsignableSuites(suites ?? profile.CipherSuites, ClientHelloProfileMapping.Tls12SignatureAlgorithms(profile));
+        return OffersTls13 || HoldsTls12Suite(signable)
+            ? (signable, null)
+            : (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable));
+    }
+
+    private static bool HoldsTls12Suite(ushort[] suites)
+    {
+        foreach (var suite in suites)
+        {
+            if (IsTls12Suite(suite))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // A suite, group or scheme list that leaves nothing to offer: in the OpenSSL build an exit 35 one fails inside
@@ -1271,10 +1333,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var alertRecord = _matchesSchannelBuild ? null : InternalErrorAlertFor(failure);
         if (alertRecord is not null)
         {
-            ReportTrust(events, messageTrace, SslStreamTlsProvider.DescribeTrust(_options, targetHost));
+            ReportTrust(events, messageTrace, DescribeTrust(targetHost));
         }
 
-        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, _options, targetHost, _matchesSchannelBuild);
+        SslStreamTlsProvider.ReportTrustBeforeCipherListFailure(events, DescribeTrust(targetHost), _matchesSchannelBuild);
 
         return (null, failure, alertRecord);
     }
@@ -1336,6 +1398,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = clientCertificate.Chooser,
             RequestOcspStatus = _options.RequireCertificateStatus,
             MatchesOpenSslBuild = !_matchesSchannelBuild,
+            MayShareUnlistedGroups = SharesUnlistedGroups,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
@@ -1390,10 +1453,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ReadOnlyMemory<byte> earlyData,
         CancellationToken cancellationToken)
     {
-        var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true };
+        var transport = messageTrace?.TransportOver(plaintext) ?? new ConnectionStream(plaintext) { HoldsWritesUntilFlushed = true, PostsReadBeforeFlush = _matchesSchannelBuild };
         try
         {
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
+            transport.PostsReadBeforeFlush = false;
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
         catch (Exception exception)
@@ -1521,18 +1585,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, failureMessage is null ? null : ConnectResult.Failed(CurlExitCode.SslCipher, failureMessage));
         }
 
-        // Lists only the system's openssl.cnf sets can leave nothing too, which is OpenSSL's local refusal, not a refused option.
-        ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(CanOffer)];
-        return offered.Length == 0 && NamesCiphers
-            ? (null, ConnectResult.Failed(CurlExitCode.SslCipher, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers)))
-            : WithoutSuitesOpenSslRefusesLocally(offered);
+        // A list naming only suites the client cannot run, as PSK ones, is a list to OpenSSL too: its local refusal, not exit 59.
+        return WithoutSuitesOpenSslRefusesLocally([.. suites.Select(suite => (ushort)suite).Where(CanOffer)]);
     }
 
-    private bool NamesCiphers => _options.Ciphers is not null || _options.Tls13Ciphers is not null;
-
     /// <summary>
-    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: never
-    /// <c>TLS_AES_128_CCM_8_SHA256</c>, which OpenSSL 3.5.5 refuses whatever <c>@SECLEVEL</c> says, no suite below the
+    /// Keeps of <paramref name="offered" /> what OpenSSL itself would offer: no suite below the
     /// security level (BL-7075, ADR-1783), and
     /// nothing at all when the range reaches TLS 1.3 and no TLS 1.3 suite is left, or when no suite is, which OpenSSL
     /// refuses with <c>no ciphers available</c> and an <c>internal_error</c> alert before any
@@ -1543,7 +1601,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     internal (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) WithoutSuitesOpenSslRefusesLocally(ushort[] offered)
     {
         var securityLevel = OpenSslSecurityLevel.Of(_options);
-        ushort[] kept = [.. offered.Where(suite => suite != (ushort)TlsCipherSuite.TLS_AES_128_CCM_8_SHA256 && OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
+        ushort[] kept = [.. offered.Where(suite => OfferedSecurityLevel.OfSuite(suite) >= securityLevel)];
         var runs = OffersTls13 ? kept.Any(Tls13RecordProtection.CanProtect) : kept.Length > 0;
         return !runs
             ? (null, ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.OpenSslNoCiphersAvailable))
@@ -1602,8 +1660,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // --cert-status: ask for a stapled OCSP response and judge it on this clock.
         internal bool RequestOcspStatus { get; init; }
 
-        // Treat an extension or a staple the server should not have sent as OpenSSL does (measured over TLS 1.3 only, ADR-1895).
+        // Treat alerts and empty records as OpenSSL does (ADR-1997), and over TLS 1.3 an extension or a staple the server
+        // should not have sent (ADR-1895).
         internal bool MatchesOpenSslBuild { get; init; }
+
+        // OpenSSL's Suite B mode sends the default key shares though its groups list leaves them out (BL-7460).
+        internal bool MayShareUnlistedGroups { get; init; }
 
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
@@ -1654,14 +1716,17 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
             DefersCertificateStatusRejection = RequestOcspStatus,
+            AppliesOpenSslRecordRules = MatchesOpenSslBuild,
             RefusesUndecodableOcspResponse = MatchesOpenSslBuild,
             RecognisedExtensions = MatchesOpenSslBuild ? RecognisedTlsExtensions.OpenSsl : null,
+            AcceptsCertificateRequestContextInHandshake = MatchesOpenSslBuild,
             TimeProvider = TimeProvider,
             ResumptionSession = ResumptionSession,
             OfferEarlyData = OfferEarlyData,
             CipherSuites = [.. OfferedSuites.Where(Tls13RecordProtection.CanProtect)],
             SupportedGroups = alongsideTls12 ? Profile.SupportedGroups : [.. Profile.SupportedGroups.Where(TlsNamedGroup.CanShare)],
             KeyShareGroups = Profile.KeyShareGroups,
+            MayShareUnlistedGroups = MayShareUnlistedGroups,
             SignatureAlgorithms = ClientHelloProfileMapping.CheckableSignatureAlgorithms(Profile),
             CertificateCompressionAlgorithms = Profile.CertificateCompressionAlgorithms,
             ExtensionOrder = WithEncryptedClientHello(WithPadding(WithEarlyData(ClientHelloProfileMapping.ExtensionOrder(Profile, RequestOcspStatus)))),
@@ -1703,6 +1768,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ClientCertificateChooser = ClientCertificateChooser,
             RequestOcspStatus = RequestOcspStatus,
             DefersCertificateStatusRejection = RequestOcspStatus,
+            AppliesOpenSslRecordRules = MatchesOpenSslBuild,
             TimeProvider = TimeProvider,
             CipherSuites = [.. OfferedSuites.Where(IsTls12Suite)],
             SupportedGroups = ClientHelloProfileMapping.Tls12SupportedGroups(Profile),
@@ -1714,6 +1780,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             ExtensionOrder = ClientHelloProfileMapping.Tls12ExtensionOrder(Profile, RequestOcspStatus),
             FixedExtensions = ClientHelloProfileMapping.Tls12FixedExtensions(Profile),
             InsertEmptyFragment = InsertsEmptyFragment(options),
+            AcceptsServerWithoutRenegotiationInfo = options.SystemPolicy.AcceptsServerWithoutRenegotiationInfo,
             KeyLog = KeyLog,
             HandshakeMessageObserver = HandshakeMessageObserver,
         };

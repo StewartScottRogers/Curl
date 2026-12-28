@@ -3,6 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-10-02
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions").
+- **Amended 2026-12-27 (BL-7437):** curl 8.24.0 writes no `[DNS]` line under `doh` alone, on Windows and Linux
+  (`--trace-config doh` and `-v --doh-url` against a server on the same computer). So `doh` no longer turns on
+  `TracesDns` (`dns`, `network` and `all` do): it writes the `[DoH]` lines only, and `EngineComposition.TracesResolver`
+  gives the DoH resolver the transfer's events under it. This replaces decision 1 for `doh`, and ADR-0366's point 3 for it.
 
 ## Context
 

@@ -22,6 +22,11 @@ internal static class OpenSslTrustText
             return [.. cipherLines, "SSL Trust: peer verification disabled"];
         }
 
+        if (trust.TrustAnchorsAlreadyNamed)
+        {
+            return cipherLines;
+        }
+
         if (trust.TrustAnchorsFailedToLoad)
         {
             return [.. cipherLines, "SSL Trust Anchors:"];

@@ -8,7 +8,8 @@ namespace Curl.Extension.EncryptedDns.DnsOverQuic;
 /// <summary>
 /// A datagram channel wired to an in-memory <see cref="QuicTestServer" /> that plays a DoQ server: every client
 /// bidirectional stream the client ends with FIN is handed to <see cref="Answer" />, and the frames it returns go
-/// back to the client in one 1-RTT packet. Keeps what the client sent on each stream and the CONNECTION_CLOSE it ended with.
+/// back to the client in one 1-RTT packet. A stream sent again, as QUIC does when an acknowledgement is late, is
+/// answered again and recorded once. Keeps what the client sent on each stream and the CONNECTION_CLOSE it ended with.
 /// </summary>
 internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
 {
@@ -18,6 +19,9 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
 
     /// <summary>Gets the frames the server answers a finished query stream with.</summary>
     public Func<ulong, byte[], QuicFrame[]> Answer { get; init; } = (_, _) => [];
+
+    /// <summary>Gets whether the server is given every datagram twice, as when the network duplicates one.</summary>
+    public bool DeliversEachDatagramTwice { get; init; }
 
     /// <summary>Gets the bytes the client sent on each stream, by stream ID, in the order the streams finished.</summary>
     public List<(ulong StreamId, byte[] Query)> Queries { get; } = [];
@@ -31,12 +35,15 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     {
         lock (gate)
         {
-            foreach (byte[] answer in server.Receive(datagram.ToArray()))
+            for (int copy = 0; copy < (DeliversEachDatagramTwice ? 2 : 1); copy++)
             {
-                inbound.Writer.TryWrite(answer);
-            }
+                foreach (byte[] answer in server.Receive(datagram.ToArray()))
+                {
+                    inbound.Writer.TryWrite(answer);
+                }
 
-            AnswerFinishedStreams();
+                AnswerFinishedStreams();
+            }
         }
 
         return ValueTask.CompletedTask;
@@ -58,7 +65,11 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
         foreach (QuicStreamFrame finished in frames.Skip(framesSeen).OfType<QuicStreamFrame>().Where(frame => frame.IsFin))
         {
             byte[] query = [.. frames.OfType<QuicStreamFrame>().Where(frame => frame.StreamId == finished.StreamId).OrderBy(frame => frame.Offset).DistinctBy(frame => frame.Offset).SelectMany(frame => frame.Data.ToArray())];
-            Queries.Add((finished.StreamId, query));
+            if (!Queries.Exists(seen => seen.StreamId == finished.StreamId))
+            {
+                Queries.Add((finished.StreamId, query));
+            }
+
             if (Answer(finished.StreamId, query) is { Length: > 0 } answer)
             {
                 inbound.Writer.TryWrite(server.Protect(QuicPacketType.OneRtt, answer));

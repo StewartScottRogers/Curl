@@ -38,6 +38,19 @@ public sealed partial class SslStreamTlsProviderTests
         Assert.AreEqual(expected, trust.HasCipherList);
     }
 
+    // STD-495: curl's Schannel build warns of a cipher list only when it would offer TLS 1.3 beside an earlier version.
+    [TestMethod]
+    [DataRow(TlsVersion.SystemDefault, TlsVersion.Tls13, true)]
+    [DataRow(TlsVersion.Tls12, TlsVersion.SystemDefault, true)]
+    [DataRow(TlsVersion.SystemDefault, TlsVersion.Tls12, false)]
+    [DataRow(TlsVersion.Tls13, TlsVersion.SystemDefault, false)]
+    public void DescribeTrust_CiphersWithAVersionRange_SaysWhetherTls13WouldBeOfferedBesideAnEarlierVersion(TlsVersion minimum, TlsVersion maximum, bool expected)
+    {
+        var options = new TlsClientOptions(Ciphers: "AES128-SHA", MinimumVersion: minimum, MaximumVersion: maximum);
+
+        Assert.AreEqual(expected, SslStreamTlsProvider.DescribeTrust(options, "localhost").HasCipherList);
+    }
+
     // curl's ossl_init_ssl applies --ciphers below a TLS 1.3 minimum and --tls13-ciphers up to a TLS 1.3 maximum (STD-372).
     [TestMethod]
     [DataRow(TlsVersion.SystemDefault, TlsVersion.SystemDefault, "A", "B", "A", "B")]

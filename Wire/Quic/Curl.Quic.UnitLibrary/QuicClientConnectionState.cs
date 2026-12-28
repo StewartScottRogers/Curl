@@ -808,6 +808,18 @@ public sealed class QuicClientConnectionState : IDisposable
 
     private void ReceiveCrypto(QuicPacketNumberSpace space, QuicCryptoFrame frame)
     {
+        // curl 8.24.0 takes 65,536 bytes of the server's handshake messages in Handshake packets and no more, on Windows and
+        // Linux, whatever its TLS library would take (measured, BL-7347). A message TLS refuses by its header fails first.
+        if (space == spacesByLevel[(int)TlsEncryptionLevel.Handshake] && frame.Offset + (ulong)frame.Data.Length > QuicCryptoReassembler.MaximumBufferedBytes)
+        {
+            if (Failure is null)
+            {
+                Fail(QuicHandshakeFailures.HandshakeTooLong, QuicTransportErrorCode.CryptoBufferExceeded);
+            }
+
+            return;
+        }
+
         var bytes = space.CryptoReceived.Receive(frame);
         if (bytes.Length > 0)
         {

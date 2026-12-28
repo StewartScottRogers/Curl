@@ -40,3 +40,14 @@ completes.
 
 - Passing `ITransferEvents` and a flag to every Ws class instead of one trace object: more
   constructor churn for the same lines.
+
+## Amendment: curl 8.24.0's lines (BL-7051, 2026-12-27)
+
+Decided by Claude under Stewart's delegation, from curl 8.24.0 measured on loopback and its `lib/ws.c`. It
+replaces the wording above where they differ:
+
+- A frame head is `decoded head [...]`, not `decoded decoded [...]`.
+- `auto PONG to [PING payload=N]` is written once the ping's whole payload is in, without the `0/`.
+- A pong has its `WS-ENC: sending` line and no `WS-ENC: buffered` line.
+- `seen CLOSE from server, stop receiving` follows the read that completed a close frame, after any pong.
+- A continuation line is unfolded into the header before it, unless that header has no colon.

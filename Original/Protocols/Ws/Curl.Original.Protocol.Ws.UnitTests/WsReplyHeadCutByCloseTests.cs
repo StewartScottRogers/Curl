@@ -65,6 +65,9 @@ public sealed class WsReplyHeadCutByCloseTests
     [DataRow(Interim + "L: a\r\nZ: par", Interim + "L: a\r\n", 103, 1)]
     [DataRow(Interim + "L: a\r\n\r\n" + Status101, Interim + "L: a\r\n\r\n" + Status101, 101, 0)]
     [DataRow(Interim + "\r\n" + Status200 + "X: y\r\n", Interim + "\r\n" + Status200 + "X: y\r\n", 200, 1)]
+    [DataRow(Status200 + "Location: /a\r\nLocation: /b\r\n", Status200 + "Location: /a\r\nLocation: /b\r\n", 200, 2)]
+    [DataRow(Status200 + "A: 1\rB\r\n", Status200 + "A: 1\rB\r\n", 200, 1)]
+    [DataRow(Status200 + "bad\0\r\n", Status200, 200, 0)]
     public async Task ExecuteAsync_HeadCutByCloseIsComplete_SucceedsWithoutUpgradeOrRefusal(string reply, string written, int responseCode, int headerCount)
     {
         (TransferResult result, string headers, RecordingTransferEvents events) = await RunAsync(reply, HttpFailMode.Fail);

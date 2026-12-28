@@ -83,6 +83,12 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
 
     private bool isResponseEnded;
 
+    /// <summary>
+    /// Whether the server ended the response with a status under 300 and has not reset the stream: the request's DATA still
+    /// goes out then, as curl 8.24.0 sends it on, since the server may be reading it yet (BL-7417, ADR-1950).
+    /// </summary>
+    private bool isAnsweredInSuccess;
+
     private bool isResetByPeer;
 
     /// <summary>Whether taking a frame failed: the failure is that caller's, and nothing more can arrive (BL-7362).</summary>
@@ -127,6 +133,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// opens, and the request is not ended.
     /// </summary>
     internal bool IsUploadStopped => StopsUploadAtErrorStatus && isErrorStatusReceived;
+
+    /// <summary>Gets a value indicating whether a final 2xx head has been received.</summary>
+    internal bool HasReceivedFinal2xx => isFinalHeadReceived && !isErrorStatusReceived;
 
     /// <summary>The body length the final head promises (RFC 9113 section 8.1.1), or <see langword="null" /> when it promises none.</summary>
     private long? promisedBodyLength;
@@ -257,7 +266,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
                 return 0;
             }
 
-            await ReceiveFrameAsync(framesSeen, cancellationToken, cancellationToken).ConfigureAwait(false);
+            await ReceiveForReadAsync(framesSeen, cancellationToken).ConfigureAwait(false);
         }
 
         int count = Math.Min(unread.Length, buffer.Length);
@@ -285,9 +294,9 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>
     /// Ends the request with an empty DATA frame carrying END_STREAM, then grows the stream's
     /// receive window, unless it has ended already - it had no body, or the last body write
-    /// ended it - or its upload is stopped (<see cref="IsUploadStopped" />), or the response has
-    /// ended, after which nothing more is sent unless <see cref="SendBodyAfterResponseEnd" />
-    /// asked for it.
+    /// ended it - or its upload is stopped (<see cref="IsUploadStopped" />), or an error response
+    /// has ended or the stream was reset, after which nothing more is sent unless
+    /// <see cref="SendBodyAfterResponseEnd" /> asked for it.
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when the frame is written.</returns>
@@ -398,8 +407,22 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when any reset is written.</returns>
-    internal ValueTask ResetUnendedRequestAsync(CancellationToken cancellationToken) =>
-        isRequestEnded ? ValueTask.CompletedTask : ResetAsClosedAsync(cancellationToken);
+    internal async ValueTask ResetUnendedRequestAsync(CancellationToken cancellationToken)
+    {
+        if (isRequestEnded)
+        {
+            return;
+        }
+
+        try
+        {
+            await ResetAsClosedAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // A server that answered and closed takes no RST_STREAM; the answer stands (BL-7469).
+        }
+    }
 
     /// <summary>
     /// Resets a failed transfer's stream with STREAM_CLOSED when its response has ended and its
@@ -410,22 +433,8 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns>A task that completes when any reset is written.</returns>
-    internal async ValueTask ResetUnendedRequestOfEndedResponseAsync(CancellationToken cancellationToken)
-    {
-        if (!isResponseEnded)
-        {
-            return;
-        }
-
-        try
-        {
-            await ResetUnendedRequestAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (IOException)
-        {
-            // The transport is already gone; there is no stream left to reset.
-        }
-    }
+    internal ValueTask ResetUnendedRequestOfEndedResponseAsync(CancellationToken cancellationToken) =>
+        isResponseEnded ? ResetUnendedRequestAsync(cancellationToken) : ValueTask.CompletedTask;
 
     /// <summary>
     /// Resets the stream of a transfer that timed out, or that <c>-f</c> failed, with
@@ -582,6 +591,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
     }
 
+    /// <summary>Gets how many 1xx heads have been received.</summary>
+    public int InterimHeadsReceived { get; private set; }
+
+    /// <summary>
+    /// Gets or sets what is called while the body is sent, before each wait for the peer, whichever read took the frames that
+    /// have arrived by then; it may read this stream as far as they go. By default nothing.
+    /// </summary>
+    public Func<CancellationToken, ValueTask> FrameTakenWhileSending { get; set; } = static _ => ValueTask.CompletedTask;
+
     /// <summary>
     /// Sends <paramref name="data" />, taking a frame whenever the windows are used up, until it
     /// has gone, the response's end stops it, or a stopped upload withholds the rest. What the response's end
@@ -592,25 +610,100 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     private async ValueTask SendDataWithinWindowsAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         int offered = data.Length;
-        while (!data.IsEmpty && !StopsSendingData)
+        while (HasMoreToSend(data))
         {
             int framesSeen = framesTaken;
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
             Http2QueuedData queued = await QueueBodyDataAsync(data[..Math.Min(data.Length, ReadChunkLength)], cancellationToken).ConfigureAwait(false);
             data = data[queued.Length..];
             await ReceiveUntilGoneOutAsync(queued.GoneOut, cancellationToken).ConfigureAwait(false);
-            if (queued.Length == 0 && !StopsSendingData)
+            if (queued.Length == 0 && HasMoreToSend(data) && await WithholdOrWaitForWindowAsync(data, framesSeen, cancellationToken).ConfigureAwait(false))
             {
-                if (IsUploadStopped)
-                {
-                    withheldData = data.ToArray();
-                    return;
-                }
-
-                await ReceiveWhileSendingAsync(framesSeen, cancellationToken, cancellationToken).ConfigureAwait(false);
+                return;
             }
         }
 
         CountBodyBytesNotSent(offered, data.Length);
+    }
+
+    private bool HasMoreToSend(ReadOnlyMemory<byte> data) => !data.IsEmpty && !StopsSendingData && !IsUploadStoppedForGood;
+
+    /// <summary>
+    /// Keeps <paramref name="data" /> back when an error status has stopped the upload, and else takes a frame while it waits
+    /// for window: the upload is then held up, so a response already received is first handed to its reader
+    /// (<see cref="Turns" />).
+    /// </summary>
+    /// <returns><see langword="true" /> when <paramref name="data" /> is kept back.</returns>
+    private async ValueTask<bool> WithholdOrWaitForWindowAsync(ReadOnlyMemory<byte> data, int framesSeen, CancellationToken cancellationToken)
+    {
+        if (IsUploadStopped)
+        {
+            withheldData = data.ToArray();
+            return true;
+        }
+
+        HandOverIfAnswered();
+        await AwaitOutOfTurnAsync(ReceiveWhileSendingAsync(framesSeen, cancellationToken, cancellationToken).AsTask()).ConfigureAwait(false);
+        return false;
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the rest of a body an error status stopped is kept, to be sent if the response
+    /// does not end, as it is for a request that waited for <c>100 Continue</c>; otherwise it is counted as not sent.
+    /// </summary>
+    internal bool WithholdsStoppedData { get; set; }
+
+    /// <summary>Whether an error status stopped the upload and nothing of the body is kept to be sent after all.</summary>
+    private bool IsUploadStoppedForGood => IsUploadStopped && !WithholdsStoppedData;
+
+    /// <inheritdoc />
+    public HttpUploadTurns? Turns { get; set; }
+
+    /// <inheritdoc />
+    public void ThrowFailureAfterUpload() => ThrowResetAfterResponseEnd();
+
+    /// <inheritdoc />
+    public async ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken)
+    {
+        while (!held.IsCompleted)
+        {
+            // Read before the state: a frame another stream takes in between then ends the wait for one (BL-7469).
+            int framesSeen = framesTaken;
+            if (IsStopped)
+            {
+                return true;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
+            HandOverIfAnswered();
+            await ReceiveUnlessGoneOutAsync(held, framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+
+        return IsStopped;
+    }
+
+    /// <summary>Whether the response, its end or the stream's failure has stopped the upload.</summary>
+    private bool IsStopped => StopsSendingData || IsUploadStopped;
+
+    private void HandOverIfAnswered()
+    {
+        if (Turns is { AreTaken: false } turns && HasReceivedFinal2xx)
+        {
+            turns.HandOver();
+        }
+    }
+
+    private ValueTask AwaitOutOfTurnAsync(Task task) => Turns?.AwaitOutOfTurnAsync(task) ?? new ValueTask(task);
+
+    /// <summary>
+    /// Takes a frame for a read of the response, letting the upload beside it go on meanwhile. While DATA waits for window
+    /// (<see cref="DataRefusedAtFrame" />) a frame read since ends the wait at once, until the upload has tried again.
+    /// </summary>
+    private ValueTask ReceiveForReadAsync(int framesSeen, CancellationToken cancellationToken)
+    {
+        ValueTask receive = ReceiveFrameAsync(framesSeen, cancellationToken, cancellationToken);
+        return Turns is { AreTaken: true } turns ? turns.AwaitResponseAsync(receive.AsTask(), DataRefusedAtFrame is not null) : receive;
     }
 
     /// <summary>The size of the chunks curl reads its upload in, whose first one it counts as uploaded even when the response ends before all of it goes out.</summary>
@@ -635,29 +728,51 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// </summary>
     private async ValueTask ReceiveUntilGoneOutAsync(Task goneOut, CancellationToken cancellationToken)
     {
+        // Only a send the connection refused outright is the transfer's failure over a failed receive (BL-7469).
+        bool isRefusedAtOnce = goneOut.IsFaulted;
         while (!goneOut.IsCompletedSuccessfully)
         {
             int framesSeen = framesTaken;
-            if (StopsSendingData || IsUploadStopped)
+            if (IsStopped)
             {
                 session.LeaveUploadUnfinished();
                 return;
             }
 
+            await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
+
             // The next piece finds out itself whether the window is still short; until then a frame is waited for as ever.
             DataRefusedAtFrame = null;
-            await ReceiveUnlessGoneOutAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
+            await ReceiveBesideSendAsync(goneOut, isRefusedAtOnce, framesSeen, cancellationToken).ConfigureAwait(false);
             bool isGivenUp = cancellationToken.IsCancellationRequested || goneOut.IsCanceled;
-            await (isGivenUp ? session.WaitForWriteAsync(goneOut, cancellationToken) : Task.CompletedTask).ConfigureAwait(false);
+            await AwaitOutOfTurnAsync(isGivenUp ? session.WaitForWriteAsync(goneOut, cancellationToken) : Task.CompletedTask).ConfigureAwait(false);
         }
     }
 
     /// <summary>Takes a frame, ending the wait for one when DATA in line has gone out or failed; once it has failed the frame is waited for alone.</summary>
+    private async ValueTask ReceiveBesideSendAsync(Task goneOut, bool isRefusedAtOnce, int framesSeen, CancellationToken cancellationToken)
+    {
+        // A send that failed after the whole response is the transfer's failure: nothing is left to read.
+        if (goneOut.IsFaulted && isResponseEnded)
+        {
+            throw goneOut.Exception!.GetBaseException();
+        }
+
+        try
+        {
+            await ReceiveUnlessGoneOutAsync(goneOut, framesSeen, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure) when (failure is IOException or HttpTransferException && isRefusedAtOnce && !isAnyHeadReceived)
+        {
+            throw goneOut.Exception!.GetBaseException();
+        }
+    }
+
     private async ValueTask ReceiveUnlessGoneOutAsync(Task goneOut, int framesSeen, CancellationToken cancellationToken)
     {
         using CancellationTokenSource waiting = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task receive = ReceiveWhileSendingAsync(framesSeen, waiting.Token, cancellationToken).AsTask();
-        await Task.WhenAny(goneOut.IsFaulted ? receive : goneOut, receive).ConfigureAwait(false);
+        await AwaitOutOfTurnAsync(Task.WhenAny(goneOut.IsFaulted ? receive : goneOut, receive)).ConfigureAwait(false);
         await waiting.CancelAsync().ConfigureAwait(false);
         try
         {
@@ -683,20 +798,38 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
         catch (HttpTransferException failure) when (isAnyHeadReceived)
         {
-            failureAfterReceivedBytes = failure;
+            KeepForTheRead(failure);
         }
         catch (IOException exception)
         {
             HttpTransferException failure = HttpTransferException.OfReceiveFailure(exception);
-            failureAfterReceivedBytes = isAnyHeadReceived ? failure : throw failure;
+            KeepForTheRead(isAnyHeadReceived ? failure : throw failure);
+        }
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="failure" /> for the read that follows what has been received. A response already ended is read
+    /// whole and then fails too: curl gives a close or a reset during the rest of the upload after a 200 that ended the
+    /// response exit 18, 56 or 92 (measured with curl 8.24.0, BL-7417 Notes).
+    /// </summary>
+    private void KeepForTheRead(HttpTransferException failure)
+    {
+        failureAfterReceivedBytes = failure;
+        if (isResponseEnded)
+        {
+            resetAfterResponseEndFailure = failure;
         }
     }
 
     /// <summary>Gets whether a failure waits for the next read (<see cref="HttpRequestBodyWriter.IsStoppedByStreamFailure" />).</summary>
-    internal bool IsFailureWaiting => failureAfterReceivedBytes is not null;
+    public bool IsFailureWaiting => failureAfterReceivedBytes is not null;
 
-    /// <summary>Whether the response's end, the peer's RST_STREAM a write came across, or a failure waiting to be read has stopped the request's DATA.</summary>
-    private bool StopsSendingData => isResetByPeer || isReceiveFailed || failureAfterReceivedBytes is not null || (isResponseEnded && !sendsAfterResponseEnd);
+    /// <summary>
+    /// Whether the end of an error response or of one the stream was reset after, the peer's RST_STREAM a write came across,
+    /// or a failure waiting to be read has stopped the request's DATA.
+    /// </summary>
+    private bool StopsSendingData => isResetByPeer || isReceiveFailed || failureAfterReceivedBytes is not null
+        || (isResponseEnded && !sendsAfterResponseEnd && !isAnsweredInSuccess);
 
     /// <summary>Resets the stream with STREAM_CLOSED, which ends it both ways.</summary>
     private async ValueTask ResetAsClosedAsync(CancellationToken cancellationToken)
@@ -820,7 +953,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         {
             try
             {
-                await session.ReceiveAsync(this, cancellationToken).ConfigureAwait(false);
+                await session.RouteBufferedFrameAsync(this, cancellationToken).ConfigureAwait(false);
             }
             catch (Http2StreamResetException reset)
             {
@@ -947,6 +1080,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         }
 
         isResponseEnded = true;
+        isAnsweredInSuccess = false;
     }
 
     /// <summary>
@@ -1177,6 +1311,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
         received.Enqueue(Http2ResponseHead.Format(session.VersionName, statusCode, Http2ResponseHead.FieldsWritten(statusCode, fields)));
         isAnyHeadReceived = true;
         isFinalHeadReceived = statusCode >= 200;
+        InterimHeadsReceived += isFinalHeadReceived ? 0 : 1;
         isErrorStatusReceived = statusCode >= 300;
         promisedBodyLength = PromisedBodyLengthOf(statusCode, fields);
         forbidsTrailerContentLength = statusCode == 204 || fields.Any(field => field.Name == "content-length");
@@ -1297,7 +1432,13 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
             return;
         }
 
-        isResponseEnded = frame.IsEndStream;
+        TakeEndOfStream(frame.IsEndStream);
+    }
+
+    private void TakeEndOfStream(bool isEndStream)
+    {
+        isResponseEnded = isEndStream;
+        isAnsweredInSuccess = isEndStream && !isErrorStatusReceived;
     }
 
     /// <summary>Gives how curl 8.23.0 prints <paramref name="frame" /> in its invalid-frame line.</summary>
@@ -1392,6 +1533,7 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <summary>Resets the stream with <paramref name="errorCode" /> and logs the RST_STREAM sent.</summary>
     private async ValueTask ResetAsync(Http2ErrorCode errorCode, CancellationToken cancellationToken)
     {
+        isAnsweredInSuccess = false;
         await session.ResetStreamAsync(streamId, errorCode, cancellationToken).ConfigureAwait(false);
         FrameLog.FrameSent("RST_STREAM", streamId, ResetPayloadLength);
     }

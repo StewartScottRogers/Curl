@@ -26,7 +26,10 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   header, so a type that may not come now, or a body longer than `HandshakeMessageLimits` allows its type, is
   refused before the body arrives (`MessageRefusedByHeader`). `CertificateDer` finds bytes after a certificate's
   DER (`CertificateLengthMismatched`). Both as OpenSSL does (BL-7327, ADR-1898). For a message wrong inside,
-  `TlsMessageFault` says what OpenSSL names, beside the alert (`MessageFault`; BL-7346, ADR-1967).
+  `TlsReadFault` says what OpenSSL names, beside the alert (`ReadFault`; BL-7346, ADR-1967), and so it does for a
+  record that does not decrypt, by cipher suite (BL-7360, ADR-1982). `OpenSslHandshakeRecordRules`, applied when
+  the settings' `AppliesOpenSslRecordRules` is on, passes over up to 4 warnings and 32 empty records in a row during a
+  handshake, as OpenSSL does, and refuses the next (BL-7040, ADR-1997); without it the first alert ends the handshake.
 - One record per message with `Encode()` (header included) and `Decode(body)`:
   `ClientHello`, `ServerHello` (`IsHelloRetryRequest`), `EncryptedExtensions`,
   `CertificateRequest`, `CertificateMessage`, `CertificateVerify`, `Finished`,
@@ -112,7 +115,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   application data like `SslStream`'s stream, handles NewSessionTicket (the newest
   `MaximumTicketsKept` are held), KeyUpdate (one the server asks for goes out before the next
   application data, as OpenSSL's does, so a read never waits for a held-up write, BL-7302) and a
-  post-handshake CertificateRequest (answered under the record layer's write lock, so a
+  post-handshake CertificateRequest (answered, with its context echoed, under the record layer's write lock, so a
   KeyUpdate cannot slip between keying the Finished and sending it),
   returns 0 at `close_notify` or a bare transport end (`CloseNotifyReceived` tells them
   apart), and throws `TlsAlertException` for any other alert. The AEADs behind
@@ -253,7 +256,7 @@ and Encrypted Client Hello (BL-706, ADR-0233).
   and `MlDsa`, SHA-224 hashed with its `DsaSignature.HashData`, and `rsa_pkcs1_sha224`'s
   DigestInfo block checked with the public operation as TLS 1.0's MD5+SHA-1 block is -
   and the RSA pre-master secret encryption), `TlsSigningKey` with `RsaTlsSigningKey`, `EcdsaTlsSigningKey`,
-  `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (the last two over
+  `Ed25519TlsSigningKey`, `Ed448TlsSigningKey` and `MlDsaTlsSigningKey` (and `SpoiledSignatureTlsSigningKey`, which flips a byte of another key's signatures, BL-7378; `Ed448` and `MlDsa`'s over
   `Curl.Cryptography`'s `Ed448` and `MlDsa`, empty context, BL-1064). `RsaTlsSigningKey`'s `RsaPssKeyRestriction` holds an
   `id-RSASSA-PSS` key to the one hash its parameters name (ADR-1865); when they name another one for MGF1, it signs with
   `Curl.Cryptography`'s `RsaPssSigning` (ADR-1890). A key whose parameters ask for a longer salt than that hash is

@@ -50,6 +50,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
         "* Entry path is '/'",
         "* [FTP] [PWD] -> [STOP]",
         "* [FTP] [STOP] protocol connect phase DONE",
+        "* [FTP] connected",
         "* Request has same path as previous transfer",
         "* [FTP] [STOP] DO phase starts",
         "> EPSV",
@@ -389,7 +390,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
     /// <summary>The connect phase and an active-mode DO phase, as curl 8.21.0 wrote them (BL-1196).</summary>
     private static string[] ActiveDoPhase(string announce, string accepted) =>
     [
-        .. ConnectPhase.Take(17),
+        .. ConnectPhase.Take(18),
         "* [FTP] [STOP] ftp_state_use_port(), opened socket",
         "* [FTP] ftp_port_bind_socket(), socket bound to port 0",
         "* [FTP] ftp_port_listen(), listening on port",
@@ -573,6 +574,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "< 257 \"/\" is current directory",
             "* [FTP] [PWD] -> [STOP]",
             "* [FTP] [STOP] protocol connect phase DONE",
+            "* [FTP] connected",
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', FtpLinesFrom(events, "* [FTP] [STOP] -> [WAIT220]").Take(expected.Length).ToArray()));
         CollectionAssert.AreEqual(expected, FtpLinesFrom(events, "* [FTP] [STOP] -> [WAIT220]").Take(expected.Length).ToArray());
@@ -682,6 +684,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "< 502 Command not implemented",
             "* [FTP] [SYST] -> [STOP]",
             "* [FTP] [STOP] protocol connect phase DONE",
+            "* [FTP] connected",
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', FtpLinesFrom(events, "> PWD").Take(expected.Length).ToArray()));
         CollectionAssert.AreEqual(expected, FtpLinesFrom(events, "> PWD").Take(expected.Length).ToArray());
@@ -713,6 +716,7 @@ public sealed class FtpProtocolHandlerStateTraceTests
             "< 257 \"/QSYS.LIB\"",
             "* [FTP] [PWD] -> [STOP]",
             "* [FTP] [STOP] protocol connect phase DONE",
+            "* [FTP] connected",
         ];
         diagnostics.Diff("transcript", string.Join('\n', expected), string.Join('\n', FtpLinesFrom(events, "> SYST").Take(expected.Length).ToArray()));
         CollectionAssert.AreEqual(expected, FtpLinesFrom(events, "> SYST").Take(expected.Length).ToArray());

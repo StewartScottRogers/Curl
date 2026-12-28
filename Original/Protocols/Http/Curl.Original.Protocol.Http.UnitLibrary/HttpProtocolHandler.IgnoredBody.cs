@@ -12,23 +12,28 @@ public sealed partial class HttpProtocolHandler
     /// body is discarded - a redirect <c>-L</c> follows, or a response answered with a retry -
     /// on a connection that stays open, and then <c>setting size while ignoring</c> when its
     /// length is known from a Content-Length. Nothing when the connection closes after it, as
-    /// it does once the request body was cut short (measured, BL-1446 Notes): curl reads no
-    /// such body at all.
+    /// it does once the request body was cut short over HTTP/1.x (measured, BL-1446 Notes): curl reads no
+    /// such body at all. An HTTP/2 or HTTP/3 connection stays open, and one whose upload curl closes
+    /// (<see cref="ClosesStreamUpload" />) writes the second line whatever the length (measured, BL-7436 Notes).
     /// </summary>
-    private static void ReportIgnoredBody(HttpRequestPlan plan, HttpResponseHead head, bool discardsBody)
+    private static void ReportIgnoredBody(HttpRequestPlan plan, HttpResponseHead head, HttpRequestBodyWriter upload, bool discardsBody)
     {
-        if (!discardsBody || !LeavesConnectionOpen(plan, head))
+        if (!discardsBody || !LeavesConnectionOpen(plan, head) || ClosesHttp1Upload(head, upload))
         {
             return;
         }
 
         ITransferEvents events = plan.Context.Events;
         events.ReportInfo(HttpConnectionInfoLines.IgnoringBody);
-        if (IgnoredBodyLength(plan, head) is not null)
+        if (ClosesStreamUpload(plan, head, upload) || IgnoredBodyLength(plan, head) is not null)
         {
             events.ReportInfo(HttpConnectionInfoLines.SettingSizeWhileIgnoring);
         }
     }
+
+    /// <summary>Tells whether <paramref name="head" /> cut short a body sent over HTTP/1.x, which closes the connection.</summary>
+    private static bool ClosesHttp1Upload(HttpResponseHead head, HttpRequestBodyWriter upload) =>
+        upload.CutShort && head.StatusLine.Version.Major < 2;
 
     /// <summary>
     /// Tells whether the response's body is read and discarded: one <c>-L</c> or a retry

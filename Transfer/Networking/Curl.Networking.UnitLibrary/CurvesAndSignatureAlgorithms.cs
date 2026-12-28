@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
@@ -20,16 +22,26 @@ namespace Curl.Networking;
 /// </summary>
 internal static class CurvesAndSignatureAlgorithms
 {
+    // The TLS 1.2 authentication each signature scheme signs for; a scheme not here signs for no TLS 1.2 suite.
+    private static readonly FrozenDictionary<ushort, Tls12Authentication> SignerBySignatureScheme =
+        new (Tls12Authentication Signer, ushort[] Schemes)[]
+        {
+            (Tls12Authentication.Rsa, [0x0201, 0x0301, 0x0401, 0x0501, 0x0601, 0x0804, 0x0805, 0x0806, 0x0809, 0x080a, 0x080b]),
+            (Tls12Authentication.Dss, [0x0202, 0x0302, 0x0402, 0x0502, 0x0602]),
+            (Tls12Authentication.Ecdsa, [0x0203, 0x0303, 0x0403, 0x0503, 0x0603, 0x0807, 0x0808]),
+        }.SelectMany(row => row.Schemes.Select(scheme => (scheme, row.Signer))).ToFrozenDictionary(row => row.scheme, row => row.Signer);
+
     /// <summary>Applies the options to <paramref name="profile" />.</summary>
     /// <param name="profile">The platform curl's profile.</param>
     /// <param name="options">The connection's TLS options.</param>
     /// <param name="matchesSchannelBuild">Whether to ignore both options, as curl's Schannel build does.</param>
     /// <param name="securityLevel">The OpenSSL security level a group or scheme must reach; 0 offers every one.</param>
+    /// <param name="suiteB">The Suite B mode whose groups and schemes replace the ones the options name, once those are read.</param>
     /// <returns>The profile to offer, or the failure that stops the handshake before it starts.</returns>
-    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild, int securityLevel) =>
-        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options, securityLevel);
+    public static (ClientHelloProfile? Profile, ConnectResult? Failure) Apply(ClientHelloProfile profile, TlsClientOptions options, bool matchesSchannelBuild, int securityLevel, OpenSslSuiteB? suiteB = null) =>
+        matchesSchannelBuild ? (profile, null) : ApplyAsOpenSslBuild(profile, options, securityLevel, suiteB);
 
-    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel)
+    private static (ClientHelloProfile? Profile, ConnectResult? Failure) ApplyAsOpenSslBuild(ClientHelloProfile profile, TlsClientOptions options, int securityLevel, OpenSslSuiteB? suiteB)
     {
         var groups = ReadCurves(profile, options.Curves ?? options.SystemPolicy.Groups, securityLevel);
         if (groups is null)
@@ -43,7 +55,26 @@ internal static class CurvesAndSignatureAlgorithms
             return (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.SignatureAlgorithmsRefused(options.SignatureAlgorithms!)));
         }
 
-        return Offer(profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] }, ReachesTls13(options));
+        var applied = profile with { SupportedGroups = groups.Groups, KeyShareGroups = groups.KeyShares, SignatureAlgorithms = [.. schemes.Where(scheme => OfferedSecurityLevel.OfSignatureScheme(scheme) >= securityLevel)] };
+        return Offer(InSuiteB(applied, options, suiteB), ReachesTls13(options));
+    }
+
+    private static ClientHelloProfile InSuiteB(ClientHelloProfile applied, TlsClientOptions options, OpenSslSuiteB? suiteB) =>
+        suiteB?.Narrow(applied, (options.Curves ?? options.SystemPolicy.Groups) is not null) ?? applied;
+
+    /// <summary>
+    /// Returns <paramref name="suites" /> without each TLS 1.2-and-below suite whose server authentication none of
+    /// <paramref name="schemes" /> can sign for, as OpenSSL leaves it out of the ClientHello (measured with curl 8.24.0 and
+    /// OpenSSL 3.5.10, BL-7230): RSA schemes keep the RSA suites, static RSA key exchange included; ECDSA, Ed25519 and Ed448
+    /// ones the ECDSA suites; DSA ones the DSS suites. Anonymous and TLS 1.3 suites are kept.
+    /// </summary>
+    /// <param name="suites">The suites about to be offered.</param>
+    /// <param name="schemes">The signature schemes TLS 1.2 is offered.</param>
+    /// <returns>The suites to offer, in their order.</returns>
+    internal static ushort[] WithoutUnsignableSuites(IReadOnlyList<ushort> suites, IReadOnlyList<ushort> schemes)
+    {
+        var signers = schemes.Select(scheme => SignerBySignatureScheme.GetValueOrDefault(scheme, Tls12Authentication.Anonymous)).ToHashSet();
+        return [.. suites.Where(code => Tls12CipherSuite.Find(code) is not { } suite || suite.Authentication == Tls12Authentication.Anonymous || signers.Contains(suite.Authentication))];
     }
 
     private static OfferedGroups? ReadCurves(ClientHelloProfile profile, string? curves, int securityLevel) =>

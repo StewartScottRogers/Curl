@@ -21,11 +21,26 @@ public sealed partial class HttpProtocolHandler
         };
 
     /// <summary>
-    /// Gives what sends an HTTP/1.x request's body and goes on while a response that does not stop it is read, or
-    /// <see langword="null" /> for a request without a body and on an HTTP/2 or HTTP/3 stream.
+    /// Gives what sends a request's body and goes on while a response that does not stop it is read, over HTTP/1.x or on an
+    /// HTTP/2 or HTTP/3 stream, or <see langword="null" /> for a request without a body.
     /// </summary>
-    private static HttpUploadDuringResponse? UploadDuringResponseOf(HttpRequestPlan plan, HttpEarlyResponseConnection? watch, HttpRequestBodyWriter upload) =>
-        watch is null ? null : new(watch, upload, () => ReportRequestSent(plan.Context.Events, plan.Framing, upload, bodyLeftUnsent: false));
+    private static HttpUploadDuringResponse? UploadDuringResponseOf(HttpRequestPlan plan, HttpEarlyResponseConnection? watch, HttpRequestBodyWriter upload)
+    {
+        Action bodySent = () => ReportRequestSent(plan.Context.Events, plan.Framing, upload, bodyLeftUnsent: false);
+        if (watch is not null)
+        {
+            watch.HasLittleLeftToSend = () => HasLittleLeftToSend(plan, upload);
+            return new(watch.Turns, watch.FailWaitForResponse, upload, bodySent);
+        }
+
+        if (plan.Framing.Body is null || upload.ServerStoppableStream is null)
+        {
+            return null;
+        }
+
+        HttpUploadTurns turns = new();
+        return new(turns, turns.FailResponseWait, upload, bodySent);
+    }
 
     /// <summary>
     /// Gives the connection that reads the response while an HTTP/1.x request's body is sent: <paramref name="responseConnection" />
@@ -146,6 +161,7 @@ public sealed partial class HttpProtocolHandler
         {
             Events = context.Events,
             LeavesFinalHeadHeld = context.HeaderOutput is not null,
+            WriteInterimHead = (bytes, cancellationToken) => WriteHeadersAsync(context.HeaderOutput, bytes, cancellationToken),
             HeadersStoredBefore = body.HeadersStoredBefore,
             LineReporting = line => (requestStream as Http3StreamConnection)?.EchoResponseLineBefore(line),
             LineReported = line => EchoResponseLineAfter(requestStream, connection, line),

@@ -86,7 +86,7 @@ internal sealed class Tls12RecordLayer(Stream transport, TlsProtocolVersion firs
 
         TlsContentType type = (TlsContentType)record[0];
         TlsDecodeResult<byte[]> content = reader.Unprotect(type, record[TlsRecordReader.HeaderLength..]);
-        return content.Succeeded ? new Tls12RecordContent(type, content.Value, RecordVersion(record)) : throw new TlsAlertException(content.Alert!.Value, false);
+        return content.Succeeded ? new Tls12RecordContent(type, content.Value, RecordVersion(record)) : throw new TlsAlertException(content.Alert!.Value, false) { ReadFault = content.ReadFault };
     }
 
     private static ushort RecordVersion(byte[] record) => BinaryPrimitives.ReadUInt16BigEndian(record.AsSpan(1));

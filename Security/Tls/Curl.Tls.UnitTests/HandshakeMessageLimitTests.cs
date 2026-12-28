@@ -37,6 +37,20 @@ public sealed class HandshakeMessageLimitTests
         Assert.AreEqual(TlsAlertDescription.IllegalParameter, HandshakeMessageLimits.RefusalOf(type, longest + 1));
     }
 
+    // LibreSSL's limit over QUIC in curl's Windows build (BL-7347): the client's own longest Certificate, nothing else.
+    [TestMethod]
+    [DataRow(HandshakeType.Certificate, 262144, 262144, false)]
+    [DataRow(HandshakeType.Certificate, 262145, 262144, true)]
+    [DataRow(HandshakeType.Finished, 65, 262144, true)]
+    public void RefusalOf_WithAClientsOwnLongestCertificate_JudgesOnlyTheCertificateByIt(HandshakeType type, int length, int longestCertificate, bool refused)
+    {
+        Diagnostics.Arrange("header", $"{type} {length}, longest certificate {longestCertificate}");
+
+        TlsAlertDescription? alert = HandshakeMessageLimits.RefusalOf(type, length, longestCertificate);
+
+        Assert.AreEqual(refused ? TlsAlertDescription.IllegalParameter : null, alert);
+    }
+
     [TestMethod]
     [DataRow(HandshakeType.NewSessionTicket, 65541)]
     [DataRow(HandshakeType.Certificate, LongestCertificate)]

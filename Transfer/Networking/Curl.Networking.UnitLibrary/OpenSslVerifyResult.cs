@@ -138,14 +138,15 @@ internal static class OpenSslVerifyResult
         }
 
         var status = StatusOf(chain);
-        return OfChainStatus(status, chain.ChainElements.Count, IsAnyNotYetValid(chain, now), ExceedsAPathLength(CertificatesOf(chain)));
+        var certificates = CertificatesOf(chain);
+        return OfChainStatus(status, chain.ChainElements.Count, IsAnyNotYetValid(certificates, now), ExceedsAPathLength(certificates));
     }
 
     /// <summary>
-    /// A chain's combined status as OpenSSL's build sees it: .NET stops a chain at a name-constrained
+    /// A chain's combined status as OpenSSL's build sees it: .NET stops a chain at an
     /// intermediate the trust store lists (OpenSSL's partial-chain anchor) as partial and never checks
-    /// the constraints, so a broken constraint replaces the partial-chain flag (47 or 48, STD-101;
-    /// 53 for a CN holding a NUL, BL-5921). A platform engine that does check them may flag several CAs'
+    /// its name constraints (47 or 48, STD-101; 53 for a CN holding a NUL, BL-5921) nor, on Linux, its dates, so both
+    /// are checked here, and any fault left replaces the partial-chain flag (STD-551, ADR-1997). A platform engine that does check them may flag several CAs'
     /// refusals, or another CA's than the one OpenSSL stops at, so OpenSSL's one refusal replaces the
     /// platform's name-constraint flags (<see cref="KeepFirstNameConstraintRefusal" />, BL-5953, BL-5954).
     /// </summary>
@@ -162,9 +163,36 @@ internal static class OpenSslVerifyResult
         var isPartialAtListedCertificate =
             (status & (X509ChainStatusFlags.PartialChain | X509ChainStatusFlags.UntrustedRoot)) == X509ChainStatusFlags.PartialChain
             && ListsAChainCertificate(chain);
-        return isPartialAtListedCertificate
-            ? WithNameConstraintViolation(status, CertificateNameConstraints.FindViolation(chain), replacesPartialChain: true)
-            : KeepFirstNameConstraintRefusal(status, chain);
+        return isPartialAtListedCertificate ? OfPartialChain(status, chain) : KeepFirstNameConstraintRefusal(status, chain);
+    }
+
+    // The faults OpenSSL checks a chain for once it could build it to a trust anchor.
+    private const X509ChainStatusFlags FaultsOfTrustedChain = X509ChainStatusFlags.InvalidBasicConstraints
+        | X509ChainStatusFlags.NotValidForUsage | X509ChainStatusFlags.NotSignatureValid | X509ChainStatusFlags.NotTimeValid | NameConstraintFlags;
+
+    private static X509ChainStatusFlags OfPartialChain(X509ChainStatusFlags status, X509Chain chain)
+    {
+        status = WithNameConstraintViolation(status, CertificateNameConstraints.FindViolation(chain));
+        if (IsOutOfDateUpToAnchor(chain))
+        {
+            status |= X509ChainStatusFlags.NotTimeValid;
+        }
+
+        return (status & FaultsOfTrustedChain) == 0 ? status : status & ~X509ChainStatusFlags.PartialChain;
+    }
+
+    /// <summary>
+    /// Whether a certificate from the server's own up to the lowest one the trust store lists, that one included, is out of
+    /// date, as OpenSSL checks them: .NET on Linux does not check the dates of the certificate a partial chain ends at (STD-551).
+    /// </summary>
+    /// <param name="chain">The chain built for the server certificate, one of whose certificates the trust store lists.</param>
+    /// <returns><see langword="true" /> when one is expired or not valid yet at the moment the chain was built for.</returns>
+    internal static bool IsOutOfDateUpToAnchor(X509Chain chain)
+    {
+        var moment = chain.ChainPolicy.VerificationTime.ToUniversalTime();
+        return CertificatesOf(chain)
+            .Take(ServerCertificateVerification.AnchorIndexOf(chain) + 1)
+            .Any(certificate => certificate.NotBefore.ToUniversalTime() > moment || certificate.NotAfter.ToUniversalTime() < moment);
     }
 
     /// <summary>
@@ -193,7 +221,7 @@ internal static class OpenSslVerifyResult
 
         var violation = CertificateNameConstraints.FindViolation(chain);
         var replacesFlags = (status & RefusedSubtreeFlags) != 0 || violation == CertificateNameConstraints.UnsupportedConstraintType;
-        return replacesFlags ? WithNameConstraintViolation(status, violation, replacesPartialChain: false) : status;
+        return replacesFlags ? WithNameConstraintViolation(status, violation) : status;
     }
 
     /// <summary>
@@ -204,19 +232,9 @@ internal static class OpenSslVerifyResult
     /// What <see cref="CertificateNameConstraints.FindViolation(X509Chain, bool)" /> found: its value is its
     /// <see cref="X509ChainStatusFlags" /> value, for both are Windows' <c>CERT_TRUST_</c> error bits.
     /// </param>
-    /// <param name="replacesPartialChain">Whether the violation also stands in for the partial-chain flag.</param>
     /// <returns>The new status; <paramref name="status" /> unchanged when <paramref name="violation" /> is 0.</returns>
-    internal static X509ChainStatusFlags WithNameConstraintViolation(X509ChainStatusFlags status, int violation, bool replacesPartialChain)
-    {
-        if (violation == 0)
-        {
-            return status;
-        }
-
-        var replaced = NameConstraintFlags
-            | (replacesPartialChain ? X509ChainStatusFlags.PartialChain : X509ChainStatusFlags.NoError);
-        return (status & ~replaced) | (X509ChainStatusFlags)violation;
-    }
+    internal static X509ChainStatusFlags WithNameConstraintViolation(X509ChainStatusFlags status, int violation) =>
+        violation == 0 ? status : (status & ~NameConstraintFlags) | (X509ChainStatusFlags)violation;
 
     private static bool ListsAChainCertificate(X509Chain chain) =>
         chain.ChainElements.Cast<X509ChainElement>().Any(element =>
@@ -249,7 +267,7 @@ internal static class OpenSslVerifyResult
             return UnableToGetIssuerCertificateLocally;
         }
 
-        return OfExtensionsOrSignature(status, pathLengthExceeded) ?? OfValidity(status, anyNotYetValid);
+        return OfTrustedChainFault(status, pathLengthExceeded, anyNotYetValid);
     }
 
     private static long? OfValidity(X509ChainStatusFlags status, bool anyNotYetValid) =>
@@ -259,29 +277,30 @@ internal static class OpenSslVerifyResult
 
     /// <summary>
     /// Returns the code for what OpenSSL finds wrong with a chain it could build to a trusted
-    /// root, before it checks validity dates: its <c>check_chain_extensions</c> finds an issuer
-    /// that may not act as a CA (79) or whose path length is exceeded (25), then
+    /// root: its <c>check_chain_extensions</c> finds an issuer
+    /// that may not act as a CA (79) or whose path length is exceeded (25), then <c>internal_verify</c> a signature
+    /// that does not verify (7) or a date (9 or 10), and last
     /// <c>check_name_constraints</c> a name outside a permitted subtree (47), inside an excluded one
     /// (48), of a syntax (53) or a constraint type (51) it cannot check, or under a constraint it cannot
-    /// decode (1), and last
-    /// <c>internal_verify</c> a signature that does not verify (7) before it checks dates
-    /// (BL-5104). .NET reports both 79 and 25 as <see cref="X509ChainStatusFlags.InvalidBasicConstraints" />,
+    /// decode (1) (BL-5104; the order measured with curl 8.24.0, STD-551, ADR-1997). .NET reports both 79 and 25 as <see cref="X509ChainStatusFlags.InvalidBasicConstraints" />,
     /// and 53 as <see cref="X509ChainStatusFlags.HasNotSupportedNameConstraint" />, which it also sets for
     /// OpenSSL's other unsupported-constraint errors; 53 is answered for that flag (ADR-1383), so
     /// <see cref="StatusOf" /> first replaces it with 51's flag where it finds that refusal (BL-6059).
     /// </summary>
     /// <param name="status">Every status flag of the chain, combined.</param>
     /// <param name="pathLengthExceeded">Whether a CA in the chain has its path length exceeded.</param>
+    /// <param name="anyNotYetValid">Whether a certificate in it is not valid yet.</param>
     /// <returns>The code, or <see langword="null" /> when none of those flags is set.</returns>
-    internal static long? OfExtensionsOrSignature(X509ChainStatusFlags status, bool pathLengthExceeded)
+    internal static long? OfTrustedChainFault(X509ChainStatusFlags status, bool pathLengthExceeded, bool anyNotYetValid)
     {
         if ((status & X509ChainStatusFlags.InvalidBasicConstraints) != 0)
         {
             return pathLengthExceeded ? PathLengthExceeded : InvalidCaCertificate;
         }
 
-        return OfNameConstraints(status)
-            ?? ((status & X509ChainStatusFlags.NotSignatureValid) != 0 ? CertificateSignatureFailure : null);
+        return (status & X509ChainStatusFlags.NotSignatureValid) != 0
+            ? CertificateSignatureFailure
+            : OfValidity(status, anyNotYetValid) ?? OfNameConstraints(status);
     }
 
     private static long? OfNameConstraints(X509ChainStatusFlags status)
@@ -354,16 +373,10 @@ internal static class OpenSslVerifyResult
     internal static X509Certificate2[] CertificatesOf(X509Chain chain) =>
         [.. chain.ChainElements.Select(element => element.Certificate)];
 
-    private static bool IsAnyNotYetValid(X509Chain chain, DateTimeOffset now)
-    {
-        foreach (var element in chain.ChainElements)
-        {
-            if (element.Certificate.NotBefore.ToUniversalTime() > now.UtcDateTime)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>Whether a certificate of a chain is not valid yet.</summary>
+    /// <param name="certificates">The chain's certificates.</param>
+    /// <param name="now">The moment they are checked for.</param>
+    /// <returns><see langword="true" /> when one starts later.</returns>
+    internal static bool IsAnyNotYetValid(IReadOnlyList<X509Certificate2> certificates, DateTimeOffset now) =>
+        certificates.Any(certificate => certificate.NotBefore.ToUniversalTime() > now.UtcDateTime);
 }

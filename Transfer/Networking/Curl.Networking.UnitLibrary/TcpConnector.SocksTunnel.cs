@@ -20,7 +20,7 @@ public sealed partial class TcpConnector
 
         // As through an HTTP proxy, %{time_connect} is when the tunnel is open, and the setup filter
         // adds an https:// origin's SSL filter then (measured, BL-1254 Notes).
-        return await SecureWhenAskedAsync(dialed, target, timings with { Connected = timeProvider.GetTimestamp() }, 0, cancellationToken, WritesSslFilterAddedFor(target)).ConfigureAwait(false);
+        return await SecureWhenAskedAsync(dialed, target, timings with { Connected = timeProvider.GetTimestamp() }, 0, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

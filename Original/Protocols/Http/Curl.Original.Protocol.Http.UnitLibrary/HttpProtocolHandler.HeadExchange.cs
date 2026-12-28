@@ -10,7 +10,7 @@ public sealed partial class HttpProtocolHandler
     /// Reads the response head; on a reused connection, a reply that cannot begin <c>HTTP/</c>
     /// fails with exit 8, <c>Invalid status line</c>, as curl 8.21.0 never takes HTTP/0.9 on
     /// a reused connection (upstream test1479), rather than with exit 1. A failure that carries
-    /// the head bytes accepted before it writes them to the header output first (test580), and a
+    /// the head bytes accepted before it writes those not yet written to the header output first (test580), and a
     /// cancelled read writes the lines read by then (STD-540).
     /// </summary>
     private static async ValueTask<HttpResponseHead> ReadHeadAsync(HttpResponseHeadReader headReader, Stream? headerOutput, bool newConnection, CancellationToken cancellationToken)
@@ -25,6 +25,7 @@ public sealed partial class HttpProtocolHandler
         catch (OperationCanceledException cancelled)
         {
             // curl writes each head line as it arrives, so -m leaves -D with the lines read (STD-540).
+            headReader.CutHeadByTimeout();
             (stopped, linesRead, writing) = (cancelled, headReader.HeadBytesReceived, CancellationToken.None);
         }
         catch (HttpTransferException failure) when (!newConnection && failure.Message == HttpTransferMessages.Http09NotAllowed)
@@ -36,7 +37,7 @@ public sealed partial class HttpProtocolHandler
             (stopped, linesRead) = (failure, failure.HeadBytesBeforeFailure);
         }
 
-        await WriteHeadersAsync(headerOutput, linesRead, writing).ConfigureAwait(false);
+        await WriteHeadersAsync(headerOutput, linesRead[headReader.InterimBytesWritten..], writing).ConfigureAwait(false);
         throw stopped;
     }
 

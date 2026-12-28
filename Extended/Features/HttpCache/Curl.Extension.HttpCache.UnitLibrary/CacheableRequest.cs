@@ -13,9 +13,10 @@ internal static class CacheableRequest
     /// this hook's sight, so no key could tell one session from another (EXT-210, EXT-289, ADR-1614, ADR-1811).
     /// </summary>
     public static Uri? TargetUriOf(ITransferContext context) =>
-        IsHttpScheme(context.Url) && context.Http is { } http && IsPlainGetWithoutStoredCookies(http) && SendsNoBody(context) && AsksForTheWholeResource(context)
-            ? TargetUri(context.Url)
-            : null;
+        IsHttpScheme(context.Url) && context.Http is { } http && IsCacheable(context, http) ? TargetUri(context.Url) : null;
+
+    private static bool IsCacheable(ITransferContext context, HttpRequestOptions http) =>
+        IsPlainGetWithoutStoredCookies(http) && KeepsWhatItReceives(http) && !MayLogInAsTheOperatingSystem(context, http) && SendsNoBody(context) && AsksForTheWholeResource(context);
 
     /// <summary>The request header fields curl's options and the other hooks give, as name and value pairs.</summary>
     public static IReadOnlyList<KeyValuePair<string, string>> HeaderFieldsOf(HttpRequestOptions http) =>
@@ -80,11 +81,12 @@ internal static class CacheableRequest
     /// Request header fields known to carry no credential: content negotiation, the cache's own directives, connection
     /// management and the client's description of itself. Every other field may be one (<c>X-Api-Key</c>,
     /// <c>Ocp-Apim-Subscription-Key</c>, <c>X-Auth-Token</c>, <c>Cookie</c> and the like), so it is keyed (ADR-1571).
-    /// <c>Authorization</c> is keyed under its own label.
+    /// <c>Authorization</c> is keyed under its own label. A <c>DPoP</c> proof is new for every request; the access token and
+    /// the <c>--dpop</c> key file are keyed instead (ADR-2002).
     /// </summary>
     private static readonly HashSet<string> UnkeyedHeaderFields = new(
         ["Authorization", "Accept", "Accept-Charset", "Accept-Encoding", "Accept-Language", "Cache-Control", "Pragma",
-         "Connection", "Keep-Alive", "TE", "User-Agent", "Referer"],
+         "Connection", "Keep-Alive", "TE", "User-Agent", "Referer", "DPoP"],
         StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
@@ -108,6 +110,14 @@ internal static class CacheableRequest
 
     private static bool IsPlainGetWithoutStoredCookies(HttpRequestOptions http) =>
         http is { CustomMethod: null, Body: null, HasCookieFiles: false, MaySendStoredCookies: false };
+
+    // A content-coded body tap (--content-digest with --compressed) reads the bytes as received, which the cache does not
+    // keep, so a hit could not be verified (ADR-2002).
+    private static bool KeepsWhatItReceives(HttpRequestOptions http) => http.ContentCodedBodyTap is null;
+
+    // --negotiate and --ntlm may log in with the operating system's ticket (-u :), which no key can name (ADR-2002).
+    private static bool MayLogInAsTheOperatingSystem(ITransferContext context, HttpRequestOptions http) =>
+        context.Credentials is not null && (http.AuthSchemes & (HttpAuthSchemes.Negotiate | HttpAuthSchemes.Ntlm)) != 0;
 
     private static bool SendsNoBody(ITransferContext context) =>
         context is { PostData: null, PostWithoutData: false, Upload: null };

@@ -128,24 +128,8 @@ public sealed class Pkcs12BrokenKeyTests
             Passphrase));
     }
 
-    // Windows' own import takes it, and Curl then has no certificate to send; the curl.exe of Windows refuses it (measured, BL-7352).
     [TestMethod]
-    public void InTheSchannelBuild_AFileWithoutAKey_IsLoadedWithoutOne()
-    {
-        using var key = RSA.Create(2048);
-        using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
-
-        var (loaded, failure) = LoadInTheSchannelBuild(WithMac(Passphrase, Safe(CertificateBag(certificate))), Passphrase);
-
-        using (loaded)
-        {
-            Assert.IsNull(failure, failure?.ErrorMessage);
-            Assert.IsFalse(loaded!.HasPrivateKey);
-        }
-    }
-
-    [TestMethod]
-    public void InTheSchannelBuild_ACipherWindowsDoesNotHave_IsExit58AsBefore()
+    public void InTheSchannelBuild_AKeyUnderACipherWindowsDoesNotHave_IsExit58()
     {
         using var key = RSA.Create(2048);
         using var certificate = CertificateFor(Rsa, key.ExportRSAPublicKey());
@@ -154,7 +138,7 @@ public sealed class Pkcs12BrokenKeyTests
 
         Assert.IsNull(loaded);
         Assert.AreEqual(CurlExitCode.SslCertProblem, failure!.ExitCode);
-        Assert.AreEqual($"schannel: Failed to import cert file {FilePath}, password is bad", failure.ErrorMessage);
+        Assert.AreEqual($"schannel: Failed to import cert file {FilePath}, last error is 0x80090005", failure.ErrorMessage);
     }
 
     // PKCS#12's own schemes take an empty passphrase for a terminating null character in some tools' files and for nothing in others'.

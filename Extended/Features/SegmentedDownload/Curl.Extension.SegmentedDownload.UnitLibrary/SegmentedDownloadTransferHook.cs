@@ -35,7 +35,7 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
             return await probe.WriteAsync(context);
         }
 
-        if (FirstRangeOf(probe) is not { } first)
+        if (FirstRangeOf(probe, context) is not { } first)
         {
             return await next(context);
         }
@@ -45,8 +45,8 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
             : await DownloadSegmentsAsync(probe, first.CompleteLength, context, next);
     }
 
-    private static ContentRange? FirstRangeOf(CapturedResponse probe) =>
-        probe.Code == PartialContent && probe.HasStrongETag ? ContentRange.Parse(probe.Field("Content-Range")) : null;
+    private static ContentRange? FirstRangeOf(CapturedResponse probe, ITransferContext context) =>
+        probe.Code == PartialContent && probe.HasStrongETag && !WouldLoseAContentDigest(probe, context) ? ContentRange.Parse(probe.Field("Content-Range")) : null;
 
     private async Task<TransferResult> DownloadSegmentsAsync(CapturedResponse probe, long completeLength, ITransferContext context, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
@@ -74,6 +74,13 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
             : await next(context);
     }
 
+    // A part's Content-Digest says nothing of the joined body. When one was asked for and the server gives no Repr-Digest,
+    // which covers the whole, the resource is fetched whole so it can be verified (ADR-2002).
+    private static bool WouldLoseAContentDigest(CapturedResponse probe, ITransferContext context) =>
+        probe.Field("Content-Digest") is not null
+        && probe.Field("Repr-Digest") is null
+        && context.Http!.Headers.Any(header => header.StartsWith("Want-Content-Digest:", StringComparison.OrdinalIgnoreCase));
+
     private static string[] IfRangeFor(CapturedResponse probe) =>
         ["If-Range: " + probe.Field("ETag")];
 
@@ -93,17 +100,13 @@ internal sealed class SegmentedDownloadTransferHook(int count) : ITransferHook
 
     private static async Task<TransferResult> JoinAsync(CapturedResponse[] segments, long completeLength, ITransferContext context)
     {
-        await segments[0].WriteHeadersAsync(context);
+        var whole = WholeResourceResponse.Of(segments[0], completeLength);
+        await whole.WriteHeadersAsync(context);
         foreach (var segment in segments)
         {
             await context.Output.WriteAsync(segment.Body, context.CancellationToken);
         }
 
-        var first = segments[0].Result;
-        return first with
-        {
-            BytesTransferred = completeLength,
-            Report = first.Report! with { DownloadSize = completeLength, DeliveredSize = null },
-        };
+        return whole.Result with { BytesTransferred = completeLength };
     }
 }

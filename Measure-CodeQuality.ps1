@@ -39,6 +39,13 @@
     a recheck folder under ResultsDirectory, and merges their reports in the same way
     before scoring again. A whole-solution run once lost one project's coverage although
     its tests passed (BL-2269); the recheck restores it, and a real gap still fails.
+    The members short of coverage are printed, with file, line and gate, before the
+    recheck starts, so a run stopped during it has already named them. The recheck builds
+    once, runs the short library's own test project first, then, several at a time, only
+    the projects that can reach a short member: those whose reports ran a line of its
+    source file, and those with no report of the short library at all (lost coverage). It
+    stops as soon as no member is short. After -RecheckMinutes it starts no more projects,
+    and whatever is still unmeasured fails.
 
 .PARAMETER Library
     Assembly names to report on, wildcards allowed. Defaults to every production
@@ -85,6 +92,10 @@
     dropped. A member short of line or branch coverage gets the same recheck as a
     whole-solution run's.
 
+.PARAMETER RecheckMinutes
+    After how many minutes the recheck of short members starts no further test project.
+    The members still short then fail the run. Default 20.
+
 .PARAMETER SelfTest
     Check Get-ShardTestProjects against this checkout and exit: for every shard count
     from 1 to 8 the shards hold every *.UnitTests project exactly once, none is empty,
@@ -96,6 +107,13 @@
     Reuse the Cobertura files already in ResultsDirectory instead of running tests.
     Without -ResultsDirectory these are the reports this checkout's last run left in
     its own default directory (see ResultsDirectory).
+
+    Stops, naming each file, when a report cannot describe the code as it is built now
+    (BL-7086): the test project that wrote it holds, under its bin/Debug, a copy of a
+    reported library that differs from the library's own build (left by dotnet test
+    --no-build), or the library was built again after the report was written. A report's
+    test project is the nearest folder above it named after one; a report under no such
+    folder is checked for the second case only.
 
 .PARAMETER ResultsDirectory
     Where the Cobertura reports are written and read. Unless -SkipTestRun is given,
@@ -151,6 +169,7 @@ param(
     [int] $ComplexityThreshold = 10,
     [double] $CrapThreshold = 30,
     [int] $MaxMissingLinesShown = 12,
+    [int] $RecheckMinutes = 20,
     [string] $ReportPath,
     [string] $JsonPath
 )
@@ -659,7 +678,16 @@ namespace CurlCoverage
 
 $methods = New-Object 'System.Collections.Generic.Dictionary[string,CurlCoverage.MergedMethod]'
 $reportedAssemblyName = [Func[string, string]] { param($name) Get-ReportedAssemblyName $name }
-$isProductionAssembly = [Func[string, bool]] { param($name) Test-IsProductionAssembly $name }
+
+# The production assemblies each report file lists, for Find-StaleCoverage.
+$assembliesByReport = @{}
+$assembliesOfReport = New-Object 'System.Collections.Generic.HashSet[string]'
+$isProductionAssembly = [Func[string, bool]] {
+    param($name)
+    $isProduction = Test-IsProductionAssembly $name
+    if ($isProduction) { [void] $assembliesOfReport.Add($name) }
+    return $isProduction
+}
 
 function Add-CoberturaReports {
     # Merges each Cobertura file into $methods, keeping the best hit and condition counts
@@ -667,11 +695,60 @@ function Add-CoberturaReports {
     param([System.IO.FileInfo[]] $Files)
 
     foreach ($file in $Files) {
+        $assembliesOfReport.Clear()
         [CurlCoverage.CoberturaMerge]::AddReport($file.FullName, $methods, $reportedAssemblyName, $isProductionAssembly)
+        $assembliesByReport[$file.FullName] = @($assembliesOfReport)
     }
 }
 
+function Find-StaleCoverage {
+    # For -SkipTestRun: one line for each file that shows a report was measured on other
+    # code than the library is built from now (BL-7086). Looks only at the libraries
+    # -Library reports, and only at Debug builds, which is what dotnet test makes.
+    param([System.IO.FileInfo[]] $Reports)
+
+    $directories = @{}
+    foreach ($file in Get-ChildItem -Path $repositoryRoot -Filter '*.csproj' -Recurse -Depth 4 -File | Where-Object { $_.BaseName -eq $_.Directory.Name -and $_.FullName -notmatch '[\\/](Audit|Gap|bin|obj)[\\/]' }) {
+        $directories[$file.BaseName] = $file.DirectoryName
+    }
+    $stale = New-Object System.Collections.Generic.SortedSet[string]
+    foreach ($report in $Reports) {
+        $folder = $report.Directory
+        while ($folder -and -not ($folder.Name -like '*Tests' -and $directories.ContainsKey($folder.Name))) { $folder = $folder.Parent }
+        foreach ($assembly in $assembliesByReport[$report.FullName]) {
+            if (-not $directories.ContainsKey($assembly)) { continue }
+            if ($Library -and @($Library | Where-Object { $assembly -like $_ }).Count -eq 0) { continue }
+            $fileName = $(if ($assembly -eq 'Curl.Console') { 'curl.dll' } else { "$assembly.dll" })
+            $libraryOutput = Join-Path (Join-Path $directories[$assembly] 'bin') 'Debug'
+            if (-not (Test-Path -LiteralPath $libraryOutput)) { continue }
+            $builds = @(Get-ChildItem -LiteralPath $libraryOutput -Filter $fileName -Recurse -File)
+            foreach ($build in $builds) {
+                if ($build.LastWriteTimeUtc -gt $report.LastWriteTimeUtc) {
+                    [void] $stale.Add("$($report.FullName) is older than $($build.FullName)")
+                }
+            }
+            if (-not $folder) { continue }
+            $testOutput = Join-Path (Join-Path $directories[$folder.Name] 'bin') 'Debug'
+            if (-not (Test-Path -LiteralPath $testOutput)) { continue }
+            foreach ($copy in Get-ChildItem -LiteralPath $testOutput -Filter $fileName -Recurse -File) {
+                $source = Join-Path $libraryOutput $copy.FullName.Substring((Get-Item -LiteralPath $testOutput).FullName.Length).TrimStart('\', '/')
+                if ((Test-Path -LiteralPath $source) -and (Get-FileHash -LiteralPath $copy.FullName).Hash -ne (Get-FileHash -LiteralPath $source).Hash) {
+                    [void] $stale.Add("$($copy.FullName) differs from $source")
+                }
+            }
+        }
+    }
+    return @($stale)
+}
+
 Add-CoberturaReports -Files $coverageFiles
+
+if ($SkipTestRun) {
+    $staleFiles = @(Find-StaleCoverage -Reports $coverageFiles)
+    if ($staleFiles.Count) {
+        throw "Stale coverage, so the numbers would be wrong. Build the test projects, then measure again without -SkipTestRun:`n  $($staleFiles -join "`n  ")"
+    }
+}
 
 # --- 3. Score each method ---------------------------------------------------------
 
@@ -709,7 +786,10 @@ function Get-ScoredMembers {
             $relativeFile = $relativeFile.Substring($repositoryRoot.Length).TrimStart('\', '/')
         }
 
+        $partial = @($lineNumbers | Where-Object { $entry.Lines[$_].ConditionsCovered -lt $entry.Lines[$_].ConditionsTotal } | Sort-Object)
+
         $scored.Add([pscustomobject]@{
+                PartialLines  = $partial
                 Assembly      = $entry.Assembly
                 Class         = $entry.Class
                 Member        = $entry.Member
@@ -736,25 +816,145 @@ $scored = Get-ScoredMembers
 # Once in a while a whole-solution run lost one project's coverage although its tests
 # all passed: CI run 38700283564 lost Curl.Cryptography.UnitTests' and reported 108
 # members uncovered that the same commit's other run covered in full (BL-2269). So when a
-# whole-solution run leaves a member short of line or branch coverage, run the test
-# projects that reach its library again, one at a time, and merge their reports in. A
-# real gap stays a gap, since merging only ever adds lines some test executed.
-if ($FromShards -or (-not $SkipTestRun -and $wholeSolution)) {
-    $shortAssemblies = @($scored |
-        Where-Object { $_.Failures -contains 'line' -or $_.Failures -contains 'branch' } |
-        Select-Object -ExpandProperty Assembly -Unique)
-    if ($shortAssemblies.Count) {
-        $recheckTargets = @(Get-TestProjectsReaching -Root $repositoryRoot -Library $shortAssemblies -IncludeIntegration:$IncludeIntegration)
-        if ($recheckTargets.Count) {
-            Write-Host "Coverage short in $($shortAssemblies -join ', '); measuring the test projects that reach them again." -ForegroundColor Yellow
-            $recheckDirectory = Join-Path $ResultsDirectory 'recheck'
-            Invoke-CoverageTestRun -Targets $recheckTargets -Directory $recheckDirectory
-            Add-CoberturaReports -Files @(Get-ChildItem -Path $recheckDirectory -Filter '*.cobertura.xml' -Recurse -ErrorAction SilentlyContinue)
-            $scored = Get-ScoredMembers
-        }
+# whole-solution run leaves a member short of line or branch coverage, run again the test
+# projects that can reach it, and merge their reports in. A real gap stays a gap, since
+# merging only ever adds lines some test executed. Running every project that reaches the
+# library, one at a time, outran CI's job limit when the library was one nearly every
+# project reaches, and the job ended without naming the member.
+
+function Get-ShortMembers {
+    # The scored members short of line or branch coverage.
+    return @($scored.ToArray() | Where-Object { $_.Failures -contains 'line' -or $_.Failures -contains 'branch' })
+}
+
+function Write-ShortMembers {
+    # One line for each short member: gates, file and line.
+    param([object[]] $Members)
+    Write-Host "$($Members.Count) member(s) short of coverage:" -ForegroundColor Yellow
+    foreach ($member in $Members) {
+        $gates = @($member.Failures) -join ' '
+        $lines = @(@($member.MissingLines) + @($member.PartialLines) | Sort-Object -Unique | Select-Object -First $MaxMissingLinesShown) -join ', '
+        Write-Host "  $($member.Assembly) $($member.Class).$($member.Member) at $($member.SourceFile):$($member.FirstLine) fails $gates; lines $lines"
     }
 }
 
+function Get-RecheckProjects {
+    # The test projects that can cover a short member, the short libraries' own first:
+    # those whose report ran a line of a short member's source file, and those with no
+    # report that ran any line of a short library (lost coverage). A project whose report
+    # ran the library but never the file does not call the code, so it cannot cover it.
+    param([object[]] $Members, [System.IO.FileInfo[]] $Reports)
+
+    $assemblies = @($Members | ForEach-Object { $_.Assembly } | Sort-Object -Unique)
+    $reaching = @{}
+    foreach ($project in Get-TestProjectsReaching -Root $repositoryRoot -Library $assemblies -IncludeIntegration:$IncludeIntegration) {
+        $reaching[[System.IO.Path]::GetFileNameWithoutExtension($project)] = $project
+    }
+    $own = @($assemblies | ForEach-Object { ($_ -replace '\.UnitLibrary$', '') + '.UnitTests' } | Where-Object { $reaching.ContainsKey($_) })
+
+    $shortFiles = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    foreach ($member in $Members) { [void] $shortFiles.Add(($member.SourceFile -split '[\\/]')[-1]) }
+    $ofShortAssembly = [Func[string, bool]] { param($name) $assemblies -contains $name }
+    $ranLibrary = @{}
+    $ranFile = @{}
+    foreach ($report in $Reports) {
+        $folder = $report.Directory
+        while ($folder -and -not $reaching.ContainsKey($folder.Name)) { $folder = $folder.Parent }
+        if (-not $folder -or $ranFile.ContainsKey($folder.Name)) { continue }
+        $reportMethods = New-Object 'System.Collections.Generic.Dictionary[string,CurlCoverage.MergedMethod]'
+        [CurlCoverage.CoberturaMerge]::AddReport($report.FullName, $reportMethods, $reportedAssemblyName, $ofShortAssembly)
+        foreach ($method in $reportMethods.Values) {
+            $isShortFile = $shortFiles.Contains(($method.SourceFile -split '[\\/]')[-1])
+            if ($ranLibrary.ContainsKey($folder.Name) -and -not $isShortFile) { continue }
+            $hit = $false
+            foreach ($line in $method.Lines.Values) { if ($line.Hits -gt 0) { $hit = $true; break } }
+            if (-not $hit) { continue }
+            $ranLibrary[$folder.Name] = $true
+            if ($isShortFile) { $ranFile[$folder.Name] = $true; break }
+        }
+    }
+    $others = @($reaching.Keys | Where-Object { $own -notcontains $_ -and ($ranFile.ContainsKey($_) -or -not $ranLibrary.ContainsKey($_)) } | Sort-Object)
+    return @(@($own) + @($others) | ForEach-Object { $reaching[$_] })
+}
+
+function Invoke-CoverageTestBatch {
+    # Runs the coverage tests of already-built projects at the same time, one dotnet test
+    # each. A project whose run does not exit 0 is run again on its own, which reports
+    # it, retries a crashed test host and throws on a failed test.
+    param([string[]] $Targets, [string] $Directory)
+
+    $runs = @(foreach ($target in $Targets) {
+            $name = [System.IO.Path]::GetFileNameWithoutExtension($target)
+            $projectDirectory = Join-Path $Directory $name
+            New-Item -ItemType Directory -Path $projectDirectory -Force | Out-Null
+            $arguments = "test `"$target`" --no-build `"--collect:Code Coverage;Format=cobertura`" --results-directory `"$projectDirectory`" --blame-hang-timeout 5m"
+            if (-not $IncludeIntegration) { $arguments += ' --filter "TestCategory!=Integration"' }
+            Write-Host "dotnet test $name" -ForegroundColor DarkCyan
+            $process = Start-Process -FilePath dotnet -ArgumentList $arguments -PassThru -NoNewWindow `
+                -RedirectStandardOutput (Join-Path $projectDirectory 'output.txt') -RedirectStandardError (Join-Path $projectDirectory 'error.txt')
+            # Windows PowerShell reports no ExitCode unless the handle is read while it runs.
+            $null = $process.Handle
+            @{ Target = $target; Directory = $projectDirectory; Process = $process }
+        })
+    foreach ($run in $runs) { $run.Process.WaitForExit() }
+    foreach ($run in $runs) {
+        if ($run.Process.ExitCode -eq 0) { continue }
+        Remove-Item $run.Directory -Recurse -Force
+        Invoke-CoverageTestRun -Targets @($run.Target) -Directory $Directory -NoBuild
+    }
+}
+
+function Invoke-ShortMemberRecheck {
+    # Runs the projects that can cover the short members until none is short, no project
+    # is left or -RecheckMinutes have passed, and rescores as it goes.
+    $short = @(Get-ShortMembers)
+    if ($short.Count -eq 0) { return }
+    Write-ShortMembers -Members $short
+    $targets = @(Get-RecheckProjects -Members $short -Reports $coverageFiles)
+    if ($targets.Count -eq 0) { return }
+    Write-Host "Measuring again with up to $($targets.Count) test project(s) that can reach them." -ForegroundColor Yellow
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $recheckDirectory = Join-Path $ResultsDirectory 'recheck'
+    if (Test-Path $recheckDirectory) { Remove-Item $recheckDirectory -Recurse -Force }
+    New-Item -ItemType Directory -Path $recheckDirectory -Force | Out-Null
+
+    # A whole-solution run has built everything; shards' reports arrive with no build.
+    if ($FromShards) {
+        $filterPath = Join-Path $recheckDirectory 'recheck.slnf'
+        $filter = [ordered]@{ solution = [ordered]@{
+                path     = (Join-Path $repositoryRoot 'Curl.slnx')
+                projects = @($targets | ForEach-Object { $_.Substring($repositoryRoot.Length).TrimStart('\', '/') })
+            } }
+        $filter | ConvertTo-Json -Depth 4 | Out-File -FilePath $filterPath -Encoding utf8
+        & dotnet build $filterPath | ForEach-Object { Write-Host ([string]$_) }
+        if ($LASTEXITCODE -ne 0) { throw "dotnet build failed with exit code $LASTEXITCODE. Fix the build before measuring quality." }
+    }
+
+    # The first project alone, being most likely to close the gap; then one per core, to four.
+    $atOnce = [Math]::Max(1, [Math]::Min(4, [Environment]::ProcessorCount))
+    $next = 0
+    while ($next -lt $targets.Count -and $short.Count) {
+        if ($clock.Elapsed.TotalMinutes -ge $RecheckMinutes) {
+            $left = @($targets[$next..($targets.Count - 1)] | ForEach-Object { [System.IO.Path]::GetFileNameWithoutExtension($_) })
+            Write-Host "Recheck stopped after $RecheckMinutes minute(s); not run: $($left -join ', ')." -ForegroundColor Red
+            break
+        }
+        $size = if ($next -eq 0) { 1 } else { [Math]::Min($atOnce, $targets.Count - $next) }
+        $batch = @($targets[$next..($next + $size - 1)])
+        $next += $size
+        Invoke-CoverageTestBatch -Targets $batch -Directory $recheckDirectory
+        foreach ($target in $batch) {
+            $projectDirectory = Join-Path $recheckDirectory ([System.IO.Path]::GetFileNameWithoutExtension($target))
+            Add-CoberturaReports -Files @(Get-ChildItem -Path $projectDirectory -Filter '*.cobertura.xml' -Recurse -ErrorAction SilentlyContinue)
+        }
+        $script:scored = Get-ScoredMembers
+        $short = @(Get-ShortMembers)
+    }
+}
+
+if ($FromShards -or (-not $SkipTestRun -and $wholeSolution)) {
+    Invoke-ShortMemberRecheck
+}
 # A -FromShards run fails when a gated library is not in the merged reports at all, so a
 # shard that lost a library can never pass by leaving it out (BL-3464).
 $missingLibraries = @()
