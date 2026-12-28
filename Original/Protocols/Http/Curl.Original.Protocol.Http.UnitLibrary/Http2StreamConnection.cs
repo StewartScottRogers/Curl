@@ -665,9 +665,15 @@ internal sealed class Http2StreamConnection(Http2Session session, string scheme,
     /// <inheritdoc />
     public async ValueTask<bool> IsStoppedWhileWaitingAsync(Task held, CancellationToken cancellationToken)
     {
-        while (!held.IsCompleted && !IsStopped)
+        while (!held.IsCompleted)
         {
+            // Read before the state: a frame another stream takes in between then ends the wait for one (BL-7469).
             int framesSeen = framesTaken;
+            if (IsStopped)
+            {
+                return true;
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             await FrameTakenWhileSending(cancellationToken).ConfigureAwait(false);
             HandOverIfAnswered();
