@@ -2144,11 +2144,7 @@ internal sealed class FtpSession(
             return null;
         }
 
-        // curl writes no such line for a connection the server had opened before the transfer command (measured, BL-7210).
-        if (!acceptedBeforeTransferCommand || dataHandshake is { IsCompleted: false })
-        {
-            context.Events.ReportInfo(FtpTransferMessages.DataConnectionNotAvailable);
-        }
+        ReportDataConnectionNotAvailable();
 
         trace.AcceptPending();
         if (control.HasBufferedNegativeReply)
@@ -2188,6 +2184,16 @@ internal sealed class FtpSession(
         log.ActiveDataAccepted();
         StartDataHandshakeWhenProtected(dataConnection);
         return null;
+    }
+
+    // curl writes no such line for a connection the server had opened before the transfer command (measured, BL-7210).
+    // With PROT P, whose handshake may still run, the line stays.
+    private void ReportDataConnectionNotAvailable()
+    {
+        if (!acceptedBeforeTransferCommand || protectData)
+        {
+            context.Events.ReportInfo(FtpTransferMessages.DataConnectionNotAvailable);
+        }
     }
 
     /// <summary>
