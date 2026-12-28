@@ -74,10 +74,12 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-326's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Build, fast tests and the four quality gates proven by GitHub CI run 52224958799 (success), which held this task's commits and the branch tests added for the gates.
 
 - EXT-321: the engine's ReadCountingStream hid that standard input was read; it now forwards that (IRewindableUpload.HasBeenRead). A pipe retry ends 65; a redirected file is rewound and sent whole.
 - EXT-322: each frame is reported as sent data and the upload bytes to the meter. EXT-325: + is a space in every query value but time. EXT-326: fixed by BL-7466, which moved the handshake into the connector.

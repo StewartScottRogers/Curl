@@ -41,10 +41,12 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-311's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Build, fast tests and the four quality gates proven by GitHub CI run 52224958799 (success), which held this task's commits and the branch tests added for the gates.
 
 - Fixed by the BL-7477 commit: coap, coaps, webtransport and dns open their channels through UdpDatagramConnector, which now binds --interface and --local-port and refuses --unix-socket. Tests: UdpDatagramConnectorLocalBindingTests and UdpDatagramConnectorLocalEndCompositionTests.
 - Checked with the published binary on Windows and Linux: all five give exit 45 for a bad interface, source port 26900 for --local-port 26900 and exit 7 for --unix-socket.

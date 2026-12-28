@@ -52,10 +52,12 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] EXT-323's acceptance check holds on the platforms it names.
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- Build, fast tests and the four quality gates proven by GitHub CI run 52224958799 (success), which held this task's commits and the branch tests added for the gates.
 
 - tftp:// measured against curl 8.24.0 on Windows and Linux, 22 cases each, download and upload (--interface, --local-port, --unix-socket): equal, after making an accepting Unix socket fail as curl does (7 "bind() failed; Invalid arguments" on Windows, 55 "Socket is connected" on Linux). On Linux an unknown bare interface name under -m 3 ends 28 in curl and 45 in Curl: curl's host lookup of the name outlasts -m, the same path as TCP. Kerberos and --dns-servers queries take no local end.
 
