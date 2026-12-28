@@ -13,6 +13,33 @@ public sealed class UploadTransferUrlTests
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
+    // Measured with curl 8.24.0 on Windows and Linux (BL-7529): the file name does not become the host.
+    [TestMethod]
+    [DataRow("http://")]
+    [DataRow("http:/")]
+    [DataRow("http:")]
+    [DataRow("http://#f")]
+    [DataRow("ftp://")]
+    [DataRow("file://")]
+    [DataRow("file:")]
+    [DataRow("foo://")]
+    [DataRow("imap://")]
+    public void TryResolve_UrlWithoutAHost_IsRefused(string url)
+    {
+        bool resolved = UploadTransferUrl.TryResolve(url, "local.txt", out string transferUrl);
+
+        Assert.IsFalse(resolved);
+        Assert.AreEqual(string.Empty, transferUrl);
+    }
+
+    // file:///, unlike file://, names the root directory.
+    [TestMethod]
+    public void TryResolve_FileUrlOfTheRoot_AppendsTheName()
+    {
+        Assert.IsTrue(UploadTransferUrl.TryResolve("file:///", "local.txt", out string transferUrl));
+        Assert.AreEqual("file:///local.txt", transferUrl);
+    }
+
     [TestMethod]
     [DataRow("http:/host", "http://host/local.txt")]
     [DataRow("host/dir/", "http://host/dir/local.txt")]

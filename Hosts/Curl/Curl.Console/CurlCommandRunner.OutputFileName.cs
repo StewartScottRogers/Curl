@@ -47,7 +47,7 @@ internal sealed partial class CurlCommandRunner
         if (options.CreateDirectories
             && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, outputFile, runsOnWindows) is { } failure)
         {
-            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+            return await ReportCannotCreateOutputDirectoryAsync(options, failure).ConfigureAwait(false);
         }
 
         return options.SkipExisting && OutputPaths.Exists(outputFile)
@@ -56,10 +56,10 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>
-    /// Makes the <c>--create-dirs</c> directories of an <c>-o</c> output file for a transfer curl refuses after naming its output
+    /// Makes the <c>--create-dirs</c> directories of the output file for a transfer curl refuses after naming its output
     /// file, as curl 8.23.0 does for a URL it cannot parse, a <c>-G</c> query it cannot set or a malformed <c>--resolve</c>
-    /// entry: it creates the directories first and then fails the transfer (measured 2026-12-05, BL-6417). A remote name
-    /// needs a parsed URL, so it makes none.
+    /// entry: it creates the directories first and then fails the transfer (measured 2026-12-05, BL-6417). A URL whose
+    /// <c>-O</c> name cannot be taken was refused before.
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="transfer">The refused transfer, which names its output.</param>
@@ -67,13 +67,13 @@ internal sealed partial class CurlCommandRunner
     /// <returns><paramref name="refusal" />, or the failure to create a directory.</returns>
     private async Task<TransferResult> CreateOutputDirectoriesBeforeRefusingAsync(CommandLineOptions options, UrlTransfer transfer, TransferResult refusal)
     {
-        // curl has named the -o file by then, so %{filename_effective} prints it (curl 8.24.0, STD-491).
-        Running.OutputFileName = transfer.OutputFileName is { } named ? InOutputDirectory(options, named) : null;
+        // curl has named the file by then, so %{filename_effective} prints it (curl 8.24.0, STD-491, BL-7529).
+        Running.OutputFileName = OutputFileAtSetupOf(options, transfer);
         if (options.CreateDirectories
-            && transfer.OutputFileName is { } fileName
-            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, InOutputDirectory(options, fileName), runsOnWindows) is { } failure)
+            && Running.OutputFileName is { } fileName
+            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, fileName, runsOnWindows) is { } failure)
         {
-            return await ReportCannotCreateDirectoryAsync(options, failure).ConfigureAwait(false);
+            return await ReportCannotCreateOutputDirectoryAsync(options, failure).ConfigureAwait(false);
         }
 
         return refusal;
@@ -197,6 +197,24 @@ internal sealed partial class CurlCommandRunner
     /// <returns><see langword="true" /> when the header's name is used.</returns>
     private static bool TakesContentDispositionName(CommandLineOptions options, UrlTransfer transfer) =>
         options.RemoteHeaderName && transfer.OutputFileName is null;
+
+    /// <summary>
+    /// Reports an output file's directory that could not be created (<see cref="ReportCannotCreateDirectoryAsync" />). curl's tool has
+    /// not kept the file's name or given its handle the URL by then, and performs nothing, so <c>-w</c> prints no
+    /// <c>%{filename_effective}</c>, <c>%{url_effective}</c> or <c>%{scheme}</c> and -1 for <c>%{conn_id}</c> and <c>%{xfer_id}</c>
+    /// (curl 8.24.0, BL-7529 Notes).
+    /// </summary>
+    /// <param name="options">The accepted command line.</param>
+    /// <param name="failure">The directory and why it could not be created.</param>
+    /// <returns><see cref="CannotCreateDirectoryFailure" />.</returns>
+    private Task<TransferResult> ReportCannotCreateOutputDirectoryAsync(CommandLineOptions options, DirectoryCreationFailure failure)
+    {
+        Running.OutputFileName = null;
+        Running.OutputDirectoryCouldNotBeMade = true;
+        Running.UrlWasRejected = true;
+        Running.RefusedAtSetUp = true;
+        return ReportCannotCreateDirectoryAsync(options, failure);
+    }
 
     /// <summary>
     /// Prints curl's line for a <c>--create-dirs</c> directory that could not be created -

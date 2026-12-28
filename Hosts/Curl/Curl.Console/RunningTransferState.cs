@@ -81,8 +81,7 @@ internal sealed class RunningTransferState(
     internal bool AbandonedForAnUnopenedFile { get; set; }
 
     /// <summary>
-    /// Gets or sets whether a <c>--create-dirs</c> directory of the transfer's output file could not be made while a
-    /// <c>-Z</c> run's first batch was being set up (BL-6158).
+    /// Gets or sets whether a <c>--create-dirs</c> directory of the transfer's output file could not be made (BL-6158, BL-7529).
     /// </summary>
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
 
@@ -153,10 +152,10 @@ internal sealed class RunningTransferState(
     internal bool RefusedBeforeConnecting { get; set; }
 
     /// <summary>
-    /// Gets or sets whether curl's tool refused the URL of a transfer of a <c>-Z</c> run's first batch while it set the
+    /// Gets or sets whether curl's tool refused the URL or an option value of a transfer of a <c>-Z</c> run's first batch while it set the
     /// transfer up, which abandons the batch: this transfer alone has no <c>%{xfer_id}</c> (measured, curl 8.24.0, BL-7502).
     /// </summary>
-    internal bool UrlRefusedAtSetUp { get; set; }
+    internal bool RefusedAtSetUp { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
