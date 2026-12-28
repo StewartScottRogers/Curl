@@ -21,4 +21,10 @@ public interface IRewindableUpload
     /// <see cref="SeekFailedMessage" /> before they connect.
     /// </summary>
     bool CanRewind { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the upload has been read from, so a second send of it starts part way in
+    /// unless it is first put back to its start through <see cref="IUploadRewinder" />.
+    /// </summary>
+    bool HasBeenRead => false;
 }

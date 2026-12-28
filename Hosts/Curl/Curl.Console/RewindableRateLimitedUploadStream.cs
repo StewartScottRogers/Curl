@@ -15,7 +15,7 @@ internal sealed class RewindableRateLimitedUploadStream(Stream inner, IUploadRew
     : RateLimitedUploadStream(inner, bytesPerSecond, timeProvider), IUploadRewinder
 {
     /// <inheritdoc />
-    public bool HasBeenRead => rewinder.HasBeenRead;
+    public override bool HasBeenRead => rewinder.HasBeenRead;
 
     /// <inheritdoc />
     public string? RewindToStart() => rewinder.RewindToStart();

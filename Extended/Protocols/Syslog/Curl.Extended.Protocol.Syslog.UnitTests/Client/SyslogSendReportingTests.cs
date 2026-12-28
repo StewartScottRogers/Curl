@@ -41,6 +41,17 @@ public sealed class SyslogSendReportingTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_UploadOfUnknownLength_ReportsNoTotal()
+    {
+        Reports reports = new();
+        TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Upload = new Unsized("one\n"u8.ToArray()), Progress = reports };
+
+        await ExecuteAsync(new(), context, "tcp");
+
+        CollectionAssert.AreEqual(new (long, long?)[] { (4, null) }, reports.Uploaded);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_PostData_ReportsItsLength()
     {
         Reports reports = new();
@@ -79,7 +90,7 @@ public sealed class SyslogSendReportingTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadAlreadyReadThatCannotRewind_EndsWithExit65AndSendsNothing()
+    public async Task ExecuteAsync_UploadAlreadyReadWithNoWayBack_EndsWithExit65AndSendsNothing()
     {
         FakeSyslogNetwork network = new();
         TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Upload = new ReadAlready() };
@@ -90,9 +101,45 @@ public sealed class SyslogSendReportingTests
         Assert.IsEmpty(network.Actions);
     }
 
+    [TestMethod]
+    [DataRow(null, CurlExitCode.Ok, 1)]
+    [DataRow("seek callback returned error 2", CurlExitCode.SendFailRewind, 0)]
+    public async Task ExecuteAsync_UploadAlreadyReadThatCanRewind_IsSentFromItsStartOrNotAtAll(string? failure, CurlExitCode expected, int datagrams)
+    {
+        FakeSyslogNetwork network = new();
+        Rewinder upload = new("one\n"u8.ToArray(), failure);
+        upload.Position = 2;
+        TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Upload = upload };
+
+        TransferResult result = await ExecuteAsync(network, context, "udp");
+
+        Assert.AreEqual(expected, result.ExitCode, result.ErrorMessage);
+        Assert.HasCount(datagrams, network.Datagrams);
+        Assert.IsTrue(datagrams == 0 || network.Datagrams[0].EndsWith(" one", StringComparison.Ordinal), string.Join('|', network.Datagrams));
+    }
+
+    private sealed class Rewinder(byte[] content, string? failure) : MemoryStream(content), IUploadRewinder
+    {
+        public bool HasBeenRead => true;
+
+        public string? RewindToStart()
+        {
+            Position = 0;
+            return failure;
+        }
+    }
+
+    private sealed class Unsized(byte[] content) : MemoryStream(content)
+    {
+        public override bool CanSeek => false;
+    }
+
     private sealed class ReadAlready : MemoryStream, IRewindableUpload
     {
-        public bool CanRewind => false;
+        // As standard input is on Windows: it claims it can seek a pipe it cannot.
+        public bool CanRewind => true;
+
+        public bool HasBeenRead => true;
     }
 
     private sealed class Reports : ITransferEvents, ITransferProgress
