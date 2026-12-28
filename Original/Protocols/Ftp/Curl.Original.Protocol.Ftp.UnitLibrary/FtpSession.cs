@@ -796,7 +796,7 @@ internal sealed class FtpSession(
         {
             230 when !authStillRequired => LoggedIn(),
             220 or 230 => await SecureControlAsync().ConfigureAwait(false) ?? await LogInAsync().ConfigureAwait(false),
-            _ => FailClosingAfterTraceEnds(CurlExitCode.WeirdServerReply, FtpTransferMessages.UnexpectedGreeting(greeting.Code)),
+            _ => FailClosing(CurlExitCode.WeirdServerReply, FtpTransferMessages.UnexpectedGreeting(greeting.Code)),
         };
     }
 
@@ -1473,6 +1473,7 @@ internal sealed class FtpSession(
                 return await EndFailedUploadWriteAsync(data, failure).ConfigureAwait(false);
             }
 
+            trace.DataWritten(chunk.Length, bytesTransferred + chunk.Length == expected);
             context.Events.ReportDataSent(chunk.Span);
             bytesTransferred += chunk.Length;
             context.Progress.ReportUploaded(bytesTransferred, expected);
@@ -1672,6 +1673,7 @@ internal sealed class FtpSession(
     private async ValueTask<TransferResult> ReportHeadAsync(string fileName)
     {
         rememberedPath = directoryToRemember;
+        trace.OnlyHeadersAsked();
         if (fileName.Length == 0)
         {
             return await SendQuotesAsync(quotes.BeforeTransfer, FtpQuoteStage.BeforeTransfer).ConfigureAwait(false)
@@ -1698,6 +1700,7 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult> EndHeadAsync()
     {
+        trace.HeadersDone();
         ReportRememberedDirectory();
         return await SendQuotesAsync(quotes.BeforeTransfer, FtpQuoteStage.BeforeTransfer).ConfigureAwait(false)
             ?? await EndAndKeepConnectionAsync().ConfigureAwait(false);
@@ -1710,6 +1713,7 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult> EndHeadOfDirectoryAsync()
     {
+        trace.HeadersDone();
         ReportRememberedDirectory();
         return await EndAndKeepConnectionAsync().ConfigureAwait(false);
     }
@@ -2146,7 +2150,7 @@ internal sealed class FtpSession(
 
         ReportDataConnectionNotAvailable();
 
-        trace.AcceptPending();
+        trace.LeaveTransferState();
         if (control.HasBufferedNegativeReply)
         {
             context.Events.ReportInfo(FtpTransferMessages.ControlConnectionHasDataWhileAwaitingServerConnect);
@@ -2589,7 +2593,7 @@ internal sealed class FtpSession(
             ConnectToMatch = (controlName.Host, controlName.Port),
             Proxy = context.Proxy,
             ProxyAuthorizationKept = ControlProxyAuthorization,
-            Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null, trace) { HoldsInfoLine = protectData },
+            Events = dataConnectEvents = new FtpDataConnectEvents(context.Events, failure, context.Proxy is null ? ConnectedControlHost : null) { HoldsInfoLine = protectData },
             DiagnosticLog = context.DiagnosticLog,
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
             FailsOnHttpErrorStatus = FtpProtocolHandler.FailsOnProxyStatus(context),
@@ -2671,6 +2675,7 @@ internal sealed class FtpSession(
         char wanted = ascii ? 'A' : 'I';
         if (transferType == wanted)
         {
+            trace.TypeAlreadySet();
             // Already set on this connection: curl 8.21.0's ftp_nb_type sends no TYPE (BL-1981).
             return null;
         }
@@ -2984,7 +2989,8 @@ internal sealed class FtpSession(
         byte[] buffer = new byte[DataReadBufferSize];
         while (!IsWindowRead() && !IsExpectedSizeRead())
         {
-            (int read, TransferResult? readFailed) = await ReadDataAsync(buffer.AsMemory(0, NextDataReadLength())).ConfigureAwait(false);
+            int requested = NextDataReadLength();
+            (int read, TransferResult? readFailed) = await ReadDataAsync(buffer.AsMemory(0, requested)).ConfigureAwait(false);
             if (readFailed is not null)
             {
                 return readFailed;
@@ -2992,6 +2998,7 @@ internal sealed class FtpSession(
 
             int wanted = CountWithinWindow(read);
             int allowed = CountWithinMaxFileSize(wanted);
+            trace.DataRead(requested, read);
             context.Events.ReportDataReceived(buffer.AsSpan(0, read));
             if (read == 0)
             {
@@ -3059,6 +3066,15 @@ internal sealed class FtpSession(
     {
         if (!IsWindowRead())
         {
+            if (window.Offset == 0)
+            {
+                trace.DataRead(DataReadBufferSize, 0);
+            }
+            else
+            {
+                trace.ResumedDownloadStoppedAtSize();
+            }
+
             context.Events.ReportDataReceived([]);
         }
     }
@@ -3213,7 +3229,7 @@ internal sealed class FtpSession(
         // The size SIZE or 150 announced when the download's differs from it, shorter or longer; otherwise null.
         long? missedSize = expectedSize != bytesTransferred ? expectedSize : null;
         ReportRememberedDirectoryUnlessSizeMissed(missedSize);
-        trace.ClosingDataConnection();
+        trace.ReadingTransferReply();
         await CloseDataConnectionAsync().ConfigureAwait(false);
         if (missedSize is { } announced)
         {
@@ -3348,11 +3364,6 @@ internal sealed class FtpSession(
     /// </summary>
     private TransferResult ReportLeftIntact(TransferResult ended)
     {
-        if (!ended.IsSuccess)
-        {
-            context.Events.ReportInfo(ended.ErrorMessage!);
-        }
-
         ReportConnectionEnd(FtpTransferMessages.ConnectionLeftIntact(controlName.Number, controlName.Host, controlName.Port));
         return ended;
     }
@@ -3424,6 +3435,7 @@ internal sealed class FtpSession(
     private TransferResult EndAndFailWithoutEcho(CurlExitCode exitCode, string message)
     {
         ReportUnalignedUpload();
+        trace.Ended(exitCode);
         ReportConnectionEnd(FtpTransferMessages.ConnectionLeftIntact(controlName.Number, controlName.Host, controlName.Port));
         EndControlConnection(keepsConnection: true);
         return TransferResult.Failure(exitCode, message, bytesTransferred);
@@ -3460,7 +3472,16 @@ internal sealed class FtpSession(
     {
         reachedTransfer = true;
         (FtpQuoteCommand Command, int Code)? refused = await FindRefusedQuoteAsync(quotes.AfterTransfer, FtpQuoteStage.AfterTransfer).ConfigureAwait(false);
-        trace.Ended(refused is null ? CurlExitCode.Ok : CurlExitCode.QuoteError);
+        if (refused is { } quote)
+        {
+            context.Events.ReportInfo(FtpTransferMessages.QuoteNotAccepted(quote.Command.Command));
+            trace.EndedOnRefusedPostQuote();
+        }
+        else
+        {
+            trace.Ended(CurlExitCode.Ok);
+        }
+
         return refused;
     }
 
@@ -3508,7 +3529,7 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask CloseAbortedDataConnectionAsync(bool downloadOpened)
     {
-        trace.ClosingDataConnection();
+        trace.ClosingAbortedDataConnection();
         if (downloadOpened && dataConnection is { } data)
         {
             dataConnection = null;
@@ -3571,6 +3592,7 @@ internal sealed class FtpSession(
     private TransferResult FailShuttingDown(CurlExitCode exitCode, string message)
     {
         context.Events.ReportInfo(message);
+        trace.Ended(exitCode);
         ReportConnectionEnd(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
         return TransferResult.Failure(exitCode, message, bytesTransferred);
     }
@@ -3581,18 +3603,6 @@ internal sealed class FtpSession(
     /// (measured, BL-3617).
     /// </summary>
     private TransferResult FailClosing(CurlExitCode exitCode, string message)
-    {
-        context.Events.ReportInfo(message);
-        ReportConnectionEnd(FtpTransferMessages.ClosingConnection(controlName.Number));
-        return TransferResult.Failure(exitCode, message);
-    }
-
-    /// <summary>
-    /// Fails as <see cref="FailClosing" /> does, with the state trace's <c>done</c> line between
-    /// the failure's text and <c>closing connection #N</c>, as curl 8.22.0 writes them for a
-    /// greeting other than <c>220</c> (measured with <c>--trace-config ftp</c>, BL-3949).
-    /// </summary>
-    private TransferResult FailClosingAfterTraceEnds(CurlExitCode exitCode, string message)
     {
         context.Events.ReportInfo(message);
         trace.Ended(exitCode);

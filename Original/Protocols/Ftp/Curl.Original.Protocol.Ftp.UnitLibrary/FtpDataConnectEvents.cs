@@ -15,11 +15,7 @@ namespace Curl.Original.Protocol.Ftp;
 /// <param name="transferEvents">The transfer's own events.</param>
 /// <param name="failure">The rewrite for the data connection's failure line.</param>
 /// <param name="controlHost">The host the control connection connected to, the URL's or a <c>--connect-to</c> entry's, or <see langword="null" /> through a proxy.</param>
-/// <param name="trace">
-/// Writes the DO_MORE phase's <c>--trace-config ftp</c> poll line just before the connection
-/// opened, between the <c>Trying</c> and <c>Established</c> lines, as curl 8.21.0 writes it (BL-1162).
-/// </param>
-internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDataConnectFailure failure, string? controlHost, FtpStateTrace trace) : IConnectReplyHeadWritingEvents
+internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDataConnectFailure failure, string? controlHost) : IConnectReplyHeadWritingEvents
 {
     private const string SocksOpened = "Opened SOCKS connection ";
 
@@ -38,7 +34,6 @@ internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDa
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
-        trace.DataConnectionPending();
         ConnectionOpenedEvent second = opened with { HostName = controlHost ?? opened.HostName, IsSecondConnection = true, IsInfoLineHeld = HoldsInfoLine };
         Held = HoldsInfoLine ? second : null;
         transferEvents.ReportConnectionOpened(second);
