@@ -35,3 +35,4 @@ and on Windows and Linux at `--limit-rate`, for `-T` and `--data-binary`; an `Ex
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: 4ad778c7 40307d67 c271975f.

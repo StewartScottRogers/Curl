@@ -33,3 +33,4 @@ Curl writes `Need to rewind upload for next request` and `Ignoring the response-
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: e000228e 40307d67 c271975f.
