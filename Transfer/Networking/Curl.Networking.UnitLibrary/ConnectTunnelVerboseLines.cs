@@ -82,20 +82,21 @@ internal static class ConnectTunnelVerboseLines
 
     /// <summary>
     /// Reports the lines curl writes before a CONNECT to <paramref name="request" />'s target: the
-    /// <c>Proxy auth using</c> line when a scheme is picked, then <c>Establishing HTTP proxy tunnel to</c>.
+    /// <c>Proxy auth using</c> line when a scheme is picked, then <c>Establishing HTTP proxy tunnel to</c> (or <c>HTTP/2</c>).
     /// </summary>
     /// <param name="events">Where the lines go.</param>
     /// <param name="request">The CONNECT as the proxy's authenticator is asked about it.</param>
     /// <param name="authorization">The <c>Proxy-Authorization</c> value the CONNECT sends, or <see langword="null" />.</param>
     /// <param name="answersChallenge"><see langword="true" /> when the CONNECT answers a <c>407</c>.</param>
-    internal static void ReportBeforeConnect(ITransferEvents events, HttpAuthRequest request, string? authorization, bool answersChallenge)
+    /// <param name="protocol">The protocol the proxy is spoken to with, as the line names it: <c>HTTP</c> or <c>HTTP/2</c>.</param>
+    internal static void ReportBeforeConnect(ITransferEvents events, HttpAuthRequest request, string? authorization, bool answersChallenge, string protocol = "HTTP")
     {
         if (PickedScheme(request, authorization, answersChallenge) is { } scheme)
         {
             events.ReportInfo($"Proxy auth using {scheme} with user '{request.Credential?.UserName}'");
         }
 
-        events.ReportInfo($"Establishing HTTP proxy tunnel to {request.RequestTarget}");
+        events.ReportInfo($"Establishing {protocol} proxy tunnel to {request.RequestTarget}");
     }
 
     /// <summary>
@@ -305,7 +306,7 @@ internal static class ConnectTunnelVerboseLines
             && SchemeOf(authorization) == "NTLM"
             && proxyAuthenticate.Any(value => value.Split(',').Any(challenge => challenge.Trim().Equals("NTLM", StringComparison.OrdinalIgnoreCase)));
 
-    private static void ReportProblemLines(ITransferEvents events, string line, string scheme)
+    internal static void ReportProblemLines(ITransferEvents events, string line, string scheme)
     {
         var colon = line.IndexOf(':', StringComparison.Ordinal);
         if (colon < 0 || !string.Equals(line[..colon], "Proxy-Authenticate", StringComparison.OrdinalIgnoreCase))
