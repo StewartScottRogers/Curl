@@ -29,7 +29,7 @@ BL-7460 (amendment to ADR-0817) matches the ClientHello only. In Suite B mode Op
 
 - curl 8.24.0 / OpenSSL 3.5.10, `--tls-max 1.2`: RSA issuer exit 60 (57), P-521 issuer 60 (58), bad digest 59, level not allowed 60, P-384 under P-256 61; an RSA or P-521 server key fails in the handshake (35).
 - Under `-k` every refused chain exits 0 with `%{ssl_verify_result}` 20. At TLS 1.3 this server answers `illegal parameter` to curl and Curl alike.
-- Built Curl on Linux gave the same exit codes and texts, except the key-exchange `wrong curve` refusal of a P-384 key under AES128: BL-7533.
+- Built Curl on Linux gave the same exit codes and texts, except the key-exchange `wrong curve` refusal of a P-384 key under AES128: BL-7541.
 
 ## Log
 

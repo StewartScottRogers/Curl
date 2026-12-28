@@ -1,5 +1,5 @@
 ---
-id: BL-7533
+id: BL-7541
 title: Refuse a P-384 server key under a Suite B AES128 suite as curl's OpenSSL build does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7533 — Refuse a P-384 server key under a Suite B AES128 suite as curl's OpenSSL build does
+# BL-7541 — Refuse a P-384 server key under a Suite B AES128 suite as curl's OpenSSL build does
 
 ## Goal
 
