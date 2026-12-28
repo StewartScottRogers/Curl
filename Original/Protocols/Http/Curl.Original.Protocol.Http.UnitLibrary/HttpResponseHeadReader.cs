@@ -529,6 +529,7 @@ internal sealed class HttpResponseHeadReader
     private async ValueTask<HttpResponseHead?> ReadOneHeadAsync(bool afterInterimHead, CancellationToken cancellationToken)
     {
         HttpStatusLine statusLine = await ReadStatusLineAfterAsync(afterInterimHead, cancellationToken).ConfigureAwait(false);
+        await WriteInterimStatusLineAsync(statusLine, cancellationToken).ConfigureAwait(false);
         bool closed;
         try
         {
@@ -558,13 +559,15 @@ internal sealed class HttpResponseHeadReader
             throw EmptyReply();
         }
 
-        await WriteInterimHeadAsync(statusLine, cancellationToken).ConfigureAwait(false);
+        InterimHeadsRead++;
+        await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken).ConfigureAwait(false);
         return null;
     }
 
     /// <summary>
-    /// Gets what writes the heads' next bytes to the header output each time a 1xx head has been read, so that it is
-    /// written when it arrives and not with the final head, as curl 8.24.0 writes it (measured, BL-7383); by default nothing.
+    /// Gets what writes the heads' next bytes to the header output each time a line of a 1xx head has been read and
+    /// reported, so that it is written when it arrives and not with the final head, as curl 8.24.0 writes it (measured,
+    /// BL-7383, BL-7419); by default nothing.
     /// </summary>
     internal Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteInterimHead { get; init; } = WriteNothing;
 
@@ -573,24 +576,32 @@ internal sealed class HttpResponseHeadReader
     /// <summary>Gets how many 1xx heads have been read.</summary>
     internal int InterimHeadsRead { get; private set; }
 
-    /// <summary>Gets how many of the heads' bytes <see cref="WriteInterimHead" /> was given, which no later write of the heads repeats.</summary>
-    internal int InterimBytesWritten { get; private set; }
+    /// <summary>Gets how many of the heads' bytes the header output has taken, which no later write of the heads repeats.</summary>
+    internal int HeadBytesWritten { get; private set; }
 
-    /// <summary>Gives <see cref="WriteInterimHead" /> the 1xx head just read; a write that fails fails the transfer with that head's status.</summary>
+    private ValueTask WriteInterimStatusLineAsync(HttpStatusLine statusLine, CancellationToken cancellationToken) =>
+        IsInterim(statusLine) ? WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken) : ValueTask.CompletedTask;
+
+    /// <summary>
+    /// Gives <see cref="WriteInterimHead" /> the lines of a 1xx head up to <paramref name="end" /> bytes of the heads that it
+    /// has not had. A write that fails fails the transfer with that head's status and the bytes and headers of the
+    /// lines before the failed one, and leaves every later line unreported (curl 8.24.0, BL-7419).
+    /// </summary>
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
-    private async ValueTask WriteInterimHeadAsync(HttpStatusLine statusLine, CancellationToken cancellationToken)
+    private async ValueTask WriteInterimLinesAsync(HttpStatusLine statusLine, int end, CancellationToken cancellationToken)
     {
-        InterimHeadsRead++;
-        byte[] heads = builder.HeadBytesSoFar();
-        ReadOnlyMemory<byte> next = heads.AsMemory(InterimBytesWritten);
-        InterimBytesWritten = heads.Length;
+        int start = HeadBytesWritten;
+        HeadBytesWritten = end;
         try
         {
-            await WriteInterimHead(next, cancellationToken).ConfigureAwait(false);
+            await WriteInterimHead(builder.HeadBytesBetween(start, end), cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure)
         {
-            failure.HeadBytesBeforeFailure = heads;
+            DropHeldLines();
+            HeadBytesWritten = start + failure.HeadBytesWrittenBeforeFailure;
+            failure.HeadBytesBeforeFailure = builder.HeadBytesBetween(0, HeadBytesWritten);
+            failure.InformationalHeadersWritten = builder.HeadersBefore(HeadBytesWritten);
             failure.StatusLineBeforeFailure = statusLine;
             failure.HeadersStoredBeforeFailure = HeadersStoredBefore + informationalHeaderCount;
             throw;
@@ -649,6 +660,12 @@ internal sealed class HttpResponseHeadReader
     /// <exception cref="HttpTransferException"><paramref name="failure" />, when no held header is refused.</exception>
     private HttpResponseHead HeadBeforeRefusalOrThrow(HttpStatusLine statusLine, HttpTransferException failure)
     {
+        if (failure.InformationalHeadersWritten is not null)
+        {
+            // The header output failed, not the head: the failure already says how far it got.
+            throw failure;
+        }
+
         HttpResponseHead read = builder.Build(statusLine, []);
         HttpResponseHead head = new(statusLine, [.. heldHeaders.Select(held => held.Header)], read.HeadBytes, ReadOnlyMemory<byte>.Empty);
         failure.HeadBytesBeforeFailure = builder.HeadBytesWithPendingHeader();
@@ -1059,6 +1076,7 @@ internal sealed class HttpResponseHeadReader
                 heldEmptyLine = bytes;
                 if (informational)
                 {
+                    await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar - line.Terminator.Length, cancellationToken).ConfigureAwait(false);
                     ReportHeldLines();
                 }
 
@@ -1075,6 +1093,11 @@ internal sealed class HttpResponseHeadReader
             line.RefuseCarriageReturn();
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
             HoldHeaderLine(statusLine, bytes, line, folds);
+            if (informational)
+            {
+                await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken).ConfigureAwait(false);
+            }
+
             if (HeadersStoredBefore + informationalHeaderCount == MaximumHeaderCount)
             {
                 throw TooManyHeaders();
@@ -1389,23 +1412,23 @@ internal sealed class HttpResponseHeadReader
     /// <param name="headBytes">The head's bytes, its interim heads first.</param>
     /// <param name="write">Writes the next of those bytes to the header output.</param>
     /// <returns>A task that completes when the head is written.</returns>
-    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    /// <exception cref="HttpTransferException">
+    /// The header output failed the write (exit 23); its <see cref="HttpTransferException.HeadBytesWrittenBeforeFailure" />
+    /// is how many of <paramref name="headBytes" /> are written.
+    /// </exception>
     internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
     {
-        int written = InterimBytesWritten;
+        int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
         try
         {
             while (heldHeaders is [{ IsActedOn: true } held, ..])
             {
-                await write(headBytes[written..held.Header.LineStart]).ConfigureAwait(false);
-                written = held.Header.LineStart;
+                await WriteHeadUpToAsync(headBytes, held.Header.LineStart, write).ConfigureAwait(false);
                 heldHeaders.RemoveAt(0);
                 ReleaseOrDefer(held);
             }
 
-            int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
-            await write(headBytes[written..emptyLineStart]).ConfigureAwait(false);
-            written = emptyLineStart;
+            await WriteHeadUpToAsync(headBytes, emptyLineStart, write).ConfigureAwait(false);
         }
         catch (HttpTransferException)
         {
@@ -1414,7 +1437,25 @@ internal sealed class HttpResponseHeadReader
         }
 
         // A failure here is the empty line's own, which is still held and so reported before the failure.
-        await write(headBytes[written..]).ConfigureAwait(false);
+        await WriteHeadUpToAsync(headBytes, headBytes.Length, write).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes the heads' bytes after <see cref="HeadBytesWritten" /> up to <paramref name="end" />; a failure carries how
+    /// many of <paramref name="headBytes" /> are written.
+    /// </summary>
+    private async ValueTask WriteHeadUpToAsync(ReadOnlyMemory<byte> headBytes, int end, Func<ReadOnlyMemory<byte>, ValueTask> write)
+    {
+        try
+        {
+            await write(headBytes[HeadBytesWritten..end]).ConfigureAwait(false);
+            HeadBytesWritten = end;
+        }
+        catch (HttpTransferException failure)
+        {
+            failure.HeadBytesWrittenBeforeFailure += HeadBytesWritten;
+            throw;
+        }
     }
 
     /// <summary>Drops every held line, so none is reported.</summary>

@@ -200,6 +200,15 @@ internal sealed class HttpResponseHeadBuilder
     /// <returns>The head lines' bytes, in Latin-1.</returns>
     internal byte[] HeadBytesSoFar() => Encoding.Latin1.GetBytes(headText.ToString());
 
+    /// <summary>Gets how many bytes <see cref="HeadBytesSoFar" /> gives.</summary>
+    internal int HeadLengthSoFar => headText.Length;
+
+    /// <summary>Gives the head bytes from <paramref name="start" /> up to <paramref name="end" /> of <see cref="HeadBytesSoFar" />.</summary>
+    internal byte[] HeadBytesBetween(int start, int end) => Encoding.Latin1.GetBytes(headText.ToString(start, end - start));
+
+    /// <summary>Gives how many whole headers of the current head begin before <paramref name="length" /> bytes of the heads.</summary>
+    internal int HeadersBefore(int length) => headers.Count(header => header.LineStart < length);
+
     /// <summary>
     /// Gives the bytes of every head line received so far: <see cref="HeadBytesSoFar" /> and the
     /// pending header, whole as a line though held in case the next line folds into it, which

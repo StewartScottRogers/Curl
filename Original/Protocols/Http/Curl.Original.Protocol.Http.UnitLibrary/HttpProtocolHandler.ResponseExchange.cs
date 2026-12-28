@@ -76,7 +76,7 @@ public sealed partial class HttpProtocolHandler
             body.HeadersStoredBefore = headReader.HeadersStoredWith(exchange.Head);
             exchangeLog.ReplyRead(actedOn);
             exchange.RedirectUrl = HttpRedirectLocation.Find(context.Url, actedOn, options.CommandLineTextEncoding);
-            await headReader.WriteHeadReportingEachHeaderFirstAsync(exchange.Head.HeadBytes, bytes => WriteHeadersAsync(context.HeaderOutput, bytes, cancellationToken)).ConfigureAwait(false);
+            await WriteFinalHeadAsync(headReader, exchange, exchange.Head, context.HeaderOutput, cancellationToken).ConfigureAwait(false);
             ThrowIfHeaderRefused(refusal);
             ThrowIfClosedBeforeContentLength(plan, actedOn, headReader);
             headReader.ReportHeaderHeldAtClose();

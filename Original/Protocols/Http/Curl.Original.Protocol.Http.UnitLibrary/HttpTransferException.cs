@@ -66,6 +66,18 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     internal byte[] HeadBytesBeforeFailure { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets how many bytes of the heads the header output took before the line whose write failed (exit 23);
+    /// zero by default.
+    /// </summary>
+    internal int HeadBytesWrittenBeforeFailure { get; set; }
+
+    /// <summary>
+    /// Gets or sets how many headers of a 1xx head were written before the line whose write failed, which are the ones
+    /// curl 8.24.0 counts (BL-7419); <see langword="null" />, the default, for any other failure.
+    /// </summary>
+    internal int? InformationalHeadersWritten { get; set; }
+
+    /// <summary>
     /// Gets or sets the status line of the head the failure cut short, or <see langword="null" /> when it came
     /// before one: libcurl 8.22.0 still reports that response's code and version, and the bytes of
     /// <see cref="HeadBytesBeforeFailure" /> as its header size, after a failure among its header lines (BL-3195).
