@@ -19,4 +19,7 @@ public sealed class McpHttpException : Exception
 
     /// <summary>Gets the status code of the response that failed the exchange, or <see langword="null"/> when no status was at fault.</summary>
     public int? StatusCode { get; }
+
+    /// <summary>Gets the headers of the response whose status failed the exchange, from which <c>--retry</c> reads <c>Retry-After</c>.</summary>
+    public IReadOnlyList<KeyValuePair<string, string>> ResponseHeaders { get; init; } = [];
 }
