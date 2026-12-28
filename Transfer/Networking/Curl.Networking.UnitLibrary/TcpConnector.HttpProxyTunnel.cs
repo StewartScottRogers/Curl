@@ -126,14 +126,14 @@ public sealed partial class TcpConnector
             if (failure is not null)
             {
                 await connection.DisposeAsync().ConfigureAwait(false);
-                return (WithConnectReply(failure, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)), null);
+                return (WithConnectReply(failure, dialed, new ConnectReply(reply.StatusCode, reply.HeaderCount, tunnel.ReplyHeadBytes.Value)).WithProxyAuthorizationSent(proxyAuthorization), null);
             }
 
             MarkCanceledAwaitingConnectReply(exception, dialed, tunnel);
 
             if (!onThisConnection)
             {
-                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
+                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
             }
 
             proxyAuthorization = answer;
@@ -193,6 +193,7 @@ public sealed partial class TcpConnector
         IPEndPoint? localEndPoint,
         IPEndPoint? remoteEndPoint,
         HttpProxyTunnelReply reply,
+        string? proxyAuthorization,
         ExceptionDispatchInfo? exception,
         string? redialAuthorization,
         string? firstSspiFailure,
@@ -203,7 +204,7 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastStatusReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastStatusReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization), null) : (null, redialAuthorization);
     }
 
     /// <summary>
@@ -334,7 +335,8 @@ public sealed partial class TcpConnector
                     reply.HeaderCount,
                     reply.HeadBytes)
                 .WithTcpConnectedBeforeFailure(true)
-                .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint);
+                .WithEndPointsBeforeFailure(dialed.LocalEndPoint, dialed.RemoteEndPoint)
+                .WithProxyAuthorizationSent(secured.ProxyAuthorizationSent);
 
     /// <summary>
     /// The proxy's reply that opened a tunnel: its status, how many header lines it held, and the
