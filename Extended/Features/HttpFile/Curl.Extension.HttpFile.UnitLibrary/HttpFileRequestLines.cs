@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Text;
-using System.Text.RegularExpressions;
 
 using Curl.Extension.Abstractions.Arguments;
 
@@ -11,7 +10,7 @@ namespace Curl.Extension.HttpFile;
 /// file writes it, never cut short, and nothing a variable's value can turn into an option, another header or another request
 /// (BL-7483). What cannot be sent is refused with the file's name and the line's number.
 /// </summary>
-internal static partial class HttpFileRequestLines
+internal static class HttpFileRequestLines
 {
     private static readonly HashSet<string> Methods = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -31,7 +30,7 @@ internal static partial class HttpFileRequestLines
     {
         int gap = line.AsSpan().IndexOfAny(' ', '\t');
         bool named = gap > 0 && Methods.Contains(line[..gap]);
-        string target = HttpVersion().Replace(named ? line[gap..].Trim() : line, string.Empty);
+        string target = WithoutHttpVersion(named ? line[gap..].Trim() : line);
         return (named ? line[..gap].ToUpperInvariant() : "GET", named, target);
     }
 
@@ -130,6 +129,19 @@ internal static partial class HttpFileRequestLines
 
     private static ArgumentExpansionException Refusal(string message) => new(message, CurlExitCode.FailedInit);
 
-    [GeneratedRegex(@"[ \t]+HTTP/[0-9](\.[0-9])?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex HttpVersion();
+    private static string WithoutHttpVersion(string target)
+    {
+        int gap = target.AsSpan().LastIndexOfAny(' ', '\t');
+        return gap >= 0 && IsHttpVersion(target.AsSpan(gap + 1)) ? target[..gap].TrimEnd(' ', '\t') : target;
+    }
+
+    // "HTTP/2" or "HTTP/1.1", in any case.
+    private static bool IsHttpVersion(ReadOnlySpan<char> word) =>
+        word.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase) && IsVersionNumber(word[5..]);
+
+    private static bool IsVersionNumber(ReadOnlySpan<char> number) =>
+        number.Length == 1 ? char.IsAsciiDigit(number[0]) : IsMajorDotMinor(number);
+
+    private static bool IsMajorDotMinor(ReadOnlySpan<char> number) =>
+        number.Length == 3 && char.IsAsciiDigit(number[0]) && number[1] == '.' && char.IsAsciiDigit(number[2]);
 }
