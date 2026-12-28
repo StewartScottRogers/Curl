@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7543 — Write curl 8.24.0's -v lines for an HTTP/2 proxy tunnel
 
@@ -37,3 +37,4 @@ BL-7073 had already written the tunnel's lines for 8.24.0. Two were missing: `Pr
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 467c24b3 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52342448510 passed

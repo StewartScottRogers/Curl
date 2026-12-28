@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7544 — Send QUIT or LOGOUT to a mail server that closed only its sending side
 
@@ -37,3 +37,4 @@ Measured against curl 8.24.0 on Windows and Linux with a local mock that closes 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: d564fb6d c271975f.
+- 2026-12-28: Doing -> Done. CI run 52342448510 passed
