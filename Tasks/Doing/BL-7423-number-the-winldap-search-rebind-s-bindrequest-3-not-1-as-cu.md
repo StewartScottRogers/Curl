@@ -29,3 +29,4 @@ Found by BL-7409. `LdapProtocolHandler.SearchOnNewConnectionAsync` makes a new `
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 1a98e954.

@@ -29,3 +29,4 @@ Measured with curl 8.24.0 (LibreSSL Windows build) while fixing BL-7058: a chall
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 83658ccd.
