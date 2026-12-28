@@ -22,9 +22,10 @@ Measured while doing BL-6998 with a mock proxy that answers 407 `Proxy-Authentic
 
 ## Acceptance criteria
 
-- [ ] A unit test in Curl.Networking.UnitTests pins the order of those lines for a context that makes no token.
+- [x] A unit test in Curl.Networking.UnitTests pins the order of those lines for a context that makes no token.
 
 ## Notes
+- 2026-12-28, session lane 2: fixed. A mock proxy 407 with no cache: `-v` identical to curl 8.24.0 on Linux.
 
 ## Log
 
