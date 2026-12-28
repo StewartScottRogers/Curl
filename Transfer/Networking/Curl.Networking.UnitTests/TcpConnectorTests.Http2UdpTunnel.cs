@@ -78,6 +78,16 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    public async Task OpenUdpTunnelAsync_WhenTheConnectToAnH2ProxyIsCancelled_DisposesItsConnectionAndRethrows()
+    {
+        var proxyTls = new ScriptedConnection(ProxyFrames()) { ExceptionAfterScript = new OperationCanceledException() };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await OpenHttp2UdpTunnelAsync(proxyTls, new RecordingTransferEvents()));
+
+        Assert.IsTrue(proxyTls.IsDisposed);
+    }
+
+    [TestMethod]
     public void ConnectUdpHeaderFields_WithProxyAuthorization_SendsItLast()
     {
         var fields = Http2ProxyTunnelConnection.ConnectUdpHeaderFields("::1", 443, HttpsProxy, "Basic dTpw");
