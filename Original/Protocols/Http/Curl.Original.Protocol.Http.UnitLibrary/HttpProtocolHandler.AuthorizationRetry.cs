@@ -13,7 +13,8 @@ public sealed partial class HttpProtocolHandler
     /// through <see cref="IHttpAuthenticator.ContinueAuthorizationAsync" /> when the request
     /// that drew it already sent one, which only a handshake of more than one leg (NTLM,
     /// Negotiate) answers, so a credential sent up front and refused ends the transfer, as in
-    /// curl 8.21.0 (ADR-0181, ADR-0227).
+    /// curl 8.21.0 (ADR-0181, ADR-0227) - or afresh when the 401 asks for the other of Basic and
+    /// Digest (<see cref="AnswersWithTheOtherScheme" />).
     /// </summary>
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
     private ValueTask<string?> RetryAuthorizationAsync(HttpRequestPlan plan, HttpAuthRequest request, HttpResponseHead head, bool bodyUnread, CancellationToken cancellationToken) =>
@@ -21,7 +22,7 @@ public sealed partial class HttpProtocolHandler
             ? ValueTask.FromResult<string?>(Authenticator.RepeatAuthorization(request, plan.Authorization!))
             : AnswerChallengesAsync(
                 request,
-                plan.Authorization,
+                AnswersWithTheOtherScheme(plan, head) ? null : plan.Authorization,
                 plan.AuthorizationAnswersChallenge,
                 MayRetry(plan, head, 401, bodyUnread) ? ValuesOf(head, "WWW-Authenticate") : [],
                 cancellationToken);
@@ -59,6 +60,11 @@ public sealed partial class HttpProtocolHandler
         if (ClosesWhileNegotiatingNtlm(plan, head))
         {
             return null;
+        }
+
+        if (AnswersWithTheOtherScheme(plan, head))
+        {
+            plan.AllowEveryScheme();
         }
 
         HttpInfoLineRecorder retryLines = new();

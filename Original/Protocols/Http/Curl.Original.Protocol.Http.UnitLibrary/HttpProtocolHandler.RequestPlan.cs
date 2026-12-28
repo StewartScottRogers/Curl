@@ -436,6 +436,12 @@ public sealed partial class HttpProtocolHandler
             };
 
         /// <summary>
+        /// Lets the origin be answered with every scheme the options allow, not only the one an earlier
+        /// hop or <c>--retry</c> attempt picked, as curl picks afresh from a new 401 (BL-7518).
+        /// </summary>
+        public void AllowEveryScheme() => AuthRequest = AuthRequest with { AllowedSchemes = Options.AuthSchemes };
+
+        /// <summary>
         /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="AuthRequest" /> to the
         /// Negotiate state of the connection the request goes over, so a Negotiate context that fails
         /// after a token was sent can mark the connection closed (curl 8.24.0, STD-496).

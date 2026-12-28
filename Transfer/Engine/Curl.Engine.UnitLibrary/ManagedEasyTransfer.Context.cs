@@ -66,7 +66,7 @@ internal sealed partial class ManagedEasyTransfer
         EngineToolTransferOutputs outputs = ToolOutputs ?? OwnOutputsOf(options.Callbacks, PauseGateFor(url), HeaderStoreFor(url));
         lastWriteCallbackOutput = outputs.Output as CallbackWriteStream;
         lastHeaderCallbackOutput = HeaderCallbackOf(outputs.HeaderOutput);
-        TransferContextFactory factory = toolDispatch?.ContextFactory ?? new TransferContextFactory(Stream.Null, shared.TimeProvider) { ReadsTelnetStandardInputInTextMode = false, HstsStore = PerformShared.Hsts, DiagnosticLog = Host.DiagnosticLog, KeptDigestChallenges = OriginOf(url) == keptDigestOrigin ? keptDigestChallenges : [], KeptDigestStaysAvailable = KeptDigestStaysAvailableFor(url), KeptAuthSchemePicked = keptAuthSchemePicked };
+        TransferContextFactory factory = toolDispatch?.ContextFactory ?? new TransferContextFactory(Stream.Null, shared.TimeProvider) { ReadsTelnetStandardInputInTextMode = false, HstsStore = PerformShared.Hsts, DiagnosticLog = Host.DiagnosticLog };
         return LastContext = factory.Create(
             settings,
             options.Http,
@@ -95,7 +95,8 @@ internal sealed partial class ManagedEasyTransfer
             bodyHeaderStyles: outputs.BodyHeaderStyles,
             abortToken: cancellationToken,
             ssh: inputs.Ssh,
-            featureMask: state.FeatureMask);
+            featureMask: state.FeatureMask,
+            keptAuthentication: KeptAuthenticationFor(url, options));
     }
 
     /// <summary>
