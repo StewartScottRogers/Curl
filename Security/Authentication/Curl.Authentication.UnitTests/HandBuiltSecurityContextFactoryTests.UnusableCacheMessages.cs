@@ -35,4 +35,16 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
         TestDiagnostics.For(TestContext).Act("message", step.MechanismMessage);
         Assert.AreEqual(message, step.MechanismMessage);
     }
+
+    [TestMethod]
+    public async Task FirstStep_CacheFailureThatNamesNoFile_GivesNoMessage()
+    {
+        KerberosServiceTicketSource tickets = Tickets(new FakeKdc(), () => throw new KerberosFileException(KerberosFileError.KcmFailed, 1));
+
+        SecurityContextStep step = await FirstStepAsync(tickets);
+
+        TestDiagnostics.For(TestContext).Act("message", step.MechanismMessage);
+        Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
+        Assert.IsNull(step.MechanismMessage);
+    }
 }
