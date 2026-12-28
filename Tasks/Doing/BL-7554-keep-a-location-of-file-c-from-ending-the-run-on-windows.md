@@ -24,13 +24,15 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 ## Acceptance criteria
 
-- [ ] `file://c|`, `file://c|\x`, `file://c|/x`, `file://c:`, `file://c:\x` and `file://host` in a `Location`, with and without `-L` and `-Z`, give curl 8.24.0's output and exit code on Windows and Linux, measured.
-- [ ] A table of odd `Location` values with every scheme form shows that `Find` throws for none of them, with drive letters on and off.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `file://c|`, `file://c|\x`, `file://c|/x`, `file://c:`, `file://c:\x` and `file://host` in a `Location`, with and without `-L` and `-Z`, give curl 8.24.0's output and exit code on Windows and Linux, measured.
+- [x] A table of odd `Location` values with every scheme form shows that `Find` throws for none of them, with drive letters on and off.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Pushed as b1e91f100e (pull request 527 for master). Measured against curl 8.24.0 with `file://c|`, `file://c|\x`, `file://c|/x`, `file://c:`, `file://c:\x`, `file://host`, `file:///c|/x` and `file:///c:x`, each with `200`, `200 -L`, `200 -Z` and `302 -L`: 32 cases on Windows (`Record-CurlExchange.ps1`) and 32 on Linux (`curlimages/curl:8.24.0`), no difference in output, request bytes or exit code. Tests: `HttpRedirectLocationDriveLetterTests`.
 
 ## Log
 

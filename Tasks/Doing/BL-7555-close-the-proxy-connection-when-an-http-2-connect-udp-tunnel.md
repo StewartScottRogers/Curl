@@ -22,12 +22,14 @@ Found by the shift-end review (ADR-0710) of 832c1f30ea...3edc6eb562 on 2026-12-2
 
 ## Acceptance criteria
 
-- [ ] Every way out of `OpenHttp2UdpTunnelAsync` but success disposes the connection.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Every way out of `OpenHttp2UdpTunnelAsync` but success disposes the connection.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+`OpenHttp2UdpTunnelAsync` disposes the proxy connection whenever no tunnel opens, then rethrows, as `TcpConnector.Http2ProxyTunnel.cs` does. A `finally` with an `await` was tried first and failed the branch gate on compiler-made branches.
 
 ## Log
 
