@@ -73,7 +73,7 @@ public sealed partial class TcpConnector
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
         var resolveStarted = log.IsEnabled(DiagnosticLogLevel.Info) ? timeProvider.GetTimestamp() : 0;
         var cacheKey = DnsCacheKey(host, port);
-        if ((_dnsCache.Find(cacheKey) ?? _dnsCache.Find(DnsCacheKey(AnyHost, port))) is { } cached)
+        if (_dnsCache.FindFor(host, port) is { } cached)
         {
             var reported = ReportingCacheAnswers(target);
             ReportCachedHttpsRecord(host, port, cacheKey, reported);
@@ -267,5 +267,5 @@ public sealed partial class TcpConnector
             ? string.Join(", ", inFamily)
             : "(none)";
 
-    private static string DnsCacheKey(string host, int port) => $"{host}:{port}";
+    private static string DnsCacheKey(string host, int port) => DnsCache.KeyOf(host, port);
 }

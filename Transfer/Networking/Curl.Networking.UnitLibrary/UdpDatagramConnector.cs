@@ -19,6 +19,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     private readonly TimeProvider _timeProvider;
     private LocalBinding? localBinding;
     private UnixSocketAddress? unixSocket;
+    private DnsCache? dnsCache;
     private readonly Func<IPEndPoint, IDatagramChannel> _openChannel;
     private readonly ResolveOverrides _resolveOverrides;
     private readonly ConnectToMappings _connectToMappings;
@@ -186,14 +187,14 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         }
 
         var resolveStarted = _timeProvider.GetTimestamp();
-        var (addresses, failure) = await ResolveAsync(destination, cancellationToken).ConfigureAwait(false);
+        var ((addresses, failure), isFromCache) = await ResolveAsync(destination, cancellationToken).ConfigureAwait(false);
         if (addresses.Count == 0)
         {
             return NothingToOpen(destination, failure);
         }
 
-        _log.Resolved(destination.Host, destination.Port, addresses, IsOverridden(destination), _timeProvider.GetElapsedTime(resolveStarted));
-        var resolution = new DatagramResolution(destination.Host, destination.Port, addresses, IsOverridden(destination));
+        _log.Resolved(destination.Host, destination.Port, addresses, isFromCache, _timeProvider.GetElapsedTime(resolveStarted));
+        var resolution = new DatagramResolution(destination.Host, destination.Port, addresses, isFromCache);
         var openStarted = _timeProvider.GetTimestamp();
         var (channel, openedIndex, bindFailure) = await OpenFirstAvailableAsync(addresses, destination.Port, cancellationToken).ConfigureAwait(false);
         if (channel is null)
@@ -210,7 +211,7 @@ public sealed class UdpDatagramConnector : IDatagramConnector
     /// <summary>
     /// Gives this connector without <see cref="LocalBinding" /> and <see cref="UnixSocket" />, for the Kerberos and
     /// DNS queries a transfer makes on the side, which curl binds and routes without <c>--interface</c>,
-    /// <c>--local-port</c> or <c>--unix-socket</c>.
+    /// <c>--local-port</c> or <c>--unix-socket</c>, and which leave no entry in the run's DNS cache.
     /// </summary>
     /// <returns>The connector.</returns>
     public UdpDatagramConnector WithoutLocalEnd()
@@ -218,6 +219,24 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         var copy = (UdpDatagramConnector)MemberwiseClone();
         copy.localBinding = null;
         copy.unixSocket = null;
+        copy.dnsCache = null;
+        return copy;
+    }
+
+    /// <summary>
+    /// Gives this connector answering from <paramref name="cache" /> and adding each look-up's answer to it, as curl
+    /// 8.24.0 resolves a <c>tftp://</c> host through the one DNS cache every scheme uses: a second transfer to a host
+    /// and port asks nothing and is reported as <c>Hostname H was found in DNS cache</c> (BL-7547). A connector not
+    /// given one looks a host up at every open.
+    /// </summary>
+    /// <param name="cache">The run's DNS cache.</param>
+    /// <returns>The connector.</returns>
+    public UdpDatagramConnector WithDnsCache(DnsCache cache)
+    {
+        ArgumentNullException.ThrowIfNull(cache);
+
+        var copy = (UdpDatagramConnector)MemberwiseClone();
+        copy.dnsCache = cache;
         return copy;
     }
 
@@ -331,8 +350,6 @@ public sealed class UdpDatagramConnector : IDatagramConnector
 
     private static string DnsEntryKey(ConnectDestination destination) => $"{destination.Host}:{destination.Port}";
 
-    private bool IsOverridden(ConnectDestination destination) =>
-        _resolveOverrides.Find(destination.Host, destination.Port) is not null;
 
     private DatagramOpenResult Opened(IDatagramChannel channel)
     {
@@ -340,13 +357,42 @@ public sealed class UdpDatagramConnector : IDatagramConnector
         return DatagramOpenResult.Opened(channel);
     }
 
-    private async ValueTask<DnsResolution> ResolveAsync(ConnectDestination destination, CancellationToken cancellationToken)
+    // The destination's addresses, and whether a --resolve entry or the DNS cache gave them.
+    private async ValueTask<(DnsResolution Resolution, bool IsFromCache)> ResolveAsync(ConnectDestination destination, CancellationToken cancellationToken)
     {
-        var (addresses, failure) = _resolveOverrides.Find(destination.Host, destination.Port) is { } overridden
-            ? new DnsResolution(overridden, DnsLookupFailure.None)
-            : await LookUpAsync(destination.Host, cancellationToken).ConfigureAwait(false);
-        return new DnsResolution(AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily), failure);
+        if (AddressesWithoutLookUp(destination.Host, destination.Port) is { } known)
+        {
+            return (new DnsResolution(known, DnsLookupFailure.None), true);
+        }
+
+        var (addresses, failure) = await LookUpAsync(destination.Host, cancellationToken).ConfigureAwait(false);
+        var dialable = AddressFamilyFilter.Dialable(destination.Host, addresses, _addressFamily);
+        if (dialable.Count > 0)
+        {
+            KeepInDnsCache(destination, addresses, dialable);
+        }
+
+        return (new DnsResolution(dialable, failure), false);
     }
+
+    // What a --resolve entry, or else the DNS cache, answers; null for neither. A cached entry with no address of the
+    // family -4 or -6 chose is no answer, so the host is looked up again.
+    private IReadOnlyList<IPAddress>? AddressesWithoutLookUp(string host, int port)
+    {
+        if (_resolveOverrides.Find(host, port) is { } overridden)
+        {
+            return AddressFamilyFilter.Dialable(host, overridden, _addressFamily);
+        }
+
+        var cached = AddressFamilyFilter.Dialable(host, dnsCache?.FindFor(host, port)?.Addresses ?? [], _addressFamily);
+        return cached.Count > 0 ? cached : null;
+    }
+
+    // localhost is kept with both families, as TcpConnector keeps it.
+    private void KeepInDnsCache(ConnectDestination destination, IReadOnlyList<IPAddress> lookedUp, IReadOnlyList<IPAddress> dialable) =>
+        dnsCache?.Store(
+            DnsCache.KeyOf(destination.Host, destination.Port),
+            new DnsCacheEntry(destination.Host, destination.Port, TcpConnector.IsLocalhost(destination.Host) ? lookedUp : dialable));
 
     /// <summary>Asks the resolver, with its failure reason when it gives one.</summary>
     private async ValueTask<DnsResolution> LookUpAsync(string host, CancellationToken cancellationToken) =>

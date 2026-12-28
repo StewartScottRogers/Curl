@@ -184,7 +184,7 @@ public sealed class DatagramOpenResultTests
     [TestMethod]
     public void WithResolution_KeepsTheResultAndSurvivesNumberingAndUnresolvedDestination()
     {
-        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromResolveEntry: true);
+        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromDnsCache: true);
 
         var result = DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "refused")
             .WithResolution(resolution)
@@ -209,7 +209,7 @@ public sealed class DatagramOpenResultTests
     [TestMethod]
     public void WithChannel_ReplacesTheChannelAndKeepsTheNumberAndResolution()
     {
-        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromResolveEntry: false);
+        var resolution = new DatagramResolution("h.test", 69, [IPAddress.Loopback], IsFromDnsCache: false);
         var other = new UnusedDatagramChannel();
 
         var result = DatagramOpenResult.Opened(new UnusedDatagramChannel()).WithResolution(resolution).WithConnectionNumber(6).WithChannel(other);

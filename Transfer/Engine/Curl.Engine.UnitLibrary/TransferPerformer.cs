@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Globalization;
 using Curl.Api.Options.Behaviour;
 using Curl.Core;
 using Curl.Protocol.Abstractions;
@@ -277,7 +278,7 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
         }
         catch (OperationCanceledException cancelled) when (HasStoppedTheTransfer(maxTimeWatchdog))
         {
-            return await FinishedByWatchdogAsync(follower, context, cancelled, maxTimeWatchdog!.Failure).ConfigureAwait(false);
+            return await FinishedByWatchdogAsync(follower, context, cancelled, maxTimeWatchdog!.FailureOf(cancelled)).ConfigureAwait(false);
         }
         catch (Exception exception)
         {
@@ -358,13 +359,28 @@ internal sealed partial class TransferPerformer(TimeProvider timeProvider, Func<
     // line (BL-6053). Reply head bytes it still held come between them, as curl 8.24.0 writes them out on the way (BL-7109).
     private static void ReportClosingLines(ITransferEvents events, OperationCanceledException cancelled, string message)
     {
-        if (cancelled.Data[CancelledClosingLineDataKey] is string closingLine)
+        if (ClosingLineOf(cancelled) is { } closingLine)
         {
             events.ReportInfo(message);
             ReportHeldHeadBytes(events, cancelled);
             ReportHeldHeadInfoLine(events, cancelled);
             events.ReportInfo(closingLine);
         }
+    }
+
+    // The closing line the handler named, else the one of a connect the watchdog ended before the connector's own limit
+    // did: the connector counts -m from the connect's start, so the watchdog is first whenever the transfer did
+    // something before it (BL-7548). Such a connect takes its connection number here, as nothing else reports it.
+    private static string? ClosingLineOf(OperationCanceledException cancelled)
+    {
+        if (cancelled.Data[CancelledClosingLineDataKey] is string named)
+        {
+            return named;
+        }
+
+        return cancelled.Data[ConnectCancellationKeys.ConnectionNumberTaker] is Func<long> takeNumber
+            ? string.Create(CultureInfo.InvariantCulture, $"closing connection #{takeNumber()}")
+            : null;
     }
 
     private static void ReportHeldHeadBytes(ITransferEvents events, OperationCanceledException cancelled)
