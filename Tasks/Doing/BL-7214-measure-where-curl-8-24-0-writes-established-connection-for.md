@@ -34,3 +34,4 @@ still write the line at TCP connect. Where curl writes theirs was not measured.
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: e4531ab7 8d16e491 c271975f efc6e1b7.

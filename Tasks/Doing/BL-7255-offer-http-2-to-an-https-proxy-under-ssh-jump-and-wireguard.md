@@ -31,3 +31,4 @@ Found in BL-7239 by reading the code, not measured: the tunnel connectors offer 
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 994ec1c7 444116a5 c271975f.

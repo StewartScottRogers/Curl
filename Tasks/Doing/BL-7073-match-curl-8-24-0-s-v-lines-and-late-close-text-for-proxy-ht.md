@@ -31,3 +31,4 @@ Left over from BL-6979: the lines still use curl 8.18 wording and omit `received
 ## Log
 
 - 2026-12-22: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: ce92f3e2 c271975f efc6e1b7.
