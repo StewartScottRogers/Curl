@@ -25,3 +25,5 @@ known only at run time (BL-4169, ADR-1112).
 
 `Descriptors/` (`.proto` parsing, BL-4165) and `Json/` (the JSON mapping, BL-4166) go
 beside `Wire/`. Base class library only, no reflection.
+
+`Descriptors/WellKnownProtoFiles` declares the `google/protobuf` well-known types, used when the reader has no file of the path.

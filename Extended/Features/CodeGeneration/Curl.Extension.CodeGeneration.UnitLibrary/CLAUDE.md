@@ -10,6 +10,7 @@ shared layers it brings.
 - `CodeGenerationTransferHook` records each transfer's request and writes every asked-for file again before the
   transfer runs unchanged.
 - `GeneratedRequest` reads the method, URL, fields, body and redirect settings from a transfer.
+- `LeftOutSettings` names what the code does not reproduce (ADR-2008); a new request setting is written or named there.
 - `CSharpProgram` and `PowerShellScript` write the two files; `CodeFile` pairs a path with its writer.
 
 Tested against the HttpClient and Invoke-RestMethod documentation, not against curl. Held to the four quality
