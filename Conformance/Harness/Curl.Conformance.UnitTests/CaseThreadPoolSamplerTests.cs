@@ -34,6 +34,28 @@ public sealed class CaseThreadPoolSamplerTests
     }
 
     [TestMethod]
+    public void DescribeSamples_AfterASample_NamesHowTheMachineWasSchedulingForACaseThatPassed()
+    {
+        using CaseThreadPoolSampler sampler = new(new ManualTimeProvider(), TimeSpan.Zero);
+        Assert.IsTrue(sampler.SamplingThread.Join(ThreadEndLimit));
+
+        string[] lines = sampler.DescribeSamples()!.Split('\n');
+
+        Assert.HasCount(3, lines);
+        Assert.Contains("priority ", lines[1]);
+        Assert.Contains("use not yet measured", lines[1]);
+        Assert.Contains("busy since the sample before", lines[2]);
+    }
+
+    [TestMethod]
+    public void DescribeSamples_BeforeTheFirstSample_IsNull()
+    {
+        using CaseThreadPoolSampler sampler = new(new ManualTimeProvider(), Never);
+
+        Assert.IsNull(sampler.DescribeSamples());
+    }
+
+    [TestMethod]
     public void AddSamplesTo_PassAfterASample_IsLeftAsItWas()
     {
         using CaseThreadPoolSampler sampler = new(new ManualTimeProvider(), TimeSpan.Zero);

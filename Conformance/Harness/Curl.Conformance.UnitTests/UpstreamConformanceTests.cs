@@ -118,8 +118,8 @@ public sealed partial class UpstreamConformanceTests
         using (diagnostics.Phase("run case through curl"))
         {
             outcome = isListed
-                ? await RunAgainIfFailedAsync(() => RunCaseOnceAsync(testNumber, testFile), detail => diagnostics.Act("first attempt failed", detail))
-                : await RunCaseOnceAsync(testNumber, testFile);
+                ? await RunAgainIfFailedAsync(() => RunCaseOnceAsync(testNumber, testFile, WarnRanLate), detail => diagnostics.Act("first attempt failed", detail))
+                : await RunCaseOnceAsync(testNumber, testFile, WarnRanLate);
         }
 
         UpstreamCaseVerdict verdict = UpstreamCaseRatchet.Judge(testNumber, outcome, isListed);
@@ -175,12 +175,22 @@ public sealed partial class UpstreamConformanceTests
         return await runCase();
     }
 
-    // A failure after the first sample says what the thread pool was doing at half of curl's limit, at that limit and at
-    // the case's own, so a hang only CI meets names whether it waited on the pool (BL-7071, ADR-1709).
-    private static async Task<UpstreamCaseOutcome> RunCaseOnceAsync(int testNumber, byte[] testFile)
+    private void WarnRanLate(string text) => TestContext.DisplayMessage(MessageLevel.Warning, text);
+
+    // A failure after the first sample says what the thread pool was doing and how the machine was scheduling just before
+    // half of curl's limit, at that half, at the limit and at the case's own, so a hang only CI meets names whether it was
+    // blocked or starved (BL-7071, ADR-1709, BL-7535). The first sample is what the second measures processor use from.
+    // A case that passed that late says the same as a warning, which the test run prints for a passing test too.
+    private static async Task<UpstreamCaseOutcome> RunCaseOnceAsync(int testNumber, byte[] testFile, Action<string>? warnRanLate = null)
     {
-        using CaseThreadPoolSampler sampler = new(TimeProvider.System, TimeLimit / 2, TimeLimit, CaseHangLimit);
-        return sampler.AddSamplesTo(await RunCaseWithinHangLimitAsync(testNumber, testFile));
+        using CaseThreadPoolSampler sampler = new(TimeProvider.System, (TimeLimit / 2) - TimeSpan.FromSeconds(1), TimeLimit / 2, TimeLimit, CaseHangLimit);
+        UpstreamCaseOutcome outcome = await RunCaseWithinHangLimitAsync(testNumber, testFile);
+        if (outcome.Kind != UpstreamCaseOutcomeKind.Failed && sampler.DescribeSamples() is { } late)
+        {
+            warnRanLate?.Invoke($"test{testNumber} ran late. {late}");
+        }
+
+        return sampler.AddSamplesTo(outcome);
     }
 
     private static async Task<UpstreamCaseOutcome> RunCaseWithinHangLimitAsync(int testNumber, byte[] testFile)
