@@ -196,6 +196,16 @@ public sealed partial class HttpProtocolHandler
             return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
         }
 
+        /// <summary>
+        /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
+        /// failed before a whole status line arrived, as curl 8.24.0 does: its header API then still holds the
+        /// CONNECT reply as the last response (measured, BL-7519).
+        /// </summary>
+        internal TransferReport WithTunnelHeadersCounted(TransferReport report, HttpTransferException failure) =>
+            Head is null && newConnection && !connect.IsReused && !failure.HeadBytesBeforeFailure.Contains((byte)'\n')
+                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
+                : report;
+
         // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
         // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
         private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
