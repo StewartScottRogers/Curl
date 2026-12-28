@@ -22,10 +22,15 @@ CI run 52334310114, attempt 1, job 161861094215 (2026-12-28): failed after 199 m
 
 ## Acceptance criteria
 
-- [ ] A failing handshake in this test reports the server side's exception and the client's inner exception.
-- [ ] The cause is shown by a reproduction and removed deterministically, or the notes say what was tried and could not reproduce it.
+- [x] A failing handshake in this test reports the server side's exception and the client's inner exception.
+- [x] The cause is shown by a reproduction and removed deterministically, or the notes say what was tried and could not reproduce it.
 
 ## Notes
+
+- Cause not found: the failure did not reproduce. Temporary loop (not committed), 16 workers x 200 rounds under Invoke-HeavyCommand: 0 failures of 3200 handshakes with the one shared client certificate, 0 of 3200 with a new in-memory certificate per round.
+- The idea of a shared Windows key is not supported: two imports of one PKCS#12 file with UserKeySet got different CNG key names. The certificates were therefore left shared.
+- Still open as a possibility, unproven: SslStream's process-wide credential cache, which the shared thumbprint could reach.
+- The next failure prints the server task's exception and every exception either side threw on the test's flow (inner ones included). Shown with a temporary server-side throw: both appeared.
 
 ## Log
 

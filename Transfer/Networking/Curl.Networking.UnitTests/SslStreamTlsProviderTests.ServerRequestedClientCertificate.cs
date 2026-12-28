@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Net.Security;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
@@ -28,6 +30,9 @@ public sealed partial class SslStreamTlsProviderTests
             options = ClientCertificate(Escaped(file)) with { CertificateType = "P12" };
         }
 
+        // BL-7559: this handshake failed once on GitHub's Windows runner and left no inner
+        // exception to say why, so the exceptions of both sides are kept for the failure message.
+        using var thrown = new ThrownExceptions();
         var (client, server) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(async () =>
         {
@@ -42,12 +47,45 @@ public sealed partial class SslStreamTlsProviderTests
         var provider = new SslStreamTlsProvider(options, matchesSchannelBuild: true);
 
         var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, CancellationToken.None);
-        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        if (result.ExitCode != CurlExitCode.Ok)
+        {
+            // The client has closed its end, so the server's handshake ends too.
+            await serverTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            Assert.Fail($"{result.ExitCode}: {result.ErrorMessage}\nServer: {serverTask.Exception?.ToString() ?? "no exception"}\nThrown by either side:\n{thrown}");
+        }
+
         await serverTask;
         var requested = ((SslStreamConnection)result.Connection!).ServerRequestedClientCertificate();
         await result.Connection!.DisposeAsync();
 
         Diagnostics.Assert("server asked for a client certificate", asks, requested);
         Assert.AreEqual(asks, requested);
+    }
+
+    // Keeps each exception thrown on the constructing test's own async flow, inner exceptions
+    // included: the provider's result carries only curl's words for a failed handshake. It costs
+    // nothing while nothing is thrown.
+    private sealed class ThrownExceptions : IDisposable
+    {
+        private readonly AsyncLocal<bool> _isThisFlow = new();
+        private readonly ConcurrentQueue<Exception> _thrown = new();
+
+        public ThrownExceptions()
+        {
+            _isThisFlow.Value = true;
+            AppDomain.CurrentDomain.FirstChanceException += Keep;
+        }
+
+        public void Dispose() => AppDomain.CurrentDomain.FirstChanceException -= Keep;
+
+        public override string ToString() => string.Join("\n", _thrown);
+
+        private void Keep(object? sender, FirstChanceExceptionEventArgs thrown)
+        {
+            if (_isThisFlow.Value)
+            {
+                _thrown.Enqueue(thrown.Exception);
+            }
+        }
     }
 }
