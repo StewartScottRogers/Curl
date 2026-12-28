@@ -84,7 +84,10 @@ internal static partial class StandardDescriptorReopening
         }
 
         // Returns only when it fails, and then the run goes on as it is.
-        _ = Execute(program, argv);
+        fixed (byte* path = System.Text.Encoding.UTF8.GetBytes(program + '\0'))
+        {
+            _ = Execute(path, argv);
+        }
     }
 
     [LibraryImport("libSystem.Native", EntryPoint = "SystemNative_Open")]
@@ -96,6 +99,6 @@ internal static partial class StandardDescriptorReopening
     [LibraryImport("libc", EntryPoint = "close")]
     private static partial int Close(int descriptor);
 
-    [LibraryImport("libc", EntryPoint = "execv", StringMarshalling = StringMarshalling.Utf8)]
-    private static unsafe partial int Execute(string path, byte** arguments);
+    [LibraryImport("libc", EntryPoint = "execv")]
+    private static unsafe partial int Execute(byte* path, byte** arguments);
 }

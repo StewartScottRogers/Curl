@@ -232,13 +232,20 @@ public sealed class PathAsGivenFiles(bool passesToKernel, IPathSystemCalls calls
         return accessFlags | modeFlags | CloseOnExec;
     }
 
-    private static Exception FailureFor(int errno, string path) => errno switch
+    private static Exception FailureFor(int errno, string path)
     {
-        NoSuchEntry => new FileNotFoundException($"Could not find file '{path}'.", path),
-        PermissionDenied or OperationNotPermitted => new UnauthorizedAccessException($"Access to the path '{path}' is denied."),
-        NotADirectory => new IOException($"Not a directory : '{path}'"),
-        _ => new IOException($"The file '{path}' cannot be used (errno {errno})."),
-    };
+        if (errno == NoSuchEntry)
+        {
+            return new FileNotFoundException($"Could not find file '{path}'.", path);
+        }
+
+        if (errno is PermissionDenied or OperationNotPermitted)
+        {
+            return new UnauthorizedAccessException($"Access to the path '{path}' is denied.");
+        }
+
+        return new IOException(errno == NotADirectory ? $"Not a directory : '{path}'" : $"The file '{path}' cannot be used (errno {errno}).");
+    }
 
     private void Write(string path, FileMode mode, string text)
     {

@@ -48,14 +48,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-629's acceptance check holds on the platforms it names.
-- [ ] STD-632's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] STD-629's acceptance check holds on the platforms it names.
+- [x] STD-632's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- 2026-12-27: Fixed off Windows: closed descriptors 0-2 get /dev/null as curl's main_checkfds, by StandardDescriptorReopening (execv after putting /dev/null on the numbers the runtime took; ADR-2007). Linux, curl 8.24.0: all 8 combinations of closed descriptors over 12 command shapes (-o, -O, -v, -w, --stderr, -T -, -d @-, --config -, -D, --trace-ascii, meter) match 92 of 96; the other 4 differ only in the meter's measured speed. macOS not measured. BL-7504 does not fall out: nothing about a failing write to an open stdout changed.
 
 ## Log
 
