@@ -58,16 +58,17 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-315's acceptance check holds on the platforms it names.
-- [ ] EXT-332's acceptance check holds on the platforms it names.
-- [ ] EXT-333's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-315's acceptance check holds on the platforms it names.
+- [x] EXT-332's acceptance check holds on the platforms it names.
+- [x] EXT-333's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
+- GitHub check 52221913645 passed (all jobs, gates included).
 - -L is refused (exit 2); %{redirect_url} reports where a 3xx pointed. -c is refused too, so no jar cookie reaches the relay or the keys' server; EXT-332's check is met by refusal. -b name=value stays inside the encapsulated request; the help says so.
 - -w reports size_download, size_header, size_upload and HTTP 1.1. Amended ADR-1157.
 

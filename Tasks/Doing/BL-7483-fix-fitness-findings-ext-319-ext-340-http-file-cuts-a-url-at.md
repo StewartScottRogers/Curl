@@ -51,15 +51,16 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-319's acceptance check holds on the platforms it names.
-- [ ] EXT-340's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-319's acceptance check holds on the platforms it names.
+- [x] EXT-340's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
+- GitHub check 52221913645 passed (all jobs, gates included).
 - EXT-319: the URL goes to curl with --globoff, spaces as %20; only a trailing HTTP/x is taken off, before variables are substituted. What cannot be a request line is refused (exit 2) with file and line.
 - EXT-340: path + Host, Basic user pass / user:pass, & lines of a form body. Amended ADR-1073.
 

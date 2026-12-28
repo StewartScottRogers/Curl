@@ -22,11 +22,12 @@ Found by session lane 4 while fixing BL-7462 (ADR-1996). `TransferContextRequest
 
 ## Acceptance criteria
 
-- [ ] A header holding CR, LF or NUL fails the transfer and nothing is sent, pinned by a unit test in `Curl.Extension.Abstractions.UnitTests`.
-- [ ] Changed libraries stay inside the four quality gates.
+- [x] A header holding CR, LF or NUL fails the transfer and nothing is sent, pinned by a unit test in `Curl.Extension.Abstractions.UnitTests`.
+- [x] Changed libraries stay inside the four quality gates.
 
 ## Notes
 
+- GitHub check 52221913645 passed (all jobs, gates included).
 - One shared place: ExtensionHeaderRefusal, between the last hook and curl's handler and around request signers (exit 8, nothing sent). Touched TransferHookingProtocolHandler and TransferContextRequestSigning rather than TransferContextRequestHeaders. Amended ADR-1996.
 
 ## Log
