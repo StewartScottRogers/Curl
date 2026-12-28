@@ -23,7 +23,7 @@ library or another extension.
   ADR-1163). A host name is resolved by DNS over TCP to the first `DNS` address (ADR-1161), `WireGuardDnsMessage`
   building the query and reading the answer; without one it is exit 6. `WireGuardConnector.ConnectMultiplexedAsync`
   hands QUIC to curl's connector, whose QUIC dialer opens its UDP through that datagram connector. A target with a
-  proxy (SOCKS or a `CONNECT` tunnel) is refused with exit 7, and `--preproxy` with exit 2 (ADR-1814). The tests drive
+  proxy is run by curl's connector over the tunnel; one it cannot reach is exit 4, `--preproxy` exit 2 (ADR-2027). The tests drive
   it against `TunnelTestPeer`, a responder and TCP server written from the whitepaper.
 
 - `Configuration/` reads a wg-quick configuration file (ADR-1117): `WireGuardConfigurationParser.Parse` gives a
