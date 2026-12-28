@@ -1,4 +1,4 @@
-# ADR-2022: Every attempt of one transfer keeps its handle's HTTP authentication
+# ADR-2024: Every attempt of one transfer keeps its handle's HTTP authentication
 
 - Status: Accepted
 - Date: 2026-12-28
