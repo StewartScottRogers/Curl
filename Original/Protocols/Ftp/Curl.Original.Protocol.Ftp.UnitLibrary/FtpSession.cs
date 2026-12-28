@@ -3162,24 +3162,22 @@ internal sealed class FtpSession(
     /// </summary>
     private async ValueTask<TransferResult> ReadTransferCompleteAsync()
     {
-        bool isShortOrLong = expectedSize is { } size && bytesTransferred != size;
-        if (!isShortOrLong)
-        {
-            ReportRememberedDirectory();
-        }
-
+        // The size SIZE or 150 announced when the download's differs from it, shorter or longer; otherwise null.
+        long? missedSize = expectedSize != bytesTransferred ? expectedSize : null;
+        ReportRememberedDirectoryUnlessSizeMissed(missedSize);
         trace.ClosingDataConnection();
         await CloseDataConnectionAsync().ConfigureAwait(false);
-        if (isShortOrLong && expectedSize is { } announced)
+        if (missedSize is { } announced)
         {
-            // curl's ftp_done fails a download of any other size than announced before reading the final reply, so the
-            // response code stays 150 and the connection is closed (BL-5404).
-            string message = FtpTransferMessages.ClosedWithBytesRemaining(announced - bytesTransferred);
-            context.Events.ReportInfo(message);
-            ReportConnectionEnd(FtpTransferMessages.ClosingConnection(controlName.Number));
-            return TransferResult.Failure(CurlExitCode.PartialFile, message, bytesTransferred);
+            return FailMissedSize(announced);
         }
 
+        return await EndOnTransferReplyAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Awaits the end-of-transfer reply and ends the transfer as that reply has it.</summary>
+    private async ValueTask<TransferResult> EndOnTransferReplyAsync()
+    {
         FtpReply complete;
         try
         {
@@ -3199,6 +3197,27 @@ internal sealed class FtpSession(
         }
 
         return await EndAndKeepConnectionAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Writes the <c>-v</c> line naming the remembered directory, which curl 8.24.0 leaves out when the size is missed (STD-644).</summary>
+    private void ReportRememberedDirectoryUnlessSizeMissed(long? missedSize)
+    {
+        if (missedSize is null)
+        {
+            ReportRememberedDirectory();
+        }
+    }
+
+    /// <summary>
+    /// Fails a download of any other size than announced before the final reply is read, as curl's <c>ftp_done</c> does,
+    /// so the response code stays 150 and the connection is closed (BL-5404).
+    /// </summary>
+    private TransferResult FailMissedSize(long announced)
+    {
+        string message = FtpTransferMessages.ClosedWithBytesRemaining(announced - bytesTransferred);
+        context.Events.ReportInfo(message);
+        ReportConnectionEnd(FtpTransferMessages.ClosingConnection(controlName.Number));
+        return TransferResult.Failure(CurlExitCode.PartialFile, message, bytesTransferred);
     }
 
     /// <summary>
