@@ -13,6 +13,12 @@ $open = @(git -C $tree status --porcelain -- . ':(exclude)handoff')   # handoff/
 if ($open) { throw "$tree has uncommitted changes, which would not be tested. Commit them first: $($open -join ', ')" }
 $branch = "lane-check/lane-$Lane"
 $ErrorActionPreference = 'Continue'   # git reports progress on stderr, which Windows PowerShell takes for an error
+# Asked before the wait: a push by another lane during the wait must not cost this one its turn.
+git -C $tree fetch -q origin work/dark-factory
+if ($LASTEXITCODE) { throw 'Fetching work/dark-factory failed.' }
+$base = "$(git -C $tree rev-parse FETCH_HEAD)".Trim()
+git -C $tree merge-base --is-ancestor $base HEAD
+if ($LASTEXITCODE) { throw 'The lane is behind work/dark-factory. Rebase first, so that what is tested is what will be pushed.' }
 # Lane checks share GitHub's computers with the runs on work/dark-factory that close tasks. More than two at once kept
 # finished tasks waiting for hours on 2026-12-27, so this waits for its turn.
 $slug = Get-RepositorySlug
@@ -24,11 +30,6 @@ while ($true) {
     if ([DateTime]::UtcNow -gt $end) { throw 'Two other lane checks were still running after 3 hours.' }
     Start-Sleep -Seconds 60
 }
-git -C $tree fetch -q origin work/dark-factory
-if ($LASTEXITCODE) { throw 'Fetching work/dark-factory failed.' }
-$base = "$(git -C $tree rev-parse FETCH_HEAD)".Trim()
-git -C $tree merge-base --is-ancestor $base HEAD
-if ($LASTEXITCODE) { throw 'The lane is behind work/dark-factory. Rebase first, so that what is tested is what will be pushed.' }
 $parents = @('-p', 'HEAD')
 if (@(git -C $tree ls-remote origin "refs/heads/$branch")) {
     git -C $tree fetch -q origin $branch
