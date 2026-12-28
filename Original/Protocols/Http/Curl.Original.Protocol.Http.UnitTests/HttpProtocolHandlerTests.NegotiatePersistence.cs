@@ -331,6 +331,8 @@ public sealed partial class HttpProtocolHandlerTests
 
         public HttpNegotiateConnectionState? NegotiateState => state;
 
+        public HttpNegotiateConnectionState? ProxyNegotiateState { get; init; }
+
         public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) => inner.ReadAsync(buffer, cancellationToken);
 
         public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => inner.WriteAsync(buffer, cancellationToken);

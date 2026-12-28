@@ -19,6 +19,34 @@ public sealed partial class HttpProtocolHandler
                 : null;
 
     /// <summary>
+    /// Notes on the connection that the request about to go sends the proxy a Negotiate token, and
+    /// decides whether it first cleans up the context of an earlier one: curl 8.24.0 does so for every
+    /// request after a success, whatever <c>Persistent-Auth</c> the proxy answered (measured, BL-7104).
+    /// </summary>
+    /// <param name="kept">The connection's proxy Negotiate state, or <see langword="null" /> for none.</param>
+    /// <param name="sent">The request's proxy Negotiate state, or <see langword="null" /> when it sends no token.</param>
+    private static bool NoteProxyNegotiateTokenSent(HttpNegotiateConnectionState? kept, HttpNegotiateConnectionState? sent)
+    {
+        if (kept is null || sent is null)
+        {
+            return false;
+        }
+
+        bool cleansUp = kept.Stage == HttpNegotiateStage.Succeeded;
+        kept.Stage = HttpNegotiateStage.Done;
+        return cleansUp;
+    }
+
+    /// <summary>Notes the final head of an exchange that sent the proxy a token: any status but 407 means the proxy accepted it.</summary>
+    private static void NoteProxyNegotiateResponse(HttpNegotiateConnectionState? kept, HttpResponseHead head)
+    {
+        if (kept is { Stage: HttpNegotiateStage.Done })
+        {
+            kept.Stage = head.StatusLine.StatusCode == 407 ? HttpNegotiateStage.None : HttpNegotiateStage.Succeeded;
+        }
+    }
+
+    /// <summary>
     /// Decides whether <paramref name="header" /> of a final head is the proxy's Negotiate challenge to a
     /// request that sent it a token: a 407's <c>Proxy-Authenticate</c> offering Negotiate.
     /// </summary>
