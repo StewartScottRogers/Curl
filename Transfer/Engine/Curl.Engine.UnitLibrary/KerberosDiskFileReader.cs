@@ -11,6 +11,12 @@ namespace Curl.Engine;
 /// </summary>
 internal sealed class KerberosDiskFileReader : IKerberosFileReader
 {
+    /// <summary>Lists a directory's files; a test puts a refusal here.</summary>
+    internal Func<string, IEnumerable<string>> EnumerateFiles { get; init; } = Directory.EnumerateFiles;
+
+    /// <summary>Opens a file for reading and closes it; a test puts a refusal here.</summary>
+    internal Action<string> OpenAndClose { get; init; } = static path => PathAsGivenFiles.ForProcess.OpenRead(path).Dispose();
+
     /// <inheritdoc />
     public byte[]? ReadAllBytes(string path)
     {
@@ -24,7 +30,51 @@ internal sealed class KerberosDiskFileReader : IKerberosFileReader
         }
     }
 
+    /// <summary>
+    /// The names of the files in <paramref name="path" />; <see langword="null" /> when there is no such
+    /// directory, the user may not list it, or it goes while it is listed.
+    /// </summary>
+    /// <param name="path">The directory.</param>
+    public IReadOnlyList<string>? ListFileNames(string path)
+    {
+        if (!PathAsGivenFiles.ForProcess.DirectoryExists(path))
+        {
+            return null;
+        }
+
+        try
+        {
+            return [.. EnumerateFiles(path).Select(Path.GetFileName).OfType<string>()];
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     /// <inheritdoc />
-    public IReadOnlyList<string>? ListFileNames(string path) =>
-        PathAsGivenFiles.ForProcess.DirectoryExists(path) ? [.. Directory.EnumerateFiles(path).Select(Path.GetFileName).OfType<string>()] : null;
+    public bool IsReadRefused(string path)
+    {
+        try
+        {
+            if (PathAsGivenFiles.ForProcess.DirectoryExists(path))
+            {
+                _ = EnumerateFiles(path).Any();
+            }
+            else if (PathAsGivenFiles.ForProcess.FileExists(path))
+            {
+                OpenAndClose(path);
+            }
+
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
 }

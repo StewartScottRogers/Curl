@@ -82,4 +82,7 @@ public enum KerberosFileError
     /// (MIT's <c>KRB5_CC_END</c>).
     /// </summary>
     EndOfCache,
+
+    /// <summary>The user may not read the credential cache file (MIT's <c>KRB5_FCC_PERM</c>).</summary>
+    AccessDenied,
 }

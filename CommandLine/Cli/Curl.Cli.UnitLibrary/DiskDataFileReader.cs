@@ -257,8 +257,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     {
         if (files.NeedsKernel(path))
         {
-            using FileStream file = files.OpenRead(path);
-            return File.GetLastWriteTimeUtc(file.SafeFileHandle);
+            return files.LastWriteTimeUtcByStat(path);
         }
 
         FileAttributes attributes;

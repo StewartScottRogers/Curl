@@ -39,6 +39,11 @@ internal sealed class InMemoryKerberosFiles : IKerberosFileReader, IKerberosFile
         return ReturnsCopies && bytes is not null ? [.. bytes] : bytes;
     }
 
+    /// <summary>Gets the paths the user may not read.</summary>
+    public HashSet<string> Refused { get; } = [];
+
+    public bool IsReadRefused(string path) => Refused.Contains(path);
+
     public IReadOnlyList<string>? ListFileNames(string path) => directories.GetValueOrDefault(path);
 
     public bool AppendAllBytes(string path, ReadOnlySpan<byte> bytes)

@@ -28,12 +28,14 @@ In the same file family, `PathAsGivenFiles.FailureFor` (line 247) returns an `IO
 
 ## Acceptance criteria
 
-- [ ] `-z` with `..` in the path and a directory, an unreadable file and a FIFO behaves as curl 8.24.0 does on Linux, measured; no file is opened for it.
-- [ ] A path with `..` under a regular file, an existing one and a too long one give the reason curl gives, and the test named above also checks the `HResult`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `-z` with `..` in the path and a directory, an unreadable file and a FIFO behaves as curl 8.24.0 does on Linux, measured; no file is opened for it.
+- [x] A path with `..` under a regular file, an existing one and a too long one give the reason curl gives, and the test named above also checks the `HResult`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Real fault, measured 2026-12-28 against curl 8.24.0 (Linux, musl): with `-z sub/../X`, X a directory or a file the user may not read, Curl sent no If-Modified-Since; a FIFO hung; a too long name and a symlink loop read "cannot be used (errno N)". `--etag-compare sub/../afile/x` said "Invalid argument". After the fix all match; the reason words are glibc's ("File name too long"), where the measured musl curl says "Filename too long". `-z` now calls stat (`PathAsGivenFiles.LastWriteTimeUtcByStat`) and opens nothing.
 
 ## Log
 

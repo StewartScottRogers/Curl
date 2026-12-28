@@ -13,13 +13,19 @@ internal sealed class KernelPathCalls : IPathSystemCalls
         Opened.Add(Text(path));
         FileMode fileMode = (flags & 0x0080) != 0 ? FileMode.Create : (flags & 0x0020) != 0 ? FileMode.OpenOrCreate : FileMode.Open;
         errno = 0;
-        return File.OpenHandle(Text(path), fileMode, (flags & 3) == 0 ? FileAccess.Read : FileAccess.ReadWrite);
+        return File.OpenHandle(Text(path), fileMode, (flags & 3) == 0 ? FileAccess.Read : FileAccess.ReadWrite, FileShare.ReadWrite);
     }
 
     public int FileTypeOf(byte[] path, out int errno)
     {
         errno = 0;
         return Directory.Exists(Text(path)) ? 0x4000 : File.Exists(Text(path)) ? 0x8000 : -1;
+    }
+
+    public long ModificationTimeOf(byte[] path, out int errno)
+    {
+        errno = 0;
+        return new DateTimeOffset(File.GetLastWriteTimeUtc(Text(path))).ToUnixTimeSeconds();
     }
 
     public int Unlink(byte[] path)
