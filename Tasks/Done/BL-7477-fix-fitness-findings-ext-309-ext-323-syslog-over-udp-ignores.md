@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Syslog, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Connectors.cs, Transfer/Engine/Curl.Engine.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7477 — Fix fitness findings EXT-309, EXT-323: syslog over UDP ignores --interface and sends nothing to port 0
 
@@ -70,3 +70,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 327cf8e3 d704e7c6 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52232744538 passed

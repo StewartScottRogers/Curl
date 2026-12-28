@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Syslog, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests, Protocols/Abstractions, Hosts/Curl/Curl.Console/RateLimitedUploadStream.cs, Hosts/Curl/Curl.Console/RewindableRateLimitedUploadStream.cs, Hosts/Curl/Curl.Console.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7484 — Fix fitness findings EXT-321, EXT-322, EXT-325, EXT-326: syslog retry, progress, --url-query and timing differences
 
@@ -89,3 +89,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 1dd9a446 2b41a9a2 8bdd26f2 1def45ed 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52232744538 passed
