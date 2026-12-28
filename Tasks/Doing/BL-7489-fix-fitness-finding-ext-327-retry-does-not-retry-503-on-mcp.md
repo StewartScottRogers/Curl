@@ -38,15 +38,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-327's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-327's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
-- Lane 2: the fix is in the three protocols (report AnsweredOverHttp, status and headers on a refused status, including the SignalR and Socket.IO upgrades) and TransferRetrier (exit 8 counts when AnsweredOverHttp); wider than `touches`. Retry counts are pinned by unit tests, not by a server run.
+- Lane 2: the fix is in the three protocols (report AnsweredOverHttp, status and headers on a refused status, including the SignalR and Socket.IO upgrades) and TransferRetrier (exit 8 counts when AnsweredOverHttp); wider than `touches`. Repro run with a built curl against a loopback server answering 503: two requests on mcp, signalr and socketio.
 
 ## Log
 

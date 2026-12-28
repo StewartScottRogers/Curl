@@ -39,15 +39,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-339's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-339's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
-- Lane 2: fixed in the OpenAPI extension; BL-7512's check covers WithRequestHeaders, not the -H arguments this expander writes, so the refusal is here. ADR-2011. ClaimedArguments gained OtherArguments (outside `touches`) so a required body given with -d, --json or -T still passes. Also: a blank header value is sent as `name;`, and allowReserved encodes # [ ] & = +.
+- Lane 2: fixed in the OpenAPI extension; BL-7512's check covers WithRequestHeaders, not the -H arguments this expander writes, so the refusal is here. ADR-2011. ClaimedArguments gained OtherArguments (outside `touches`) so a required body given with -d, --json or -T still passes. The three repros run with a built curl on Windows: exit 2 each. Also: a blank header value is sent as `name;`, and allowReserved encodes # [ ] & = +.
 
 ## Log
 

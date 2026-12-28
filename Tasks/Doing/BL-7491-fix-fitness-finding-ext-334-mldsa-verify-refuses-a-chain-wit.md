@@ -38,15 +38,15 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-334's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] EXT-334's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
-- Lane 2: MlDsaPathCheck finds issuers by name. An issuer out of date is now refused, also under -k (ADR-2012). The finding's openssl s_server repro was not run here: Windows Schannel does not complete an ML-DSA handshake; hook unit tests cover the orders.
+- Lane 2: MlDsaPathCheck finds issuers by name. An issuer out of date is now refused, also under -k (ADR-2012). The finding's repro was run on Linux (.NET 10 Alpine image, OpenSSL 3.5.10 s_server): extra-then-intermediate and repeated-leaf chains give 200, another root in --cacert exit 60.
 
 ## Log
 
