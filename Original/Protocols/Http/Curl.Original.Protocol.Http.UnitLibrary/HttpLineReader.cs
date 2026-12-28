@@ -35,6 +35,12 @@ internal sealed class HttpLineReader(IConnection connection)
     internal bool HasReceived { get; private set; }
 
     /// <summary>
+    /// Gets a value indicating whether a whole line has been read, which tells a connection that died
+    /// before its status line was whole from one that failed after it.
+    /// </summary>
+    internal bool HasReadLine { get; private set; }
+
+    /// <summary>
     /// Gets what is asked, before each read from the connection, whether the lines end here
     /// instead, as if the peer had closed; it is given the bytes of the unfinished line
     /// received so far, possibly none. By default the lines never end early.
@@ -81,6 +87,7 @@ internal sealed class HttpLineReader(IConnection connection)
             RejectTooLong(lineLength);
             if (lineFeed >= 0)
             {
+                HasReadLine = true;
                 return Take(lineLength);
             }
 
