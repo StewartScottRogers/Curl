@@ -149,7 +149,8 @@ public sealed partial class HttpProtocolHandler
     /// one they are counted (<see cref="TransferReport.InformationalHeaderCount" />, for <c>%{num_headers}</c>)
     /// but kept out of <see cref="TransferReport.ResponseHeaders" />, which <c>%{header_json}</c> and
     /// <c>%header{}</c> read: curl 8.22.0 and 8.18.0 show none of them (STD-147, BL-5466). Only the last head's lines
-    /// count, none when it has none, whatever earlier 1xx heads held (curl 8.24.0, BL-7224).
+    /// count, none when it has none, whatever earlier 1xx heads held (curl 8.24.0, BL-7224), and of a 1xx head whose
+    /// write failed only the headers written (BL-7419).
     /// </summary>
     private static TransferReport WithHeadersBeforeFailure(TransferReport report, HttpTransferException failure, HttpStatusLine statusLine, TransferReport cut)
     {
@@ -160,7 +161,7 @@ public sealed partial class HttpProtocolHandler
 
         KeyValuePair<string, string>[] headers = HeadersBeforeFailure(failure.HeadBytesBeforeFailure);
         return statusLine.IsInformational
-            ? cut with { ResponseHeaders = [], InformationalHeaderCount = headers.Length }
+            ? cut with { ResponseHeaders = [], InformationalHeaderCount = failure.InformationalHeadersWritten ?? headers.Length }
             : cut with { ResponseHeaders = headers };
     }
 

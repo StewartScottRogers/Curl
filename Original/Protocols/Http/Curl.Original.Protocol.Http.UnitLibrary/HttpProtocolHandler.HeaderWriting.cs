@@ -10,7 +10,8 @@ public sealed partial class HttpProtocolHandler
     /// its line feed, as curl 8.21.0 calls its write callback once per header line; nothing
     /// when there is no header output. A failed write reports that line's length, so an
     /// <c>-i -o</c> file that cannot be opened gives <c>client returned ERROR on write of 17
-    /// bytes</c> for <c>HTTP/1.1 200 OK</c> (BL-2092).
+    /// bytes</c> for <c>HTTP/1.1 200 OK</c> (BL-2092), and carries how many bytes went out before that line
+    /// (<see cref="HttpTransferException.HeadBytesWrittenBeforeFailure" />).
     /// </summary>
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
     private static async ValueTask WriteHeadersAsync(Stream? headerOutput, ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken)
@@ -20,13 +21,43 @@ public sealed partial class HttpProtocolHandler
             return;
         }
 
-        while (!bytes.IsEmpty)
+        int written = 0;
+        try
         {
-            int lineFeed = bytes.Span.IndexOf((byte)'\n');
-            // No line feed (-1 read as uint) is the whole remainder: the line ends at the last byte at the latest.
-            int lineLength = (int)Math.Min((uint)lineFeed, (uint)(bytes.Length - 1)) + 1;
-            await WriteHeaderLineAsync(headerOutput, bytes[..lineLength], cancellationToken).ConfigureAwait(false);
-            bytes = bytes[lineLength..];
+            while (written < bytes.Length)
+            {
+                ReadOnlyMemory<byte> rest = bytes[written..];
+                int lineFeed = rest.Span.IndexOf((byte)'\n');
+                // No line feed (-1 read as uint) is the whole remainder: the line ends at the last byte at the latest.
+                int lineLength = (int)Math.Min((uint)lineFeed, (uint)(rest.Length - 1)) + 1;
+                await WriteHeaderLineAsync(headerOutput, rest[..lineLength], cancellationToken).ConfigureAwait(false);
+                written += lineLength;
+            }
+        }
+        catch (HttpTransferException failure)
+        {
+            failure.HeadBytesWrittenBeforeFailure = written;
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Writes the final head just read to the header output (<see cref="HttpResponseHeadReader.WriteHeadReportingEachHeaderFirstAsync" />).
+    /// When a line's write fails, the exchange's head is left as curl 8.24.0 knows it then: the bytes before that line,
+    /// the headers up to it, and no redirect URL (BL-7419).
+    /// </summary>
+    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    private static async ValueTask WriteFinalHeadAsync(HttpResponseHeadReader headReader, HttpExchange exchange, HttpResponseHead head, Stream? headerOutput, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await headReader.WriteHeadReportingEachHeaderFirstAsync(head.HeadBytes, bytes => WriteHeadersAsync(headerOutput, bytes, cancellationToken)).ConfigureAwait(false);
+        }
+        catch (HttpTransferException failure)
+        {
+            exchange.Head = head.WrittenUpTo(failure.HeadBytesWrittenBeforeFailure);
+            exchange.RedirectUrl = null;
+            throw;
         }
     }
 
