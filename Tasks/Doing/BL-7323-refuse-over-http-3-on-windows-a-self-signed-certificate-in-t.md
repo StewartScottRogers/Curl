@@ -40,6 +40,7 @@ Seen by session lane 3 on 2026-12-24 during BL-7276 on Windows with `--http3-onl
   certificate's holds digital signature and key encipherment only, which explains its exit 60.
 - Not measured, because no store may be changed: a self-signed certificate in a Windows store that curl does import.
 - The draft's rule: over QUIC on the Windows build, refuse with exit 60 a chain whose root has a key usage without certificate signing, unless `--cacert` or `--capath` leads to it. TCP is not changed.
+- Commits aa16a6a090 and a120838de9.
 - 2026-12-28: applied lane 3's draft, under ADR-2022 (not 1899). The draft's test certificate had no subject alternative name, so its `--ca-native` rows passed or failed on the name; fixed.
 - Measured with curl 8.24.0 against a loopback HTTP/3 server presenting the .NET development certificate already in the Windows stores (opened read only; no store changed): exit 60, `%{ssl_verify_result}` 1, with no option and with `--ca-native`; exit 0 with `--cacert` naming it, with and without `--ca-native`. curl takes over 20 s to load the stores on this computer, so use a long `-m`.
 - The CA cases are the `--cacert` and no-store measurements below: the stores hold no self-signed CA certificate whose key a server here could use.
