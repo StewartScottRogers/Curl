@@ -14,8 +14,11 @@ namespace Curl.Extended.Protocol.S3.Client;
 /// <param name="connector">Opens each connection.</param>
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
 /// <param name="partSize">The size of each part of a multipart upload.</param>
-internal sealed class S3ProtocolHandler(IConnector connector, Func<string, string?> environment, int partSize) : IProtocolHandler
+internal sealed class S3ProtocolHandler(IConnector connector, Func<string, string?> environment, int partSize) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Form | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Method | RequestOptions.Header | RequestOptions.TimeCondition | RequestOptions.Append;
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["s3"];
 

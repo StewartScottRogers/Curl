@@ -16,8 +16,11 @@ namespace Curl.Extended.Protocol.WebTransport;
 /// BL-6469); through a SOCKS4 proxy without <c>--masque</c> the transfer is refused
 /// with exit 97 and nothing is sent (ADR-1546).
 /// </summary>
-public sealed class WebTransportProtocolHandler : IProtocolHandler
+public sealed class WebTransportProtocolHandler : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+
     // The dial for a transfer, or null when it would bypass the transfer's proxy.
     private readonly Func<ITransferContext, Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>>?> dialFor;
 

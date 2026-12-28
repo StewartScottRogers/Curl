@@ -12,8 +12,11 @@ namespace Curl.Extended.Protocol.Memcached.Client;
 /// output (ADR-1999, ADR-2000). Everything a URL or its data can get wrong is refused before connecting.
 /// </summary>
 /// <param name="connector">Opens the connection to the server, or gives a kept one.</param>
-internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocolHandler
+internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
+    /// <inheritdoc />
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+
     /// <summary>The port connected to when the URL names none.</summary>
     internal const int DefaultPort = 11211;
 
@@ -73,8 +76,9 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
             return null;
         }
 
-        string needs = command.Shape.TakesData ? "needs" : "takes no";
-        return TransferResult.Failure(CurlExitCode.FailedInit, $"The memcached command {command.Shape.Name} {needs} data from -d or -T");
+        // Data given to a command that takes none is a refused option (exit 4, ADR-2006); missing data is not.
+        (CurlExitCode exitCode, string needs) = command.Shape.TakesData ? (CurlExitCode.FailedInit, "needs") : (CurlExitCode.NotBuiltIn, "takes no");
+        return TransferResult.Failure(exitCode, $"The memcached command {command.Shape.Name} {needs} data from -d or -T");
     }
 
     private async ValueTask<TransferResult> RunAsync(ITransferContext context, MemcachedUrlCommand command)
