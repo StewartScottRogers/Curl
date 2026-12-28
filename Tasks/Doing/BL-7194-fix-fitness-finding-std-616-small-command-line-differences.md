@@ -78,7 +78,7 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 ## Notes
 
-- Commits 60d73ef138 and 29f7a1851f. Every row was measured with curl 8.24.0 or taken from the finding, and is pinned in `FitnessStd616Tests` (Cli, Console) and the File and Http tests.
+- Commits 421d32725a and 56fd9fcc2b. Every row was measured with curl 8.24.0 or taken from the finding, and is pinned in `FitnessStd616Tests` (Cli, Console) and the File and Http tests.
 - Row a (`--ignore-content-length --max-filesize`) was still open: the Http library refused by Content-Length although the option leaves it unread.
 - Linux rows are proven by unit tests (CI runs them on Linux), not by a run of the built executable against a real `/proc` or `/dev/full`.
 

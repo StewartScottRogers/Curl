@@ -76,7 +76,7 @@ The review of 2026-12-27T1135 (https://github.com/StewartScottRogers/Surly/blob/
 
 ## Notes
 
-- Commit 60d73ef138.
+- Commit 421d32725a.
 - STD-622: no curl 8.24.0 on this computer has `--httpsig` (Windows official, curlimages, byo-curl), so the last line is the finding's own text. The exit 43 cases keep one line, unmeasured.
 - STD-623: `GET 43` measured on Windows and Linux (also with `-X PUT` and `-F`).
 
