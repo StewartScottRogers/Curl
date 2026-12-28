@@ -42,6 +42,8 @@ public sealed class CurlCommandRunnerRedirectProgressMeterTests
     private readonly MemoryStream standardOutput = new();
     private readonly MemoryStream standardError = new();
     private readonly ManualTimeProvider clock = new();
+    private MemoryStream standardInput = new();
+    private bool windows;
 
     public TestContext TestContext { get; set; } = null!;
 
@@ -92,6 +94,24 @@ public sealed class CurlCommandRunnerRedirectProgressMeterTests
         Assert.AreEqual(expected, StandardErrorText);
     }
 
+    [TestMethod]
+    public async Task RunAsync_RedirectedStandardInputUploadThatCannotRewind_EndsWithTheUploadedBytes()
+    {
+        // curl 8.24.0, -L -T . against a 307: exit 65, the last rows 100 and the bytes sent, chunk framing included (BL-7246).
+        const string Temporary = "HTTP/1.1 307 T\r\nLocation: /end\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+
+        standardInput = new UnseekableInput("hello upload!!!"u8.ToArray());
+        // On Windows curl reads "." through a socket, which never rewinds, so this runs as on Windows on every platform.
+        windows = true;
+
+        int exitCode = await RunAsync([Temporary, Ok], "-L", "-H", "Expect:", "-T", ".", Url);
+
+        string lastRow = StandardErrorText[..StandardErrorText.IndexOf("curl: (65)", StringComparison.Ordinal)].TrimEnd().Split('\r')[^1];
+        Diagnostics.Assert("exit code", 65, exitCode);
+        Assert.AreEqual(65, exitCode);
+        StringAssert.StartsWith(lastRow, "100     25   0      0   0     25 ");
+    }
+
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     /// <summary>
@@ -115,8 +135,8 @@ public sealed class CurlCommandRunnerRedirectProgressMeterTests
                     outputFiles,
                     standardOutput,
                     standardError,
-                    new MemoryStream(),
-                    runsOnWindows: false,
+                    standardInput,
+                    runsOnWindows: windows,
                     writesProgressMeter: true,
                     timeProvider: clock)
                 .RunAsync(arguments);
@@ -126,6 +146,12 @@ public sealed class CurlCommandRunnerRedirectProgressMeterTests
         Diagnostics.Act("stdout", Lf(Encoding.Latin1.GetString(standardOutput.ToArray())));
         Diagnostics.Act("stderr", Lf(StandardErrorText));
         return exitCode;
+    }
+
+    /// <summary>Standard input that is a pipe: it cannot seek.</summary>
+    private sealed class UnseekableInput(byte[] content) : MemoryStream(content)
+    {
+        public override bool CanSeek => false;
     }
 
     /// <summary>A connector whose connections advance the clock by 40 ms on every read that returns bytes.</summary>
