@@ -22,10 +22,13 @@ BL-7509 did this for the HTTP/1.x tunnel: `TcpConnector.HttpProxyTunnel.cs` sets
 
 ## Acceptance criteria
 
-- [ ] With `--proxy-http2` and a proxy that asks for Basic or Digest, the CONNECT requests the proxy receives equal curl 8.24.0's, pinned by a unit test in the Networking `.UnitTests` project.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] With `--proxy-http2` and a proxy that asks for Basic or Digest, the CONNECT requests the proxy receives equal curl 8.24.0's, pinned by a unit test in the Networking `.UnitTests` project.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Measured with curl 8.24.0 on Linux against an HTTP/2 proxy on this computer (Basic, anyauth, Digest, stale, Basic asked twice): Curl's CONNECT requests already equal curl's. Basic goes with every CONNECT at once; curl does not answer a 407 over HTTP/2 (exit 7), so no Digest value exists to keep. No product change; a unit test pins it.
+- curl's `-v` lines for the tunnel differ from Curl's (BL-7534).
 
 ## Log
 
