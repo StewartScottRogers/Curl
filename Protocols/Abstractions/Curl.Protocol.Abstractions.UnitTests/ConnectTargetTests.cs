@@ -322,10 +322,10 @@ public sealed class ConnectTargetTests
         diagnostics.Act("copy", copy);
         diagnostics.Assert("port", 443, copy.Port);
 
-        // Host and Port have no init accessor, so the only way to a new value is the
-        // positional constructor, which validates it.
-        Assert.IsNull(typeof(ConnectTarget).GetProperty(nameof(ConnectTarget.Host))!.SetMethod);
-        Assert.IsNull(typeof(ConnectTarget).GetProperty(nameof(ConnectTarget.Port))!.SetMethod);
+        // Host and Port validate a new value in their init accessors too (ADR-2027).
+        Assert.ThrowsExactly<ArgumentException>(() => target with { Host = " " });
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => target with { Port = 65536 });
+        Assert.AreEqual(("other.example", 80), ((target with { Host = "other.example" }).Host, (target with { Port = 80 }).Port));
         Assert.AreEqual("example.com", copy.Host);
         Assert.AreEqual(443, copy.Port);
     }

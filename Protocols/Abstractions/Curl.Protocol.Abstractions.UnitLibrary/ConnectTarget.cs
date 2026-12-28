@@ -28,12 +28,12 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// <summary>
     /// Gets the host to connect to; never empty or whitespace.
     /// </summary>
-    public string Host { get; } = RequireHost(Host);
+    public string Host { get; init => field = RequireHost(value); } = RequireHost(Host);
 
     /// <summary>
     /// Gets the TCP port to connect to, from 0 to 65535; port 0 is kept so the connect fails with exit 7, as curl's does (BL-3172).
     /// </summary>
-    public int Port { get; } = RequirePort(Port);
+    public int Port { get; init => field = RequirePort(value); } = RequirePort(Port);
 
     /// <summary>
     /// Gets the proxy to tunnel through to <see cref="Host" /> and <see cref="Port" />, or
@@ -263,6 +263,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// connector's own sockets.
     /// </summary>
     public ITcpSocketOpener? SocketOpener { get; init; }
+
+    /// <summary>
+    /// Gets what opens the connection to <see cref="Proxy" /> in place of a lookup and a dial, given the proxy's host
+    /// and port, as an extension that carries every connection through a tunnel does (ADR-2027); <see langword="null" />,
+    /// the default, to dial it.
+    /// </summary>
+    public Func<string, int, CancellationToken, ValueTask<ConnectResult>>? OpenFirstHop { get; init; }
 
     /// <summary>
     /// Gets the host the TLS handshake sends as its server name (SNI) and checks the server

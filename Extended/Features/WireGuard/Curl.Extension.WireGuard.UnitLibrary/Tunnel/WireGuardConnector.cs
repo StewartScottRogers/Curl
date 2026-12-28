@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Sockets;
 using Curl.Extension.WireGuard.Configuration;
 using Curl.Extension.WireGuard.IpStack;
+using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.WireGuard.Tunnel;
@@ -10,9 +11,9 @@ namespace Curl.Extension.WireGuard.Tunnel;
 /// Opens each connection of a transfer inside a WireGuard tunnel (ADR-1159): the peer that cryptokey routing picks for
 /// the target address, the tunnel to it, which every connection to that peer shares (ADR-1862), and a user-space TCP
 /// connection through it; curl's TLS handshake runs over that for a TLS target (ADR-1055). A host name is resolved by DNS over TCP through
-/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver. A target that
-/// asks for a SOCKS proxy or a <c>CONNECT</c> tunnel is refused rather than reached past the proxy or outside the
-/// tunnel (ADR-1814).
+/// the tunnel to the configuration's first <c>DNS</c> address (ADR-1161), never by the system resolver. A SOCKS proxy or
+/// a <c>CONNECT</c> tunnel is run by curl's connector over a connection to the proxy inside the tunnel, and
+/// <c>--connect-to</c> and <c>--resolve</c> change the address connected to (ADR-2027).
 /// </summary>
 /// <param name="configuration">The wg-quick configuration.</param>
 /// <param name="tunnels">The open tunnels.</param>
@@ -20,14 +21,16 @@ namespace Curl.Extension.WireGuard.Tunnel;
 /// <param name="httpOverTlsApplicationProtocols">What curl's connector offers through ALPN for <c>https</c>; <see langword="null" /> offers <c>http/1.1</c> alone.</param>
 /// <param name="quicConnector">
 /// Curl's connector, whose QUIC dialer opens its UDP through the hook's datagram connector and so through the tunnel
-/// (ADR-1163); <see langword="null" /> refuses QUIC.
+/// (ADR-1163), and which runs a proxy exchange over the tunnel (ADR-2027); <see langword="null" /> refuses QUIC and a proxy.
 /// </param>
+/// <param name="routing">What <c>--connect-to</c> and <c>--resolve</c> ask for; with <see langword="null" />, neither was given.</param>
 internal sealed class WireGuardConnector(
     WireGuardConfiguration configuration,
     WireGuardSharedTunnels tunnels,
     ITlsProvider? tlsProvider = null,
     IReadOnlyList<string>? httpOverTlsApplicationProtocols = null,
-    IConnector? quicConnector = null) : IConnector
+    IConnector? quicConnector = null,
+    TunnelRouting? routing = null) : IConnector
 {
     /// <summary>wg-quick's MTU when the configuration names none.</summary>
     public const int DefaultMtu = 1420;
@@ -46,7 +49,7 @@ internal sealed class WireGuardConnector(
         ArgumentNullException.ThrowIfNull(target);
         if (target.Proxy is { } proxy)
         {
-            return MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+            return MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.NotBuiltIn, ProxyRefusal(target, proxy));
         }
 
         try
@@ -71,7 +74,7 @@ internal sealed class WireGuardConnector(
         ArgumentNullException.ThrowIfNull(target);
         if (target.Proxy is { } proxy)
         {
-            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.NotBuiltIn, ProxyRefusal(target, proxy));
         }
 
         try
@@ -90,11 +93,27 @@ internal sealed class WireGuardConnector(
     public async ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
-        if (target.Proxy is { } proxy)
+        TunnelRouting routes = routing ?? TunnelRouting.None;
+        if (target.Proxy is not { } proxy)
         {
-            return ConnectResult.RefusedBeforeOpening(CurlExitCode.CouldntConnect, ProxyRefusal(target, proxy));
+            return await OpenAsync(routes.Routed(target), cancellationToken).ConfigureAwait(false);
         }
 
+        if (TunnelRouting.ProxyRefusal("--wireguard", target, proxy) is { } refusal)
+        {
+            return ConnectResult.RefusedBeforeOpening(CurlExitCode.NotBuiltIn, refusal);
+        }
+
+        // curl's connector runs the proxy exchange over the connection OpenFirstHop opens through the tunnel (ADR-2027).
+        return quicConnector is null
+            ? ConnectResult.RefusedBeforeOpening(CurlExitCode.NotBuiltIn, ProxyRefusal(target, proxy))
+            : await quicConnector.ConnectAsync(
+                target with { OpenFirstHop = (host, port, token) => OpenAsync(new ConnectTarget(routes.Resolved(host, port), port, UseTls: false) { Events = target.Events, DiagnosticLog = target.DiagnosticLog }, token) },
+                cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask<ConnectResult> OpenAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
         if (target.UseTls && tlsProvider is null)
         {
             return ConnectResult.Failed(CurlExitCode.NotBuiltIn, "TLS through the WireGuard tunnel is not built in");
