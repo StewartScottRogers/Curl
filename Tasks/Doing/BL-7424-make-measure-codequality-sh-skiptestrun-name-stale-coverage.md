@@ -29,3 +29,4 @@ BL-7086 added the check to the PowerShell script only. See its `Find-StaleCovera
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: ffa02111.

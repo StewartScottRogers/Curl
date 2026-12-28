@@ -29,3 +29,4 @@ Found doing BL-7351, which did this for MCP stdio servers (ADR-1936) through `Pr
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 4118276c.

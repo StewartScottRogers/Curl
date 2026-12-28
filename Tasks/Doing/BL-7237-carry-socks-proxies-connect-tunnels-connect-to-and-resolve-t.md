@@ -34,3 +34,4 @@ Measured on 2026-12-23 on Windows with the fixed build and loopback servers; the
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: c7c51c91 3b183577 444116a5 c271975f.

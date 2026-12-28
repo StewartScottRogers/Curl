@@ -29,3 +29,4 @@ Seen once by session lane 2 on 2026-12-24 on Windows, all 4 test methods passing
 ## Log
 
 - 2026-12-24: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: a31c1296.
