@@ -13,7 +13,8 @@ namespace Curl.Extension.WebDavTools.Transfer;
 /// way. It writes one tab-separated line per item to the output: <c>refused</c> and the href, <c>current</c> or
 /// <c>downloaded</c> and the local path. The first failure ends the sync with its result; it never deletes a local file.
 /// A collection with two members whose names differ only by case, on a file system that ignores case, fails with exit 23
-/// naming both before anything in it is downloaded (ADR-1746).
+/// naming both before anything in it is downloaded (ADR-1746). A sync that refused a listed href copies the rest, then fails with
+/// exit 23 naming what it refused (ADR-2004).
 /// </summary>
 /// <param name="localFolder">The local folder the transfer's collection maps to.</param>
 /// <param name="fileSystem">The local file system the planner checks for current files.</param>
@@ -22,6 +23,9 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
     /// <summary>The suffix of the file a download is written to before it replaces the local copy.</summary>
     public const string PartialFileSuffix = ".webdav-part";
 
+    // A server chooses how many members it lists, so the error message names only the first few.
+    private const int MostHrefsNamed = 10;
+
     /// <summary>Gets the local folder the transfer's collection maps to.</summary>
     public string LocalFolder => localFolder;
 
@@ -29,7 +33,9 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
     {
         try
         {
-            return await SyncAsync(context, context.Url, localFolder, next);
+            List<string> refusedHrefs = [];
+            var result = await SyncAsync(context, context.Url, localFolder, refusedHrefs, next);
+            return result.IsSuccess && refusedHrefs.Count > 0 ? IncompleteCopy(refusedHrefs, result) : result;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
@@ -50,7 +56,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         return CurlUrl.Parse(path + "/" + Uri.EscapeDataString(Path.GetFileName(item.LocalPath)) + (isCollection ? "/" : ""));
     }
 
-    private async Task<TransferResult> SyncAsync(ITransferContext context, CurlUrl url, string folder, Func<ITransferContext, ValueTask<TransferResult>> next)
+    private async Task<TransferResult> SyncAsync(ITransferContext context, CurlUrl url, string folder, List<string> refusedHrefs, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
         var listing = await WebDavCollectionListing.ListAsync(context, url, next);
         if (listing.Entries is not { } entries)
@@ -62,6 +68,7 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         Directory.CreateDirectory(folder);
         foreach (var refusal in plan.Refusals)
         {
+            refusedHrefs.Add(refusal.Href);
             await WriteLineAsync(context, "refused", ServerTextEscaping.EscapeListedName(refusal.Href));
         }
 
@@ -75,7 +82,19 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
             await WriteLineAsync(context, "current", current.LocalPath);
         }
 
-        return await DownloadAllAsync(context, url, plan, next) ?? await SyncSubCollectionsAsync(context, url, plan, next) ?? listing.Result;
+        return await DownloadAllAsync(context, url, plan, next) ?? await SyncSubCollectionsAsync(context, url, plan, refusedHrefs, next) ?? listing.Result;
+    }
+
+    // Everything else was synced; the copy still lacks what was refused, so it is not a success (EXT-341). The output names them all.
+    private static TransferResult IncompleteCopy(List<string> refusedHrefs, TransferResult result)
+    {
+        var named = string.Join(", ", refusedHrefs.Take(MostHrefsNamed).Select(ServerTextEscaping.EscapeListedName));
+        var unnamed = refusedHrefs.Count - MostHrefsNamed;
+        return TransferResult.Failure(
+            CurlExitCode.WriteError,
+            $"--webdav-sync: the copy is incomplete, refused {named}" + (unnamed > 0 ? $" and {unnamed} more" : ""),
+            result.BytesTransferred) with
+        { Report = result.Report };
     }
 
     private static TransferResult? CaseCollisionOf(WebDavSyncPlan plan)
@@ -104,11 +123,11 @@ internal sealed class WebDavSyncTransferHook(string localFolder, IWebDavLocalFil
         return null;
     }
 
-    private async Task<TransferResult?> SyncSubCollectionsAsync(ITransferContext context, CurlUrl url, WebDavSyncPlan plan, Func<ITransferContext, ValueTask<TransferResult>> next)
+    private async Task<TransferResult?> SyncSubCollectionsAsync(ITransferContext context, CurlUrl url, WebDavSyncPlan plan, List<string> refusedHrefs, Func<ITransferContext, ValueTask<TransferResult>> next)
     {
         foreach (var subCollection in plan.SubCollections)
         {
-            var result = await SyncAsync(context, MemberUrl(url, subCollection, true), subCollection.LocalPath, next);
+            var result = await SyncAsync(context, MemberUrl(url, subCollection, true), subCollection.LocalPath, refusedHrefs, next);
             if (!result.IsSuccess)
             {
                 return result;

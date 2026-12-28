@@ -88,9 +88,53 @@ public sealed class WebDavSyncTransferHookTests
 
         var result = await Hook().ExecuteAsync(Context(output), origin.Invoke);
 
-        Assert.IsTrue(result.IsSuccess);
+        Assert.AreEqual((CurlExitCode.WriteError, "--webdav-sync: the copy is incomplete, refused /other/x.txt"), (result.ExitCode, result.ErrorMessage));
         Assert.AreEqual("refused\t/other/x.txt\n", Encoding.UTF8.GetString(output.ToArray()));
         Assert.IsEmpty(Directory.GetFileSystemEntries(folder));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_MembersRefusedInTheTree_CopiesTheRestThenFailsWithExit23NamingThem()
+    {
+        var origin = Tree();
+        origin.Responses["PROPFIND /dav/sub/"] = (207, DavOrigin.Multistatus(
+            DavOrigin.File("/dav/sub/con.txt", 1, null),
+            DavOrigin.File("/dav/sub/c.txt", 1, null),
+            DavOrigin.File("/dav/sub/aux.", 1, null)));
+        var output = new MemoryStream();
+
+        var result = await Hook().ExecuteAsync(Context(output), origin.Invoke);
+
+        Assert.AreEqual(
+            (CurlExitCode.WriteError, "--webdav-sync: the copy is incomplete, refused /dav/sub/con.txt, /dav/sub/aux."),
+            (result.ExitCode, result.ErrorMessage));
+        Assert.AreEqual(207, result.Report!.ResponseCode);
+        Assert.AreEqual("C", File.ReadAllText(Path.Combine(folder, "sub", "c.txt")));
+        StringAssert.Contains(Encoding.UTF8.GetString(output.ToArray()), "refused\t/dav/sub/con.txt\nrefused\t/dav/sub/aux.\ndownloaded\t");
+    }
+
+    [TestMethod]
+    [DataRow(10, "/other/9")]
+    [DataRow(12, "/other/9 and 2 more")]
+    public async Task ExecuteAsync_ManyRefusedMembers_NamesTheFirstTenAndCountsTheRest(int count, string end)
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus([.. Enumerable.Range(0, count).Select(index => DavOrigin.File($"/other/{index}", 1, null))]));
+
+        var result = await Hook().ExecuteAsync(Context(new MemoryStream()), origin.Invoke);
+
+        StringAssert.EndsWith(result.ErrorMessage, end);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ADownloadThatFailsAfterARefusal_GivesTheDownloadsResult()
+    {
+        var origin = new DavOrigin();
+        origin.Responses["PROPFIND /dav/"] = (207, DavOrigin.Multistatus(DavOrigin.File("/dav/nul", 1, null), DavOrigin.File("/dav/gone.txt", 1, null)));
+
+        var result = await Hook().ExecuteAsync(Context(new MemoryStream()), origin.Invoke);
+
+        Assert.AreEqual("The server answered GET /dav/gone.txt with 404", result.ErrorMessage);
     }
 
     [TestMethod]
