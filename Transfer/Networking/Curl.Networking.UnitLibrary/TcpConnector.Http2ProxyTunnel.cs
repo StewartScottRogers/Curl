@@ -35,7 +35,7 @@ public sealed partial class TcpConnector
         var authority = HttpProxyTunnel.FormatAuthority(tunnel.Destination.Host, tunnel.Destination.Port);
         events.ReportInfo($"Establish HTTP/2 proxy tunnel to {authority}");
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelRequested(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port);
-        var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields(authority, proxyAuthorization, _proxyTunnelOptions.UserAgent);
+        var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields(tunnel.Destination.Host, tunnel.Destination.Port, tunnel.Proxy, _proxyTunnelOptions, proxyAuthorization);
         (int StatusCode, Http2ProxyTunnelConnection? Tunnel) opened = default;
         string? unansweredMessage = null;
         ExceptionDispatchInfo? exception = null;

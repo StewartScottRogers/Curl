@@ -273,7 +273,7 @@ public sealed class Http2ProxyTunnelDuplexTests
     public async Task OpenAsync_WhileItsAcknowledgementIsStillGoingOut_DoesNotOpenYet()
     {
         var proxy = new LiveProxyConnection();
-        var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields("upload.test:443", null, null);
+        var headerFields = Http2ConnectFields.Of("upload.test");
         using var connect = new CancellationTokenSource();
         var opening = Http2ProxyTunnelConnection.OpenAsync(proxy, headerFields, connect.Token).AsTask();
         proxy.HoldWrites();
@@ -305,7 +305,7 @@ public sealed class Http2ProxyTunnelDuplexTests
     {
         var proxy = new LiveProxyConnection();
         proxy.SendBytes(TcpConnectorTests.ProxyFrames(TcpConnectorTests.StatusHeaders(1, "200")));
-        var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields("upload.test:443", null, null);
+        var headerFields = Http2ConnectFields.Of("upload.test");
         var (_, tunnel) = await Http2ProxyTunnelConnection.OpenAsync(proxy, headerFields, CancellationToken.None).AsTask().WaitAsync(HangGuard);
         return (proxy, tunnel!);
     }
