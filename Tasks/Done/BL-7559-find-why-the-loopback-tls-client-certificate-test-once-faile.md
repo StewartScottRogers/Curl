@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.ServerRequestedClientCertificate.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7559 — Find why the loopback TLS client-certificate test once failed its handshake on Windows
 
@@ -36,3 +36,4 @@ CI run 52334310114, attempt 1, job 161861094215 (2026-12-28): failed after 199 m
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 80f526a9 41e5ea48.
+- 2026-12-28: Doing -> Done. CI run 52369837824 passed

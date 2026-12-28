@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/SshJump, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7558 — End an --ssh-jump transfer when the jump host no longer answers the channel close
 
@@ -36,3 +36,4 @@ Measured 2026-12-28 with OpenSSH behind a relay that drops everything after the 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 6c3310c5 96c0ab37 c271975f.
+- 2026-12-28: Doing -> Done. CI run 52369837824 passed
