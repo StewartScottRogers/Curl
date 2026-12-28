@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TransferReport.cs, Transfer/Engine/Curl.Engine.UnitLibrary/]
+touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.ProxyConnect.cs, Transfer/Engine/Curl.Engine.UnitTests/ConnectionEndPointRecorderUsedProxyTests.cs]
 requirement: none
 created: 2026-12-28
 completed:
@@ -22,11 +22,16 @@ Found by session lane 6 on 2026-12-28 during BL-7406, measured with curl 8.24.0 
 
 ## Acceptance criteria
 
-- [ ] The case in Context is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
-- [ ] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins the fix (ADR-0482).
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] The case in Context is measured again on the current branch, and equals curl 8.24.0's on Windows and Linux, or the difference is explained in Notes.
+- [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins the fix (ADR-0482).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+- Done in e3c8d3a4ea, session lane 6, 2026-12-28.
+- Cause: `ConnectionEndPointRecorder.RecordProxyOf` did not count the HTTP proxy a `tftp` transfer asks for a UDP tunnel.
+- Measured 2026-12-28 with curl 8.24.0 on Linux and Windows: `%{proxy_used}` is equal for `tftp://` through every kind of proxy, `-p`, `--preproxy`, `all_proxy` and `--noproxy`.
+- The whole gate run and the tests on Windows and Linux passed on GitHub (run 52304177131), before the last three rebases; the solution build and the tests of the changed areas passed on Windows after the second; the third brought nothing into the changed projects.
 
 ## Log
 

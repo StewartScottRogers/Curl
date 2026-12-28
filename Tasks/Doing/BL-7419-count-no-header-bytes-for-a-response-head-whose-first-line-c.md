@@ -23,16 +23,16 @@ curl gives `103 0 0 23`, Curl gives `103 40 1 23`. curl counts each header line 
 
 ## Acceptance criteria
 
-- [ ] The case above, the same with a `200` alone, and an output that fails on a later line are measured with curl 8.24.0, and Curl gives the same `-w` values and `-v` lines.
+- [x] The case above, the same with a `200` alone, and an output that fails on a later line are measured with curl 8.24.0, and Curl gives the same `-w` values and `-v` lines.
 - [x] A focused, deterministic and platform-neutral unit test in the changed library's own `.UnitTests` project pins it (ADR-0482).
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
 
-- Done in 4526a2a953, session lane 6, 2026-12-28, but for the `-i` part named below, so the first criterion stays open.
+- Done in 4526a2a953, session lane 6, 2026-12-28, and its `-i` part in 334be5a67d (BL-7533).
 - Cause: a head was counted whole before it was written, and a 1xx head was shown whole before it was written. Each line is now shown, then written, then counted. `%{num_headers}`, `%{header_json}`, `%{content_type}` and `%{redirect_url}` follow the same rule.
 - Measured with curl 8.24.0 on Windows and Linux and now equal: `-i -o` and `-D` into a missing folder on a 103 (`103 0 0 23`) and on a 200 (`200 0 0 23`), and `-D` to a full disk that fails on a later line, over 1xx heads, redirects and folded headers.
-- Still different: `-i` or `-I` to an output that opens and then fails, such as a full disk. curl ignores the failed header write there, so it shows and counts the whole head and fails only at the body or at the close. That is a rule of the output, not of the head, and is filed as BL-7533.
+- `-i` or `-I` to an output that opens and then fails, such as a full disk: curl ignores the failed header write there, so it shows and counts the whole head and fails only at the body or at the close. That is a rule of the output, not of the head, and was done and measured in BL-7533.
 - Two differences of wording remain with `-D` to a full disk: a line longer than the output buffer is `Failure writing output to destination, passed N returned M` in curl, where M depends on the C library; and when the empty line fails, curl shows it before `Failed writing headers to out`, Curl after.
 - The whole gate run and the tests on Windows and Linux passed on GitHub (run 52273091222), before the last rebase; the build and the tests of the changed areas passed on Windows after it.
 
