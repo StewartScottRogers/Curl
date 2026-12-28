@@ -48,14 +48,21 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] EXT-306's acceptance check holds on the platforms it names.
-- [ ] EXT-335's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] EXT-306's acceptance check holds on the platforms it names.
+- [x] EXT-335's acceptance check holds on the platforms it names.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+Recorded as one exchange: `--segments` now sits inside `--record`/`--replay` and before PrivacyPass and DPoP (ADR-2002).
+The joined download reads as one `200` with the complete `Content-Length`. A recording that holds part of a response
+fails the replay with exit 18; a truncated exchange file reads as no recording (exit 7). `-H "Range: ..."` is part of
+the key, and two `-Z` transfers of one URL take turns moving the exchange into place. Checked end to end on Windows
+with a loopback server (5 rounds of record and replay, `-i`/`-w`, `-r`, `-Z`, `--retry`, a cut recording); Linux is
+covered by the unit tests on GitHub only.
 
 ## Log
 
