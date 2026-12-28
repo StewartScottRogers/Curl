@@ -14,17 +14,22 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+`--engine <name>` fails a transfer only when a TLS connection begins, off Windows.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+curl 8.24.0 loads the engine only for a TLS connection; Curl failed every transfer at set-up (ADR-0151).
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] A plain transfer with `--engine <name>` succeeds, and a TLS one fails with exit 53 or 66 and curl 8.24.0's text before the handshake, off Windows, pinned by unit tests.
 
 ## Notes
+
+- Compared with `curlimages/curl:8.24.0` (OpenSSL 3.5.10), an engine build: `--engine list` prints `rdrand` and `dynamic`.
+- Measured: plain HTTP succeeds; HTTPS and an HTTPS proxy fail after the TCP connect, before `--ciphers`, `--cert`, `--curves` and `--sigalgs` are read; the dynamic text is now spelt `initialize`.
+- HTTP/3 with an engine is unmeasured (no engine build with HTTP/3); Curl fails it as over TCP.
+- `--engine rdrand` loads in that build; Curl has no engines and fails it with 53, as ADR-0151 lists none.
 
 ## Log
 
