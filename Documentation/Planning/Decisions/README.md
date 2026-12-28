@@ -1948,3 +1948,4 @@ Each option and the specific reason it lost.
 | [2021](ADR-2021-an-upload-from-a-piped-standard-input-waits-for-its-input-and-fails-in-the-write.md) | Under `-T -` from a pipe, an upload whose server ends the connection unanswered waits for its input and fails in the write, exit 55, not tried again; amends ADR-1928 (BL-7527) | Accepted | 2026-12-28 |
 | [2024](ADR-2024-every-attempt-of-one-transfer-keeps-its-handles-http-authentication.md) | Every `--retry` attempt of a transfer keeps the scheme picked and the Digest nonce of the one before, as curl's handle does; amends ADR-0692 and ADR-0699 (BL-7518) | Accepted | 2026-12-28 |
 | [2027](ADR-2027-ssh-jump-and-wireguard-carry-proxies-connect-to-and-resolve.md) | --ssh-jump and --wireguard carry proxies, --connect-to and --resolve | Accepted | 2026-12-28 |
+| [2029](ADR-2029-a-wireguard-close-waits-only-while-the-peer-answers.md) | A --wireguard close waits only while the peer answers | Accepted | 2026-12-28 |

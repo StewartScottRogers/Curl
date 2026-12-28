@@ -99,7 +99,8 @@ public sealed class WireGuardConnectorTests
     {
         TunnelTestPeer peer = new();
         FirstHopOpeningConnector curl = new();
-        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()), quicConnector: curl, routing: new TunnelRouting(["proxy.example:1080:10.0.0.1"], []));
+        ManualTimeProvider clock = new();
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, clock, RandomNumberGenerator.Create()), quicConnector: curl, routing: new TunnelRouting(["proxy.example:1080:10.0.0.1"], []));
 
         var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false) { Proxy = new ProxyEndpoint(ProxyKind.Socks5Hostname, "proxy.example", 1080, null) }, CancellationToken.None).AsTask();
         await peer.AcceptHandshakeAsync();
@@ -109,6 +110,13 @@ public sealed class WireGuardConnectorTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.IsNotNull(peer.OpenedEndpoint);
         Assert.AreEqual("10.0.0.1:1080", result.Connection!.RemoteEndPoint!.ToString());
+
+        // The peer answers nothing from here on: disposing still ends, after a short bound (BL-7547).
+        var waiting = clock.NextTimerAsync();
+        var disposing = result.Connection.DisposeAsync().AsTask();
+        await waiting;
+        clock.Advance(TcpConnection.CloseAcknowledgementLimit);
+        await disposing;
     }
 
     // Stands for curl's connector: it asks the opener for the proxy, as TcpConnector does.
