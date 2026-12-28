@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md, Documentation/Planning/Decisions/README.md, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/CLAUDE.md, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/IUploadLengthCheckingProtocolHandler.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/RetargetedTransferContext.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/StartLengthUploadStream.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferContextRequests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferContextSearch.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer/StartLengthUploadStreamTests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Transfer/TransferContextSearchTests.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/CLAUDE.md, Extended/Composition/Curl.Extension.Composition.UnitLibrary/ExtendedProtocolHandlers.cs, Extended/Composition/Curl.Extension.Composition.UnitLibrary/StartLengthUploadProtocolHandler.cs, Extended/Composition/Curl.Extension.Composition.UnitTests/ExtendedProtocolHandlersTests.cs, Extended/Composition/Curl.Extension.Composition.UnitTests/ShrunkUploadTests.cs, Extended/Composition/Curl.Extension.Composition.UnitTests/StartLengthUploadProtocolHandlerTests.cs, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/CLAUDE.md, Extended/Protocols/AzureStorage/Curl.Extended.Protocol.AzureStorage.UnitLibrary/Client/AzureStorageProtocolHandler.cs, Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary/Client/CoapProtocolHandler.cs, Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitLibrary/Client/DnsQueryProtocolHandler.cs, Extended/Protocols/GoogleCloudStorage/Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary/Client/GcsProtocolHandler.cs, Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcProtocolHandler.cs, Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Client/FitnessExt278Tests.cs, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/CLAUDE.md, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitLibrary/HelperExchange.cs, Extended/Protocols/Plugin/Curl.Extended.Protocol.Plugin.UnitTests/HelperUnreadableUploadTests.cs, Extended/Protocols/S3/Curl.Extended.Protocol.S3.UnitLibrary/Client/S3ProtocolHandler.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbProtocolHandler.cs, Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitLibrary/SocketIoProtocolHandler.cs, Extended/Protocols/SocketIo/Curl.Extended.Protocol.SocketIo.UnitTests/SocketIoProtocolHandlerTests.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitLibrary/Client/SyslogProtocolHandler.cs, Extended/Protocols/Syslog/Curl.Extended.Protocol.Syslog.UnitTests/Client/SyslogProtocolHandlerTests.cs, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionTests.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7511 — Fail an extended protocol's upload whose file shrinks during the transfer
 
@@ -32,7 +32,7 @@ with the protocol's own exception for exit 26. Look at `plugin`, which passes th
 - [x] A focused unit test in each changed library pins it.
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ with the protocol's own exception for exit 26. Look at `plugin`, which passes th
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: f63050a0 ff5c7a39 8faa2c02 722cb6df c271975f efc6e1b7.
+- 2026-12-27: Doing -> Done. CI run 52225098129 passed

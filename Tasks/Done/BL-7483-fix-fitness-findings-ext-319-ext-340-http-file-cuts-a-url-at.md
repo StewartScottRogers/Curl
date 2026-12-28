@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitLibrary]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7483 — Fix fitness findings EXT-319, EXT-340: --http-file cuts a URL at a space, expands globs and misses common forms
 
@@ -68,3 +68,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 21688b8d 1e5953dc 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52225098129 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/CLAUDE.md, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/Transfer/WebDavSyncTransferHook.cs, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitLibrary/WebDavToolsExtension.cs, Extended/Features/WebDavTools/Curl.Extension.WebDavTools.UnitTests/Transfer/WebDavSyncTransferHookTests.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7485 — Fix fitness finding EXT-341: --webdav-sync exits 0 when it refused members
 
@@ -42,7 +42,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -56,3 +56,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 20da4768 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52225098129 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Transfer/TransferContextRequestHeaders.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7512 — Refuse CR, LF and NUL in a request header an extension adds
 
@@ -34,3 +34,4 @@ Found by session lane 4 while fixing BL-7462 (ADR-1996). `TransferContextRequest
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: e00df2da aa16e487.
+- 2026-12-27: Doing -> Done. CI run 52225098129 passed

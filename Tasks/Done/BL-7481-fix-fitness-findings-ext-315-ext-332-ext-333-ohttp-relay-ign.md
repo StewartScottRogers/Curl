@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay/InnerRequest.cs, Extended/Features/ObliviousHttp/Curl.Extension.ObliviousHttp.UnitLibrary/Relay/InnerResponseOutput.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7481 — Fix fitness findings EXT-315, EXT-332, EXT-333: --ohttp-relay ignores -L, drops Set-Cookie and reports zero sizes
 
@@ -76,3 +76,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: b5ce1de2 06689101 56034a22 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52225098129 passed
