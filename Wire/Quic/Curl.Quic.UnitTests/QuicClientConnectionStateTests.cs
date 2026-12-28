@@ -554,6 +554,26 @@ public sealed class QuicClientConnectionStateTests
         Assert.HasCount(1, replies[3]);
     }
 
+    // curl 8.24.0 takes 65,536 bytes of handshake messages in Handshake packets and ends at one more with exit 56 (BL-7347).
+    [TestMethod]
+    [DataRow(65535UL, false, DisplayName = "the 65,536th byte is taken")]
+    [DataRow(65536UL, true, DisplayName = "the 65,537th ends the handshake")]
+    public void Receive_HandshakeCryptoAtOffset_FailsWith56Past65536Bytes(ulong offset, bool fails)
+    {
+        using QuicTestServer server = new() { FramesAfterHandshake = _ => [] };
+        using QuicClientConnectionState client = QuicClientConnectionStateTest.Client();
+        Run(client, server);
+        Diagnostics.Arrange("Handshake CRYPTO frame offset", offset);
+
+        client.Receive(server.Protect(QuicPacketType.Handshake, new QuicCryptoFrame(offset, new byte[] { 0 })));
+
+        Diagnostics.Act("failure", client.Failure?.ExitCode);
+        Diagnostics.Assert("failed", fails, client.Failure is not null);
+        Assert.AreEqual(fails ? CurlExitCode.RecvError : null, client.Failure?.ExitCode);
+        Assert.AreEqual(fails ? string.Empty : null, client.Failure?.Message);
+        Assert.AreEqual(fails, client.Failure?.EndsWithFailedToConnect ?? false);
+    }
+
     [TestMethod]
     public void Start_ClientHelloLargerThanOnePacket_SendsTwoFullDatagrams()
     {
