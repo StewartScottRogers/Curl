@@ -129,8 +129,11 @@ public sealed class MaxTimeWatchdog : IDisposable
     /// <returns>The watching sink.</returns>
     public ITransferProgress WatchProgress(ITransferProgress progress) => new ReceivedWatchingProgress(progress, this);
 
-    /// <summary>Gets how long an attempt has to end once <c>-m</c> has cancelled it: longer than the second a handler's own cleanup may take (ADR-1421).</summary>
-    public static TimeSpan EndingLimit { get; } = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// Gets how long an attempt has to end once <c>-m</c> has cancelled it: longer than the two seconds a mail handler waits
+    /// for its end-of-session reply (BL-7058), so that handler keeps its own result (STD-580, BL-7496).
+    /// </summary>
+    public static TimeSpan EndingLimit { get; } = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// Gets the clock <see cref="EndingLimit" /> runs on: the system's, whatever clock the transfer runs on, as it

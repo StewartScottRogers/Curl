@@ -364,6 +364,11 @@ public sealed class MaxTimeWatchdogTests
         Assert.AreSame(carried, await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => waiting));
     }
 
+    // STD-580: a mail handler waits two seconds for LOGOUT's reply once -m has passed, and keeps its own result.
+    [TestMethod]
+    public void EndingLimit_IsLongerThanTheEndOfSessionReplyWait() =>
+        Assert.IsTrue(MaxTimeWatchdog.EndingLimit > TimeSpan.FromSeconds(2), MaxTimeWatchdog.EndingLimit.ToString());
+
     // Whatever holds the attempt, -m ends the wait for it (BL-7156).
     [TestMethod]
     public async Task WaitForAttemptAsync_AttemptDeafToItsCancellation_IsGivenUpAfterTheEndingLimit()
