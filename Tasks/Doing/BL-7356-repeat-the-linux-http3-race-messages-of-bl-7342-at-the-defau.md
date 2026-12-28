@@ -33,9 +33,16 @@ For commands 1 and 2 curl 8.24.0's -v lines in order are: Trying 127.0.0.1 (twic
 
 ## Acceptance criteria
 
-- [ ] Notes hold the four commands' output at 200 ms from a native linux-x64 build, naming the build, and each last line is the one above; or a difference is fixed with a unit test that pins it (ADR-0482), inside the quality gates.
+- [x] Notes hold the four commands' output at 200 ms from a native linux-x64 build, naming the build, and each last line is the one above; or a difference is fixed with a unit test that pins it (ADR-0482), inside the quality gates.
 
 ## Notes
+- 2026-12-28: native AOT linux-x64 build of 2f67a8c361 (`dotnet publish -c Release -r linux-x64` in `mcr.microsoft.com/dotnet/sdk:10.0-noble-aot`), UDP sockets that never answer on 127.0.0.1 and 127.0.0.2, default happy-eyeballs timer. All four last lines and the `-v` line order match curl 8.24.0 (`i81b4u/byo-curl`) run against the same sockets. No code change.
+- `R` is `--resolve two.test:18500:127.0.0.1,127.0.0.2`. Last lines of Curl:
+  1. `curl: (28) Connection timed out after 4000 milliseconds` (curl: 4001)
+  2. `curl: (28) ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT` (same)
+  3. `curl: (28) Failed to connect to 127.0.0.1:18500 after 125 ms: Could not connect to server` (curl: 101 ms)
+  4. `curl: (28) Failed to connect to 127.0.0.1:18500 after 184 ms: Could not connect to server` (curl: 100 ms)
+- Lines 1 and 2 had `Failed to connect to two.test` at 146 ms and 124 ms (curl: 165 ms and 101 ms).
 
 ## Log
 
