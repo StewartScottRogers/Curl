@@ -323,6 +323,18 @@ public sealed class DnsFilterTraceEventsTests
     }
 
     [TestMethod]
+    public void ReportInfo_LocalhostThatDoesNotResolve_WritesNoCachedEntry()
+    {
+        var inner = new CountingTransferEvents();
+        Diagnostics.Arrange("host and port", "localhost:47115");
+
+        DnsFilterTraceEvents.Start(inner, "localhost", 47115).ReportInfo("Could not resolve: localhost:47115");
+
+        CollectionAssert.Contains(inner.Calls, "[DNS] [A+AAAA] hostip_resolv started -> 0");
+        CollectionAssert.DoesNotContain(inner.Calls, "[DNS] cached entry for localhost:47115 queries=A+AAAA");
+    }
+
+    [TestMethod]
     public void ReportInfo_LocalhostResolved_WritesNoResolveCompletion()
     {
         // curl answers localhost itself (measured, BL-1181 Notes).

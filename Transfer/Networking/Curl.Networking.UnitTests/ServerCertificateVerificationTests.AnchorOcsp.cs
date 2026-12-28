@@ -273,6 +273,9 @@ public sealed class ServerCertificateVerificationAnchorOcspTests
             FetchOcspResponse = (uri, _) => ocsp(uri),
             FetchRevocationList = (uri, _) => { fetchedLists?.Add(uri); return pki.CrlBytes; },
             RevocationDiagnosticLog = log ?? NoDiagnosticLog.Instance,
+
+            // Nothing here is fetched, so no time limit is under test: on a busy computer the checks alone took longer than the usual five seconds.
+            RevocationFetchBudget = Timeout.InfiniteTimeSpan,
             ReadChainStatus = _ => partial,
             ReadCertificatesBelowAnchorStatus = _ => unknown,
         };
