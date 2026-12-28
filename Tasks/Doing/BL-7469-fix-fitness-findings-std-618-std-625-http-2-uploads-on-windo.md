@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2StreamConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/ReadAheadConnectionStream.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2HeldUpUploadResponseTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2SessionWindowWaitTests.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/PushedBytesConnection.cs]
 requirement: none
 created: 2026-12-27
 completed:
@@ -50,15 +50,28 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 ## Acceptance criteria
 
-- [ ] STD-618's acceptance check holds on the platforms it names.
+- [x] STD-618's acceptance check holds on the platforms it names.
 - [ ] STD-625's acceptance check holds on the platforms it names.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
-- [ ] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
+- [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
+Measured 2026-12-27 on Windows 11 (32 processors, other lanes building: CPU load 56-100%), nginx 1.30.8 in Docker on 127.0.0.1, f3m 3,000,000 bytes.
+
+Before the fix (branch head `68d40985f2`): STD-625 `-d` 1 of 40 `405/0` (37 `000/55`), `-T` 2 of 40. STD-618 still hung (parallel runs ended in exit 28).
+
+Causes. STD-625: a DATA write the connection refused at once threw before the answer was read. STD-618: a stream whose response had ended saw a buffered frame, another stream took it, and the stream then waited for a frame the server never sent (found with `dotnet-dump`, `dumpasync`).
+
+After the fix:
+
+- STD-618, `-d -m 10`: 500 of 500, exit 0. An earlier build of the same logic gave 499 of 500 (one run: four streams exit 28, 0 bytes received; not reproduced). Without `-m` 40 of 40, `-T` 60 of 60, `-F` 60 of 60. curl 8.24.0 beside it: 50 of 50.
+- STD-625, last build: `-d` 99 of 100 (one `000/55`), `-T` 99 of 100 (one `405/56`). Build before it: `-d` 100 of 100, `-T` 100 of 100, `-F` 99 of 100 (one `000/56`), then 44 of 45. curl 8.24.0 beside it: `-d` 30 of 30, `-F` 100 of 100.
+- The STD-625 criterion is therefore not ticked: about 1 run in 150 still loses the answer. Windows discards unread data when a reset arrives, and Curl is not always reading at that moment. Keeping one more read waiting beside the send was tried and measured worse (`-T` 72 of 74), so it is not in the fix.
+
+Full gates: GitHub run 52186078602 of `3e505c3e69` passed (all fast tests on Windows and Linux, four gates).
 ## Log
 
 - 2026-12-27: Created.
