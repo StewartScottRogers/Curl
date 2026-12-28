@@ -60,7 +60,7 @@ internal sealed record EasyTransferHost(
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return PathAsGivenFiles.ForProcess.ReadAllBytes(path);
         }
         catch (IOException)
         {

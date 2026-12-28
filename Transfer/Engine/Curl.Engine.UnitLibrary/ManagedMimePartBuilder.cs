@@ -3,6 +3,8 @@ using Curl.Api.Codes;
 using Curl.Api.EngineContracts.Mime;
 using Curl.Api.Options.Http;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Engine;
 
 /// <summary>
@@ -91,7 +93,7 @@ internal sealed class ManagedMimePartBuilder(ManagedMimeBuilder owner) : IMimePa
 
         ReplaceData(new EasyMimeFile(path, SendsEmptyWhenMissing: true));
         fileName = Path.GetFileName(path);
-        return File.Exists(path) || Directory.Exists(path) ? CurlCode.Ok : CurlCode.ReadError;
+        return PathAsGivenFiles.ForProcess.FileExists(path) || PathAsGivenFiles.ForProcess.DirectoryExists(path) ? CurlCode.Ok : CurlCode.ReadError;
     }
 
     /// <summary><c>curl_mime_data_cb</c>: the read callback's content, or no data when <paramref name="read" /> is <see langword="null" />.</summary>

@@ -6,9 +6,9 @@ namespace Curl.Extension.Composition;
 /// <summary>
 /// Every extension's transfer hook activator, one entry per line (ADR-1007): each gives the extension's
 /// <see cref="ITransferHook" /> when an option group gave its option, otherwise <see langword="null" />. Each
-/// extension task adds its own line and nothing else here; the file is marked <c>merge=union</c> in
-/// <c>.gitattributes</c> and listed in <c>Tasks/SharedListFiles.txt</c>, so lanes adding different extensions
-/// do not overlap. A host passes them to <see cref="TransferHooks.ActivatedBy" /> for each option group. Plain
+/// extension task adds its own line and nothing else here. The order matters, so the file is not marked
+/// <c>merge=union</c>: two lanes adding hooks conflict in git rather than merge into a duplicated or wrong order.
+/// A host passes them to <see cref="TransferHooks.ActivatedBy" /> for each option group. Plain
 /// method references, no reflection, so native AOT sees every type. A hook that sends several requests, or changes a
 /// request's method or URL, is listed before the <c>--dpop</c> hook, so each request is signed on its own (ADR-1439).
 /// The <c>--checksum</c> and <c>--sigstore-bundle</c> hooks are listed before every hook that sends its own requests or puts a file

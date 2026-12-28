@@ -102,7 +102,7 @@ public sealed record Socks5AuthenticationOptions(bool AllowUserNameAndPassword, 
     {
         try
         {
-            return File.ReadAllText(path);
+            return PathAsGivenFiles.ForProcess.ReadAllText(path);
         }
         catch (IOException)
         {

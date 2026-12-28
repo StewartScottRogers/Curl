@@ -14,6 +14,9 @@ internal static class Program
     {
         ArgumentNullException.ThrowIfNull(args);
 
+        // Before anything opens a descriptor or a stream: curl's main_checkfds (ADR-2007).
+        StandardDescriptorReopening.ForCurrentPlatform();
+
         using Stream standardOutput = StandardOutputOpener.Open();
         using Stream standardError = new WriteFailureIgnoringStream(StandardErrorOpener.Open());
         using Stream standardInput = Curl.Core.ClosedStandardInputStream.Lazy(System.Console.OpenStandardInput, Curl.Core.ClosedStandardInputStream.ProcessInputIsRedirected);

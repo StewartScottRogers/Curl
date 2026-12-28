@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Cli;
 
 /// <summary>
@@ -59,7 +61,7 @@ public static class CommandLineParser
     private const string ExpansionPrefix = "expand-";
 
     /// <summary>Reads this process's environment, for the overloads given no reader of their own.</summary>
-    private static readonly Func<string, string?> ProcessEnvironmentVariable = Environment.GetEnvironmentVariable;
+    private static readonly Func<string, string?> ProcessEnvironmentVariable = EnvironmentVariableBytes.Read;
 
     /// <summary>Parses <paramref name="arguments"/>, the command line without the program name.</summary>
     /// <param name="arguments">The arguments; a <see langword="null"/> element reads as an empty argument.</param>
@@ -785,7 +787,12 @@ public static class CommandLineParser
     }
 
     /// <summary>Reports whether a file or a directory exists at <paramref name="path"/>, as curl's check does.</summary>
-    public static bool PathExistsOnDisk(string path) => PathExistsFollowingLinks(path, LinkTargetOnDisk);
+    public static bool PathExistsOnDisk(string path) => PathExistsOnDisk(path, PathAsGivenFiles.ForProcess);
+
+    // A path the kernel is given as it stands is looked up as stat() does it, links followed (ADR-2007).
+    internal static bool PathExistsOnDisk(string path, PathAsGivenFiles files) => files.NeedsKernel(path)
+        ? files.FileExists(path) || files.DirectoryExists(path)
+        : PathExistsFollowingLinks(path, LinkTargetOnDisk);
 
     /// <summary>The target the symbolic link at <paramref name="path"/> names, as written, or <see langword="null"/> when it is not a link.</summary>
     public static string? LinkTargetOnDisk(string path) => new FileInfo(path).LinkTarget;

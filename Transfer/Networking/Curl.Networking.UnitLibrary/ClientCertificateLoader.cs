@@ -224,7 +224,7 @@ internal static class ClientCertificateLoader
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return PathAsGivenFiles.ForProcess.ReadAllBytes(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -372,7 +372,7 @@ internal static class ClientCertificateLoader
     {
         try
         {
-            var keyPem = File.ReadAllText(keyPath);
+            var keyPem = PathAsGivenFiles.ForProcess.ReadAllText(keyPath);
             return keyPem.Contains(EncryptedPrivateKeyBegin, StringComparison.Ordinal)
                 || keyPem.Contains(LegacyEncryptedPemHeader, StringComparison.Ordinal);
         }
@@ -391,7 +391,7 @@ internal static class ClientCertificateLoader
 
     // LibreSSL on Windows is refused a directory, where the OpenSSL build reads nothing from one (BL-7367).
     private static (string? CertificatePem, string? OpenSslError) ReadPemCertificatesAs(ClientCertificateLibrary library, string path, int securityLevel) =>
-        library == ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
+        library == ClientCertificateLibrary.LibreSsl && PathAsGivenFiles.ForProcess.DirectoryExists(path)
             ? (null, TlsFailureMessages.OpenSslPermissionDenied)
             : ReadPemCertificates(path, securityLevel);
 
@@ -429,7 +429,7 @@ internal static class ClientCertificateLoader
         string? privateKeyType,
         string? passphrase,
         ClientCertificateLibrary library) =>
-        CombineWithPrivateKey(certificatePem, keyPath, () => File.ReadAllBytes(keyPath), privateKeyType, passphrase, library);
+        CombineWithPrivateKey(certificatePem, keyPath, () => PathAsGivenFiles.ForProcess.ReadAllBytes(keyPath), privateKeyType, passphrase, library);
 
     private static (X509Certificate2? Certificate, ConnectResult? Failure) CombineWithPrivateKey(
         string certificatePem,
@@ -472,12 +472,12 @@ internal static class ClientCertificateLoader
         byte[] contents;
         try
         {
-            contents = File.ReadAllBytes(path);
+            contents = PathAsGivenFiles.ForProcess.ReadAllBytes(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             // LibreSSL on Windows cannot open a directory at all, where OpenSSL opens it and cannot read it.
-            return Failed(library != ClientCertificateLibrary.LibreSsl && Directory.Exists(path)
+            return Failed(library != ClientCertificateLibrary.LibreSsl && PathAsGivenFiles.ForProcess.DirectoryExists(path)
                 ? TlsFailureMessages.OpenSslPkcs12NotRead(path)
                 : TlsFailureMessages.OpenSslPkcs12NotOpened(path));
         }
@@ -790,7 +790,7 @@ internal static class ClientCertificateLoader
         string text;
         try
         {
-            text = File.ReadAllText(path);
+            text = PathAsGivenFiles.ForProcess.ReadAllText(path);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or ArgumentException)
         {

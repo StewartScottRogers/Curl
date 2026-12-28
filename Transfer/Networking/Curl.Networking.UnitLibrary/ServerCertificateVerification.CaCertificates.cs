@@ -114,7 +114,7 @@ internal sealed partial class ServerCertificateVerification
     private static string ReadCaCertificateFile(string path) =>
         path.Length == 0
             ? throw new FileNotFoundException("The CA certificate file name is empty.")
-            : File.ReadAllText(path);
+            : PathAsGivenFiles.ForProcess.ReadAllText(path);
 
     // The OpenSSL build reads a --capath file's certificate blocks and the settings following any
     // of them (BL-5917, BL-5927), and in a later directory only the names no earlier one holds (ADR-1917).
@@ -158,7 +158,7 @@ internal sealed partial class ServerCertificateVerification
     // the certificates whose subject has that hash.
     private static IEnumerable<(X509Certificate2 Certificate, bool Rejects)> ReadHashedCertificates(string directory, string subjectHash)
     {
-        for (var number = 0; File.Exists(Path.Combine(directory, $"{subjectHash}.{number}")); number++)
+        for (var number = 0; PathAsGivenFiles.ForProcess.FileExists(Path.Combine(directory, $"{subjectHash}.{number}")); number++)
         {
             var text = ReadTextOrNothing(Path.Combine(directory, $"{subjectHash}.{number}"));
             foreach (var block in OpenSslCaFile.ReadUpToAnUndecodableBlock(text))
@@ -189,7 +189,7 @@ internal sealed partial class ServerCertificateVerification
     {
         try
         {
-            return File.ReadAllText(path);
+            return PathAsGivenFiles.ForProcess.ReadAllText(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

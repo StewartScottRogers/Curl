@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -26,7 +28,7 @@ internal static class DerCertificateFile
         byte[] contents;
         try
         {
-            contents = File.ReadAllBytes(path);
+            contents = PathAsGivenFiles.ForProcess.ReadAllBytes(path);
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException or ArgumentException)
         {
@@ -34,7 +36,7 @@ internal static class DerCertificateFile
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return (null, Directory.Exists(path) ? TlsFailureMessages.OpenSslIsADirectory : TlsFailureMessages.OpenSslPermissionDenied);
+            return (null, PathAsGivenFiles.ForProcess.DirectoryExists(path) ? TlsFailureMessages.OpenSslIsADirectory : TlsFailureMessages.OpenSslPermissionDenied);
         }
 
         return Read(contents);

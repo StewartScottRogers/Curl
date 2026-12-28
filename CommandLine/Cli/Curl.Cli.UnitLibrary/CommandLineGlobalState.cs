@@ -64,7 +64,7 @@ internal sealed class CommandLineGlobalState
 
     public bool ActsAsNtlmBuild { get; set; }
 
-    public Func<string, string?> ReadEnvironmentVariable { get; set; } = Environment.GetEnvironmentVariable;
+    public Func<string, string?> ReadEnvironmentVariable { get; set; } = EnvironmentVariableBytes.Read;
 
     public bool Silent { get; set; }
 

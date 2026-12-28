@@ -69,7 +69,7 @@ internal static partial class RawByteFileName
         Func<byte[], FileWriteMode, UnixFileMode, FileOpenResult>? openRaw,
         CancellationToken cancellationToken)
     {
-        if (openRaw is null || !HoldsEscapedByte(path))
+        if (openRaw is null || !GoesAsBytes(path))
         {
             return fileSystem.OpenForWriteAsync(path, mode, createMode, cancellationToken);
         }
@@ -81,6 +81,9 @@ internal static partial class RawByteFileName
     /// <summary>Tells whether <paramref name="path" /> holds a byte escaped as U+DC80 to U+DCFF.</summary>
     /// <param name="path">A file name.</param>
     /// <returns><see langword="true" /> when the name needs its raw bytes.</returns>
+    /// <summary>Whether <paramref name="path" /> goes to the operating system as bytes: it holds such a byte, or ".." off Windows (ADR-2007).</summary>
+    internal static bool GoesAsBytes(string path) => HoldsEscapedByte(path) || PathAsGivenFiles.ForProcess.NeedsKernel(path);
+
     internal static bool HoldsEscapedByte(string path) => path.AsSpan().IndexOfAnyInRange('\uDC80', '\uDCFF') >= 0;
 
     /// <summary>Encodes <paramref name="path" /> with each escaped byte as itself, then a NUL.</summary>

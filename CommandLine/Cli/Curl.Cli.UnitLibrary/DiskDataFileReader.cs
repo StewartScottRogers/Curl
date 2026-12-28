@@ -1,5 +1,7 @@
 using Curl.Core;
 
+using Curl.Protocol.Abstractions;
+
 namespace Curl.Cli;
 
 /// <summary>
@@ -32,13 +34,13 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
 
     private const string TooManyLevelsOfSymbolicLinks = "Too many levels of symbolic links";
 
-    private static readonly Func<string, byte[]> ReadAllBytesFromDisk = File.ReadAllBytes;
+    private static readonly Func<string, byte[]> ReadAllBytesFromDisk = PathAsGivenFiles.ForProcess.ReadAllBytes;
 
     private static readonly Func<Stream> OpenProcessStandardInput = Console.OpenStandardInput;
 
-    private static readonly Func<string, long> ReadFileLengthFromDisk = path => new FileInfo(path).Length;
+    private static readonly Func<string, long> ReadFileLengthFromDisk = PathAsGivenFiles.ForProcess.LengthOf;
 
-    private static readonly Func<string, Stream> OpenFileFromDisk = File.OpenRead;
+    private static readonly Func<string, Stream> OpenFileFromDisk = PathAsGivenFiles.ForProcess.OpenRead;
 
     /// <summary>
     /// The reader over the disk for the operating system this process runs on:
@@ -76,7 +78,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// </param>
     /// <returns>The reader.</returns>
     public static DiskDataFileReader ForStatFollowingLinksWith(Func<string, FileSystemInfo?> resolveFinalLinkTarget) =>
-        new(ReadAllBytesFromDisk, OpenProcessStandardInput, path => ReadLastWriteTimeUtcByStat(path, resolveFinalLinkTarget), false);
+        new(ReadAllBytesFromDisk, OpenProcessStandardInput, path => ReadLastWriteTimeUtcByStat(path, resolveFinalLinkTarget, PathAsGivenFiles.ForProcess), false);
 
     /// <summary>
     /// This reader with standard input opened through <paramref name="openReplacementStandardInput"/>
@@ -107,7 +109,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// <see langword="false"/> for curl's Windows build, which cannot open a directory; elsewhere a directory,
     /// or a file that opens and whose first read fails, as <c>/proc/self/mem</c> does.
     /// </remarks>
-    public bool OpensButCannotBeRead(string path) => !reportsWindowsErrors && (Directory.Exists(path) || OpensThenFailsToRead(path));
+    public bool OpensButCannotBeRead(string path) => !reportsWindowsErrors && (PathAsGivenFiles.ForProcess.DirectoryExists(path) || OpensThenFailsToRead(path));
 
     private bool OpensThenFailsToRead(string path)
     {
@@ -251,8 +253,14 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     /// file, so both are told apart here by looking for the file in the way. <see cref="File.GetAttributes(string)"/>
     /// does not follow a final symbolic link, so the link is followed afterwards.
     /// </summary>
-    private static DateTime ReadLastWriteTimeUtcByStat(string path, Func<string, FileSystemInfo?> resolveFinalLinkTarget)
+    internal static DateTime ReadLastWriteTimeUtcByStat(string path, Func<string, FileSystemInfo?> resolveFinalLinkTarget, PathAsGivenFiles files)
     {
+        if (files.NeedsKernel(path))
+        {
+            using FileStream file = files.OpenRead(path);
+            return File.GetLastWriteTimeUtc(file.SafeFileHandle);
+        }
+
         FileAttributes attributes;
         try
         {
@@ -304,7 +312,7 @@ public sealed class DiskDataFileReader(Func<string, byte[]> readAllBytes, Func<S
     {
         for (string? ancestor = Path.GetDirectoryName(path); !string.IsNullOrEmpty(ancestor); ancestor = Path.GetDirectoryName(ancestor))
         {
-            if (File.Exists(ancestor))
+            if (PathAsGivenFiles.ForProcess.FileExists(ancestor))
             {
                 return true;
             }

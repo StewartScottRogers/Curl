@@ -54,7 +54,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// on this computer, as curl 8.24.0 names <c>/etc/ssl/certs/ca-certificates.crt</c> on Debian (measured, BL-7296).
     /// </summary>
     internal static string OpenSslDefaultCaCertificateFile { get; } =
-        NamedCaBundle(ServerCertificateVerification.ConfigureCaBundleCandidates, File.Exists);
+        NamedCaBundle(ServerCertificateVerification.ConfigureCaBundleCandidates, PathAsGivenFiles.ForProcess.FileExists);
 
     /// <summary>The bundle the <c>CAfile:</c> line names: the first of <paramref name="candidates" /> that exists, or the first of all when none does.</summary>
     /// <param name="candidates">The paths a curl build looks for, in its order; at least one.</param>

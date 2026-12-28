@@ -88,7 +88,7 @@ internal sealed record HttpSignatureSetup(HttpSignatureSettings? Settings, CurlE
     {
         try
         {
-            return File.ReadAllText(fileName);
+            return PathAsGivenFiles.ForProcess.ReadAllText(fileName);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
