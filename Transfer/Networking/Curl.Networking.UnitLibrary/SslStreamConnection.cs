@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Security;
+using System.Security.Authentication;
 using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
 using System.Security.Cryptography.X509Certificates;
@@ -71,6 +72,9 @@ internal sealed class SslStreamConnection(
 
     private bool CertificateRequestedBeforeAnyPlaintext => ServerRequestedClientCertificate() && !_plaintextReceived;
 
+    // A stream that never authenticated has no protocol to ask for.
+    private bool IsTls12 => sslStream.IsAuthenticated && sslStream.SslProtocol == SslProtocols.Tls12;
+
     /// <summary>Gets the clock <see cref="AlertResetWait" /> is measured on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -86,7 +90,7 @@ internal sealed class SslStreamConnection(
     // The Schannel build's failf writes the text under -v as well (STD-441).
     private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
     {
-        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext)!;
+        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
         var lostToReset = TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified)
             && await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
         var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : text;

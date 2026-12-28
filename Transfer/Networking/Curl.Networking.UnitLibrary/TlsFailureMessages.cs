@@ -143,10 +143,11 @@ internal static class TlsFailureMessages
     /// <param name="presentedClientCertificate"><see langword="true" /> when <c>--cert</c> was presented.</param>
     /// <param name="insideTlsTunnel"><see langword="true" /> for TLS inside an HTTPS proxy's tunnel, where the Schannel build reports the read aborted (BL-5388).</param>
     /// <param name="serverRequestedClientCertificate"><see langword="true" /> when the handshake carried a client-certificate request and no plaintext has been read since (STD-192): a socket end is then the Schannel build's aborted receive, a certificate presented or not, verified or not (STD-253, BL-6494).</param>
+    /// <param name="isTls12"><see langword="true" /> when the connection is TLS 1.2: an alert that then follows a client-certificate request is, in the Schannel build, <c>SEC_E_DECRYPT_FAILURE</c> whatever the alert (BL-7389).</param>
     /// <returns>The message curl prints, or <see langword="null" />.</returns>
-    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false) =>
+    internal static string? AlertReadFailure(IOException failure, bool matchesSchannelBuild, bool presentedClientCertificate, bool insideTlsTunnel = false, bool serverRequestedClientCertificate = false, bool isTls12 = false) =>
         matchesSchannelBuild
-            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate)
+            ? SchannelAlertReadFailure(failure, insideTlsTunnel, serverRequestedClientCertificate, isTls12)
             : OpenSslAlertReadFailure(failure, presentedClientCertificate);
 
     /// <summary>
@@ -193,16 +194,23 @@ internal static class TlsFailureMessages
     // aborted receive, before the alert could be read, verified or not: under -k a read is already waiting when the alert comes, so the
     // reset discards it only once it was read, as curl's does (BL-6440, ConnectionStream.StartReadAhead).
     // Inside a proxy's TLS tunnel curl's read is aborted either way (BL-5388).
-    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool certificateRequestedBeforeAnyPlaintext)
+    private static string? SchannelAlertReadFailure(IOException failure, bool insideTlsTunnel, bool certificateRequestedBeforeAnyPlaintext, bool isTls12)
     {
         var status = FindSecurityStatus(failure);
         if (status is not null)
         {
-            return insideTlsTunnel ? SchannelAbortedReadFailure : SchannelStatusReadFailure(status);
+            return insideTlsTunnel ? SchannelAbortedReadFailure
+                : certificateRequestedBeforeAnyPlaintext && isTls12 ? SchannelTls12RefusalReadFailure
+                : SchannelStatusReadFailure(status);
         }
 
         return EndedBySocketAfterRefusal(failure, certificateRequestedBeforeAnyPlaintext) ? SchannelAbortedReadFailure : null;
     }
+
+    // curl 8.24.0 over TLS 1.2, against a server that refuses the client certificate, or the want of one, once the handshake
+    // is over (.NET's validation callback), whichever alert it sends (measured, BL-7389).
+    private const string SchannelTls12RefusalReadFailure =
+        "schannel: failed to read data from server: SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.";
 
     /// <summary>Gets the Schannel build's exit 56 text for a receive the server's reset aborted.</summary>
     internal static string SchannelAbortedReadFailure => "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted];
