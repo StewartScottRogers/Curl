@@ -22,12 +22,15 @@ Found while working BL-7464 (2026-12-27): `HttpCacheTransferHook.Answered` build
 
 ## Acceptance criteria
 
-- [ ] A hit of a stored 301 with a relative `Location` reports the same absolute redirect URL as the download.
-- [ ] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] A hit of a stored 301 with a relative `Location` reports the same absolute redirect URL as the download.
+- [x] A focused unit test in the fixed library's own `.UnitTests` project pins the behaviour.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
+
+- The cache entry now keeps the download's redirect URL (magic line CURL-HTTP-CACHE 2; older entries read as misses). The extension cannot call curl's own resolver, and a second resolver would differ from it.
+- Touched StoredResponse.cs, StoredResponseEncoding.cs and ADR-1020 besides the hook.
 
 ## Log
 

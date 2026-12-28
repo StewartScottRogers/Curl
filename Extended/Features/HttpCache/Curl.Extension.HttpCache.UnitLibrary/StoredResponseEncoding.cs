@@ -5,12 +5,12 @@ namespace Curl.Extension.HttpCache;
 /// <summary>
 /// The bytes of one stored response in a cache entry file: a magic line, then with
 /// <see cref="BinaryWriter"/> the status code, status line, request and response times as UTC
-/// ticks, the header count and each name and value, and the body length and body. Bytes that do
-/// not decode to exactly that, with nothing after the body, decode as no entry.
+/// ticks, the header count and each name and value, the body length and body, and the redirect URL (empty
+/// for none). Bytes that do not decode to exactly that, with nothing after it, decode as no entry.
 /// </summary>
 public static class StoredResponseEncoding
 {
-    private static readonly byte[] Magic = "CURL-HTTP-CACHE 1\n"u8.ToArray();
+    private static readonly byte[] Magic = "CURL-HTTP-CACHE 2\n"u8.ToArray();
 
     /// <summary>The entry file bytes of <paramref name="response"/>.</summary>
     public static byte[] Encode(StoredResponse response)
@@ -32,6 +32,7 @@ public static class StoredResponseEncoding
 
             writer.Write(response.Body.Length);
             writer.Write(response.Body);
+            writer.Write(response.RedirectUrl ?? string.Empty);
         }
 
         return stream.ToArray();
@@ -80,7 +81,10 @@ public static class StoredResponseEncoding
 
         var bodyLength = reader.ReadInt32();
         var body = reader.ReadBytes(bodyLength);
+        var redirectUrl = reader.ReadString();
         var isWhole = body.Length == bodyLength && stream.Position == stream.Length;
-        return isWhole ? new StoredResponse(statusLine, statusCode, headers, body, requestTime, responseTime) : null;
+        return isWhole
+            ? new StoredResponse(statusLine, statusCode, headers, body, requestTime, responseTime) { RedirectUrl = redirectUrl.Length == 0 ? null : redirectUrl }
+            : null;
     }
 }

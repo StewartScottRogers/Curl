@@ -32,10 +32,10 @@ specification decides. BL-4203 builds the rules and the on-disk entry as pure co
 - **The key** is SHA-256 over the method, a space and the target URI without user information
   or fragment (§2), as 64 lowercase hex digits: a file name that is safe on every platform and
   has no length or character limits to escape.
-- **The entry file** is `<key>.entry`: a magic line `CURL-HTTP-CACHE 1`, then `BinaryWriter`
-  fields (status code, status line, request and response times as UTC ticks, headers, body).
+- **The entry file** is `<key>.entry`: a magic line `CURL-HTTP-CACHE 2`, then `BinaryWriter`
+  fields (status code, status line, request and response times as UTC ticks, headers, body, redirect URL).
   A write goes to a temporary file and is moved over the entry, so readers never see half an
-  entry; any file that does not decode exactly, with nothing after the body, reads as no entry.
+  entry; any file that does not decode exactly, with nothing after the redirect URL, reads as no entry.
   `Vary` (§4.1) is left to the client flow that BL-4133 adds.
 
 ## Consequences

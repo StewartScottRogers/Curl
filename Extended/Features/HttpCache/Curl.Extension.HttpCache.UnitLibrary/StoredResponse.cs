@@ -21,6 +21,9 @@ public sealed record StoredResponse(
     DateTimeOffset RequestTime,
     DateTimeOffset ResponseTime)
 {
+    /// <summary>The URL the download reported as <c>-w %{redirect_url}</c>, which a reuse reports again; <see langword="null" /> for none.</summary>
+    public string? RedirectUrl { get; init; }
+
     /// <summary>
     /// This response with one <c>Age</c> field saying <paramref name="currentAge"/>, in place of any it arrived with,
     /// as a response reused without validation is sent (RFC 9111 §4, §5.1): whole seconds, from 0 to
