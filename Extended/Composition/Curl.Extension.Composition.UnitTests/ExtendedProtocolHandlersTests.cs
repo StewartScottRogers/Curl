@@ -73,7 +73,7 @@ public sealed class ExtendedProtocolHandlersTests
 
         CollectionAssert.AreEqual(
             new IProtocolHandler[] { first, second },
-            handlers.Select(handler => ((ControlCharacterEscapingProtocolHandler)handler).ExtensionHandler).ToArray());
+            handlers.Select(handler => ((StartLengthUploadProtocolHandler)((ControlCharacterEscapingProtocolHandler)handler).ExtensionHandler).ExtensionHandler).ToArray());
         CollectionAssert.AreEqual(new[] { Services, Services }, seen);
     }
 

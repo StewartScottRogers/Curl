@@ -2,8 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-27
-- Decision: Decided by Claude under Stewart's delegation (BL-7463, BL-7470, BL-7478, BL-7482)
-- Amends: [ADR-1101](ADR-1101-sigstore-bundle-verifies-a-download-before-it-is-written.md) (a resumed download), [ADR-1156](ADR-1156-dane-extension-checks-tlsa-records-validated-from-the-root-with-dane.md) and [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (how `--dane` reaches its resolver)
+- Decision: Decided by Claude under Stewart's delegation (BL-7463, BL-7470, BL-7478, BL-7482, BL-7511, BL-7485)
+- Amends: [ADR-1101](ADR-1101-sigstore-bundle-verifies-a-download-before-it-is-written.md) (a resumed download), [ADR-1156](ADR-1156-dane-extension-checks-tlsa-records-validated-from-the-root-with-dane.md) and [ADR-1828](ADR-1828-a-certificate-checks-own-lookups-go-through-the-tunnel-or-are-refused.md) (how `--dane` reaches its resolver), [ADR-1164](ADR-1164-webdav-tools-list-and-sync-a-collection-through-curls-http-stack.md) (the exit status of an incomplete sync)
 
 ## Context
 
@@ -68,3 +68,20 @@ multipart completion answered with anything but an `Error` counted as success, a
   complete, and a whole answer exactly as long as the `-C` offset, which curl does not read. Every other response is judged, the last one of a chain included.
 - `Repr-Digest` covers the whole representation, so a `206` that is a part cannot be judged by it; one whose `Content-Range` is
   all of it now is.
+
+## Added for BL-7511 and BL-7485: every extended protocol's upload, and an incomplete `--webdav-sync`
+
+The extended protocols besides `s3`, `gs`, `az`, `abfs` and `smb` sent a file that shrank as if what was left were all of it, with exit 0 from a server that accepted it. `--webdav-sync` exited 0 after refusing members.
+
+- **The composition holds every extended protocol's `-T` file to its length at the start** (`StartLengthUploadProtocolHandler` and
+  `StartLengthUploadStream`), so a new extension has the check without doing anything. The read past the shortened end throws, and the transfer is
+  exit 26 with curl's message whatever the handler made of it. `s3`, `gs`, `az`/`abfs` and `smb` check it themselves and are left alone. `-T -`
+  and a file of length zero are read to their end.
+- **Nothing is padded or completed.** The message protocols read the whole upload before announcing its length, so they send none of it.
+  `plugin` passes bytes on as it reads them: the helper is ended with its input still open, never told the upload is over. `syslog` sends each line
+  as a message; those already sent are whole and stay sent.
+- **`abfs` still replaces a file by creating it at its own path.** Writing to a temporary path and renaming would keep the old file when the
+  source shrinks after the first 8 MiB, but a SAS for that one file does not allow a second path, and the renamed file has the temporary file's owner
+  and access list, not those of the file it replaces: silent changes to uploads that work, against a loss that now is exit 26.
+- **`--webdav-sync` copies what it can, then fails with exit 23** when it refused a member, as for a case collision. The message names the first
+  ten refused, standard output all of them. Any other failure comes first.

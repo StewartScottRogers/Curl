@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.S3.Http;
 using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.S3.Client;
@@ -14,7 +15,7 @@ namespace Curl.Extended.Protocol.S3.Client;
 /// <param name="connector">Opens each connection.</param>
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
 /// <param name="partSize">The size of each part of a multipart upload.</param>
-internal sealed class S3ProtocolHandler(IConnector connector, Func<string, string?> environment, int partSize) : IProtocolHandler
+internal sealed class S3ProtocolHandler(IConnector connector, Func<string, string?> environment, int partSize) : IUploadLengthCheckingProtocolHandler
 {
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = ["s3"];

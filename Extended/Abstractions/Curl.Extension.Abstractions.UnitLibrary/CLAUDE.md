@@ -20,7 +20,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   write its own response and `TransferResult` (a fresh cached response), or call `next` with
   `context.WithOutputs(...)` (`TransferContextOutputs`) to capture curl's response and write a different
   one (a stored response for a 304), or with `context.WithRequest(url, method, body)`
-  (`TransferContextRequests`) to send a request of its own (a WebDAV `PROPFIND`) through curl's HTTP stack; a
+  (`TransferContextRequests`) to send a request of its own through curl's HTTP stack; a
   null method or body keeps the transfer's own; `RoutedThrough(proxy)` replaces its proxy (ADR-1702). By default it calls `next` unchanged. A hook adds `-w`
   variables by returning a `TransferResult` whose `Report` carries `ExtensionWriteOutValues` (name to text): `%{name}` prints
   the value only for a name curl has no variable of, so a curl variable is never shadowed, and a name
@@ -29,10 +29,8 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   other hooks get it: its JWK thumbprint and a proof for a `POST`. The hooking handler lends the first source among the
   hooks to the others as `TransferHookServices.DpopKeySource`, so a token one of them fetches is bound to the key
   (ADR-1367).
-- `TransferHookServices.StandardInput` is the transfer's standard input, the stream `-d @-` reads: the process's in the console,
-  the curl tool's stdin in curl-mcp, empty in Curl.Api. A hook that reads typed input reads it and never Console (ADR-1633).
-- `TransferHookServices.StandardError` is where a hook writes what it tells the user, the run's standard error: the process's in the
-  console, the curl tool's `standardError` in curl-mcp, `TextWriter.Null` in Curl.Api. A hook writes there and never to Console (ADR-1635).
+- `TransferHookServices.StandardInput` (the stream `-d @-` reads; empty in Curl.Api) and `StandardError` (`TextWriter.Null` in
+  Curl.Api) are the run's: a hook reads typed input and writes what it tells the user there, never to Console (ADR-1633, ADR-1635).
 - `Transfer/RequestHeadersSigner` signs a request a handler makes besides the transfer's own, such as a gRPC server
   reflection request (ADR-1454). A hook puts one on the transfer with `context.WithRequestSigner(signer)` and the handler
   asks `context.SignedHeadersFor(method, url, headers)` (`TransferContextRequestSigning`), which finds it through every
@@ -62,7 +60,7 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   A refused DNS resolver is named in the unresolved host's message (ADR-1703).
   A check's own lookups use the tunnel, or else the proxy, a host lends, or are refused (ADR-1828, ADR-2004).
 - `Arguments/IArgumentExpander` turns one extension option's value into curl command-line arguments (URLs, `-X`,
-  `-H`, `--data-binary`, `--next`), so an extension can supply whole requests. `ArgumentExpansion.Expand` replaces
+  `-H`, `--data-binary`, `--next`). `ArgumentExpansion.Expand` replaces
   each expander's `--name value` or `--name=value` in the top-level arguments with them (not after a bare `--`, not in
   `-K` files, and not again in an expansion); a host calls it before parsing (ADR-1040). The expander reads files and
   the environment through `ArgumentExpansionContext`'s delegates, and throws `ArgumentExpansionException` to end the
@@ -74,13 +72,15 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   `ArgumentsFor(ClaimedArguments, ...)` beside the value, each list in command-line order (`CompanionOptionValue`s
   and strings). A positional argument it does not claim stays a URL, and one right after an option that may take it
   as its value (`-d a=1`) is never claimed.
-
 - `UrlPercentDecoding` decodes part of an extension protocol's URL (ADR-1429): `BytesOf` gives every `%XX` its
   byte; `Utf8TextOf` gives the text, or `null`, which the extension refuses, for bytes that are not UTF-8.
 
 - `CertificateTransparency/EmbeddedTimestampVerification` verifies embedded SCTs (ADR-1770).
 
 - `Transfer/SslRequired{Refusal,Connector}`: `--ssl-reqd` (ADR-1704, 1752).
+
+- Uploads (ADR-2004): Composition gives a handler a `Transfer/StartLengthUploadStream`, which fails if the file shrinks, so a handler finds
+  its own hook's context with `context.FindContext<T>()`, never a cast. An `IUploadLengthCheckingProtocolHandler` checks itself.
 
 Held to the four quality gates in the root `CLAUDE.md`. Its tests are in
 `Curl.Extension.Abstractions.UnitTests`.

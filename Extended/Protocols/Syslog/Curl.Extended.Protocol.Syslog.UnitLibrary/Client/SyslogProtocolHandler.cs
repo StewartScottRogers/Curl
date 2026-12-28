@@ -1,6 +1,7 @@
 using Curl.Extended.Protocol.Syslog.Message;
 using Curl.Extended.Protocol.Syslog.Transport;
 using Curl.Extended.Protocol.Syslog.Url;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Syslog.Client;
@@ -33,7 +34,7 @@ internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Fu
 
     private async ValueTask<TransferResult> SendAsync(ITransferContext context)
     {
-        ISyslogTransport transport = SyslogTransportSelection.TransportFor((context as SyslogContext)?.Transport ?? SyslogTransportSelection.Udp, services, context);
+        ISyslogTransport transport = SyslogTransportSelection.TransportFor(context.FindContext<SyslogContext>()?.Transport ?? SyslogTransportSelection.Udp, services, context);
         RefuseLogin(context);
         SyslogUrl url = SyslogUrl.Read(context.Url, hostName);
         RefuseSslRequired(context);
