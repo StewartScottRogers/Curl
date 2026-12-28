@@ -385,6 +385,6 @@ internal sealed partial class ManagedEasyTransfer
             : [];
         ITransferEvents timer = waitLines.Count > 0 ? new ResponseWaitTimerTraceEvents(events, waitLines) : events;
         ITransferEvents readers = EngineComposition.TracesRead(traces) ? new ClientReaderResetTraceEvents(timer) : timer;
-        return EngineComposition.TracesWrite(traces) ? new ClientWriterTraceEvents(readers) : readers;
+        return EngineComposition.TracesWrite(traces) ? new ClientWriterTraceEvents(readers, !options.Http.HttpTransferDecoding) : readers;
     }
 }

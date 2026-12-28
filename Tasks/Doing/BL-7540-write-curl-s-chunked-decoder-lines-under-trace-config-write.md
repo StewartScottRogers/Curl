@@ -22,10 +22,14 @@ Seen in BL-7523: for a chunked response curl writes `[WRITE] looking for transfe
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the [WRITE] lines of a chunked response as curl 8.24.0 writes them.
+- [x] A unit test pins the [WRITE] lines of a chunked response as curl 8.24.0 writes them.
 - [ ] Changed libraries stay inside the four quality gates.
 
 ## Notes
+
+- `ChunkedBodyWriteTrace` writes curl 8.24.0's decoder lines; `--raw` and `--no-http-transfer-decoding` trace the raw bytes as body.
+- curl 8.24.0's `-v` and `--trace-ascii` data lines show the chunk framing too (`{ [16 bytes data]`), so Curl's data lines were already right; only the `[WRITE]` lines were missing.
+- Also changed, outside `touches`: `ManagedEasyTransfer.SetUp.cs` and `CurlCommandRunner.TransferEvents.cs` (pass whether the body is raw).
 
 ## Log
 
