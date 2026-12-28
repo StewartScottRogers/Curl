@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitLibrary/TftpTransferEvents.cs, Original/Protocols/Tftp/Curl.Original.Protocol.Tftp.UnitTests/TftpResolveVerboseLinesTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/DatagramResolution.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/DatagramOpenResultTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Transports.cs, Transfer/Engine/Curl.Engine.UnitTests/DatagramConnectorRunDnsCacheTests.cs, Transfer/Engine/Curl.Engine.UnitTests/EndPointRecordingDatagramConnectorTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/DnsCache.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.NameResolution.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpDatagramConnector.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorDnsCacheTests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpDatagramConnectorResolutionTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7547 — Write curl's DNS cache line for a second tftp transfer
 
@@ -46,3 +46,4 @@ Where the datagram connector's resolve is cached was not looked into; `touches` 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 53d2beac d85d3d1d c271975f.
+- 2026-12-28: Doing -> Done. CI run 52351539555 passed

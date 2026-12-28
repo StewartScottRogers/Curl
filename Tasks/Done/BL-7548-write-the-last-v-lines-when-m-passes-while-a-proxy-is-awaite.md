@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitLibrary/MaxTimeWatchdog.cs, Transfer/Core/Curl.Core.UnitTests/MaxTimeWatchdogFailureOfTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/Internals.md, Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.cs, Transfer/Engine/Curl.Engine.UnitTests/TransferPerformerTests.MaxTimeDuringConnect.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7548 — Write the last -v lines when -m passes while a proxy is awaited
 
@@ -45,3 +45,4 @@ Found by session lane 6 on 2026-12-28 while measuring BL-7546, with a loopback l
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 53d2beac d85d3d1d c271975f.
+- 2026-12-28: Doing -> Done. CI run 52351539555 passed
