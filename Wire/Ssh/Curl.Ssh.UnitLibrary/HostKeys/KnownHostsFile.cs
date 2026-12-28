@@ -24,7 +24,7 @@ namespace Curl.Ssh.HostKeys;
 /// names, or a hashed name whose base64 is broken) ends the reading: entries before it
 /// stay and every line after it is dropped. On Windows a CR LF line end reads as LF, as curl's
 /// text-mode <c>fopen</c> reads it; elsewhere the CR stays, so it is part of a key that ends its
-/// line, which then does not match (curl 8.24.0, STD-577, ADR-2012).
+/// line, which then does not match (curl 8.24.0, STD-577, ADR-2016).
 /// </para>
 /// </remarks>
 internal sealed class KnownHostsFile
