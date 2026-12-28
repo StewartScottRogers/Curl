@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicHandshakeFailures.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicClientConnectionState.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/HandshakeMessageLimits.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs]
 requirement: none
 created: 2026-12-24
-completed:
+completed: 2026-12-27
 ---
 # BL-7347 — End an HTTP/3 handshake with a very long certificate chain as curl does
 
@@ -58,3 +58,4 @@ End to end after the fix (published build, 127.0.0.1, DER 262135, 262136, 102391
 
 - 2026-12-24: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 822b3863 47f88e4b c271975f.
+- 2026-12-27: Doing -> Done. CI run 52211066811 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary/FtpSession.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7468 — Fix fitness findings STD-626, STD-627: active FTPS crashes, and FTP data connections ignore --resolve
 
@@ -73,3 +73,4 @@ Both findings reproduced on this branch before the fix and no longer do, on Wind
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: 5817ca02 be9e4e6e 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52211066811 passed

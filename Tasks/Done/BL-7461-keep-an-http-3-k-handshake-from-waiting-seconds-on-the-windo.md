@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltCertificateVerifier.cs, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7461 — Keep an HTTP/3 -k handshake from waiting seconds on the Windows chain build under CPU load
 
@@ -38,3 +38,4 @@ CRL addresses got no connection; with downloads allowed it got one). No certific
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: edcfd0a2 983484a7.
+- 2026-12-27: Doing -> Done. CI run 52211066811 passed

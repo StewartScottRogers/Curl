@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/SaslMechanismPreference.cs, Security/Authentication/Curl.Authentication.UnitLibrary/SaslMechanismRanking.cs]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7465 — Fix fitness finding STD-628: --digest, --ntlm and --negotiate still send the password with AUTH PLAIN on mail
 
@@ -65,3 +65,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 - 2026-12-27: Backlog -> Doing. Criteria at claim: c067249b 1f86c427 722cb6df c271975f 5b435bc9.
 - 2026-12-27: pushed as 83b49e44f3 and 2345e37c22. GitHub lane run 52194786503: build and fast tests passed on Windows and Linux; its
   final gates job was cancelled at its time limit, so the gates were scored from that run's shard coverage and local runs.
+- 2026-12-27: Doing -> Done. CI run 52211066811 passed
