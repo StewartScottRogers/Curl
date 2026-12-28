@@ -1,7 +1,7 @@
 ---
 id: BL-7511
 title: Fail an extended protocol's upload whose file shrinks during the transfer
-priority: Low
+priority: Medium
 assignee: Claude
 pipeline: feature
 depends-on: []
@@ -39,3 +39,4 @@ with the protocol's own exception for exit 26. Look at `plugin`, which passes th
 ## Log
 
 - 2026-12-27: Created.
+- 2026-12-27: Backlog -> Doing. Criteria at claim: f63050a0 ff5c7a39 8faa2c02 722cb6df c271975f efc6e1b7.
