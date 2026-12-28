@@ -29,3 +29,4 @@ Measured 2026-12-26 (BL-7387): curl 8.24.0 writes `* Uses proxy env variable htt
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 4bf87281.

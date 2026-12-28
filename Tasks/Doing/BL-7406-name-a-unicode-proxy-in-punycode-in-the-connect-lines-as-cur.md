@@ -29,3 +29,4 @@ Measured by session lane 2 on 2026-12-26 (BL-7387): curl 8.24.0 built from its r
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: e95f0a4a.

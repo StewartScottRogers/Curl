@@ -30,3 +30,4 @@ Found while working BL-7268. Measured 2026-12-23 on Windows: `curl -sS --url-que
 ## Log
 
 - 2026-12-23: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 017cf4ee 4f60acea.

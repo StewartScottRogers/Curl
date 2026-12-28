@@ -32,3 +32,4 @@ curl gives `103 0 0 23`, Curl gives `103 40 1 23`. curl counts each header line 
 ## Log
 
 - 2026-12-26: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: c307bc65 40307d67 c271975f.
