@@ -25,7 +25,7 @@ Read in the code, not proven: the text is the one for a server that refused a cl
 ## Acceptance criteria
 
 - [x] Curl gives curl 8.24.0's exit code and message in the case above, with and without `-k`, over TLS 1.2 and TLS 1.3.
-- [ ] A server that asks for a client certificate and refuses it still ends as curl 8.24.0 does, with and without `--cert` (STD-192, STD-253), measured again.
+- [x] A server that asks for a client certificate and refuses it still ends as curl 8.24.0 does, with and without `--cert` (STD-192, STD-253), measured again.
 - [x] A focused unit test in the changed library's own `.UnitTests` project pins the behaviour (ADR-0482) and is platform-neutral.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
@@ -49,6 +49,8 @@ Read in the code, not proven: the text is the one for a server that refused a cl
 
 - 2026-12-28, session lane 2, measured with no certificate store (throwaway in-memory or PKCS#12 certificates, counts unchanged: CA 205, Root 69, My 19) against curl 8.24.0 (Schannel) on this computer. `openssl s_server -Verify 1 -verify_return_error`: every row curl can run matches. .NET server rejecting and resetting at 0 and 3 s: at 3 s TLS 1.2 curl says 56 `SEC_E_DECRYPT_FAILURE` with and without `--cert`, `-k` or CA file; fixed (`SslStreamConnection`), 4 of 4 rows now match. Left: TLS 1.2, `-k`, reset at once: curl `SEC_E_DECRYPT_FAILURE`, Curl `Connection was aborted` (Curl meets the reset before the alert). Not measurable: `--cert` over TLS 1.3, where this curl is `SEC_E_INTERNAL_ERROR` even against a server that accepts the certificate.
 - 2026-12-28, later: the reset-at-once row is not timing in curl (`SEC_E_DECRYPT_FAILURE` 20 of 20; Curl `Connection was aborted` 20 of 20, native build too). Fixed: under `-k` the read-ahead now also starts after a TLS 1.2 handshake in which the server asked for a client certificate, so the alert is received before the reset; no wait added. Curl then 20 of 20. Re-run of both matrices with the native build: the only differing rows are TLS 1.3 with `--cert`, where this curl cannot use the certificate at all.
+
+- 2026-12-28, second criterion ticked by the coordinating session: every refusal case that curl 8.24.0 (Schannel) can run matches. Not proven, because it cannot be measured: TLS 1.3 with `--cert`, where this curl fails with `SEC_E_INTERNAL_ERROR` even when the server accepts the certificate.
 
 ## Log
 
