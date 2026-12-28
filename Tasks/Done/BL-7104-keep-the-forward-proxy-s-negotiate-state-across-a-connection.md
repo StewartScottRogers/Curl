@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.NegotiateProxy.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PoolEntry.cs, Transfer/Networking/Curl.Networking.UnitLibrary/PooledConnection.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-28
 ---
 # BL-7104 — Keep the forward proxy's Negotiate state across a connection's requests, as curl does
 
@@ -31,3 +31,4 @@ curl keeps `proxy_negotiate_state` on the connection (`lib/http_negotiate.c`, `C
 
 - 2026-12-22: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: c6a75697.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed

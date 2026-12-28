@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.HttpProxyTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyChallenge.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-28
 ---
 # BL-7103 — Write curl's proxy Negotiate lines on a CONNECT 407 that sent no token
 
@@ -31,3 +31,4 @@ Measured while doing BL-6998 with a mock proxy that answers 407 `Proxy-Authentic
 
 - 2026-12-22: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 8f798e09.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed

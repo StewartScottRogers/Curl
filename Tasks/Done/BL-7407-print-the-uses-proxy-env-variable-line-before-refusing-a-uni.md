@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/TransferProxySelectionPreProxyTests.cs, Transfer/Core/Curl.Core.UnitLibrary/ProxyUrlParser.cs, Transfer/Core/Curl.Core.UnitTests/ProxyUrlParserTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Traces.cs, Transfer/Engine/Curl.Engine.UnitLibrary/TransferPerformer.Setup.cs, Transfer/Engine/Curl.Engine.UnitTests/EngineCompositionRefusedProxyTests.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-28
 ---
 # BL-7407 — Print the Uses proxy env variable line before refusing a Unicode proxy name as curl does
 
@@ -37,3 +37,4 @@ Measured 2026-12-26 (BL-7387): curl 8.24.0 writes `* Uses proxy env variable htt
 
 - 2026-12-26: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 4bf87281.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication/Curl.Authentication.UnitLibrary]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7526 — Off Windows, Negotiate without libgssapi_krb5 exits 2 on a NetSecurityNative type initializer instead of using the hand-built route
 
@@ -31,3 +31,4 @@ completed:
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: fbecace0.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed

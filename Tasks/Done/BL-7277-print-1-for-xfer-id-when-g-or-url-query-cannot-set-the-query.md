@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/RefusedBeforeTheTransferTests.cs]
 requirement: none
 created: 2026-12-23
-completed:
+completed: 2026-12-28
 ---
 # BL-7277 — Print -1 for %{xfer_id} when -G or --url-query cannot set the query
 
@@ -34,3 +34,4 @@ Found while working BL-7268. Measured 2026-12-23 on Windows: `curl -sS --url-que
 
 - 2026-12-23: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 017cf4ee 4f60acea.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed

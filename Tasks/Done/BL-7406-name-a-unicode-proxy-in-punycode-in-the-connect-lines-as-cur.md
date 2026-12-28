@@ -8,7 +8,7 @@ depends-on: []
 touches: [Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrl.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/CurlUrlHost.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ProxyEndpoint.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/CurlUrlToIdnHostTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ProxyEndpointTests.cs, Transfer/Core/Curl.Core.UnitLibrary/ProxySelector.cs, Transfer/Core/Curl.Core.UnitTests/ProxySelectorUnicodeProxyNameTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Proxy.cs]
 requirement: none
 created: 2026-12-26
-completed:
+completed: 2026-12-28
 ---
 # BL-7406 — Name a Unicode proxy in Punycode in the connect lines as curl does under a UTF-8 locale
 
@@ -37,3 +37,4 @@ Measured by session lane 2 on 2026-12-26 (BL-7387): curl 8.24.0 built from its r
 
 - 2026-12-26: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: e95f0a4a.
+- 2026-12-28: Doing -> Done. CI run 52281117745 passed
