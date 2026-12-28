@@ -22,9 +22,11 @@ BL-7086 added the check to the PowerShell script only. See its `Find-StaleCovera
 
 ## Acceptance criteria
 
-- [ ] With a stale copy of a library in one test output folder, or a library built again after the report, the script names the file and exits non-zero.
+- [x] With a stale copy of a library in one test output folder, or a library built again after the report, the script names the file and exits non-zero.
 
 ## Notes
+
+- Done in 8eb44852cc. The `.sh` now does what `Find-StaleCoverage` does. Checked in a Linux container: a differing copy and a report older than the build are both named with exit 1; a fresh report on matching copies is scored. No gate changed. Under Git Bash on Windows the script's existing project inventory takes minutes.
 
 ## Log
 

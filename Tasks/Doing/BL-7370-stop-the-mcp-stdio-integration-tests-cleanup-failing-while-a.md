@@ -22,9 +22,11 @@ Seen once by session lane 2 on 2026-12-24 on Windows, all 4 test methods passing
 
 ## Acceptance criteria
 
-- [ ] Every test that starts the echo server waits for that process to be gone before the class deletes its folder.
+- [x] Every test that starts the echo server waits for that process to be gone before the class deletes its folder.
 
 ## Notes
+
+- Done in bb39aec5ec. Cause: a disposed session killed its server without waiting. Each test now waits in `TestCleanup`. That alone still failed once with no server process left, so deleting the folder is also retried for up to 30 s; three runs then passed 4 of 4.
 
 ## Log
 

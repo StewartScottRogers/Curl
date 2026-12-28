@@ -22,9 +22,11 @@ Found doing BL-7351, which did this for MCP stdio servers (ADR-1936) through `Pr
 
 ## Acceptance criteria
 
-- [ ] A unit test shows the helper's standard error bytes in the `--stderr` file, and on the process's standard error without the option.
+- [x] A unit test shows the helper's standard error bytes in the `--stderr` file, and on the process's standard error without the option.
 
 ## Notes
+
+- Done in e8e8aab803. Cause: the helper always inherited standard error. It is now piped and copied to `ProtocolHandlerServices.RedirectedStandardError` when `--stderr` redirects, and inherited otherwise (the test shows it is not piped).
 
 ## Log
 
