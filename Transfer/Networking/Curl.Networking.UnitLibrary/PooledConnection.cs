@@ -128,6 +128,10 @@ public sealed class PooledConnection : IConnection
     public HttpNegotiateConnectionState NegotiateState => _underlying.NegotiateState;
 
     /// <inheritdoc />
+    /// <remarks>Kept by the underlying connection, as <see cref="NegotiateState" /> is (BL-7104).</remarks>
+    public HttpNegotiateConnectionState ProxyNegotiateState => _underlying.ProxyNegotiateState;
+
+    /// <inheritdoc />
     /// <remarks>
     /// The underlying connection keeps it until it closes, so no later lease goes to another identity (ADR-1677).
     /// </remarks>

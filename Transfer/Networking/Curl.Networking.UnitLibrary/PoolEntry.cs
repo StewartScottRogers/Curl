@@ -75,6 +75,12 @@ internal sealed record PoolEntry(
     public HttpNegotiateConnectionState NegotiateState { get; } = new();
 
     /// <summary>
+    /// Gets where HTTP Negotiate authentication to the forward proxy stands on the connection, kept
+    /// for every lease of it (BL-7104).
+    /// </summary>
+    public HttpNegotiateConnectionState ProxyNegotiateState { get; } = new();
+
+    /// <summary>
     /// Gets or sets the identity NTLM or Negotiate authenticated the connection for at the origin, whose
     /// requests alone it then carries, or <see langword="null" /> while any request may use it (ADR-1677).
     /// </summary>
