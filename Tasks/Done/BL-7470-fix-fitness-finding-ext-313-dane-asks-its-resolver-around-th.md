@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Dane/Curl.Extension.Dane.UnitLibrary, Extended/Features/Dane/Curl.Extension.Dane.UnitTests, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Certificates, Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Connection/EndpointProxySelector.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Certificates/CertificateCheckTunnelTests.cs, Extended/Abstractions/Curl.Extension.Abstractions.UnitTests/Connection/EndpointProxySelectionTests.cs, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionCertificateCheckProxyTests.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Documentation/Planning/Decisions/ADR-2004-a-download-verifier-judges-the-whole-file-and-dane-asks-its-resolver-through-the-proxy.md]
 requirement: none
 created: 2026-12-27
-completed:
+completed: 2026-12-27
 ---
 # BL-7470 — Fix fitness finding EXT-313: --dane asks its resolver around the proxy given with -x
 
@@ -44,7 +44,7 @@ The `touches` above are the review's likely source files, or the nearest match w
 - [x] A focused unit test in the fixed library's own `.UnitTests` project pins each corrected behaviour (ADR-0482).
 - [x] Every new test is platform-neutral, or pinned per platform with `[OSCondition]`.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and the fast tests pass.
+- [x] `dotnet build -warnaserror` is clean and the fast tests pass.
 
 ## Notes
 
@@ -62,3 +62,4 @@ The `touches` above are the review's likely source files, or the nearest match w
 
 - 2026-12-27: Created.
 - 2026-12-27: Backlog -> Doing. Criteria at claim: acf30b74 1f86c427 722cb6df c271975f 5b435bc9.
+- 2026-12-27: Doing -> Done. CI run 52189157662 passed
