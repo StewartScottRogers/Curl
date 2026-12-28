@@ -21,7 +21,9 @@ out together, and curl then meets the end in its read as for `-T .`.
 
 ## Decision
 
-- `IRewindableUpload.BlocksWhileRead` says that a source's reads block the whole transfer. Only a piped standard input under `-T -` says so.
+- `IRewindableUpload.BlocksWhileRead` says that a source's reads block the whole transfer. A piped standard input under `-T -` says so, and off Windows also
+  one under `-T .` with `-m` (BL-7448): curl 8.24.0 then waits for the input itself until the time is up, and gives the `-T -` results of the table. The
+  table's `-T .` column was measured without `-m`.
 - The first read of such a source is over before the request head goes out.
 - When the server ends the connection without an answer while Curl waits for such a source, the upload goes on with the next piece, or with the end of the
   body, and the failure of that write is the transfer's: exit 55, not tried again.
