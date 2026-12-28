@@ -109,7 +109,7 @@ public sealed partial class KerberosKdcClientTests
     }
 
     [TestMethod]
-    public async Task GetForwardedTicketGrantingTicketAsync_CacheWithOnlyAnExpiredTicketGrantingTicket_ThrowsNoCredentialsAndSendsNothing()
+    public async Task GetForwardedTicketGrantingTicketAsync_CacheWithOnlyAnExpiredTicketGrantingTicket_ThrowsTicketExpiredAndSendsNothing()
     {
         FakeKdc kdc = new();
         using CredentialCache cache = Cache(Cached(FakeKdc.Alice, KerberosKdcClient.TicketGrantingServer(FakeKdc.Realm), FakeKdc.Now.AddHours(-1), FakeKdc.TicketGrantingSessionKey));
@@ -117,7 +117,7 @@ public sealed partial class KerberosKdcClientTests
         KerberosKdcException failure = await Assert.ThrowsExactlyAsync<KerberosKdcException>(
             () => ClientFor(kdc).GetForwardedTicketGrantingTicketAsync(cache, CancellationToken.None));
 
-        Assert.AreEqual(KerberosKdcError.NoCredentials, failure.Error);
+        Assert.AreEqual(KerberosKdcError.CachedTicketExpired, failure.Error);
         Assert.IsEmpty(kdc.Exchanges);
     }
 

@@ -48,6 +48,12 @@ public enum KerberosKdcError
     /// <summary>No password was given and the credential cache holds neither the service ticket nor a ticket-granting ticket.</summary>
     NoCredentials,
 
+    /// <summary>The credential cache holds its principal and no credential at all (MIT's "Credential cache is empty").</summary>
+    CredentialCacheEmpty,
+
+    /// <summary>The credential cache holds a ticket-granting ticket that is out of date (MIT's "Ticket expired").</summary>
+    CachedTicketExpired,
+
     /// <summary>The KDCs referred the TGS request to another realm more than <see cref="KerberosKdcClient.MaximumReferralHops" /> times, as a referral loop does.</summary>
     ReferralLimitExceeded,
 

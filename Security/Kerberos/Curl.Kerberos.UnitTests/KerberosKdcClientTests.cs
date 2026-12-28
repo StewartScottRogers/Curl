@@ -135,7 +135,7 @@ public sealed partial class KerberosKdcClientTests
     }
 
     [TestMethod]
-    public async Task GetServiceTicketAsync_KdcClockAheadEndsTheTicket_ThrowsNoCredentials()
+    public async Task GetServiceTicketAsync_KdcClockAheadEndsTheTicket_ThrowsTicketExpired()
     {
         FakeKdc kdc = new();
         CredentialCache cache = Cache(
@@ -145,7 +145,7 @@ public sealed partial class KerberosKdcClientTests
         KerberosKdcException failure = await Assert.ThrowsExactlyAsync<KerberosKdcException>(
             () => ClientFor(kdc).GetServiceTicketAsync(FakeKdc.Service, cache, CancellationToken.None));
 
-        Assert.AreEqual(KerberosKdcError.NoCredentials, failure.Error);
+        Assert.AreEqual(KerberosKdcError.CachedTicketExpired, failure.Error);
         Assert.IsNull(failure.KdcErrorCode);
         Assert.IsEmpty(kdc.Exchanges);
     }
