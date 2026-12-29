@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7619 — Exit 23 when a CONNECT reply cannot be written to a closed -D output
 
@@ -42,3 +42,4 @@ Found by lane 4 during BL-7613; the measurements are in its Notes. With stdout c
 - 2026-12-29: Backlog -> Doing. Criteria at claim: a01f3090 e40fbcb0 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the rest is BL-7621; claimed again with it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: ca12fa64 e40fbcb0 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52629861972 passed
