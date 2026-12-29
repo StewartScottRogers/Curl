@@ -1,0 +1,6 @@
+heavy: slot 1 of 3 after waiting 30 s
+Passed!  - Failed:     0, Passed:  3686, Skipped:     8, Total:  3694, Duration: 5 s - Curl.Engine.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  6653, Skipped:    38, Total:  6691, Duration: 1 m 39 s - Curl.Networking.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  1751, Skipped:     1, Total:  1752, Duration: 23 s - Curl.Conformance.Extended.UnitTests.dll (net10.0)
+Passed!  - Failed:     0, Passed:  4712, Skipped:     1, Total:  4713, Duration: 27 s - Curl.Conformance.UnitTests.dll (net10.0)
+ALL OK
