@@ -22,13 +22,17 @@ Found by lane 4 during BL-7615, which settled the CONNECT reply fields. The othe
 
 ## Acceptance criteria
 
-- [ ] Tests with two overlapping transfers show each mixed value first, then pass.
-- [ ] Every field of the recorder is per transfer, or Notes says why it may be shared.
-- [ ] `libcurl` multi transfers are checked for the same fault.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Tests with two overlapping transfers show each mixed value first, then pass.
+- [x] Every field of the recorder is per transfer, or Notes says why it may be shared.
+- [x] `libcurl` multi transfers are checked for the same fault.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Every mutable field of `ConnectionEndPointRecorder` now lives in one `TransferRecording` per async flow (`ConnectionEndPointRecorder.PerTransfer.cs`); only readonly things are shared. The redirect follower's flow keeps a hop's recording, so `%{errno}`, codes and end points carried to the next hop stay the transfer's own.
+- `libcurl` easy and multi transfers are not affected: `ManagedCurlEngine.CreateDispatcher` builds a new recorder for every perform. Only the curl tool's runner shares one.
+- The three tests of `ConnectionEndPointRecorderParallelTransferTests` failed on the old library with the other transfer's values, then passed. CI run 52618173248 passed.
 
 ## Log
 
