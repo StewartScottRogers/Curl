@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/F
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | Ran the -Site command: the mutant at HarTransferHook.cs:43 survived. The code has moved, so line 43 is now firstDelimiter < 0 -> <= 0 in the same member, Redacted. The expression in the title, at < 0 ? url, is now at line 47, and its mutant was killed in a separate -Site run. What remains is the line 43 mutant.
+
 ## Log
 
 - 2026-12-19: filed proposed.

@@ -42,6 +42,8 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsPr
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | The reproduction still matches, in the helper AssertTls13IsAvailableAsync (SslStreamTlsProviderTests.cs:1328). The named test calls it at line 375, so it can still end as inconclusive.
+
 ## Log
 
 - 2026-12-19: filed proposed.

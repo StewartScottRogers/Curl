@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Find-AdrNumberMismatches.ps1 -Root . -Ou
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | Find-AdrNumberMismatches.ps1, with its output sent to the scratch folder, reports exitCodesKnown 87 over 1895 ADRs. Both the exit-not-in-code and title-exit-mismatch checks produce candidates (44 and 37).
+
 ## Log
 
 - 2026-12-19: filed proposed.

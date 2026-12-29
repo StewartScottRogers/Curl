@@ -43,6 +43,7 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | In this window, run 50461287509 was not filed or green within 30 minutes (65.5 to file, 91.2 to green).
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | Ran the reproduction: no log hit or commit for 47201107878. This window: 51517751667 answered after 43 minutes, red 84.5 minutes.
 
 ## Log
 

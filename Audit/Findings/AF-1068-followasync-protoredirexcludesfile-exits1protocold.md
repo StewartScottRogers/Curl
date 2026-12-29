@@ -1,0 +1,47 @@
+---
+id: AF-1068
+title: FollowAsync_ProtoRedirExcludesFile_Exits1ProtocolDisabledInRedirect never checks the exit code
+auditor: quality
+severity: High
+status: proposed
+reason:
+key: quality:Transfer/Core/Curl.Core.UnitTests/RedirectFollowerTests.cs:FollowAsync_ProtoRedirExcludesFile_Exits1ProtocolDisabledInRedirect:name-lies
+reproduction: none
+task: none
+tasks:
+found: 2026-12-28
+found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
+scorecard: 2026-12-28_1510.md
+duplicate-of:
+closed:
+closed-how:
+closed-by:
+---
+# AF-1068 - FollowAsync_ProtoRedirExcludesFile_Exits1ProtocolDisabledInRedirect never checks the exit code
+
+## Summary
+
+High finding from the quality auditor at `Transfer/Core/Curl.Core.UnitTests/RedirectFollowerTests.cs:1388`: FollowAsync_ProtoRedirExcludesFile_Exits1ProtocolDisabledInRedirect never checks the exit code.
+
+## Evidence
+
+Location: `Transfer/Core/Curl.Core.UnitTests/RedirectFollowerTests.cs:1388`
+
+The only assertion compares result.ErrorMessage with the 'is disabled (in redirect)' text. The promised exit 1 (CurlExitCode.UnsupportedProtocol) is never asserted, so another exit code would pass. The test just above it does assert result.ExitCode.
+
+## Reproduction
+
+Run from the repository root:
+
+```powershell
+Select-String -Path Transfer/Core/Curl.Core.UnitTests/RedirectFollowerTests.cs -Pattern 'FollowAsync_ProtoRedirExcludesFile_Exits1' -SimpleMatch -Context 0,12
+```
+
+- Expected: The body asserts CurlExitCode.UnsupportedProtocol.
+- Actual: The body asserts only result.ErrorMessage.
+
+## Re-audits
+
+## Log
+
+- 2026-12-28: filed proposed.

@@ -43,6 +43,7 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | The redone-work rule is crossed again: lane 9 sent BL-6918 back to Backlog at 18:48:05, 19:48:05 and 20:48:05 and claimed it a 4th time, with no split or block. The logged reason is 'run ended without FACTORY: DONE', not BL-6028's held file. The task's own Log does not record these moves.
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | The reproduction ran: BL-6028 still shows two Doing -> Backlog lines and the split. By mechanism, this window has a task returned to Backlog repeatedly: BL-7389, 4 returns (2026-12-26 to 12-27), finished by session lanes.
 
 ## Log
 
