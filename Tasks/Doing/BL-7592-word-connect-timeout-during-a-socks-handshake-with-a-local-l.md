@@ -25,13 +25,14 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 - [x] curl 8.24.0 is measured with `--socks4`, `--socks5` and `--socks5-hostname` and a stalling proxy, and Curl's text and exit code are the same.
 - [x] Unit tests pin the phase after the lookup.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
 - Measured 2026-12-29, lane 5, curl 8.24.0 (Schannel), a loopback proxy that goes silent after the request that follows the local lookup (`--socks4`, `--socks4a`, `--socks5`, `--socks5-hostname`, and `--socks5` silent after the greeting), each with `--connect-timeout 2` and `-m 2`: always exit 28 `Connection timed out after N milliseconds`. Curl's binary printed the same in all ten before the fix, because its cancelled connector answered within the handler's 100 ms and its own result is used.
 - The fault is the phase left behind, which words the failure when the connector answers later (ADR-2019): after the lookup it said `Dialling` (`Connection timeout after N ms`), during it `ResolvingName` (`Resolving timed out`).
 - curl words the lookup itself `Connection timed out` too (8.24.0 `lib/multi.c`: `dns_resolved` is already set once the proxy's name is; read, not measured). So the lookup tells no phase and `HandshakingOverTcp` stays.
+- `dotnet build -warnaserror` clean; CI run 52494233071 passed; Measure-CodeQuality on Curl.Networking.UnitLibrary 0 failing members.
 ## Log
 
 - 2026-12-29: Created.
