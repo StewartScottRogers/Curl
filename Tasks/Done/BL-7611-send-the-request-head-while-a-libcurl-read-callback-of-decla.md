@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpRequestFraming.cs, Transfer/Engine/Curl.Engine.UnitLibrary/CallbackReadStream.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7611 — Send the request head while a libcurl read callback of declared length is paused
 
@@ -51,3 +51,4 @@ a callback over local data now sends its head alone if the callback pauses, as l
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: b2d92126 442585a9 ea9b7a9b 0f0fab1d c8b7598d c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52619906023 passed
