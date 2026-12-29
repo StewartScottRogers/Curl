@@ -32,7 +32,10 @@ for `--cert-status` by ADR-0191, and `Curves` or `SignatureAlgorithms` by ADR-01
 adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSSL build's `SSLKEYLOGFILE`, is ADR-0518's row (BL-2327): the provider hands `Curl.Tls`'s TLS 1.2 and TLS 1.3 settings one `NssKeyLogFile`, which appends each `CLIENT_RANDOM` line and each TLS 1.3 traffic secret line (BL-2339) and skips a file it cannot write; an OpenSSL-build connection with a client certificate (`ClientCertificate` or `ClientCertificateBlob`) is ADR-1661's row (BL-6880), which ADR-1676 widened to `-k` (BL-6974), because `SslStream` on Linux sends the certificate before it judges the server's chain, and without the intermediates its file held; and every other OpenSSL-build connection by ADR-1878 (BL-7274), because `SslStream` on Linux ends a renegotiation in which the server sends data before it reads the new ClientHello), `SslStreamTlsProvider` otherwise, so only in the Schannel build. There a client certificate from a file or from memory is
 ADR-2034's row (BL-7586): `ClientCertificateLoader` keeps its private key in memory alone, which `SslStream` refuses to sign with on
 Windows, so only a certificate of a Windows store is presented by `SslStream`; `SslStreamTlsProvider` hands the handshake over itself
-when a caller made it without asking `Choose`. Per
+when a caller made it without asking `Choose`. In the Schannel build the hand-built client is held to the TLS settings an administrator
+set in Windows (BL-7590, ADR-2037): the public constructors of both providers put `WindowsTlsPolicy`, read once from the registry
+through `IWindowsTlsSettingsReader`, beside the options, and `WindowsTlsOffer` narrows the profile and the version range
+to it; nothing left to offer is exit 35 before a byte is sent. Per
 ADR-0284 (BL-709) `CurvesAndSignatureAlgorithms.Apply` reads `--curves` through `OpenSslGroupList`
 and `--sigalgs` through `OpenSslSignatureAlgorithmList` (OpenSSL 3.5's syntax on every platform)
 and swaps the result into the profile's `supported_groups`, `key_share` and `signature_algorithms` in the OpenSSL build; the Schannel build ignores both, as curl 8.22.0 Schannel does (ADR-0874, BL-3305);
