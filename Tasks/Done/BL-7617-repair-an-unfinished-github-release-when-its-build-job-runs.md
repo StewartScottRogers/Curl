@@ -8,7 +8,7 @@ depends-on: []
 touches: [.github/workflows/release.yml]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7617 — Repair an unfinished GitHub release when its build job runs again
 
@@ -39,3 +39,4 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: b3fac55e 2a80045b c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52610829716 passed

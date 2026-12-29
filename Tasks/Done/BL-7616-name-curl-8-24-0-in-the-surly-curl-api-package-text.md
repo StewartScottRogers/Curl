@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api/README.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7616 — Name curl 8.24.0 in the Surly.Curl.Api package text
 
@@ -39,3 +39,4 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 1777c294 1785e165 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52610829716 passed
