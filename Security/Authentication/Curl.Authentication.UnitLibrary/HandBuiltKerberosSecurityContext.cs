@@ -22,6 +22,9 @@ internal sealed class HandBuiltKerberosSecurityContext(
     TimeProvider timeProvider,
     IKerberosRandomSource randomSource) : ISecurityContext
 {
+    private const string CachedTicketExpiredMessage = "Ticket expired";
+    private const string NoMatchingCredentialMessage = "Matching credential not found";
+
     private KerberosCredential? serviceTicket;
     private KerberosCredential? forwardedTicketGrantingTicket;
     private KerberosGssContext? gss;
@@ -59,6 +62,18 @@ internal sealed class HandBuiltKerberosSecurityContext(
         forwardedTicketGrantingTicket?.Dispose();
         serviceTicket?.Dispose();
     }
+
+    /// <summary>
+    /// Whether <paramref name="step" />, a first step of this context, failed for want of a ticket in the credential
+    /// cache: an unusable or empty cache, an expired ticket-granting ticket, or none that matches. The system GSS-API
+    /// library may still authenticate, reading another cache type or renewing from a client keytab (ADR-2038).
+    /// </summary>
+    /// <param name="step">The first step's answer.</param>
+    /// <returns><see langword="true" /> when the system library should be tried.</returns>
+    public static bool FoundNoUsableTicket(SecurityContextStep step) =>
+        step.Status == SecurityContextStatus.NoCredentials
+        || step.MechanismMessage == CachedTicketExpiredMessage
+        || step.MechanismMessage?.StartsWith(NoMatchingCredentialMessage, StringComparison.Ordinal) == true;
 
     private static SecurityContextStep Failure(SecurityContextStatus status) => new(status, []);
 
@@ -116,8 +131,8 @@ internal sealed class HandBuiltKerberosSecurityContext(
     {
         KerberosKdcError.ServerPrincipalUnknown => $"Server {failure.ServerPrincipal} not found in Kerberos database",
         KerberosKdcError.CredentialCacheEmpty => NegotiateFailureLines.GssApiEmptyCacheMessage,
-        KerberosKdcError.CachedTicketExpired => "Ticket expired",
-        KerberosKdcError.NoCredentials => "Matching credential not found" + tickets.DefaultCacheFileNote(),
+        KerberosKdcError.CachedTicketExpired => CachedTicketExpiredMessage,
+        KerberosKdcError.NoCredentials => NoMatchingCredentialMessage + tickets.DefaultCacheFileNote(),
         _ => null,
     };
 

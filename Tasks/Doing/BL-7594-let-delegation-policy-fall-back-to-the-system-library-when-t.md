@@ -29,6 +29,9 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 ## Notes
 
+- ADR-2038. MIT with an expired cache and a client keytab renews from the keytab: read in MIT 1.22.1's source
+  (``acquire_cred.c``: ``kg_cred_time_to_refresh``, ``maybe_get_initial_cred``), not measured with a KDC.
+
 ## Log
 
 - 2026-12-29: Created.

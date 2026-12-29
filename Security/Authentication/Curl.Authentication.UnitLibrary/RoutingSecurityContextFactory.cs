@@ -8,7 +8,7 @@ namespace Curl.Authentication;
 /// (<see cref="SspiNegotiateSecurityContext" />, ADR-0176); elsewhere the hand-built route for
 /// NTLM, and for Negotiate and Kerberos the system GSS-API context with the default
 /// credentials (except <c>--delegation policy</c>, which only the hand-built route can ask, so it goes there first and
-/// to the system GSS-API context only when the hand-built route answers <see cref="SecurityContextStatus.NoCredentials" />, ADR-1554, ADR-1578), falling back to the hand-built route only when it answers
+/// to the system GSS-API context only when the credential cache gives the hand-built route no ticket, ADR-1554, ADR-1578, ADR-2038), falling back to the hand-built route only when it answers
 /// <see cref="SecurityContextStatus.NoMechanism" />, and asking the hand-built route for the words of a first step the
 /// system context failed (<see cref="FailureMessageProbingSecurityContext" />, ADR-1626).
 /// </summary>
@@ -52,20 +52,23 @@ public sealed class RoutingSecurityContextFactory(
 
         // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
         // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
-        // It reads FILE, DIR, KCM and KEYRING caches (ADR-1578); only when it finds no credentials (a cache
-        // type only the system library reads, e.g. API or MEMORY) does the system route authenticate,
-        // without delegation, as curl does when its GSS-API cannot delegate by policy.
+        // It reads FILE, DIR, KCM and KEYRING caches (ADR-1578). When the cache gives it no ticket (a type only the
+        // system library reads, or an expired or missing ticket, which MIT renews from a client keytab) the system
+        // route authenticates without delegation, its failure worded by the hand-built route (ADR-2038).
         if (request.Delegation == SecurityDelegation.Policy)
         {
-            log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route finds no credentials");
-            return new FallbackSecurityContext(handBuilt.Create(cached), () => system.Create(cached), SecurityContextStatus.NoCredentials);
+            log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route gets no ticket from the cache");
+            return new FallbackSecurityContext(handBuilt.Create(cached), () => SystemWordedByHandBuilt(cached), HandBuiltKerberosSecurityContext.FoundNoUsableTicket);
         }
 
         // The hand-built route words a failed first step as MIT does, which the system context cannot (ADR-1626).
         log.SecurityContextChosen(request, "system GSS-API, else hand-built", "off Windows the default credentials, falling back when GSS-API is unsupported");
-        ISecurityContext systemWithMessages = new FailureMessageProbingSecurityContext(system.Create(cached), () => handBuilt.Create(cached));
-        return new FallbackSecurityContext(systemWithMessages, () => handBuilt.Create(cached), SecurityContextStatus.NoMechanism);
+        return new FallbackSecurityContext(SystemWordedByHandBuilt(cached), () => handBuilt.Create(cached), step => step.Status == SecurityContextStatus.NoMechanism);
     }
+
+    /// <summary>The system GSS-API context, its failed first step worded by the hand-built route (ADR-1626).</summary>
+    private FailureMessageProbingSecurityContext SystemWordedByHandBuilt(SecurityContextRequest cached) =>
+        new(system.Create(cached), () => handBuilt.Create(cached));
 
     private ISecurityContext CreateSspiContext(SecurityContextRequest request)
     {
