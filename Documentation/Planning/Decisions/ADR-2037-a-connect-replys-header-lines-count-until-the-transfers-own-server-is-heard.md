@@ -45,3 +45,7 @@ no protocol handler had to change. Telling the recorder from each of the four ha
 
 An FTP data connection's own CONNECT is counted with the control connection's rule, so its refused reply can differ
 from curl by the control connection's own lines (BL-7587 Notes).
+
+**Amended 2026-12-29 (BL-7599):** as curl 8.24.0 was measured to do, a data tunnel that does not open leaves `%{http_code}`
+000, a CONNECT reply that ended drops the control connection's lines from `%{num_headers}`, and replies that broke off add
+their lines together.
