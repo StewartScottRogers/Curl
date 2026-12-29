@@ -8,4 +8,10 @@ public interface IReceiveFailureVerboseLines
 {
     /// <summary>Gets the lines, in the order they are written, without the <c>* </c> prefix.</summary>
     IReadOnlyList<string> VerboseLines { get; }
+
+    /// <summary>
+    /// Gets the lines curl's build writes when it next writes to the connection and is refused, as curl's HTTP/2 does
+    /// on its way out.
+    /// </summary>
+    IReadOnlyList<string> RefusedSendVerboseLines { get; }
 }

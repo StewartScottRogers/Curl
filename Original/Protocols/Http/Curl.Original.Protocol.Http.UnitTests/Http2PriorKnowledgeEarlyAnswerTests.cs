@@ -186,6 +186,24 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_OverTlsEndedAndRefusingAWrite_WritesTheBackendsLineLast()
+    {
+        // Measured, BL-7597: curl 8.24.0's OpenSSL build writes SSL_write's line after the failed receive.
+        const string Refused = "OpenSSL SSL_write: SSL_ERROR_SYSCALL, errno 0";
+        MissingCloseNotifyException failure = new("end") { IsEndWithoutCloseNotify = true, RefusedSendVerboseLines = [Refused] };
+        PriorKnowledgeConnection connection = new() { Answer = Settings + Headers, IsResetWhenDrained = true, Failure = failure, IsSecure = true };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        CollectionAssert.AreEqual(
+            (string[])["* " + HttpTransferMessages.Http2SocketReceiveFailed, "* " + Refused, "* Connection #0 to host h:80 left intact"],
+            lines.SkipWhile(line => line != "* " + HttpTransferMessages.Http2SocketReceiveFailed).ToArray(),
+            string.Join(" | ", lines));
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_OverTlsFailedByAnAlert_IsNotSaidToBeAFailedHttp2Receive()
     {
         PriorKnowledgeConnection connection = new() { Answer = Settings + Headers, IsResetWhenDrained = true, Failure = new MissingCloseNotifyException("alert"), IsSecure = true };

@@ -204,7 +204,7 @@ internal sealed class SslStreamConnection(
     }
 
     // What curl 8.24.0's Schannel build writes under -v after a receive the socket failed (measured, BL-7597).
-    private static readonly string[] SchannelReceiveErrorLines = ["schannel: recv returned error 56"];
+    internal static readonly string[] SchannelReceiveErrorLines = ["schannel: recv returned error 56"];
 
     // curl's Schannel build writes this failure under -v too, when the transfer fails with it (measured, BL-7597).
     private MissingCloseNotifyException EndedWithoutCloseNotify() =>

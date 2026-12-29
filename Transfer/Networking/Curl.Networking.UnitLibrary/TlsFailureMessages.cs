@@ -1866,4 +1866,11 @@ internal static class TlsFailureMessages
 
         return null;
     }
+
+    /// <summary><c>SSL_write</c>'s line in curl's OpenSSL build for a write after a reset (measured with curl 8.24.0, BL-7597).</summary>
+    internal const string OpenSslWriteAfterResetFailure =
+        "OpenSSL SSL_write: OpenSSL/3.5.5: error:80000020:system library::Broken pipe, errno 32";
+
+    /// <summary><c>SSL_write</c>'s line in curl's OpenSSL build for a write after an end without <c>close_notify</c> (measured with curl 8.24.0, BL-7597).</summary>
+    internal const string OpenSslWriteAfterEndFailure = "OpenSSL SSL_write: SSL_ERROR_SYSCALL, errno 0";
 }

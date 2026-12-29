@@ -640,12 +640,16 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             {
                 OsErrno = failure.OsErrno,
                 InfoLines = HttpTransferMessages.ResetReadFailure(failed) is { } reset
-                    ? [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset)]
-                    : [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed],
+                    ? [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset), .. RefusedSendLines(failed)]
+                    : [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, .. RefusedSendLines(failed)],
                 LeavesConnectionIntact = true,
             };
         }
     }
+
+    // The TLS backend's lines for the write curl's HTTP/2 makes on its way out, which the ended connection refuses.
+    private static IReadOnlyList<string> RefusedSendLines(IOException failed) =>
+        failed is IReceiveFailureVerboseLines lines ? lines.RefusedSendVerboseLines : [];
 
     private static bool IsResetOrEndWithoutCloseNotify(IOException failed) =>
         failed is MissingCloseNotifyException { IsEndWithoutCloseNotify: true } || HttpTransferMessages.ResetReadFailure(failed) is not null;

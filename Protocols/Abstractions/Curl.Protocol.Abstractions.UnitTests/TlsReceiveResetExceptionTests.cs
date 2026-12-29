@@ -20,7 +20,8 @@ public sealed class TlsReceiveResetExceptionTests
 
         diagnostics.Act("message", exception.Message);
         Assert.AreEqual(failure.Message, exception.Message);
-        Assert.AreSame(failure, exception.InnerException);
+        Assert.AreSame(failure.InnerException, exception.InnerException);
+        Assert.IsEmpty(exception.RefusedSendVerboseLines);
         CollectionAssert.AreEqual((string[])["schannel: recv returned error 56"], exception.VerboseLines.ToArray());
         diagnostics.Assert("words", CurlSocketErrorText.ReceiveFailure(failure, isWindows: true), CurlSocketErrorText.ReceiveFailure(exception, isWindows: true));
         Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure, isWindows: true), CurlSocketErrorText.ReceiveFailure(exception, isWindows: true));
