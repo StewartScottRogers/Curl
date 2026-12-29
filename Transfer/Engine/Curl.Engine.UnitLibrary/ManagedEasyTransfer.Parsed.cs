@@ -187,6 +187,7 @@ internal sealed partial class ManagedEasyTransfer
     {
         { FailedBeforeRequest: true } => kept.DigestChallenges,
         { KeepsSentDigestAnswer: true, DigestAuthorizationSent: not null } => [],
+        { ChallengesLeftUnanswered: { Count: > 0 } unanswered } => unanswered,
         _ => ChallengesOfLast401(result),
     };
 

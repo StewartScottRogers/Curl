@@ -35,6 +35,49 @@ public sealed class HttpRequestAfterAChallengeDiesTests
     }
 
     [TestMethod]
+    [DataRow("401 U", "Basic realm=\"r\"")]
+    [DataRow("407 P", null)]
+    public async Task ExecuteAsync_ReconnectForTheAnswerRefused_LeavesThe401sChallengesUnanswered(string status, string? challenge)
+    {
+        string name = status.StartsWith("401", StringComparison.Ordinal) ? "WWW-Authenticate" : "Proxy-Authenticate";
+        TurnTakingConnection connection = new(65536, $"HTTP/1.1 {status}\r\n{name}: Basic realm=\"r\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        QueueConnector connector = new(ConnectResult.Connected(connection), ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            Credentials = new NetworkCredential("u", "p"),
+            Http = new HttpRequestOptions
+            {
+                AuthSchemes = HttpAuthSchemes.Any,
+                ForwardProxy = status.StartsWith("407", StringComparison.Ordinal) ? new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")) : null,
+            },
+        };
+
+        TransferResult result = await new HttpProtocolHandler(connector, new ScriptedAuthenticator(null, "Basic dTpw"), null, HttpAuthSchemes.Any).ExecuteAsync(context);
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode, result.ErrorMessage);
+        Assert.IsFalse(result.Report!.FailedBeforeRequest);
+        CollectionAssert.AreEqual(challenge is null ? [] : new[] { challenge }, result.Report.ChallengesLeftUnanswered.ToArray());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_RedirectedHopConnectRefused_DoesNotReportThatNoRequestWasSent()
+    {
+        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            Http = new HttpRequestOptions { RedirectsFollowed = 1 },
+        };
+
+        TransferResult result = await new HttpProtocolHandler(connector, new ScriptedAuthenticator(null, "Basic dTpw")).ExecuteAsync(context);
+
+        Assert.IsFalse(result.Report!.FailedBeforeRequest);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ConnectRefused_ReportsTheAuthenticationItStartedWith()
     {
         QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));

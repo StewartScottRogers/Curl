@@ -429,10 +429,18 @@ public sealed record TransferReport
     public bool KeepsSentDigestAnswer { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether the HTTP transfer failed to connect, so it sent no request: its authentication members then
+    /// Gets a value indicating whether the HTTP transfer sent no request at all, because it failed to connect before its first one and
+    /// followed no redirect to get there (BL-7614): its authentication members then
     /// repeat what <see cref="HttpRequestOptions" /> gave it, and the handle keeps its last 401's challenges too (BL-7591).
     /// </summary>
     public bool FailedBeforeRequest { get; init; }
+
+    /// <summary>
+    /// Gets the <c>WWW-Authenticate</c> values of a 401 whose answering request could not connect, so was never sent: the
+    /// challenges the handle's next transfer answers; empty otherwise. <c>%{header_json}</c> and <c>%header{}</c> show
+    /// none of them.
+    /// </summary>
+    public IReadOnlyList<string> ChallengesLeftUnanswered { get; init; } = [];
     /// <summary>
     /// Gets the write-out values an extension's transfer hook gave this transfer, by variable name
     /// (ADR-1130): <c>-w</c> prints the value given under <c>name</c> for <c>%{name}</c> only when
