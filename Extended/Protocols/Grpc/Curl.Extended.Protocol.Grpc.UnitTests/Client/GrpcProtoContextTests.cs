@@ -1,3 +1,6 @@
+using System.Net;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Grpc.Client;
@@ -14,69 +17,82 @@ public sealed class GrpcProtoContextTests
         {
             Url = CurlUrl.Parse("grpc://h/p.S/M"),
             Output = new MemoryStream(),
+            Upload = new MemoryStream(),
             HeaderOutput = new MemoryStream(),
             DumpHeaderOutput = new MemoryStream(),
-            MaxTime = TimeSpan.FromSeconds(9),
+            ResumeFrom = 1,
+            ResumeUploadFromUnknownOffset = true,
+            UploadSizeIsDeclared = true,
+            Range = Instance<ByteRange>(),
+            RangeText = "0-1",
+            MaxFileSize = 2,
+            NoBody = true,
+            TimeCondition = Instance<TimeCondition>(),
+            RemoteTime = true,
             PostData = new byte[] { 1 },
-            TimeProvider = TimeProvider.System,
+            PostWithoutData = true,
+            Credentials = new NetworkCredential("u", "p"),
+            UserNameGivenEmpty = true,
+            TelnetOptions = ["a"],
+            TftpBlockSize = 512,
+            TftpNoOptions = true,
+            FtpDisableEpsv = true,
+            FtpSkipPasvIp = false,
+            FtpFileMethod = (FtpFileMethod)1,
+            FtpCreateDirectories = true,
+            FtpAccount = "account",
+            FtpAlternativeToUser = "alternative",
+            FtpSendPret = true,
+            ListOnly = true,
+            UseAscii = true,
+            Append = true,
+            FtpPort = "-",
+            FtpUseEprt = false,
+            FtpAcceptTimeout = TimeSpan.FromSeconds(1),
+            FtpServerResponseTimeout = TimeSpan.FromSeconds(2),
+            SslLevel = (TransportSecurityLevel)1,
+            FtpSslControlOnly = true,
+            FtpCommandChannelClearing = (FtpCommandChannelClearing)1,
+            QuoteCommands = ["q"],
+            ConvertLineEndings = true,
+            CreateFileMode = UnixFileMode.UserRead,
+            PathAsIs = true,
+            ConnectTimeout = TimeSpan.FromSeconds(3),
+            MaxTime = TimeSpan.FromSeconds(9),
+            OperationStarted = 4,
+            Proxy = Instance<ProxyEndpoint>(),
+            NoProxy = "n",
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions(),
+            Mail = Instance<MailRequestOptions>(),
+            Ssh = Instance<SshOptions>(),
+            TimeProvider = new OtherTimeProvider(),
+            Events = DispatchProxy.Create<ITransferEvents, Unused>(),
+            DiagnosticLog = DispatchProxy.Create<IDiagnosticLog, Unused>(),
+            ReceiveBufferSize = 5,
+            Progress = DispatchProxy.Create<ITransferProgress, Unused>(),
             CancellationToken = cancellation.Token,
         };
+        ITransferContext blank = new TransferContext { Url = CurlUrl.Parse("grpc://other/p.S/M"), Output = new MemoryStream() };
 
         ITransferContext observed = new GrpcProtoContext(inner, "svc.proto");
 
-        Assert.AreSame(inner.Output, observed.Output);
-        Assert.AreSame(inner.HeaderOutput, observed.HeaderOutput);
-        Assert.AreSame(inner.DumpHeaderOutput, observed.DumpHeaderOutput);
-        Assert.AreSame(inner.Url, observed.Url);
-        Assert.AreSame(inner.TimeProvider, observed.TimeProvider);
-        Assert.AreSame(inner.Events, observed.Events);
-        Assert.AreSame(inner.Progress, observed.Progress);
-        Assert.AreSame(inner.DiagnosticLog, observed.DiagnosticLog);
-        Assert.AreSame(inner.TelnetOptions, observed.TelnetOptions);
-        Assert.AreSame(inner.QuoteCommands, observed.QuoteCommands);
-        Assert.AreEqual(inner.CancellationToken, observed.CancellationToken);
-        Assert.AreEqual(inner.MaxTime, observed.MaxTime);
-        Assert.AreEqual(inner.PostData, observed.PostData);
-        Assert.AreEqual(inner.Http, observed.Http);
-        Assert.AreEqual(inner.Upload, observed.Upload);
-        Assert.AreEqual(inner.ResumeFrom, observed.ResumeFrom);
-        Assert.AreEqual(inner.ResumeUploadFromUnknownOffset, observed.ResumeUploadFromUnknownOffset);
-        Assert.AreEqual(inner.Range, observed.Range);
-        Assert.AreEqual(inner.RangeText, observed.RangeText);
-        Assert.AreEqual(inner.MaxFileSize, observed.MaxFileSize);
-        Assert.AreEqual(inner.NoBody, observed.NoBody);
-        Assert.AreEqual(inner.TimeCondition, observed.TimeCondition);
-        Assert.AreEqual(inner.RemoteTime, observed.RemoteTime);
-        Assert.AreEqual(inner.PostWithoutData, observed.PostWithoutData);
-        Assert.AreEqual(inner.Credentials, observed.Credentials);
-        Assert.AreEqual(inner.TftpBlockSize, observed.TftpBlockSize);
-        Assert.AreEqual(inner.TftpNoOptions, observed.TftpNoOptions);
-        Assert.AreEqual(inner.FtpDisableEpsv, observed.FtpDisableEpsv);
-        Assert.AreEqual(inner.FtpSkipPasvIp, observed.FtpSkipPasvIp);
-        Assert.AreEqual(inner.FtpFileMethod, observed.FtpFileMethod);
-        Assert.AreEqual(inner.FtpCreateDirectories, observed.FtpCreateDirectories);
-        Assert.AreEqual(inner.FtpAccount, observed.FtpAccount);
-        Assert.AreEqual(inner.FtpAlternativeToUser, observed.FtpAlternativeToUser);
-        Assert.AreEqual(inner.FtpSendPret, observed.FtpSendPret);
-        Assert.AreEqual(inner.ListOnly, observed.ListOnly);
-        Assert.AreEqual(inner.UseAscii, observed.UseAscii);
-        Assert.AreEqual(inner.Append, observed.Append);
-        Assert.AreEqual(inner.FtpPort, observed.FtpPort);
-        Assert.AreEqual(inner.FtpUseEprt, observed.FtpUseEprt);
-        Assert.AreEqual(inner.FtpAcceptTimeout, observed.FtpAcceptTimeout);
-        Assert.AreEqual(inner.FtpServerResponseTimeout, observed.FtpServerResponseTimeout);
-        Assert.AreEqual(inner.SslLevel, observed.SslLevel);
-        Assert.AreEqual(inner.FtpSslControlOnly, observed.FtpSslControlOnly);
-        Assert.AreEqual(inner.FtpCommandChannelClearing, observed.FtpCommandChannelClearing);
-        Assert.AreEqual(inner.ConvertLineEndings, observed.ConvertLineEndings);
-        Assert.AreEqual(inner.CreateFileMode, observed.CreateFileMode);
-        Assert.AreEqual(inner.PathAsIs, observed.PathAsIs);
-        Assert.AreEqual(inner.ConnectTimeout, observed.ConnectTimeout);
-        Assert.AreEqual(inner.OperationStarted, observed.OperationStarted);
-        Assert.AreEqual(inner.Proxy, observed.Proxy);
-        Assert.AreEqual(inner.NoProxy, observed.NoProxy);
-        Assert.AreEqual(inner.Mail, observed.Mail);
-        Assert.AreEqual(inner.Ssh, observed.Ssh);
+        foreach (PropertyInfo member in typeof(ITransferContext).GetProperties())
+        {
+            Assert.AreNotEqual(member.GetValue(blank), member.GetValue(inner), $"{member.Name} is left at its default");
+            Assert.AreEqual(member.GetValue(inner), member.GetValue(observed), member.Name);
+        }
+
         Assert.AreEqual("svc.proto", ((GrpcProtoContext)observed).ProtoPath);
+    }
+
+    private static T Instance<T>() => (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
+
+    private sealed class OtherTimeProvider : TimeProvider;
+
+    /// <summary>A stand-in that is only compared, never called.</summary>
+    public class Unused : DispatchProxy
+    {
+        /// <inheritdoc />
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => throw new NotSupportedException();
     }
 }

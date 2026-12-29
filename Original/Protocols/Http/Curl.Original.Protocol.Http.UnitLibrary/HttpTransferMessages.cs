@@ -44,22 +44,14 @@ internal static class HttpTransferMessages
     internal const string UnsupportedHttpVersion = "Unsupported HTTP version in response";
 
     /// <summary>
-    /// The exit 1 message for an <c>HTTP/3</c> status line over HTTP/1.x, as curl's OpenSSL
-    /// build writes it (measured, BL-2715 Notes).
-    /// </summary>
-    internal const string UnsupportedHttp3Version = "Unsupported HTTP version (3.0) in response";
-
-    /// <summary>
-    /// The exit 1 message for an <c>HTTP/2</c> status line over HTTP/1.x, as curl built without
-    /// HTTP/2 (Schannel on Windows) writes it (measured, BL-3730 Notes).
-    /// </summary>
-    internal const string UnsupportedHttp2Version = "Unsupported HTTP version (2.0) in response";
-
-    /// <summary>
-    /// The exit 8 message for an <c>HTTP/2</c> status line over HTTP/1.x, as curl's OpenSSL
-    /// build writes it (measured, upstream test1704, BL-2715 Notes).
+    /// The exit 8 message for an <c>HTTP/2</c> status line over HTTP/1.x (upstream test1704, measured, ADR-2030).
     /// </summary>
     internal const string VersionMismatchFromHttp1ToHttp2 = "Version mismatch (from HTTP/1 to HTTP/2)";
+
+    /// <summary>
+    /// The exit 8 message for an <c>HTTP/3</c> status line over HTTP/1.x (measured, ADR-2030).
+    /// </summary>
+    internal const string VersionMismatchFromHttp1ToHttp3 = "Version mismatch (from HTTP/1 to HTTP/3)";
 
     /// <summary>
     /// The exit 1 message for a status code below 100.
@@ -177,6 +169,16 @@ internal static class HttpTransferMessages
     /// (measured on nghttp2-built curl 8.18.0, BL-3650 Notes, ADR-0837).
     /// </summary>
     internal const string Http2SettingsExpected = "Remote peer returned unexpected data while we expected SETTINGS frame.  Perhaps, peer does not support HTTP/2 properly.";
+    /// <summary>
+    /// The <c>-v</c> line curl 8.24.0 writes after <c>Recv failure</c> when a socket error ends an HTTP/2 connection the
+    /// server never spoke HTTP/2 on (measured, BL-7582).
+    /// </summary>
+    internal const string Http2SocketReceiveFailed = "Failed receiving HTTP2 data: 56(Failure when receiving data from the peer)";
+
+    /// <summary>Gives curl's <c>-v</c> line for the write a connection refuses after the read it failed with.</summary>
+    /// <param name="receiveFailure">The read's <c>Recv failure: &lt;words&gt;</c>.</param>
+    /// <returns>The line, such as <c>Send failure: Connection was reset</c>.</returns>
+    internal static string SendFailureAfter(string receiveFailure) => "Send failure: " + receiveFailure[ReceiveFailurePrefix.Length..];
 
     /// <summary>
     /// The exit 18 message for an HTTP/2 connection the peer closed part way through a
@@ -827,12 +829,24 @@ internal static class HttpTransferMessages
         string.Create(CultureInfo.InvariantCulture, $"Connection timeout after {elapsedMilliseconds} ms");
 
     /// <summary>
+    /// The exit 28 message for a connect <c>--connect-timeout</c> ended while a proxy's reply to its <c>CONNECT</c> was
+    /// awaited (measured with curl 8.24.0, STD-558).
+    /// </summary>
+    internal const string ProxyConnectTimedOut = "Proxy CONNECT aborted due to timeout";
+
+    /// <summary>
     /// Formats the exit 28 message for a name resolve that a time limit ended (measured, BL-6074).
     /// </summary>
     /// <param name="elapsedMilliseconds">Milliseconds since this request started.</param>
     /// <returns>The message, such as <c>Resolving timed out after 426 milliseconds</c>.</returns>
     internal static string ResolvingTimedOut(long elapsedMilliseconds) =>
         string.Create(CultureInfo.InvariantCulture, $"Resolving timed out after {elapsedMilliseconds} milliseconds");
+
+    /// <summary>The exit 28 text of an upload whose read of standard input gave up when <c>-m</c> passed (measured, curl 8.24.0 on Linux, BL-7549).</summary>
+    internal const string TimeoutWasReached = "Timeout was reached";
+
+    /// <summary>The <c>-v</c> line of an upload whose read gave up (measured, curl 8.24.0 on Linux, BL-7549).</summary>
+    internal const string OperationAbortedByCallback = "operation aborted by callback";
 
     /// <summary>
     /// Formats the exit 28 message for a transfer <c>-m</c> ended after it connected

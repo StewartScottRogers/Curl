@@ -188,7 +188,9 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     private static void FinishTransferProgress(RunningTransferState state, TransferResult result)
     {
-        if (result.ExitCode == CurlExitCode.TooManyRedirects)
+        // A redirect whose upload cannot be rewound, exit 65, ends its hop as a redirect does, so the rows hold the
+        // bytes uploaded (measured with curl 8.24.0, BL-7246).
+        if (result.ExitCode is CurlExitCode.TooManyRedirects or CurlExitCode.SendFailRewind)
         {
             state.Progress.FinishRedirectHop();
         }

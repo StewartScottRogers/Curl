@@ -37,6 +37,8 @@ public sealed partial class HttpProtocolHandler
         plan.TakeNegotiateConnectionFrom(negotiateState);
         HttpNegotiateConnectionState? proxyNegotiateState = ProxyNegotiateStateOf(plan);
         plan.TakeProxyNegotiateConnectionFrom(proxyNegotiateState);
+        HttpNegotiateConnectionState? keptProxyNegotiateState = transport.ProxyNegotiateState;
+        bool cleansUpProxyNegotiateContext = NoteProxyNegotiateTokenSent(keptProxyNegotiateState, proxyNegotiateState);
         MarkAuthenticatedConnection(plan, transport);
         HttpRequestFraming framing = plan.Framing;
         byte[] request = FormatRequestHead(plan, streams, connection is HttpH2cUpgradeConnection, options.EarlierResponseWasHttp10 || Http1VersionSeen.DowngradesToHttp10(transport));
@@ -56,7 +58,7 @@ public sealed partial class HttpProtocolHandler
         HttpBodyDelivery delivery = HttpBodyDelivery.Deliver;
         HttpFailMode fail;
         LogVersionChosen(exchangeLog, plan, transport, newConnection, streams);
-        ReportAuthorizationLines(plan, cleansUpNegotiateContext);
+        ReportAuthorizationLines(plan, cleansUpNegotiateContext, cleansUpProxyNegotiateContext);
         try
         {
             HttpRequestHeadFormatter.ThrowIfTooLarge(request);
@@ -76,7 +78,7 @@ public sealed partial class HttpProtocolHandler
             body.HeadersStoredBefore = headReader.HeadersStoredWith(exchange.Head);
             exchangeLog.ReplyRead(actedOn);
             exchange.RedirectUrl = HttpRedirectLocation.Find(context.Url, actedOn, options.CommandLineTextEncoding);
-            await headReader.WriteHeadReportingEachHeaderFirstAsync(exchange.Head.HeadBytes, bytes => WriteHeadersAsync(context.HeaderOutput, bytes, cancellationToken)).ConfigureAwait(false);
+            await WriteFinalHeadAsync(headReader, exchange, exchange.Head, context.HeaderOutput, cancellationToken).ConfigureAwait(false);
             ThrowIfHeaderRefused(refusal);
             ThrowIfClosedBeforeContentLength(plan, actedOn, headReader);
             headReader.ReportHeaderHeldAtClose();
@@ -85,6 +87,7 @@ public sealed partial class HttpProtocolHandler
             exchange.AuthSchemesOffered = plan.AuthSchemesOffered;
             exchange.ProxyAuthSchemesOffered = plan.ProxyAuthSchemesOffered;
             NoteNegotiateResponse(negotiateState, actedOn);
+            NoteProxyNegotiateResponse(keptProxyNegotiateState, actedOn);
             try
             {
                 retry = await RetryOfAsync(plan, actedOn, bodyLeftUnsent, upload, sending, cancellationToken).ConfigureAwait(false);
@@ -101,7 +104,7 @@ public sealed partial class HttpProtocolHandler
             ThrowIfFailingBeforeBody(fail, actedOn, headReader.EndedAtEmptyLine);
             bool discardsBody = DiscardsBody(options, retry, actedOn, exchange.RedirectUrl);
             ReportAuthRetryRewind(plan, actedOn, retry, upload, sending, responseConnection);
-            SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection);
+            SettleUnsentBodyAtHead(plan, actedOn, retry, upload, responseConnection, discardsBody);
             ReportUploadStopped(plan, actedOn, upload, retry, discardsBody);
             bool isStoppedAtHead = upload.CutShort;
             ReportIgnoredBody(plan, actedOn, upload, discardsBody);

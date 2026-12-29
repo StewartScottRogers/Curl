@@ -32,8 +32,40 @@ internal static partial class EngineComposition
     /// <param name="chosen">The proxy the selection chose, or <see langword="null" /> for a direct connection.</param>
     /// <returns>The line, or <see langword="null" />.</returns>
     internal static string? EnvironmentProxyInfoLine(ProxySelector selector, EasyProxyOptions proxyOptions, string scheme, ProxyEndpoint? chosen) =>
-        chosen is not null
-        && proxyOptions.Proxy is null
+        chosen is null ? null : EnvironmentProxyInfoLine(selector, proxyOptions, scheme);
+
+    /// <summary>
+    /// Writes with <paramref name="reportInfo" /> what curl 8.24.0's <c>-v</c> says before a transfer whose proxy it
+    /// refuses: the <c>Uses proxy env variable</c> line when the text came from the environment, then the refusal
+    /// itself, except for a name IDNA cannot convert, whose refusal only the closing line gives (BL-7407).
+    /// A refused <c>-U</c> writes nothing: curl reads it before it looks for a proxy.
+    /// </summary>
+    /// <param name="selector">The selector that read the environment.</param>
+    /// <param name="proxyOptions">The handle's proxy options.</param>
+    /// <param name="scheme">The transfer URL's scheme.</param>
+    /// <param name="refusal">Why the proxy was refused.</param>
+    /// <param name="reportInfo">Writes one <c>* </c> line.</param>
+    internal static void ReportRefusedProxy(ProxySelector selector, EasyProxyOptions proxyOptions, string scheme, TransferResult refusal, Action<string> reportInfo)
+    {
+        if (ReferenceEquals(refusal, TransferProxySelection.NulInProxyUserFailure))
+        {
+            return;
+        }
+
+        if (EnvironmentProxyInfoLine(selector, proxyOptions, scheme) is { } line)
+        {
+            reportInfo(line);
+        }
+
+        if (refusal.ExitCode != CurlExitCode.UrlMalformat)
+        {
+            reportInfo(refusal.ErrorMessage!);
+        }
+    }
+
+    /// <summary>The line naming the environment variable that gave the proxy text; <see langword="null" /> when an option did or no variable is set.</summary>
+    private static string? EnvironmentProxyInfoLine(ProxySelector selector, EasyProxyOptions proxyOptions, string scheme) =>
+        proxyOptions.Proxy is null
         && string.IsNullOrEmpty(proxyOptions.PreProxy)
         && selector.TryFindProxyVariable(scheme, out string? name, out string? value)
             ? $"Uses proxy env variable {name} == '{value}'"
@@ -168,7 +200,7 @@ internal static partial class EngineComposition
     /// <param name="traces">The run's <c>--trace-config</c> components.</param>
     /// <returns><see langword="true" /> when the lines are written.</returns>
     internal static bool TracesHttpsConnect(EngineTraceComponents traces) =>
-        traces.Components.Contains("https-connect") || traces.Components.Contains("all");
+        traces.Components.Contains("https-connect") || traces.Components.Contains("protocol") || traces.Components.Contains("all");
 
     /// <summary>
     /// The HTTP version curl 8.21.0's <c>[HTTPS-CONNECT]</c> filter names for its first attempt:

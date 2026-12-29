@@ -213,12 +213,14 @@ internal sealed class ImapSession(
     }
 
     private static bool IsFollowedByLogout(Exception failure) =>
-        failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException { HoldsNulByte: true };
+        failure is ServerResponseTimeoutException or InvalidDataException or ImapWeirdResponseException { HoldsNulByte: true }
+            or ImapResponseMissingException;
 
-    /// <summary>The result of a server response timeout, a response line that is too long, or a response curl refuses.</summary>
+    /// <summary>The result of a server response timeout, a response line that is too long, a response curl refuses, or a server that closed.</summary>
     private static TransferResult TransferFailureOf(Exception failure) => failure switch
     {
         ServerResponseTimeoutException => TransferResult.Failure(CurlExitCode.OperationTimedOut, failure.Message),
+        ImapResponseMissingException => TransferResult.Failure(CurlExitCode.RecvError, failure.Message),
         InvalidDataException => TransferResult.Failure(CurlExitCode.TooLarge, ImapSessionMessages.ResponseLineTooLarge),
         _ => TransferResult.Failure(CurlExitCode.WeirdServerReply, failure.Message),
     };
@@ -683,7 +685,9 @@ internal sealed class ImapSession(
     {
         selectedMailbox = null;
         selectedUidValidity = null;
-        ImapResponse selected = await ExchangeAsync("SELECT " + ImapQuoting.AtomOrQuoted(mailbox), AnyUntagged).ConfigureAwait(false);
+        await channel.SendCommandAsync("SELECT " + ImapQuoting.AtomOrQuoted(mailbox)).ConfigureAwait(false);
+        ReportTransferPhaseCounters();
+        ImapResponse selected = await ReadTaggedResponseAsync(AnyUntagged).ConfigureAwait(false);
         if (selected.Status != ImapResponseStatus.Ok)
         {
             return await LogoutAndFailAsync(CurlExitCode.LoginDenied, ImapSessionMessages.SelectFailed).ConfigureAwait(false);
@@ -722,6 +726,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult> ListAsync(string command, Func<string, bool> isWanted, bool ignoresContinuation = false)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
+        ReportTransferPhaseCounters();
         long written = 0;
         while (true)
         {
@@ -842,6 +847,7 @@ internal sealed class ImapSession(
     private async ValueTask<TransferResult> FetchAsync(ImapUrlPath path)
     {
         await channel.SendCommandAsync(FetchCommandOf(path)).ConfigureAwait(false);
+        ReportTransferPhaseCounters();
         ImapResponse read = await channel.ReadUntaggedAsync(IsFetchResponse).ConfigureAwait(false);
         if (read.Status != ImapResponseStatus.Untagged)
         {
@@ -962,16 +968,35 @@ internal sealed class ImapSession(
     }
 
     /// <summary>
+    /// Reports the progress counters reset, once per transfer, after the first command of the transfer phase, as
+    /// curl 8.24.0's meter shows it (measured, BL-7508).
+    /// </summary>
+    private void ReportTransferPhaseCounters()
+    {
+        if (!countersReset)
+        {
+            countersReset = true;
+            context.Progress.ReportCountersReset();
+        }
+    }
+
+    private bool countersReset;
+
+    /// <summary>
     /// Reports <paramref name="copied" /> of the <c>FETCH</c> literal's <paramref name="size" />
-    /// bytes written to the progress meter and, when the piece just written arrived with the
-    /// response line, as curl's <c>Written N bytes, M bytes are left for transfer</c>.
+    /// bytes written: to the progress meter, or, when the piece just written arrived with the
+    /// response line, as curl's <c>Written N bytes, M bytes are left for transfer</c> alone,
+    /// as curl 8.24.0's meter does not count those bytes (measured, BL-7508).
     /// </summary>
     private void ReportFetched(long copied, long size, bool arrivedWithResponse)
     {
-        context.Progress.ReportDownloaded(copied, size);
         if (arrivedWithResponse)
         {
             context.Events.ReportInfo(ImapInfoLines.Written(copied, size - copied));
+        }
+        else
+        {
+            context.Progress.ReportDownloaded(copied, size);
         }
     }
 
@@ -1078,6 +1103,9 @@ internal sealed class ImapSession(
     private async ValueTask<ImapResponse> ExchangeAsync(string command, Func<string, bool> isWanted)
     {
         await channel.SendCommandAsync(command).ConfigureAwait(false);
-        return await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException(channel.LastReadFailure);
+        return await ReadTaggedResponseAsync(isWanted).ConfigureAwait(false);
     }
+
+    private async ValueTask<ImapResponse> ReadTaggedResponseAsync(Func<string, bool> isWanted) =>
+        await channel.ReadResponseAsync(isWanted).ConfigureAwait(false) ?? throw new ImapResponseMissingException(channel.LastReadFailure);
 }

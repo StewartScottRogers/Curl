@@ -401,6 +401,22 @@ public sealed class InProcessCurlTests
     }
 
     [TestMethod]
+    [DataRow("http://127.0.0.1:1", 4, "--ssh-jump cannot carry HTTP/3 through the proxy 127.0.0.1:1, so target.example port 443 is not connected to", DisplayName = "an HTTP proxy")]
+    [DataRow("socks5h://127.0.0.1:1", 3, "HTTP/3 is not supported over a SOCKS proxy", DisplayName = "a SOCKS proxy")]
+    public async Task RunAsync_Http3OnlyThroughAProxyUnderSshJump_IsRefusedByName(string proxy, int expectedExitCode, string expectedMessage)
+    {
+        using MemoryStream standardOutput = new();
+        using MemoryStream standardError = new();
+        using MemoryStream standardInput = new();
+        RecordingDatagramConnector datagramConnector = new(CurlExitCode.CouldntConnect, "unused");
+
+        int exitCode = await InProcessCurl.RunAsync(["-sS", "--ssh-jump", "u:p@jump.example", "--http3-only", "-x", proxy, "https://target.example/"], standardOutput, standardError, standardInput, new RefusingConnector(), datagramConnector);
+
+        Assert.AreEqual(expectedExitCode, exitCode);
+        Assert.AreEqual($"curl: ({expectedExitCode}) {expectedMessage}\n", Encoding.UTF8.GetString(standardError.ToArray()).ReplaceLineEndings("\n"));
+    }
+
+    [TestMethod]
     public async Task RunAsync_ExtensionOptionWithBadValue_ReturnsTwoWithTheTryHelpLineAndThrowsNothing()
     {
         using MemoryStream standardOutput = new();

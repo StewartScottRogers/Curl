@@ -107,4 +107,59 @@ public sealed class KerberosDiskFileReaderTests
         Diagnostics.Assert("file names is null", true, names is null);
         Assert.IsNull(names);
     }
+    [TestMethod]
+    [DataRow(typeof(UnauthorizedAccessException))]
+    [DataRow(typeof(DirectoryNotFoundException))]
+    public void ListFileNames_DirectoryThatMayNotBeListedOrGoes_ReturnsNull(Type thrown)
+    {
+        KerberosDiskFileReader reader = new() { EnumerateFiles = _ => throw (Exception)Activator.CreateInstance(thrown)! };
+
+        Assert.IsNull(reader.ListFileNames(Path.GetTempPath()));
+    }
+
+    [TestMethod]
+    [DataRow(typeof(UnauthorizedAccessException), true)]
+    [DataRow(typeof(DirectoryNotFoundException), false)]
+    public void IsReadRefused_Directory_OnlyWhereListingItIsRefused(Type thrown, bool refused)
+    {
+        KerberosDiskFileReader reader = new() { EnumerateFiles = _ => throw (Exception)Activator.CreateInstance(thrown)! };
+
+        Assert.AreEqual(refused, reader.IsReadRefused(Path.GetTempPath()));
+    }
+
+    [TestMethod]
+    public void IsReadRefused_WhatMayBeReadOrIsNotThere_IsNot()
+    {
+        string directory = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            string path = Path.Combine(directory, "cache");
+            File.WriteAllBytes(path, [0x05, 0x04]);
+            KerberosDiskFileReader reader = new();
+
+            Assert.IsFalse(reader.IsReadRefused(directory));
+            Assert.IsFalse(reader.IsReadRefused(path));
+            Assert.IsFalse(reader.IsReadRefused(Path.Combine(directory, "none")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void IsReadRefused_FileThatWillNotOpenForItsPermissions_IsRefused()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            KerberosDiskFileReader reader = new() { OpenAndClose = _ => throw new UnauthorizedAccessException() };
+
+            Assert.IsTrue(reader.IsReadRefused(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

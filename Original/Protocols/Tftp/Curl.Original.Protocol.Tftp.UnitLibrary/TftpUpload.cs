@@ -21,6 +21,7 @@ namespace Curl.Original.Protocol.Tftp;
 /// The <see cref="ITransferContext.TimeProvider" /> timestamp the transfer started at,
 /// which <see cref="ITransferContext.MaxTime" /> and the connect timeout count from.
 /// </param>
+/// <param name="limits">The transfer's time limits, which tell afterwards whether the maximum time ended it.</param>
 /// <remarks>
 /// <para>
 /// The last block is the first one shorter than the block size, so an upload whose length
@@ -57,7 +58,7 @@ namespace Curl.Original.Protocol.Tftp;
 /// is noted while the upload waits on for its ACK.
 /// </para>
 /// </remarks>
-internal sealed class TftpUpload(ITransferContext context, IDatagramChannel channel, Stream upload, long declaredSize, long startTimestamp)
+internal sealed class TftpUpload(ITransferContext context, IDatagramChannel channel, Stream upload, long declaredSize, long startTimestamp, TftpTimeLimits limits)
 {
     /// <summary>
     /// The message curl notes on a datagram under four bytes, and keeps as the failure's
@@ -67,8 +68,6 @@ internal sealed class TftpUpload(ITransferContext context, IDatagramChannel chan
 
     private readonly byte[] receiveBuffer =
         new byte[TftpPackets.MaximumBlockSize + TftpPackets.DataHeaderLength];
-
-    private readonly TftpTimeLimits limits = new(context, startTimestamp);
 
     private readonly TftpTransferEvents events = new(context.Events);
 

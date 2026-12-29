@@ -16,7 +16,13 @@ namespace Curl.Authentication;
 /// <param name="system">Makes contexts over <c>NegotiateAuthentication</c>.</param>
 /// <param name="handBuilt">Makes contexts over the hand-built libraries.</param>
 /// <param name="diagnosticLog">Where each route taken, and why, is logged at <c>verbose</c> (BL-923); <see langword="null" /> logs nothing.</param>
-public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityContextFactory system, ISecurityContextFactory handBuilt, IDiagnosticLog? diagnosticLog = null) : ISecurityContextFactory
+/// <param name="hasSystemGssApi">
+/// Whether the system's GSS-API library can be loaded (<see cref="SystemGssApiLibrary" />). Without it the hand-built
+/// route answers Negotiate and Kerberos by itself, and <c>NegotiateAuthentication</c>, which would fail the transfer
+/// with exit 2, is never made (BL-7526).
+/// </param>
+public sealed class RoutingSecurityContextFactory(
+    bool isWindows, ISecurityContextFactory system, ISecurityContextFactory handBuilt, IDiagnosticLog? diagnosticLog = null, bool hasSystemGssApi = true) : ISecurityContextFactory
 {
     private readonly AuthDiagnosticLog log = new(diagnosticLog);
 
@@ -37,6 +43,12 @@ public sealed class RoutingSecurityContextFactory(bool isWindows, ISecurityConte
 
         // curl's GSS-API Negotiate ignores -u's user and password and uses the credential cache.
         SecurityContextRequest cached = request with { UserName = null, Password = null, Domain = null };
+
+        if (!hasSystemGssApi)
+        {
+            log.SecurityContextChosen(request, "hand-built", "the system has no GSS-API library to load");
+            return handBuilt.Create(cached);
+        }
 
         // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
         // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).

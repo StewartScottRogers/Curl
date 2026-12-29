@@ -21,7 +21,7 @@ Curl serves two groups of URL schemes, each protocol in its own class library.
 - **Original**, curl's own, behaving like upstream curl: `http`, `https`, `ftp`, `ftps`,
   `file`, `dict`, `gopher`, `gophers`, `imap`, `imaps`, `ldap`, `ldaps`, `mqtt`, `mqtts`,
   `pop3`, `pop3s`, `rtsp`, `scp`, `sftp`, `smtp`, `smtps`, `telnet`,
-  ADR-1263).
+  `tftp`, `ws` and `wss`, plus `ipfs` and `ipns`, which are fetched through a gateway as `http` or `https`.
 - **Extended**, schemes Curl adds that curl refuses: `amqp`, `amqps`, `amqp1`, `amqp1s`,
   `az`, `abfs`, `abfss`, `coap`, `coaps`, `dns`, `gs`, `grpc`, `grpcs`, `kafka`, `kafkas`,
   `mcp`, `mcps`, `mcp+stdio`, `memcached`, `memcacheds`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`,

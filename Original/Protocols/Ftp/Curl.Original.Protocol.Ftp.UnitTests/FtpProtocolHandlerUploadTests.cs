@@ -479,13 +479,13 @@ public sealed class FtpProtocolHandlerUploadTests
         var control = HangingControl();
         using var cancel = new CancellationTokenSource();
         control.OnReadHangs = () => cancel.Cancel();
-        var timer = System.Diagnostics.Stopwatch.StartNew();
 
-        FtpRun run = await RunWithControlAsync(diagnostics, control, data, cancel.Token);
+        // The clock stands still, so the refusal wait cannot run out: only the cancellation ends it. The limit
+        // below is a guard against hanging, not a measurement.
+        FtpRun run = await RunWithControlAsync(diagnostics, control, data, cancel.Token, clock: new SteppingTimeProvider()).WaitAsync(TimeSpan.FromSeconds(30));
 
         diagnostics.Assert("hanging control reads cancelled", 1, control.HangingReadsCancelled);
         Assert.AreEqual(1, control.HangingReadsCancelled);
-        Assert.IsLessThan(450, timer.ElapsedMilliseconds);
         Assert.AreNotEqual(CurlExitCode.Ok, run.Result.ExitCode);
     }
 
@@ -518,7 +518,7 @@ public sealed class FtpProtocolHandlerUploadTests
     }
     private static ScriptedConnection HangingControl() => new([Encoding.Latin1.GetBytes(LoggedIn + Passive + Opened)]) { HangsWhenExhausted = true };
 
-    private static async Task<FtpRun> RunWithControlAsync(TestDiagnostics diagnostics, ScriptedConnection control, ScriptedConnection data, CancellationToken token, RecordingTransferEvents? events = null)
+    private static async Task<FtpRun> RunWithControlAsync(TestDiagnostics diagnostics, ScriptedConnection control, ScriptedConnection data, CancellationToken token, RecordingTransferEvents? events = null, TimeProvider? clock = null)
     {
         string upload = new('x', 16384 + 12);
         diagnostics.Arrange("upload length", upload.Length);
@@ -532,6 +532,7 @@ public sealed class FtpProtocolHandlerUploadTests
                 {
                     mutable.Upload = Seekable(upload);
                     mutable.CancellationToken = token;
+                    mutable.TimeProvider = clock ?? TimeProvider.System;
                     mutable.Events = (ITransferEvents?)events ?? NoTransferEvents.Instance;
                 }));
         diagnostics.ActRun(run);

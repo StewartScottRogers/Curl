@@ -56,6 +56,15 @@ public sealed class TransferEventInfoTextPinnedPublicKeyTests
     }
 
     [TestMethod]
+    public void TlsHandshake_SchannelAfterTheOfferWasReported_PrintsOnlyTheAlpnAnswer()
+    {
+        // The provider writes the offer before the ClientHello (BL-7524).
+        var lines = TransferEventInfoText.TlsHandshake(Handshake(null, ["http/1.1"]) with { AlpnOfferReported = true }, TlsBackend.Schannel);
+
+        CollectionAssert.AreEqual(new[] { "ALPN: server did not agree on a protocol. Uses default." }, lines.ToArray());
+    }
+
+    [TestMethod]
     public void TlsHandshake_SchannelWithoutAHashPin_PrintsOnlyTheAlpnLines()
     {
         TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);

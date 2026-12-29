@@ -39,3 +39,7 @@ amends ADR-0014's no-state rule for this one case.
 Case 2024's request 200 sends curl's Digest answer. A transfer that answered a Digest challenge and
 ended 200 keeps nothing, so the handle's next Digest transfer probes again where curl would count
 the old nonce on (`nc=00000002`); no upstream case needs that yet.
+
+## Amendment, 2026-12-28 (BL-7518)
+
+ADR-2024 gives the kept challenges to the tool's `--retry` attempts too, as a part of `KeptHttpAuthentication`.

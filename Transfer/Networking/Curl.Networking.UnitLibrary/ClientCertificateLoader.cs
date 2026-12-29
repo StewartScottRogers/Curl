@@ -668,7 +668,12 @@ internal static class ClientCertificateLoader
     {
         // Without a certificate that has its private key in the file, the BCL gives one without a key. It pairs the two by their
         // localKeyID alone, where OpenSSL takes a certificate only when the key is its own (BL-7378).
-        var certificate = X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage);
+        var (certificate, failure) = ImportedPkcs12Key(() => X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage));
+        if (certificate is null)
+        {
+            return (null, failure);
+        }
+
         if (!certificate.HasPrivateKey || !IsKeyOfItsCertificate(certificate))
         {
             certificate.Dispose();
@@ -682,6 +687,23 @@ internal static class ClientCertificateLoader
         }
 
         return (WithFurtherCertificates(certificate, CertificatesBeside(certificate, certificates), securityLevel), null);
+    }
+
+    /// <summary>
+    /// Imports the key of a file that is already decrypted, so a failure is the system refusing the key, never a wrong passphrase (BL-7573).
+    /// </summary>
+    /// <param name="import">The system's import.</param>
+    /// <returns>The certificate with its key, or the exit 58 failure naming the system's error.</returns>
+    internal static (X509Certificate2? Certificate, ConnectResult? Failure) ImportedPkcs12Key(Func<X509Certificate2> import)
+    {
+        try
+        {
+            return (import(), null);
+        }
+        catch (CryptographicException exception)
+        {
+            return Failed(TlsFailureMessages.Pkcs12PrivateKeyNotImported(exception.HResult));
+        }
     }
 
     // Whether what the RSA or EC private key signs verifies with the certificate's public key. Other algorithms are left unchecked.

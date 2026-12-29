@@ -19,7 +19,7 @@ internal sealed class TransferTimers(TimeSpan? transferTimeout, TimeSpan? connec
     /// <param name="transfer">The transfer's options, whose <see cref="EasyTransferOptions.Timeout" /> (<c>-m</c>) of zero means not set.</param>
     /// <returns>The transfer's timers.</returns>
     public static TransferTimers Of(EasyNetworkOptions network, EasyTransferOptions transfer) =>
-        new(Positive(transfer.Timeout), Positive(network.ConnectTimeout));
+        new(Positive(transfer.Timeout), Positive(network.ConnectTimeout) ?? TimeSpan.FromSeconds(Curl.Networking.TcpConnector.DefaultConnectTimeoutSeconds));
 
     /// <summary>Gets the number of timers, which curl's <c>pollset[...]</c> lines give as <c>timeouts=</c>.</summary>
     public int Count => Pending().Count;
@@ -30,6 +30,10 @@ internal sealed class TransferTimers(TimeSpan? transferTimeout, TimeSpan? connec
     /// </summary>
     public string InternalTimeout =>
         Pending() is [var nearest, ..] ? Milliseconds(nearest.Remaining) : "-1";
+
+    /// <summary>Gets the <c>set for</c> line of each timer as curl sets it, the <c>-m</c> one first.</summary>
+    public IReadOnlyList<string> SetLines =>
+        [.. Given().Select(timer => $"[TIMER] [{timer.Name}] set for {(long)timer.Remaining.TotalMicroseconds}us")];
 
     /// <summary>
     /// Gives the <c>[TIMER]</c> lines curl writes as it waits for the response under <c>--trace-config
@@ -47,14 +51,16 @@ internal sealed class TransferTimers(TimeSpan? transferTimeout, TimeSpan? connec
         }
 
         List<string> lines = tracesExpiry
-            ? [.. pending.Select(timer => $"[TIMER] [{timer.Name}] expires in {(long)timer.Remaining.TotalMicroseconds}ns")]
+            ? [.. pending.Select(timer => $"[TIMER] [{timer.Name}] expires in {(long)timer.Remaining.TotalMicroseconds}us")]
             : [];
         lines.Add($"[TIMER] [{pending[0].Name}] gives multi timeout in {Milliseconds(pending[0].Remaining)}ms");
         return lines;
     }
 
     // The given timers nearest first; with equal delays the -m's first, as curl sets it first.
-    private List<(string Name, TimeSpan Remaining)> Pending()
+    private List<(string Name, TimeSpan Remaining)> Pending() => [.. Given().OrderBy(timer => timer.Remaining)];
+
+    private List<(string Name, TimeSpan Remaining)> Given()
     {
         var timers = new List<(string Name, TimeSpan Remaining)>();
         if (transferTimeout is { } transfer)
@@ -67,7 +73,7 @@ internal sealed class TransferTimers(TimeSpan? transferTimeout, TimeSpan? connec
             timers.Add(("CONNECTTIMEOUT", connect));
         }
 
-        return [.. timers.OrderBy(timer => timer.Remaining)];
+        return timers;
     }
 
     private static string Milliseconds(TimeSpan remaining) =>

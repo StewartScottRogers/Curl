@@ -502,6 +502,16 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CancellationToken cancellationToken) =>
         AuthenticateWithAsync(_verification.ForHandshake(diagnosticLog, cancellationToken, isProxy), plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken);
 
+    // The Schannel build writes its ALPN offer before it sends the ClientHello, so a handshake that never finishes
+    // still has it (curl 8.23.0 Schannel, BL-7524); the handshake's event then leaves it out.
+    private void ReportSchannelAlpnOffer(ITransferEvents events, IReadOnlyList<string> offeredApplicationProtocols)
+    {
+        if (_matchesSchannelBuild && offeredApplicationProtocols.Count > 0)
+        {
+            events.ReportInfo("ALPN: curl offers " + string.Join(',', offeredApplicationProtocols));
+        }
+    }
+
     private async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
         IConnection plaintext,
@@ -549,6 +559,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return FailSetup(events, ConnectResult.Failed(exitCode, message), offeredApplicationProtocols, isProxy, _matchesSchannelBuild);
         }
 
+        ReportSchannelAlpnOffer(events, offeredApplicationProtocols);
         (CurlExitCode ExitCode, string Message)? verificationFailure = null;
         ReadOnlyMemory<byte>[] peerCertificates = [];
         var peerVerification = PeerVerification.Unobserved;
@@ -605,11 +616,12 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             await transport.ReleaseHeldWritesAsync(cancellationToken).ConfigureAwait(false);
             // Where the certificate was chosen before the handshake, .NET on Linux calls no second time: sending it shows the request.
             clientCertificateRequested |= sslStream.IsMutuallyAuthenticated;
-            ReadAheadUnderInsecure(transport, plaintext.IsSecure, sslStream.SslProtocol);
+            ReadAheadUnderInsecure(transport, plaintext.IsSecure, sslStream.SslProtocol, clientCertificateRequested);
             peerVerification.ReportVerifyResult(events, isProxy, _matchesSchannelBuild);
             var handshake = DescribeHandshake(sslStream, peerVerification, offeredApplicationProtocols, NamedHandshakeRecords(transport)) with
             {
                 IsProxy = isProxy,
+                AlpnOfferReported = _matchesSchannelBuild,
                 VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
                 CaCertificateFile = _options.CaCertificateFile,
                 CaCertificateCount = CustomTrustCertificateCount(chainPolicy),
@@ -658,15 +670,19 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// by the time such a server resets the socket at once, so it ends with the failed receive rather than a
     /// failed send (BL-7416; measured, curl 8.24.0), and it reads the alert that refuses a client certificate
     /// before the reset discards it (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
-    /// later, so no read is posted early then.
+    /// later, so no read is posted early then. After a TLS 1.2 handshake it is started only when the server asked
+    /// for a client certificate, whose refusal curl reads before a reset that follows at once (BL-7389; measured,
+    /// curl 8.24.0, 20 of 20).
     /// </summary>
     /// <param name="transport">The stream the TLS runs over.</param>
     /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>
     /// <param name="protocol">The negotiated protocol.</param>
+    /// <param name="clientCertificateRequested">Whether the server asked for a client certificate.</param>
     /// <returns><see langword="true" /> when the read-ahead was started.</returns>
-    internal bool ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, SslProtocols protocol)
+    internal bool ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, SslProtocols protocol, bool clientCertificateRequested = false)
     {
-        var readsAhead = _matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && protocol == SslProtocols.Tls13;
+        var mayBeRefused = protocol == SslProtocols.Tls13 || (protocol == SslProtocols.Tls12 && clientCertificateRequested);
+        var readsAhead = _matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && mayBeRefused;
         if (readsAhead)
         {
             transport.StartReadAhead();
@@ -1021,6 +1037,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             PeerCertificateChain = [.. peerVerification.Chain.Select(der => X509CertificateLoader.LoadCertificate(der.Span))],
             PinnedPublicKeyHash = peerVerification.PinnedPublicKeyHash,
             IsProxy = isProxy,
+            AlpnOfferReported = _matchesSchannelBuild,
             VerifiedHostName = VerifiedHostName(targetHost, _options.Insecure),
             CaCertificateFile = loadedCaCertificates ? _options.CaCertificateFile : null,
             CaCertificateCount = loadedCaCertificates ? caCertificateCount : 0,

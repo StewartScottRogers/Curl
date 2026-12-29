@@ -12,6 +12,8 @@ public sealed class ReadCountingStreamRewindTests
         using ReadCountingStream counted = ReadCountingStream.Over(new Piped());
 
         Assert.IsTrue(counted.HasBeenRead);
+        Assert.IsTrue(counted.BlocksWhileRead);
+        Assert.IsTrue(counted.WaitsInReadThatMaxTimeAborts);
         Assert.IsFalse(counted.CanRewind);
         Assert.IsNotInstanceOfType<IUploadRewinder>(counted);
     }
@@ -22,6 +24,8 @@ public sealed class ReadCountingStreamRewindTests
         using ReadCountingStream counted = ReadCountingStream.Over(new MemoryStream());
 
         Assert.IsFalse(counted.HasBeenRead);
+        Assert.IsFalse(counted.BlocksWhileRead);
+        Assert.IsFalse(counted.WaitsInReadThatMaxTimeAborts);
         Assert.IsTrue(counted.CanRewind);
     }
 
@@ -39,6 +43,10 @@ public sealed class ReadCountingStreamRewindTests
     private sealed class Piped : MemoryStream, IRewindableUpload
     {
         public bool CanRewind => false;
+
+        public bool BlocksWhileRead => true;
+
+        public bool WaitsInReadThatMaxTimeAborts => true;
 
         public bool HasBeenRead => true;
     }

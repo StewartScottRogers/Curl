@@ -37,6 +37,17 @@ public sealed partial class HandBuiltSecurityContextFactoryTests
     }
 
     [TestMethod]
+    public async Task FirstStep_CacheTheUserMayNotRead_SaysItsPermissionsAreIncorrect()
+    {
+        KerberosServiceTicketSource tickets = Tickets(new FakeKdc(), () => throw new KerberosFileException(KerberosFileError.AccessDenied, "/root"));
+
+        SecurityContextStep step = await FirstStepAsync(tickets);
+
+        Assert.AreEqual(SecurityContextStatus.NoCredentials, step.Status);
+        Assert.AreEqual("No Kerberos credentials available: Credentials cache permissions incorrect (filename: /root)", step.MechanismMessage);
+    }
+
+    [TestMethod]
     public async Task FirstStep_CacheFailureThatNamesNoFile_GivesNoMessage()
     {
         KerberosServiceTicketSource tickets = Tickets(new FakeKdc(), () => throw new KerberosFileException(KerberosFileError.KcmFailed, 1));

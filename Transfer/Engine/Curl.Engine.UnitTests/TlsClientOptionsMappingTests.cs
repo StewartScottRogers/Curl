@@ -326,10 +326,10 @@ public sealed class TlsClientOptionsMappingTests
     }
 
     [TestMethod]
-    public void ProxyFromCommandLine_TheTenTlsOptionsOfAdr0151_NeverReachTheProxy()
+    public void ProxyFromCommandLine_TheTenTlsOptionsOfAdr0151_ReachTheProxyWithTheEngineOnly()
     {
         Assert.AreEqual(
-            Expect(new TlsClientOptions()),
+            Expect(new TlsClientOptions(Engine: "pkcs11")),
             MapProxy("--curves", "X25519", "--sigalgs", "rsa_pss_rsae_sha256", "--tls-earlydata", "--ech", "hard",
                 "--ssl-sessions", "sess.bin", "--engine", "pkcs11", "--dump-ca-embed",
                 "--tlsuser", "user", "--tlspassword", "p", "--tlsauthtype", "SRP", Url));

@@ -28,12 +28,12 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// <summary>
     /// Gets the host to connect to; never empty or whitespace.
     /// </summary>
-    public string Host { get; } = RequireHost(Host);
+    public string Host { get; init => field = RequireHost(value); } = RequireHost(Host);
 
     /// <summary>
     /// Gets the TCP port to connect to, from 0 to 65535; port 0 is kept so the connect fails with exit 7, as curl's does (BL-3172).
     /// </summary>
-    public int Port { get; } = RequirePort(Port);
+    public int Port { get; init => field = RequirePort(value); } = RequirePort(Port);
 
     /// <summary>
     /// Gets the proxy to tunnel through to <see cref="Host" /> and <see cref="Port" />, or
@@ -249,6 +249,12 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public TcpConnectProgress? TcpConnectProgress { get; init; }
 
     /// <summary>
+    /// Gets where the connector reports the phase this target's connect is in, or <see langword="null" />, the default,
+    /// when nobody asks. The HTTP handler sets one on every connect it holds to a time limit (ADR-2019).
+    /// </summary>
+    public ConnectPhaseProgress? PhaseProgress { get; init; }
+
+    /// <summary>
     /// Gets when the <c>--http3</c> race this connect is the second attempt of started, a timestamp of the transfer's
     /// clock, or <see langword="null" />, the default, for any other connect. The connector then counts its
     /// <c>Failed to connect to</c> line from it and writes no DNS cache lines, the first attempt having reported the
@@ -263,6 +269,13 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// connector's own sockets.
     /// </summary>
     public ITcpSocketOpener? SocketOpener { get; init; }
+
+    /// <summary>
+    /// Gets what opens the connection to <see cref="Proxy" /> in place of a lookup and a dial, given the proxy's host
+    /// and port, as an extension that carries every connection through a tunnel does (ADR-2027); <see langword="null" />,
+    /// the default, to dial it.
+    /// </summary>
+    public Func<string, int, CancellationToken, ValueTask<ConnectResult>>? OpenFirstHop { get; init; }
 
     /// <summary>
     /// Gets the host the TLS handshake sends as its server name (SNI) and checks the server
@@ -326,6 +339,10 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     /// result is the same either way; the caller decides the transfer's exit code.
     /// </remarks>
     public bool FailsOnHttpErrorStatus { get; init; }
+
+    /// <summary>Tells <see cref="PhaseProgress" />, when there is one, that this target's connect has entered <paramref name="phase" />.</summary>
+    /// <param name="phase">The phase.</param>
+    public void ReportPhase(ConnectPhase phase) => PhaseProgress?.ReportEntered(phase);
 
     private static string RequireHost(string host)
     {

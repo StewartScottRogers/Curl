@@ -145,7 +145,8 @@ internal sealed class Pop3Session(
         }
         catch (Pop3ReplyMissingException missing)
         {
-            return (TransferResult.Failure(CurlExitCode.RecvError, missing.Message), false);
+            // A server that closed its sending side once the session is open still gets QUIT (BL-7544).
+            return (await FailAndQuitWhenOpenAsync(CurlExitCode.RecvError, missing.Message).ConfigureAwait(false), false);
         }
         catch (ServerResponseTimeoutException timedOut)
         {
@@ -173,7 +174,7 @@ internal sealed class Pop3Session(
 
     /// <summary>
     /// The failure, after <c>QUIT</c> when the session is open: curl 8.24.0 still says goodbye after a NUL byte
-    /// (STD-415), a response line that is too long and the server response timeout (STD-587), but not during the opening.
+    /// (STD-415), a response line that is too long, the server response timeout (STD-587) and a server that closed (BL-7544), but not during the opening.
     /// </summary>
     private async ValueTask<TransferResult> FailAndQuitWhenOpenAsync(CurlExitCode exitCode, string message)
     {
@@ -324,6 +325,7 @@ internal sealed class Pop3Session(
         }
 
         await channel.SendAsync(command.Line).ConfigureAwait(false);
+        context.Progress.ReportCountersReset();
         Pop3Response response = await channel.ReadResponseAsync().ConfigureAwait(false);
         if (!response.IsOk)
         {
@@ -345,7 +347,6 @@ internal sealed class Pop3Session(
     /// <returns>A success carrying how many body bytes were written, exit 63 or exit 23.</returns>
     private async ValueTask<TransferResult> ReceiveBodyAsync()
     {
-        context.Progress.ReportTransferStarted();
         context.Progress.ReportDataPhaseBegan();
         var decoder = new Pop3BodyDecoder();
         var pieces = new Pop3BodyPieces();

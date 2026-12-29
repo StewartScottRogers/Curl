@@ -218,6 +218,26 @@ public sealed record HttpRequestOptions
     public string? KeptProxyDigestAuthorization { get; init; }
 
     /// <summary>
+    /// Gets the scheme a forward proxy picked in an earlier hop or <c>--retry</c> attempt of the transfer, its
+    /// <see cref="TransferReport.ProxyAuthSchemePicked" />, or <see cref="HttpAuthSchemes.None" /> for none: Basic is
+    /// then sent to the proxy before any challenge, as curl 8.24.0 does (measured, BL-7542).
+    /// </summary>
+    public HttpAuthSchemes ProxyAuthSchemePicked { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an earlier hop or <c>--retry</c> attempt of the transfer left a Digest nonce of
+    /// this server (<see cref="TransferReport.HoldsDigestNonce" />), so a new Digest challenge that is not
+    /// <c>stale=true</c> is not answered (BL-7542).
+    /// </summary>
+    public bool HoldsDigestNonce { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an earlier hop or <c>--retry</c> attempt of the transfer left a Digest nonce of
+    /// the forward proxy (<see cref="TransferReport.HoldsProxyDigestNonce" />, BL-7542).
+    /// </summary>
+    public bool HoldsProxyDigestNonce { get; init; }
+
+    /// <summary>
     /// Gets the <c>WWW-Authenticate</c> values of the 401 that ended the easy handle's previous
     /// transfer, or empty for none. When Digest is the one scheme <see cref="AuthSchemes" />
     /// allows and there are credentials, the first request answers them before any new

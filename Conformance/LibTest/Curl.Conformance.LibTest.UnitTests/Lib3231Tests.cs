@@ -260,4 +260,5 @@ public sealed class Lib3231Tests
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => RunAsync(scenario.Engine));
 
         Assert.AreEqual(2, scenario.Engine.DisposedEasyCount);
-    }}
+    }
+}

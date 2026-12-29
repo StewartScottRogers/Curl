@@ -20,6 +20,16 @@ internal static class NegotiateFailureLines
     internal const string GssApiNoCredentialsPrefix =
         "gss_acquire_cred() failed: No credentials were supplied, or the credentials were unavailable or inaccessible. ";
 
+    /// <summary>How MIT's minor message starts when acquiring the credential failed, as every unusable cache's does.</summary>
+    private const string UnusableCacheMessageStart = "No Kerberos credentials available";
+
+    /// <summary>
+    /// What <c>gss_init_sec_context</c> says of a cache with a principal and no credential: its major message, then
+    /// MIT's minor one (curl 8.24.0, measured, BL-7525).
+    /// </summary>
+    internal const string GssApiEmptyCacheMessage =
+        "No credentials were supplied, or the credentials were unavailable or inaccessible. Credential cache is empty";
+
     /// <summary>Gets the line for a step that came to <paramref name="status" />.</summary>
     /// <param name="status">What the step came to: a failure, not <see cref="SecurityContextStatus.ContinueNeeded" /> or <see cref="SecurityContextStatus.Completed" />.</param>
     /// <param name="wordsAsSspi"><see langword="true" /> for the SSPI build's wording, <see langword="false" /> for the GSS-API build's.</param>
@@ -36,11 +46,14 @@ internal static class NegotiateFailureLines
     /// <summary>
     /// Gets curl 8.23.0's GSS-API line with MIT's minor message (STD-452, measured): it acquires the default credential
     /// before it steps the context (<c>spnego_gssapi.c</c>), so a missing credential is <c>gss_acquire_cred</c>'s line,
-    /// its major message then the minor; any other failure is <c>gss_init_sec_context</c>'s, whose
+    /// its major message then the minor, which starts <see cref="UnusableCacheMessageStart" />; any other failure is <c>gss_init_sec_context</c>'s, whose
     /// <c>GSS_S_FAILURE</c> major <c>Curl_gss_log_error</c> leaves out, so only the minor shows.
     /// </summary>
     private static string GssApiLineCarrying(SecurityContextStatus status, string mechanismMessage) =>
-        (status == SecurityContextStatus.NoCredentials ? GssApiNoCredentialsPrefix : GssApiPrefix) + mechanismMessage + ". ";
+        (IsUnusableCache(status, mechanismMessage) ? GssApiNoCredentialsPrefix : GssApiPrefix) + mechanismMessage + ". ";
+
+    private static bool IsUnusableCache(SecurityContextStatus status, string mechanismMessage) =>
+        status == SecurityContextStatus.NoCredentials && mechanismMessage.StartsWith(UnusableCacheMessageStart, StringComparison.Ordinal);
 
     /// <summary>
     /// Gets the SSPI status as curl's <c>Curl_sspi_strerror</c> words it: its name, its code

@@ -1,9 +1,13 @@
 # ADR-1814: --ssh-jump and --wireguard refuse a SOCKS proxy or CONNECT tunnel
 
-- Status: Accepted
+- Status: Accepted; the refusal of every proxied target (exit 7) is replaced by ADR-2027, the refusal of `--preproxy` stands
 - Date: 2026-12-23
 - Decision: Decided by Claude under Stewart's delegation (BL-7159, EXT-267)
 - Amends: [ADR-1167](ADR-1167-ssh-jump-reaches-servers-through-a-direct-tcpip-channel.md) and [ADR-1159](ADR-1159-wireguard-extension-tunnels-each-connection-through-a-user-space-wireguard-peer.md)
+
+Replaced by [ADR-2027](ADR-2027-ssh-jump-and-wireguard-carry-proxies-connect-to-and-resolve.md): proxies, `--connect-to`
+and `--resolve` are now carried through the tunnel, and what still cannot be is refused with exit 4. The text below records
+the decision as it was made.
 
 ## Context
 

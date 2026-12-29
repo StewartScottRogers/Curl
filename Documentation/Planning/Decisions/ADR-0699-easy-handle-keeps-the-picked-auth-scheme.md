@@ -29,3 +29,8 @@ own factory per transfer, is unchanged.
 
 Upstream case 694 passes. A library handle that picked Basic sends Basic on its next perform's first
 request, as libcurl does; the whole upstream ratchet stays green with it.
+
+## Amendment, 2026-12-28 (BL-7518)
+
+ADR-2024 gives the kept scheme to the tool's `--retry` attempts too, as a part of `KeptHttpAuthentication`; "The curl tool's runner ... is unchanged" no
+longer holds.

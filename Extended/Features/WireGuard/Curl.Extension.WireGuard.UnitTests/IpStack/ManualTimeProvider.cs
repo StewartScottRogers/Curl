@@ -6,6 +6,7 @@ internal sealed class ManualTimeProvider : TimeProvider
     private readonly Lock timersLock = new();
     private readonly List<ManualTimer> timers = [];
     private static readonly TimeSpan WallClockStepPerReading = TimeSpan.FromMilliseconds(20);
+    private TaskCompletionSource timerCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TimeSpan elapsed;
     private int wallClockReadings;
 
@@ -42,7 +43,22 @@ internal sealed class ManualTimeProvider : TimeProvider
         }
 
         timer.Change(dueTime, period);
+        lock (timersLock)
+        {
+            timerCreated.SetResult();
+            timerCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
         return timer;
+    }
+
+    /// <summary>Gives a task that completes once the next timer has been created and armed. Take it before the call that creates the timer.</summary>
+    /// <returns>The task.</returns>
+    public Task NextTimerAsync()
+    {
+        lock (timersLock)
+        {
+            return timerCreated.Task;
+        }
     }
 
     /// <summary>Moves the clock on by <paramref name="duration" />, firing each timer due by then.</summary>

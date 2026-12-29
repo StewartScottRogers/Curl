@@ -81,10 +81,12 @@ internal sealed class RunningTransferState(
     internal bool AbandonedForAnUnopenedFile { get; set; }
 
     /// <summary>
-    /// Gets or sets whether a <c>--create-dirs</c> directory of the transfer's output file could not be made while a
-    /// <c>-Z</c> run's first batch was being set up (BL-6158).
+    /// Gets or sets whether a <c>--create-dirs</c> directory of the transfer's output file could not be made (BL-6158, BL-7529).
     /// </summary>
     internal bool OutputDirectoryCouldNotBeMade { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the <c>--create-dirs</c> directory of the transfer's <c>--etag-save</c> file could not be made, which ended the run (BL-7542).</summary>
+    internal bool EtagDirectoryCouldNotBeMade { get; set; }
 
     /// <summary>Gets or sets whether <c>-C</c> past zero beside a request body refused the transfer, so <c>-w</c> prints <c>%{method}</c> <c>GET</c> (BL-7205).</summary>
     internal bool RefusedBeforeItsMethodWasSet { get; set; }
@@ -153,10 +155,10 @@ internal sealed class RunningTransferState(
     internal bool RefusedBeforeConnecting { get; set; }
 
     /// <summary>
-    /// Gets or sets whether curl's tool refused the URL of a transfer of a <c>-Z</c> run's first batch while it set the
+    /// Gets or sets whether curl's tool refused the URL or an option value of a transfer of a <c>-Z</c> run's first batch while it set the
     /// transfer up, which abandons the batch: this transfer alone has no <c>%{xfer_id}</c> (measured, curl 8.24.0, BL-7502).
     /// </summary>
-    internal bool UrlRefusedAtSetUp { get; set; }
+    internal bool RefusedAtSetUp { get; set; }
 
     /// <summary>
     /// Gets or sets whether the transfer ended without being performed (a <c>-T</c> file that cannot be opened, a
@@ -287,7 +289,7 @@ internal sealed class RunningTransferState(
     }
 
     /// <summary>
-    /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFileOpenFailureTransferEvents" /> asks
+    /// Gets or sets the transfer's <c>-o</c> file, which <see cref="OutputFailureTransferEvents" /> asks
     /// whether it could be opened; <see langword="null" /> when the body goes elsewhere.
     /// </summary>
     internal DeferredOutputFileStream? OutputFile { get; set; }

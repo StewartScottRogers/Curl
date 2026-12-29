@@ -132,6 +132,7 @@ public sealed class CommandLineTimeoutOptionTests
         CommandLineParseResult result = Parse([spelling, "2147483", Url]);
 
         Diagnostics.AssertRefusal(result, CurlExitCode.FailedInit, [$"curl: option {spelling}: {ProperNumber}", TryHelp]);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
         Assert.IsFalse(result.IsAccepted);
         CollectionAssert.AreEqual(
             new[] { $"curl: option {spelling}: {ProperNumber}", TryHelp },
@@ -158,6 +159,7 @@ public sealed class CommandLineTimeoutOptionTests
         CommandLineParseResult result = Parse(["-m", "9223372036854775", Url]);
 
         Diagnostics.AssertRefusal(result, CurlExitCode.FailedInit, [$"curl: option -m: {ProperNumber}", TryHelp]);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
         Assert.IsFalse(result.IsAccepted);
         CollectionAssert.AreEqual(
             new[] { $"curl: option -m: {ProperNumber}", TryHelp },

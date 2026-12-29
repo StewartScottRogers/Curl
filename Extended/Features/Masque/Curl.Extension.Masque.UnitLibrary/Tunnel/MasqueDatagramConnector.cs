@@ -74,6 +74,19 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         }
 
         var proxyUri = ExpandTemplate(host, port, address);
+        var first = await TryTunnelOverNewConnectionAsync(proxyUri, MasqueUpgrade.AuthorizationField, host, port, address, cancellationToken).ConfigureAwait(false);
+
+        // Null: the proxy answered 407 and reads the login from Proxy-Authorization. The retry is over a new
+        // connection, so a 407's body and a proxy that closes after it need no handling (ADR-2032).
+        return first
+            ?? (await TryTunnelOverNewConnectionAsync(proxyUri, MasqueUpgrade.ProxyAuthorizationField, host, port, address, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    // Connects to the proxy and asks for the tunnel with the login in loginField; null only when the login
+    // should be sent again in Proxy-Authorization.
+    private async ValueTask<DatagramOpenResult?> TryTunnelOverNewConnectionAsync(
+        Uri proxyUri, string loginField, string host, int port, IPAddress? address, CancellationToken cancellationToken)
+    {
         var connected = await connector.ConnectAsync(new ConnectTarget(proxyUri.DnsSafeHost, proxyUri.Port, proxyUri.Scheme == Uri.UriSchemeHttps), cancellationToken).ConfigureAwait(false);
         if (connected.Connection is null)
         {
@@ -81,23 +94,30 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         }
 
         var stream = new MasqueTunnelStream(connected.Connection);
-        var (channel, failure) = await TryOpenChannelAsync(stream, proxyUri, host, port, address, cancellationToken).ConfigureAwait(false);
-        if (channel is null)
+        var (channel, failure) = await TryOpenChannelAsync(stream, proxyUri, loginField, host, port, address, cancellationToken).ConfigureAwait(false);
+        if (channel is not null)
         {
-            await stream.DisposeAsync().ConfigureAwait(false);
-            throw failure!;
+            return DatagramOpenResult.Opened(channel);
         }
 
-        return DatagramOpenResult.Opened(channel);
+        await stream.DisposeAsync().ConfigureAwait(false);
+        return failure is null ? null : throw failure;
     }
 
-    // The channel past the upgrade, or what was thrown on the way, so the caller closes the connection before it escapes.
+    // The channel past the upgrade, or what was thrown on the way, so the caller closes the connection before it
+    // escapes; neither when the proxy asks for the login in Proxy-Authorization.
     private async ValueTask<(IDatagramChannel? Channel, Exception? Failure)> TryOpenChannelAsync(
-        MasqueTunnelStream stream, Uri proxyUri, string host, int port, IPAddress? address, CancellationToken cancellationToken)
+        MasqueTunnelStream stream, Uri proxyUri, string loginField, string host, int port, IPAddress? address, CancellationToken cancellationToken)
     {
         try
         {
-            await UpgradeAsync(stream, proxyUri, cancellationToken).ConfigureAwait(false);
+            var head = await SendUpgradeAsync(stream, proxyUri, loginField, cancellationToken).ConfigureAwait(false);
+            if (IsWorthSendingAsProxyLogin(proxyUri, loginField, head))
+            {
+                return (null, null);
+            }
+
+            MasqueUpgrade.CheckReply(head, kind);
             return (await OpenChannelAsync(stream, host, port, address, cancellationToken).ConfigureAwait(false), null);
         }
         catch (Exception exception)
@@ -106,6 +126,9 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         }
     }
 
+    // Only a template with a login, only once, and only for a 407 that offers Basic.
+    private static bool IsWorthSendingAsProxyLogin(Uri proxyUri, string loginField, string head) =>
+        loginField == MasqueUpgrade.AuthorizationField && proxyUri.UserInfo.Length > 0 && MasqueUpgrade.AsksForBasicProxyLogin(head);
     // The URI the upgrade goes to; a CONNECT-IP tunnel asks for UDP to the target's address only.
     private Uri ExpandTemplate(string host, int port, IPAddress? address) =>
         kind == MasqueTunnelKind.ConnectUdp
@@ -122,12 +145,11 @@ internal sealed class MasqueDatagramConnector(IConnector connector, string uriTe
         return new ConnectUdpChannel(stream, address is null ? new DnsEndPoint(host, port) : new IPEndPoint(address, port));
     }
 
-    private async ValueTask UpgradeAsync(MasqueTunnelStream stream, Uri proxyUri, CancellationToken cancellationToken)
+    private async ValueTask<string> SendUpgradeAsync(MasqueTunnelStream stream, Uri proxyUri, string loginField, CancellationToken cancellationToken)
     {
-        await SendAsync(stream.WriteAsync(MasqueUpgrade.BuildRequest(proxyUri, kind), cancellationToken)).ConfigureAwait(false);
-        var head = await stream.ReadHeadAsync(cancellationToken).ConfigureAwait(false)
+        await SendAsync(stream.WriteAsync(MasqueUpgrade.BuildRequest(proxyUri, kind, loginField), cancellationToken)).ConfigureAwait(false);
+        return await stream.ReadHeadAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new MasqueException($"MASQUE proxy closed the connection before answering the {MasqueUpgrade.UpgradeToken(kind)} upgrade");
-        MasqueUpgrade.CheckReply(head, kind);
     }
 
     // Asks for any one address of the target's family (RFC 9484 section 4.7.2) and waits for the proxy to assign one.

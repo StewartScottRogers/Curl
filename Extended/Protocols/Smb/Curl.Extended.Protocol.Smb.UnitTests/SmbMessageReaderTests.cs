@@ -93,6 +93,7 @@ public sealed class SmbMessageReaderTests
 
         ActReceived("received", received);
         Diagnostics.Diff("error message", "Failure when receiving data from the peer", received.ErrorMessage ?? string.Empty);
+        Assert.AreEqual(CurlExitCode.RecvError, received.ExitCode);
         Assert.AreEqual("Failure when receiving data from the peer", received.ErrorMessage);
     }
 

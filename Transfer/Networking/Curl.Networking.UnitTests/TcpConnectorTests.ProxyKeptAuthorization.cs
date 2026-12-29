@@ -29,6 +29,19 @@ public sealed partial class TcpConnectorTests
         Assert.StartsWith(kept.Split(' ')[0] + " ", result.ProxyAuthorizationSent!);
     }
 
+    // BL-7557: the next data CONNECT counts on from a refused one, as curl 8.24.0 does.
+    [TestMethod]
+    public async Task ConnectAsync_WithAKeptProxyAuthorizationAndARefusedTunnel_StillSaysWhatItSent()
+    {
+        var only = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"));
+        var (connector, _) = CreateStaleDigestConnector([MeasuredClientNonceForA], only);
+
+        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { ProxyAuthorizationKept = "Basic dTpw" });
+
+        Assert.AreNotEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("Basic dTpw", result.ProxyAuthorizationSent);
+    }
+
     [TestMethod]
     [DataRow("NTLM TlRMTVNTUAAB")]
     [DataRow("Negotiate YIIB")]

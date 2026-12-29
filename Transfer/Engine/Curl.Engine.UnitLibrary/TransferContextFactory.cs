@@ -82,26 +82,6 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     internal IHstsStore? HstsStore { get; set; }
 
     /// <summary>
-    /// Gets or sets every context's <see cref="HttpRequestOptions.KeptDigestChallenges" />: the
-    /// <c>WWW-Authenticate</c> values of the 401 that ended a Libcurl handle's previous transfer,
-    /// empty by default (BL-2747, ADR-0692).
-    /// </summary>
-    internal IReadOnlyList<string> KeptDigestChallenges { get; set; } = [];
-
-    /// <summary>
-    /// Gets or sets every context's <see cref="HttpRequestOptions.DigestStaysAvailable" />: whether a Libcurl handle's
-    /// previous transfer ended with Digest still marked available (upstream test2030, BL-2820); <see langword="false" /> by default.
-    /// </summary>
-    internal bool KeptDigestStaysAvailable { get; set; }
-
-    /// <summary>
-    /// Gets or sets every context's <see cref="HttpRequestOptions.AuthSchemePicked" />: the scheme a
-    /// Libcurl handle's previous transfer picked, which libcurl 8.22.0 keeps on the easy handle
-    /// (<c>data->state.authhost.picked</c>, upstream test694, BL-2709); <see cref="HttpAuthSchemes.None" /> by default.
-    /// </summary>
-    internal HttpAuthSchemes KeptAuthSchemePicked { get; set; }
-
-    /// <summary>
     /// Creates the context for one transfer, carrying every option a handler reads.
     /// </summary>
     /// <param name="settings">The tool settings: the post data, TLS level, FTP and mail flags and the creation mode no option group carries.</param>
@@ -200,6 +180,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// The features the run behaves as built without (ADR-0746), which <see cref="MailRequestOptionsMapping.FromCommandLine" />
     /// reads; <see cref="EngineFeatureMask.None" />, the default, hides none.
     /// </param>
+    /// <param name="keptAuthentication">What the handle keeps of its last perform's HTTP authentication, or <see langword="null" /> for nothing.</param>
     /// <returns>
     /// The context. Its <see cref="TransferContext.NoBody" /> is <c>-I</c>, its
     /// <see cref="TransferContext.ResumeUploadFromUnknownOffset" /> is <c>-C -</c> with a
@@ -238,7 +219,8 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         AltSvcTransferCache? altSvc = null,
         StyledHeaderLines? bodyHeaderStyles = null,
         SshOptions? ssh = null,
-        EngineFeatureMask featureMask = EngineFeatureMask.None)
+        EngineFeatureMask featureMask = EngineFeatureMask.None,
+        KeptHttpAuthentication? keptAuthentication = null)
     {
         Stream? transferHeaderOutput = WatchedHeaderOutput(watchHeaderOutput, behaviour, transfer, url, output, headerOutput, bodyHeaderStyles);
         return new()
@@ -293,12 +275,9 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             NoProxy = NoProxyOf(proxyOptions),
             Http = HttpOptionsWithAltSvc(
                 url,
-                HttpRequestOptionsMapping.Of(settings, http, behaviour, transfer, authentication, formBody, proxy, commandLineTextEncoding, ifNoneMatchHeaders) with
+                (keptAuthentication ?? KeptHttpAuthentication.None).ApplyTo(HttpRequestOptionsMapping.Of(settings, http, behaviour, transfer, authentication, formBody, proxy, commandLineTextEncoding, ifNoneMatchHeaders)) with
                 {
                     HstsStore = HstsStore,
-                    KeptDigestChallenges = KeptDigestChallenges,
-                    DigestStaysAvailable = KeptDigestStaysAvailable,
-                    AuthSchemePicked = KeptAuthSchemePicked,
                     ProxyTunnel = TunnelsThroughProxy(proxyOptions, network, url, proxy),
                     ProxyHttp2 = ProxyHttp2Of(proxyOptions),
                     ProxyTransferType = ProxyTransferModeType.Of(proxy, TunnelsThroughProxy(proxyOptions, network, url, proxy), transfer.ProxyTransferMode, transfer.TransferText),
@@ -721,7 +700,8 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     /// </param>
     /// <returns>
     /// <paramref name="dumpHeaderOutput" /> without <c>-i</c> (or an FTP <c>CURLOPT_NOBODY</c>), or for a WebSocket URL;
-    /// otherwise <paramref name="output" /> (as a <see cref="StyledHeaderStream" /> when
+    /// otherwise <paramref name="output" /> (through an <see cref="IncludedHeaderLineStream" /> for a scheme
+    /// <see cref="IgnoresFailedHeaderLines" /> names, and a <see cref="StyledHeaderStream" /> when
     /// <paramref name="bodyHeaderStyles" /> is given) when there is no <c>-D</c>, or a
     /// <see cref="HeaderLineTeeStream" /> writing each line to both.
     /// </returns>
@@ -732,9 +712,18 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             return dumpHeaderOutput;
         }
 
-        Stream headerLinesOutput = bodyHeaderStyles is null ? output : new StyledHeaderStream(output, bodyHeaderStyles);
+        Stream lineOutput = IgnoresFailedHeaderLines(url) ? new IncludedHeaderLineStream(output) : output;
+        Stream headerLinesOutput = bodyHeaderStyles is null ? lineOutput : new StyledHeaderStream(lineOutput, bodyHeaderStyles);
         return dumpHeaderOutput is null ? headerLinesOutput : new HeaderLineTeeStream(dumpHeaderOutput, headerLinesOutput);
     }
+
+    /// <summary>
+    /// Whether curl's tool writes the URL's <c>-i</c> lines in its header callback, which ignores a failed write, as it does
+    /// for these schemes; every other scheme's come through the body callback, which fails the transfer.
+    /// </summary>
+    /// <param name="url">The URL to transfer.</param>
+    /// <returns><see langword="true" /> for <c>http</c>, <c>https</c>, <c>rtsp</c> and <c>file</c>.</returns>
+    private static bool IgnoresFailedHeaderLines(CurlUrl url) => url.Scheme is "http" or "https" or "rtsp" or "file";
 
     /// <summary>
     /// Whether a transfer's header lines go to its body output: under <c>CURLOPT_HEADER</c>, or under

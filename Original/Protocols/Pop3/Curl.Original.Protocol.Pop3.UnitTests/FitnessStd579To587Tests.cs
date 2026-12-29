@@ -12,9 +12,9 @@ public sealed class FitnessStd579To587Tests
 {
     private const string LoggedIn = "+OK ready\r\n+OK\r\nUSER\r\n.\r\n";
 
-    private static async Task<(TransferResult Result, string Sent)> RunAsync(TransferContext context, string replies, bool hangs = true)
+    private static async Task<(TransferResult Result, string Sent)> RunAsync(TransferContext context, string replies, bool hangs = true, Action? whenItHangs = null)
     {
-        var connection = new ScriptedConnection(replies.Length == 0 ? [] : [Encoding.Latin1.GetBytes(replies)]) { HangsWhenExhausted = hangs };
+        var connection = new ScriptedConnection(replies.Length == 0 ? [] : [Encoding.Latin1.GetBytes(replies)]) { HangsWhenExhausted = hangs, WhenItHangs = whenItHangs };
         var handler = new Pop3ProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
         TransferResult result = await handler.ExecuteAsync(context);
         return (result, Encoding.Latin1.GetString(connection.Sent));
@@ -32,7 +32,10 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_ConnectTimeoutBeforeTheGreeting_SaysServerResponseTimeout()
     {
-        var (result, sent) = await RunAsync(For(connectTimeout: TimeSpan.FromMilliseconds(50)), string.Empty);
+        HandAdvancedClock clock = new();
+
+        var (result, sent) = await RunAsync(
+            For(clock, connectTimeout: TimeSpan.FromMilliseconds(50)), string.Empty, whenItHangs: () => clock.Advance(TimeSpan.FromMilliseconds(50)));
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("server response timeout", result.ErrorMessage);

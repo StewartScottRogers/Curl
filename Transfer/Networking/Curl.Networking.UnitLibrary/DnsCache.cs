@@ -8,7 +8,9 @@ namespace Curl.Networking;
 /// whole command line, so a later <c>-:</c>/<c>--next</c> option group answers a host an earlier
 /// group resolved, or an earlier group's <c>--resolve</c> entry (a <c>+</c> one included), from it
 /// and reports <c>Hostname H was found in DNS cache</c> (measured, BL-1053). Hand one to every
-/// group's <see cref="TcpConnector" /> to share it; a connector given none keeps one of its own.
+/// group's <see cref="TcpConnector" /> to share it; a connector given none keeps one of its own. A
+/// <c>tftp://</c> transfer's <see cref="UdpDatagramConnector" /> answers from it and adds to it too
+/// (<see cref="UdpDatagramConnector.WithDnsCache" />, BL-7547).
 /// </summary>
 public sealed class DnsCache
 {
@@ -17,6 +19,15 @@ public sealed class DnsCache
 
     /// <summary>Gets the entry cached for <paramref name="key" />, or <see langword="null" />.</summary>
     internal DnsCacheEntry? Find(string key) => _entries.GetValueOrDefault(key);
+
+    /// <summary>
+    /// Gets the entry that answers for <paramref name="host" /> and <paramref name="port" />: the pair's own, else the
+    /// one a <c>--resolve *:port</c> entry left for every host; <see langword="null" /> for neither.
+    /// </summary>
+    internal DnsCacheEntry? FindFor(string host, int port) => Find(KeyOf(host, port)) ?? Find(KeyOf("*", port));
+
+    /// <summary>Gives the key an entry for <paramref name="host" /> and <paramref name="port" /> is cached under.</summary>
+    internal static string KeyOf(string host, int port) => $"{host}:{port}";
 
     /// <summary>Tells whether an entry is cached for <paramref name="key" />.</summary>
     internal bool Contains(string key) => _entries.ContainsKey(key);

@@ -464,4 +464,34 @@ public sealed class SaslDigestMd5Tests
         string ha2 = Convert.ToHexStringLower(MD5.HashData("AUTHENTICATE:smtp/h"u8));
         return Convert.ToHexStringLower(MD5.HashData(Encoding.ASCII.GetBytes($"{ha1}:OA6MG9tEQGm2hh:00000001:c:auth:{ha2}")));
     }
+
+    // curl 8.24.0 (Windows, SSPI), measured through Record-CurlExchange.ps1 -Smtp on 2026-12-28.
+    // A null status is a challenge it answers.
+    [TestMethod]
+    [DataRow("=1", "SEC_E_INTERNAL_ERROR (0x80090304)", DisplayName = "Empty key")]
+    [DataRow("nonce=\"a\",algorithm=md5-sess,=1", "SEC_E_INTERNAL_ERROR (0x80090304)", DisplayName = "Empty key last")]
+    [DataRow("=,nonce=\"a\"", "SEC_E_INTERNAL_ERROR (0x80090304)", DisplayName = "Empty key and value, then more")]
+    [DataRow("nonce=\"a\",=", "SEC_E_ILLEGAL_MESSAGE (0x80090326)", DisplayName = "Lone = at the end")]
+    [DataRow("\0", null, DisplayName = "One NUL")]
+    [DataRow(",", null, DisplayName = "Lone comma")]
+    [DataRow("=", null, DisplayName = "Lone =")]
+    [DataRow("\0\0", "SEC_E_ILLEGAL_MESSAGE (0x80090326)", DisplayName = "Two NULs")]
+    [DataRow("nonce=\"a\",,algorithm=md5-sess,qop=\"auth\"", "SEC_E_QOP_NOT_SUPPORTED (0x8009030a)", DisplayName = "Two commas hide the algorithm")]
+    [DataRow("algorithm=md5-sess,,nonce=\"a\"", "SEC_E_INVALID_TOKEN (0x80090308)", DisplayName = "Two commas hide the nonce")]
+    [DataRow("nonce=\"a\",algorithm=md5-sess,,qop=\"auth-int\"", null, DisplayName = "Two commas hide the qop")]
+    [DataRow("nonce=\"a\",algorithm=md5-sess,x,y=1", null, DisplayName = "Element without = before another")]
+    [DataRow("nonce=\"a\",algorithm=md5-sess, , qop=\"auth-int\"", "SEC_E_ILLEGAL_MESSAGE (0x80090326)", DisplayName = "Blank inside a key")]
+    [DataRow(",a=b", "SEC_E_QOP_NOT_SUPPORTED (0x8009030a)", DisplayName = "Starts with a comma, no algorithm")]
+    public void AnswerAsSspi_EmptyKeysAndExtraCommas_AnswersOrRefusesAsCurlSchannel(string challenge, string? status)
+    {
+        byte[] bytes = Encoding.Latin1.GetBytes(challenge);
+
+        byte[]? answer = SaslDigestMd5.AnswerAsSspi(bytes, Encoding.Latin1, "user", "pass", "smtp/127.0.0.1", "0123456789abcdef");
+
+        Assert.AreEqual(status is null, answer is not null);
+        if (status is not null)
+        {
+            StringAssert.StartsWith(SaslDigestMd5.SspiRefusalStatusOf(bytes, "user"), status);
+        }
+    }
 }

@@ -1,9 +1,12 @@
+using Curl.Engine;
+
 namespace Curl.Console;
 
 /// <summary>
 /// A write-only stream that flushes the stream it wraps after every write, so each block of
 /// body bytes reaches its output before the next is written, as curl 8.21.0's <c>-N</c> /
-/// <c>--no-buffer</c> makes it flush after each write. The bytes pass through unchanged. The
+/// <c>--no-buffer</c> makes it flush after each write. A header line under <c>-i</c> is not flushed, as curl's header
+/// callback does not (<see cref="IncludedHeaderLineStream" />). The bytes pass through unchanged. The
 /// wrapped stream is not owned.
 /// </summary>
 /// <param name="inner">The stream written to and flushed.</param>
@@ -47,13 +50,19 @@ internal sealed class FlushEachWriteStream(Stream inner) : Stream
     public override void Write(byte[] buffer, int offset, int count)
     {
         inner.Write(buffer, offset, count);
-        inner.Flush();
+        if (!IncludedHeaderLineStream.IsWriting)
+        {
+            inner.Flush();
+        }
     }
 
     /// <inheritdoc />
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
-        await inner.FlushAsync(cancellationToken).ConfigureAwait(false);
+        if (!IncludedHeaderLineStream.IsWriting)
+        {
+            await inner.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
     }
 }

@@ -170,6 +170,7 @@ internal sealed partial class CurlCommandRunner
         Stream? upload,
         ProxyEndpoint? proxy)
     {
+        output.StdioBuffer.IsUnbuffered = options.NoBuffer;
         await using (output.ConfigureAwait(false))
         {
             if (resumeFrom is > 0 && !await output.TryOpenNowAsync().ConfigureAwait(false))

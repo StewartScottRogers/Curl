@@ -91,7 +91,6 @@ internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, I
             : hooks[index].ExecuteAsync(context, lentServices, next);
     }
 
-    /// <summary>Gives the delay the first hook asking for a repeat names, or <see langword="null" /> when none asks.</summary>
     private async ValueTask<TransferResult> SendUnlessRefusedAsync(ITransferContext asked, ITransferContext sent)
     {
         if (ExtensionHeaderRefusal.Of(asked, sent) is { } refused)
@@ -109,6 +108,7 @@ internal sealed class TransferHookingProtocolHandler(IProtocolHandler handler, I
         }
     }
 
+    /// <summary>Gives the delay the first hook asking for a repeat names, or <see langword="null" /> when none asks.</summary>
     private TimeSpan? RepeatAfter(TransferResult result) =>
         hooks.Select(hook => hook.RepeatAfter(result)).FirstOrDefault(delay => delay is not null);
 }

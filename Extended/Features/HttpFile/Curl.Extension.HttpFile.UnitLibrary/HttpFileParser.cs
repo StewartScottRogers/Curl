@@ -112,9 +112,9 @@ internal sealed class HttpFileParser
         ReadRequestLine(line);
     }
 
-    /// <summary>Reads <c>[METHOD] URL [HTTP/version]</c>; a first word that is not a method is the URL of a GET.</summary>
     private string Location(int line) => $"{fileName} line {line}";
 
+    /// <summary>Reads <c>[METHOD] URL [HTTP/version]</c>; a first word that is not a method is the URL of a GET.</summary>
     private void ReadRequestLine(string line)
     {
         (method, isNamed, string target) = HttpFileRequestLines.Split(line);

@@ -205,6 +205,24 @@ public sealed class Tls12ClientHandshakeTests
     }
 
     [TestMethod]
+    [DataRow("ecdsa256", TlsSignatureScheme.EcdsaSecp256r1Sha256, (ushort)0xc02b, TlsNamedGroup.Secp256r1, false)]
+    [DataRow("ecdsa384", TlsSignatureScheme.EcdsaSecp384r1Sha384, (ushort)0xc02c, TlsNamedGroup.Secp384r1, false)]
+    [DataRow("ecdsa384", TlsSignatureScheme.EcdsaSecp384r1Sha384, (ushort)0xc02b, TlsNamedGroup.Secp256r1, true)]
+    [DataRow("ecdsa256", TlsSignatureScheme.EcdsaSecp256r1Sha256, (ushort)0xc02b, TlsNamedGroup.Secp384r1, true)]
+    [DataRow("ecdsa256", TlsSignatureScheme.EcdsaSecp256r1Sha256, (ushort)0xc02c, TlsNamedGroup.Secp256r1, true)]
+    public void UnderSuiteBEachSuiteHoldsTheServersKeyAndShareToItsCurve(string credential, int scheme, int cipherSuite, int group, bool refused)
+    {
+        // curl 8.24.0 on OpenSSL 3.5.10 with --ciphers SUITEB128: exit 35, "wrong curve" (measured, BL-7541).
+        Tls12TestServer server = new(Credential(credential)) { CipherSuite = (ushort)cipherSuite, EcdheGroup = (ushort)group, SignatureScheme = (ushort)scheme };
+        Tls12ClientHandshake client = Client(EverySuite with { HoldsCurvesToSuiteB = true });
+
+        Tls12HandshakeOutput output = Run(client, server);
+
+        Assert.AreEqual(refused ? TlsAlertDescription.IllegalParameter : null, output.Failure?.Alert);
+        Assert.AreEqual(refused ? TlsReadFault.WrongCurve : null, output.Failure?.ReadFault);
+    }
+
+    [TestMethod]
     public void DheTakesTheServersGroupAndReportsNoNamedGroup()
     {
         Tls12TestServer server = new(TestServerCredential.Rsa(TlsSignatureScheme.RsaPkcs1Sha256)) { CipherSuite = 0x009f, DheGroup = FiniteFieldDiffieHellmanGroup.Group14 };

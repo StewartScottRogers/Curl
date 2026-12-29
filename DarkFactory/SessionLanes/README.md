@@ -20,6 +20,16 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 - `Set-LaneStatus.ps1 -Lane <n> -Task BL-<n>` when a lane starts a task, `-Phase finished` when it stops. It publishes the board page.
 - `Wait-CiRun.ps1` waits for the next CI result; `Close-PassedTasks.ps1 -Run <id>` closes what a green run covers.
 - `Save-LaneWork.ps1 -Lane <n>` for every lane before the session ends, then rewrite `Handover.md`.
+- After a session shift's merge into `master`, without being reminded (Stewart, 2026-12-28): the shift-end review of what was merged
+  (ADR-0710), then, once the lanes are done, the audit if `Audit/Tools/Test-AuditDue.ps1` says one is due, then the gap analysis.
+
+## When GitHub's Mac jobs back up
+Only the newest build has to finish its Mac jobs (Stewart, 2026-12-28).
+1. It applies when Mac jobs of more than one of our builds are queued and the newest build covers the same code or newer code.
+2. CI must have passed on Windows and Linux for that exact commit, and no job of the older builds may have failed. If one failed, stop and tell Stewart.
+3. Cancel the older builds, so that the newest gets the Macs first. If one was the `preview` build, start it again after the release.
+4. The newest build must pass all of its own Mac jobs before anything is published.
+5. Merges and tags need the same approval as before. Once Stewart has approved a tag, it does not wait for the `preview` build.
 
 ## Scripts
 | Script | What it does |

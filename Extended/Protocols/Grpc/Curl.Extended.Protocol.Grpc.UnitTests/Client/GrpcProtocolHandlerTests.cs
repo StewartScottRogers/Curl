@@ -26,6 +26,14 @@ public sealed class GrpcProtocolHandlerTests
     private static readonly string HiJson = "{\n  \"message\": \"Hi\"\n}\n";
 
     [TestMethod]
+    public void UnderstoodRequestOptions_Always_IsDataUploadFileAndHeader()
+    {
+        var handler = new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(new ScriptedConnection([]), null)));
+
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header, handler.UnderstoodRequestOptions);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_Requests_SendsTheRequestHeadersAndOneLengthPrefixedMessage()
     {
         using var proto = new ProtoFixture();
@@ -129,6 +137,39 @@ public sealed class GrpcProtocolHandlerTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.AreEqual(HiJson, call.Output);
         Assert.AreEqual(HiJson.Length, result.BytesTransferred);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_Requests_EndsItsHalfOfTheStreamWithTheMessage()
+    {
+        using var proto = new ProtoFixture();
+        var call = new Call(GrpcServerReply.Of(GrpcServerReply.Headers(true, ":status", "200", "content-type", "application/grpc", "grpc-status", "0")));
+
+        await call.RunAsync(GreeterUrl, proto.GreeterPath, "{\"name\":\"World\"}");
+
+        byte[] sent = call.Connection.Sent;
+        using var stream = new MemoryStream(sent, Http2Connection.ClientPreface.Length, sent.Length - Http2Connection.ClientPreface.Length);
+        List<bool> endsOfData = [];
+        while (await Http2FrameCodec.ReadAsync(stream, 1 << 20, CancellationToken.None) is { } frame)
+        {
+            if (frame.StreamId == 1 && frame.Type == Http2FrameType.Data)
+            {
+                endsOfData.Add((frame.Flags & Http2FrameFlags.EndStream) != 0);
+            }
+        }
+
+        CollectionAssert.AreEqual(new[] { true }, endsOfData);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_PortZeroInTheUrl_CallsPortZeroNotTheSchemesDefault()
+    {
+        using var proto = new ProtoFixture();
+        var call = new Call(GrpcServerReply.Of(GrpcServerReply.Headers(true, ":status", "200", "content-type", "application/grpc", "grpc-status", "0")));
+
+        await call.RunAsync("grpc://example.com:0/helloworld.Greeter/SayHello", proto.GreeterPath, null);
+
+        Assert.AreEqual(0, call.Connector.Target!.Port);
     }
 
     [TestMethod]

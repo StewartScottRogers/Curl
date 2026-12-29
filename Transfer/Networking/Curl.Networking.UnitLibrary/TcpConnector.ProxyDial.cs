@@ -39,10 +39,12 @@ public sealed partial class TcpConnector
     {
         var (target, proxy) = (tunnel.Target, tunnel.Proxy);
         var firstHop = FirstHopTo(proxy);
-        var (dialed, lastDialError, lastBindFailure) = await DialFirstHopAsync(addresses, firstHop, target, cancellationToken).ConfigureAwait(false);
+        var (dialed, failure) = target.OpenFirstHop is { } open
+            ? await OpenFirstHopThroughAsync(open, firstHop, cancellationToken).ConfigureAwait(false)
+            : await DialFirstHopOrFailAsync(addresses, tunnel, firstHop, cancellationToken).ConfigureAwait(false);
         if (dialed is null)
         {
-            return (null, ProxyDialFailure(tunnel, firstHop, lastDialError, lastBindFailure));
+            return (null, failure);
         }
 
         if (!ReferenceEquals(firstHop, proxy)
@@ -52,6 +54,30 @@ public sealed partial class TcpConnector
         }
 
         return (dialed, null);
+    }
+
+    private async ValueTask<(DialedSocket? Dialed, ConnectResult? Failure)> DialFirstHopOrFailAsync(
+        IReadOnlyList<IPAddress> addresses,
+        TunnelRequest tunnel,
+        ProxyEndpoint firstHop,
+        CancellationToken cancellationToken)
+    {
+        var (dialed, lastDialError, lastBindFailure) = await DialFirstHopAsync(addresses, firstHop, tunnel.Target, cancellationToken).ConfigureAwait(false);
+        return dialed is null
+            ? (null, ProxyDialFailure(tunnel, firstHop, lastDialError, lastBindFailure))
+            : (dialed, null);
+    }
+
+    // The target's own opener reaches the first hop: a connection with no end points of this computer's, or its failure as it is.
+    private static async ValueTask<(DialedSocket? Dialed, ConnectResult? Failure)> OpenFirstHopThroughAsync(
+        Func<string, int, CancellationToken, ValueTask<ConnectResult>> open,
+        ProxyEndpoint firstHop,
+        CancellationToken cancellationToken)
+    {
+        var opened = await open(firstHop.Host, firstHop.Port, cancellationToken).ConfigureAwait(false);
+        return opened.Connection is { } connection
+            ? (new DialedSocket(connection, null, firstHop.Host, null, UnixSocketRemoteIp: firstHop.Host), null)
+            : (null, opened);
     }
 
     // Dials the Unix domain socket the first hop names, else the first of its addresses that answers.
@@ -141,10 +167,17 @@ public sealed partial class TcpConnector
         public StrongBox<long> ReplyHeadBytes { get; init; } = new();
 
         /// <summary>
-        /// Gets the status code and header count of the last reply that carried a status, shared by
-        /// the redials, which curl 8.22.0 still reports as <c>%{http_connect}</c> and
-        /// <c>%{num_headers}</c> when a later CONNECT fails with no status of its own (STD-168).
+        /// Gets the last status code a reply carried and the header count of the last reply curl wrote a line of, shared by
+        /// the redials, which curl still reports as <c>%{http_connect}</c> and <c>%{num_headers}</c> when a later
+        /// CONNECT fails with no status, or no line, of its own (STD-168, BL-7581).
         /// </summary>
-        public StrongBox<(int StatusCode, int HeaderCount)> LastStatusReply { get; init; } = new();
+        public StrongBox<(int StatusCode, int HeaderCount)> LastWrittenReply { get; init; } = new();
+
+        /// <summary>
+        /// Gets whether a CONNECT or CONNECT-UDP for this tunnel was answered with Digest, shared by the redials: curl
+        /// then holds the proxy's nonce, and a further Digest challenge without <c>stale=true</c> ends the tunnel,
+        /// whatever was sent last (curl 8.24.0, BL-7549).
+        /// </summary>
+        public StrongBox<bool> HoldsDigestNonce { get; init; } = new();
     }
 }

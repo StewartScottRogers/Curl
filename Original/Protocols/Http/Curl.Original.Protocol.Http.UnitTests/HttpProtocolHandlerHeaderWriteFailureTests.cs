@@ -17,11 +17,11 @@ public sealed class HttpProtocolHandlerHeaderWriteFailureTests
     private const string Head = "HTTP/1.1 200 OK\r\nA: 1\r\nContent-Disposition: attachment; filename=x.txt\r\nContent-Length: 4\r\n\r\n";
 
     [TestMethod]
-    [DataRow(1, "< HTTP/1.1 200 OK|* client returned ERROR on write of 17 bytes")]
-    [DataRow(2, "< HTTP/1.1 200 OK|< A: 1|* client returned ERROR on write of 6 bytes")]
-    [DataRow(3, "< HTTP/1.1 200 OK|< A: 1|< Content-Disposition: attachment; filename=x.txt|* client returned ERROR on write of 49 bytes")]
-    [DataRow(5, "< HTTP/1.1 200 OK|< A: 1|< Content-Disposition: attachment; filename=x.txt|< Content-Length: 4|< |* client returned ERROR on write of 2 bytes")]
-    public async Task ExecuteAsync_HeaderWriteFails_EndsTheHeadAtTheFailedLineAndNamesTheFailure(int failingWrite, string expected)
+    [DataRow(1, 0, 0, "< HTTP/1.1 200 OK|* client returned ERROR on write of 17 bytes")]
+    [DataRow(2, 17, 0, "< HTTP/1.1 200 OK|< A: 1|* client returned ERROR on write of 6 bytes")]
+    [DataRow(3, 23, 1, "< HTTP/1.1 200 OK|< A: 1|< Content-Disposition: attachment; filename=x.txt|* client returned ERROR on write of 49 bytes")]
+    [DataRow(5, 91, 3, "< HTTP/1.1 200 OK|< A: 1|< Content-Disposition: attachment; filename=x.txt|< Content-Length: 4|< |* client returned ERROR on write of 2 bytes")]
+    public async Task ExecuteAsync_HeaderWriteFails_EndsTheHeadAtTheFailedLineAndNamesTheFailure(int failingWrite, int headerSize, int headerCount, string expected)
     {
         RecordingTransferEvents events = new();
 
@@ -29,7 +29,46 @@ public sealed class HttpProtocolHandlerHeaderWriteFailureTests
 
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual(expected, HeadEventsOf(events));
-        Assert.AreEqual(Head.Length, (int)result.Report!.HeaderSize);
+        Assert.AreEqual(headerSize, (int)result.Report!.HeaderSize);
+        Assert.AreEqual(headerCount, result.Report.HeaderCount);
+    }
+
+    /// <summary>
+    /// What <c>-w</c> tells of a transfer whose header output fails: the bytes and headers written before the failed
+    /// line. Measured with curl 8.24.0 on Windows and Linux (BL-7419): <c>-i -o</c> into a missing folder on a 103 is
+    /// <c>103 0 0</c>, and a second head that fails its first line counts the first one's bytes and no header.
+    /// </summary>
+    [TestMethod]
+    [DataRow(1, 103, 0, 0, "< HTTP/1.1 103 Early Hints|* client returned ERROR on write of 26 bytes")]
+    [DataRow(2, 103, 26, 0, "< HTTP/1.1 103 Early Hints|< Link: </a>|* client returned ERROR on write of 12 bytes")]
+    [DataRow(3, 103, 38, 1, "< HTTP/1.1 103 Early Hints|< Link: </a>|< B: 2|* client returned ERROR on write of 6 bytes")]
+    [DataRow(4, 103, 44, 2, "< HTTP/1.1 103 Early Hints|< Link: </a>|< B: 2|< |* client returned ERROR on write of 2 bytes")]
+    [DataRow(5, 103, 46, 0, "< HTTP/1.1 103 Early Hints|< Link: </a>|< B: 2|< |< HTTP/1.1 103 Again|* client returned ERROR on write of 20 bytes")]
+    [DataRow(7, 200, 68, 0, "< HTTP/1.1 103 Early Hints|< Link: </a>|< B: 2|< |< HTTP/1.1 103 Again|< |< HTTP/1.1 200 OK|* client returned ERROR on write of 17 bytes")]
+    [DataRow(8, 200, 85, 0, "< HTTP/1.1 103 Early Hints|< Link: </a>|< B: 2|< |< HTTP/1.1 103 Again|< |< HTTP/1.1 200 OK|< Content-Type: text/y|* client returned ERROR on write of 22 bytes")]
+    public async Task ExecuteAsync_WriteFailsAmongInterimHeads_CountsTheLinesBeforeTheFailedOne(int failingWrite, int code, int headerSize, int headerCount, string expected)
+    {
+        const string Heads = "HTTP/1.1 103 Early Hints\r\nLink: </a>\r\nB: 2\r\n\r\nHTTP/1.1 103 Again\r\n\r\nHTTP/1.1 200 OK\r\nContent-Type: text/y\r\nContent-Length: 0\r\n\r\n";
+        RecordingTransferEvents events = new();
+
+        TransferResult result = await RunAsync(Heads, events, new FailingWriteStream(failingWrite, new IOException("Refused.")));
+
+        Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
+        Assert.AreEqual(expected, HeadEventsOf(events));
+        Assert.AreEqual($"{code} {headerSize} {headerCount}", $"{result.Report!.ResponseCode} {result.Report.HeaderSize} {result.Report.HeaderCount}");
+        Assert.AreEqual(failingWrite == 8 ? "text/y" : null, result.Report.ContentType);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_FoldedHeaderWriteFails_LeavesTheWholeHeaderUncounted()
+    {
+        TransferResult result = await RunAsync(
+            "HTTP/1.1 200 OK\r\nA: 1\r\nB: 2\r\n 3\r\nContent-Length: 0\r\n\r\n",
+            new RecordingTransferEvents(),
+            new FailingWriteStream(3, new IOException("Refused.")));
+
+        Assert.AreEqual("23 1", $"{result.Report!.HeaderSize} {result.Report.HeaderCount}");
+        Assert.AreEqual("A=1,B=2 3", string.Join(",", result.Report.ResponseHeaders.Select(header => $"{header.Key}={header.Value}")));
     }
 
     [TestMethod]
@@ -44,6 +83,8 @@ public sealed class HttpProtocolHandlerHeaderWriteFailureTests
 
         Assert.AreEqual(CurlExitCode.WriteError, result.ExitCode);
         Assert.AreEqual("< HTTP/1.1 302 Found|< Location: /d/n.txt|* client returned ERROR on write of 20 bytes", HeadEventsOf(events));
+        Assert.IsNull(result.Report!.RedirectUrl);
+        Assert.AreEqual("20 0 Location", $"{result.Report.HeaderSize} {result.Report.HeaderCount} {result.Report.ResponseHeaders.Single().Key}");
     }
 
     [TestMethod]

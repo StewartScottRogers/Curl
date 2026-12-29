@@ -57,7 +57,6 @@ internal sealed class HttpResponseHeadReader
     private static readonly Func<HttpStatusLine, HttpResponseHeader, bool> DefersNoHeader = static (_, _) => false;
 
     private readonly HttpLineReader lines;
-    private bool sawHttp1StatusLine;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HttpResponseHeadReader" /> class.
@@ -125,13 +124,6 @@ internal sealed class HttpResponseHeadReader
     /// line (<see cref="Http3StreamTrace.ResponseLineReporting" />, BL-1208). By default nothing is.
     /// </summary>
     internal Action<byte[]> LineReporting { get; init; } = IgnoreLine;
-
-    /// <summary>
-    /// Gets what is told of each head's status line, 1xx heads' included, right after the line
-    /// is reported to <see cref="Events" />, so a redirect's <c>Need to rewind upload for next
-    /// request</c> follows it (BL-1213). By default nothing is.
-    /// </summary>
-    internal Action<HttpStatusLine>? StatusLineReported { get; init; }
 
     /// <summary>
     /// Gets what is told of each header of every head, 1xx heads' included, once it is whole -
@@ -221,7 +213,7 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Gets what tells whether an earlier response on the connection was HTTP/1.x
-    /// (<see cref="Http1VersionSeen" />), so an HTTP/2 status line now is a version mismatch.
+    /// (<see cref="Http1VersionSeen" />), so a first line that is no status line now is an invalid one, not HTTP/0.9.
     /// </summary>
     internal Func<bool> HttpVersionSeenBefore { get; init; } = NeverSwitched;
 
@@ -529,6 +521,7 @@ internal sealed class HttpResponseHeadReader
     private async ValueTask<HttpResponseHead?> ReadOneHeadAsync(bool afterInterimHead, CancellationToken cancellationToken)
     {
         HttpStatusLine statusLine = await ReadStatusLineAfterAsync(afterInterimHead, cancellationToken).ConfigureAwait(false);
+        await WriteInterimStatusLineAsync(statusLine, cancellationToken).ConfigureAwait(false);
         bool closed;
         try
         {
@@ -558,13 +551,15 @@ internal sealed class HttpResponseHeadReader
             throw EmptyReply();
         }
 
-        await WriteInterimHeadAsync(statusLine, cancellationToken).ConfigureAwait(false);
+        InterimHeadsRead++;
+        await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken).ConfigureAwait(false);
         return null;
     }
 
     /// <summary>
-    /// Gets what writes the heads' next bytes to the header output each time a 1xx head has been read, so that it is
-    /// written when it arrives and not with the final head, as curl 8.24.0 writes it (measured, BL-7383); by default nothing.
+    /// Gets what writes the heads' next bytes to the header output each time a line of a 1xx head has been read and
+    /// reported, so that it is written when it arrives and not with the final head, as curl 8.24.0 writes it (measured,
+    /// BL-7383, BL-7419); by default nothing.
     /// </summary>
     internal Func<ReadOnlyMemory<byte>, CancellationToken, ValueTask> WriteInterimHead { get; init; } = WriteNothing;
 
@@ -573,24 +568,32 @@ internal sealed class HttpResponseHeadReader
     /// <summary>Gets how many 1xx heads have been read.</summary>
     internal int InterimHeadsRead { get; private set; }
 
-    /// <summary>Gets how many of the heads' bytes <see cref="WriteInterimHead" /> was given, which no later write of the heads repeats.</summary>
-    internal int InterimBytesWritten { get; private set; }
+    /// <summary>Gets how many of the heads' bytes the header output has taken, which no later write of the heads repeats.</summary>
+    internal int HeadBytesWritten { get; private set; }
 
-    /// <summary>Gives <see cref="WriteInterimHead" /> the 1xx head just read; a write that fails fails the transfer with that head's status.</summary>
+    private ValueTask WriteInterimStatusLineAsync(HttpStatusLine statusLine, CancellationToken cancellationToken) =>
+        IsInterim(statusLine) ? WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken) : ValueTask.CompletedTask;
+
+    /// <summary>
+    /// Gives <see cref="WriteInterimHead" /> the lines of a 1xx head up to <paramref name="end" /> bytes of the heads that it
+    /// has not had. A write that fails fails the transfer with that head's status and the bytes and headers of the
+    /// lines before the failed one, and leaves every later line unreported (curl 8.24.0, BL-7419).
+    /// </summary>
     /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
-    private async ValueTask WriteInterimHeadAsync(HttpStatusLine statusLine, CancellationToken cancellationToken)
+    private async ValueTask WriteInterimLinesAsync(HttpStatusLine statusLine, int end, CancellationToken cancellationToken)
     {
-        InterimHeadsRead++;
-        byte[] heads = builder.HeadBytesSoFar();
-        ReadOnlyMemory<byte> next = heads.AsMemory(InterimBytesWritten);
-        InterimBytesWritten = heads.Length;
+        int start = HeadBytesWritten;
+        HeadBytesWritten = end;
         try
         {
-            await WriteInterimHead(next, cancellationToken).ConfigureAwait(false);
+            await WriteInterimHead(builder.HeadBytesBetween(start, end), cancellationToken).ConfigureAwait(false);
         }
         catch (HttpTransferException failure)
         {
-            failure.HeadBytesBeforeFailure = heads;
+            DropHeldLines();
+            HeadBytesWritten = start + failure.HeadBytesWrittenBeforeFailure;
+            failure.HeadBytesBeforeFailure = builder.HeadBytesBetween(0, HeadBytesWritten);
+            failure.InformationalHeadersWritten = builder.HeadersBefore(HeadBytesWritten);
             failure.StatusLineBeforeFailure = statusLine;
             failure.HeadersStoredBeforeFailure = HeadersStoredBefore + informationalHeaderCount;
             throw;
@@ -649,6 +652,12 @@ internal sealed class HttpResponseHeadReader
     /// <exception cref="HttpTransferException"><paramref name="failure" />, when no held header is refused.</exception>
     private HttpResponseHead HeadBeforeRefusalOrThrow(HttpStatusLine statusLine, HttpTransferException failure)
     {
+        if (failure.InformationalHeadersWritten is not null)
+        {
+            // The header output failed, not the head: the failure already says how far it got.
+            throw failure;
+        }
+
         HttpResponseHead read = builder.Build(statusLine, []);
         HttpResponseHead head = new(statusLine, [.. heldHeaders.Select(held => held.Header)], read.HeadBytes, ReadOnlyMemory<byte>.Empty);
         failure.HeadBytesBeforeFailure = builder.HeadBytesWithPendingHeader();
@@ -748,14 +757,6 @@ internal sealed class HttpResponseHeadReader
     private HttpTransferException EmptyReply() =>
         new(CurlExitCode.GotNothing, HttpTransferMessages.EmptyReply) { HeadBytesBeforeFailure = builder.HeadBytesSoFar(), StatusLineBeforeFailure = headStatusLine };
 
-    /// <summary>
-    /// Gives the head of an HTTP/0.9 response <see cref="AcceptsHttp09" /> accepts, its bytes
-    /// so far the start of the body, or <see langword="null" /> when HTTP/0.9 is not accepted
-    /// or the response can still begin <c>HTTP/</c>. A HEAD request's HTTP/0.9 answer fails
-    /// with exit 8 and <c>Weird server reply</c>, as curl fails it (upstream test1144, BL-1805, BL-2005),
-    /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
-    /// </summary>
-    /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
     // The close came before a whole status line: what came of it is shown, and one cut after its carriage return is
     // curl's "Invalid response header" rather than its empty reply (measured, BL-7402).
     private HttpTransferException EndedInStatusLine()
@@ -779,9 +780,19 @@ internal sealed class HttpResponseHeadReader
     private static bool IsStatusLineCutAfterCarriageReturn(ReadOnlySpan<byte> cutLine) =>
         cutLine.StartsWith("HTTP/"u8) && cutLine[^1] == (byte)'\r';
 
+    /// <summary>
+    /// Gives the head of an HTTP/0.9 response <see cref="AcceptsHttp09" /> accepts, its bytes
+    /// so far the start of the body, or <see langword="null" /> when HTTP/0.9 is not accepted
+    /// or the response can still begin <c>HTTP/</c>. A HEAD request's HTTP/0.9 answer fails
+    /// with exit 8 and <c>Weird server reply</c>, as curl fails it (upstream test1144, BL-1805, BL-2005),
+    /// unless it is a single line or less: then exit 52 and <c>Empty reply from server</c> (CGR-203, BL-3732).
+    /// Only a connection's first reply may be one: on a connection that answered before, curl 8.24.0 refuses it with
+    /// or without <c>--http0.9</c> (measured, BL-7529).
+    /// </summary>
+    /// <exception cref="HttpTransferException">The answer is HTTP/0.9 and <see cref="IsHeadRequest" /> is set (exit 8).</exception>
     private async ValueTask<HttpResponseHead?> ReadHttp09HeadAsync(CancellationToken cancellationToken)
     {
-        if (!AcceptsHttp09 || IsHttp2OrHttp3 || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
+        if (!AcceptsHttp09 || IsHttp2OrHttp3 || HttpVersionSeenBefore() || !await lines.BeginsOtherThanHttpAsync(cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
@@ -839,9 +850,8 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Parses a status line as an HTTP/2 or HTTP/3 stream's when the heads are one's; else fails
-    /// one naming HTTP/2 or HTTP/3 over HTTP/1.x (<see cref="HttpStatusLine.NamesHttp2OrHttp3" />) as an HTTP/2-built
-    /// curl does on every platform (upstream test1704, measured, BL-2715 and BL-3270 Notes); and else parses
-    /// it as HTTP/1.x.
+    /// one naming HTTP/2 or HTTP/3 over HTTP/1.x (<see cref="HttpStatusLine.NamesHttp2OrHttp3" />) as curl 8.24.0
+    /// does on every platform (upstream test1704, ADR-2030); and else parses it as HTTP/1.x.
     /// </summary>
     /// <exception cref="HttpTransferException">The line is refused or malformed.</exception>
     private HttpStatusLine ParseStatusLine(string line)
@@ -858,20 +868,11 @@ internal sealed class HttpResponseHeadReader
 
         if (HttpStatusLine.NamesHttp2OrHttp3(line))
         {
-            throw HttpStatusLine.RefusalOverHttp1(line, IsWithoutHttp2());
+            throw HttpStatusLine.RefusalOverHttp1(line);
         }
 
-        sawHttp1StatusLine = true;
         return HttpStatusLine.Parse(line);
     }
-
-    /// <summary>
-    /// Tells whether this first HTTP/2 status line over HTTP/1.x comes from a curl built without
-    /// HTTP/2 (Schannel on Windows): no h2c upgrade was asked and no HTTP/1.x response was seen on
-    /// the connection yet, since a later one is a version mismatch (exit 8) as upstream test471 says.
-    /// </summary>
-    private bool IsWithoutHttp2() =>
-        OperatingSystem.IsWindows() && !AsksH2cUpgrade && !sawHttp1StatusLine && !HttpVersionSeenBefore();
 
     /// <summary>
     /// Parses a status line as <see cref="ParseStatusLine" /> does, except that a status code
@@ -934,7 +935,6 @@ internal sealed class HttpResponseHeadReader
         }
 
         ReportLine(bytes);
-        StatusLineReported?.Invoke(statusLine);
         return statusLine;
     }
 
@@ -962,12 +962,12 @@ internal sealed class HttpResponseHeadReader
     // "Invalid response header" for a blank line (measured, BL-7403).
     private static bool BeginsAsALineEnding(byte[] bytes) => bytes is [(byte)'\r' or (byte)'\n', ..];
 
-    private static string Http09RefusalInfo(bool afterInterimHead) =>
-        afterInterimHead ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
+    private string Http09RefusalInfo(bool afterInterimHead) =>
+        afterInterimHead || HttpVersionSeenBefore() ? HttpTransferMessages.InvalidStatusLine : HttpTransferMessages.Http09NotAllowed;
 
     /// <summary>
     /// Parses a whole first line as <see cref="ParseStatusLineOrDeferCodeRefusal" /> does; when it is refused as HTTP/0.9,
-    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal (after a 1xx head, <c>Invalid status line</c>), the
+    /// first writes the <c>-v</c> lines curl 8.23.0 writes: the refusal (after a 1xx head and on a connection that answered before, <c>Invalid status line</c>), the
     /// line as a received header, and <c>Invalid response header</c> (STD-396, BL-6676).
     /// </summary>
     private HttpStatusLine ParseStatusLineReportingHttp09Refusal(byte[] bytes, string line, bool afterInterimHead)
@@ -1059,6 +1059,7 @@ internal sealed class HttpResponseHeadReader
                 heldEmptyLine = bytes;
                 if (informational)
                 {
+                    await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar - line.Terminator.Length, cancellationToken).ConfigureAwait(false);
                     ReportHeldLines();
                 }
 
@@ -1075,6 +1076,11 @@ internal sealed class HttpResponseHeadReader
             line.RefuseCarriageReturn();
             AddLineReleasingWholeHeaderBeforeColonlessLine(line, folds);
             HoldHeaderLine(statusLine, bytes, line, folds);
+            if (informational)
+            {
+                await WriteInterimLinesAsync(statusLine, builder.HeadLengthSoFar, cancellationToken).ConfigureAwait(false);
+            }
+
             if (HeadersStoredBefore + informationalHeaderCount == MaximumHeaderCount)
             {
                 throw TooManyHeaders();
@@ -1389,23 +1395,23 @@ internal sealed class HttpResponseHeadReader
     /// <param name="headBytes">The head's bytes, its interim heads first.</param>
     /// <param name="write">Writes the next of those bytes to the header output.</param>
     /// <returns>A task that completes when the head is written.</returns>
-    /// <exception cref="HttpTransferException">The header output failed the write (exit 23).</exception>
+    /// <exception cref="HttpTransferException">
+    /// The header output failed the write (exit 23); its <see cref="HttpTransferException.HeadBytesWrittenBeforeFailure" />
+    /// is how many of <paramref name="headBytes" /> are written.
+    /// </exception>
     internal async ValueTask WriteHeadReportingEachHeaderFirstAsync(ReadOnlyMemory<byte> headBytes, Func<ReadOnlyMemory<byte>, ValueTask> write)
     {
-        int written = InterimBytesWritten;
+        int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
         try
         {
             while (heldHeaders is [{ IsActedOn: true } held, ..])
             {
-                await write(headBytes[written..held.Header.LineStart]).ConfigureAwait(false);
-                written = held.Header.LineStart;
+                await WriteHeadUpToAsync(headBytes, held.Header.LineStart, write).ConfigureAwait(false);
                 heldHeaders.RemoveAt(0);
                 ReleaseOrDefer(held);
             }
 
-            int emptyLineStart = headBytes.Length - (heldEmptyLine?.Length ?? 0);
-            await write(headBytes[written..emptyLineStart]).ConfigureAwait(false);
-            written = emptyLineStart;
+            await WriteHeadUpToAsync(headBytes, emptyLineStart, write).ConfigureAwait(false);
         }
         catch (HttpTransferException)
         {
@@ -1414,7 +1420,25 @@ internal sealed class HttpResponseHeadReader
         }
 
         // A failure here is the empty line's own, which is still held and so reported before the failure.
-        await write(headBytes[written..]).ConfigureAwait(false);
+        await WriteHeadUpToAsync(headBytes, headBytes.Length, write).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes the heads' bytes after <see cref="HeadBytesWritten" /> up to <paramref name="end" />; a failure carries how
+    /// many of <paramref name="headBytes" /> are written.
+    /// </summary>
+    private async ValueTask WriteHeadUpToAsync(ReadOnlyMemory<byte> headBytes, int end, Func<ReadOnlyMemory<byte>, ValueTask> write)
+    {
+        try
+        {
+            await write(headBytes[HeadBytesWritten..end]).ConfigureAwait(false);
+            HeadBytesWritten = end;
+        }
+        catch (HttpTransferException failure)
+        {
+            failure.HeadBytesWrittenBeforeFailure += HeadBytesWritten;
+            throw;
+        }
     }
 
     /// <summary>Drops every held line, so none is reported.</summary>

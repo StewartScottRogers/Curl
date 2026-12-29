@@ -71,7 +71,7 @@ internal sealed partial class CurlCommandRunner
             return null;
         }
 
-        if (!TransferPerformer.TryParseTransferUrl(QueryUrl.Append(transferUrl, options), options.DisallowUsernameInUrl, QueryUrl.KeepsPathAsIs(options), out CurlUrl? parsed, out _))
+        if (!TransferPerformer.TryParseTransferUrl(QueryUrl.Append(transferUrl, options), disallowUsernameInUrl: false, QueryUrl.KeepsPathAsIs(options), out CurlUrl? parsed, out _))
         {
             return RemoteNameUrlMalformedFailure;
         }
@@ -81,13 +81,15 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Prints curl's <see cref="IpfsRemoteNameMessage" /> line unless <c>-s</c> was given without
-    /// <c>-S</c>; the <c>curl: (N)</c> line follows as any failure's does.
+    /// <c>-S</c>; the <c>curl: (N)</c> line follows as any failure's does. curl has not given its handle the URL by then
+    /// (<see cref="RunningTransferState.UrlWasRejected" />, BL-7529).
     /// </summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="failure">The failure that ends the run.</param>
     /// <returns><paramref name="failure" />.</returns>
     private async Task<TransferResult> RefuseRemoteNameExtractionAsync(CommandLineOptions options, TransferResult failure)
     {
+        Running.UrlWasRejected = true;
         if (ShowsErrors(options))
         {
             await WriteErrorLineAsync("curl: " + IpfsRemoteNameMessage).ConfigureAwait(false);

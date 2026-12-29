@@ -128,6 +128,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
         int exitCode = await RunAsync(["-D", "hd.txt", "-o", "body.txt", SourceUrl], fileHandler);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "create modes",
             string.Join(",", DeferredOutputFileStream.CreateMode, DeferredOutputFileStream.CreateMode),
@@ -164,6 +165,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
         int exitCode = await RunAsync(["-D", "h?d.txt", SourceUrl], fileHandler, runsOnWindows: true);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("h?d.txt", Lf(HeaderLines), Lf(WrittenText("h?d.txt")));
         Assert.AreEqual(HeaderLines, WrittenText("h?d.txt"));
     }
@@ -176,6 +178,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
         int exitCode = await RunAsync([SourceUrl], file);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("header output is null", true, file.Contexts[0].HeaderOutput is null);
         Assert.IsNull(file.Contexts[0].HeaderOutput);
     }

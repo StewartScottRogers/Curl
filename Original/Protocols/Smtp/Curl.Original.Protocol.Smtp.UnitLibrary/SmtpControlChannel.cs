@@ -274,8 +274,9 @@ internal sealed class SmtpControlChannel(
 
     /// <summary>
     /// Sends <c>QUIT</c> and reads its reply after a failure curl 8.24.0 still says goodbye after once the connect
-    /// phase is over: a NUL byte (STD-415), a reply line that is too long, the server response timeout, and a wait for
-    /// the reply to the message that <c>-m</c> ended (STD-587). The same failures in the greeting, <c>EHLO</c> or login
+    /// phase is over: a NUL byte (STD-415), a reply line that is too long, the server response timeout, a wait for
+    /// the reply to the message that <c>-m</c> ended (STD-587), and a server that closed before a reply was complete
+    /// (BL-7544). The same failures in the greeting, <c>EHLO</c> or login
     /// send nothing.
     /// </summary>
     /// <returns>A task that completes once <c>QUIT</c>'s reply is read.</returns>

@@ -102,8 +102,8 @@ gateway or not: `curl: Failed to extract a filename from the URL to use for stor
 scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and so on), which
 `%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). Measured on curl 8.21.0
 (BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
-failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to end the run
-with exit 3; in a `-Z` run's first batch either one starts none of its transfers (STD-532, BL-7004). A query, even an
+failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to, `http://` without a host included, end the run
+with exit 3; in a `-Z` run's first batch either one, a URL `-O` can take no name from, or a malformed `--interface` or `--ech` starts none of its transfers, and only those held so far are reported (STD-532, BL-7004, BL-7529). A query, even an
 empty one, on a URL written with a scheme neither the URL API nor the dispatcher knows fails the same way with the
 `(1)` line and exit 1, whatever else the URL holds; on Windows a one-letter scheme is a drive, so not one (BL-7268).
 `%{url_effective}` prints the URL `Curl.Engine`'s `UrlEffective` rebuilds: the scheme in
@@ -311,7 +311,7 @@ comes first (BL-6163, ADR-1515). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
-`--create-dirs` output directory and then opening each `-T` file as it is held (a `-D` file is created,
+`--create-dirs` output directory, building each `-F` form and then opening each `-T` file as it is held (a `-D` file is created,
 or truncated for its group's first transfer, then; a seekable one is closed again for its transfer to
 reopen, and one that cannot be sought, as a named pipe cannot, is kept open for the transfer, so its
 reader is not ended, and closed at the run's end if no transfer took it, BL-6159; a `-T` file is likewise
@@ -635,10 +635,14 @@ passes `DiskWriteOutFileOpener`, which opens each file shared for writing (trunc
 appended for `%output{>>file}`), in text mode on Windows, and refuses one it cannot open;
 a runner given none uses `RefusingWriteOutFileOpener`, which opens none.
 
-A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, which
-models curl's 4096-byte stdio buffer: a failed standard output is reported as
-`curl: Failed writing body` (exit 23) while the body fits the buffer, and as the
-handler's own `(23)` write failure once it would not. A flush that asks for confirmed delivery
+A URL with no `-o` writes through `StandardOutputFailureDeferringStream`, and one with `-o` through
+`DeferredOutputFileStream`. Both ask `FailedOutputStdioBuffer`, which models curl's 4096-byte stdio
+buffer, once the output has failed (ADR-2014, BL-7533): a body that fits the buffer is reported at the end
+as `curl: Failed writing body` (for a file `curl: curl: (23) Failed writing body`), exit 23, and one that does
+not as the handler's own `(23)` write failure, whose `returned M` is the room the buffer had left. Under `-N` a body
+that fits fails too, as `client returned ERROR on write of N bytes`. A `-i` or `-I` header line of an `http`,
+`https`, `rtsp` or `file` transfer, which the engine marks with `IncludedHeaderLineStream`, never fails an open output; its loss shows when the
+output is closed. A flush that asks for confirmed delivery
 (`OutputDeliveryConfirmation`, which `stomp` makes before it acknowledges a message, ADR-1688) is
 the exception: there that stream throws once standard output has failed, and
 `DeferredOutputFileStream` throws once a flush of the `-o` file has failed.
@@ -692,7 +696,8 @@ Under `--remove-on-error` a transfer that fails deletes the output file it opene
 <file>`, wrapped as a note is; a file that cannot be deleted (`NUL` included) gets `Warning:
 Failed removing: <file>` unless `-s`. Off Windows a path that is not a regular file
 (`/dev/null`, as `NativeRegularFileTest`'s `stat` tells) is not deleted and gets `Warning:
-Skipping removal; not a regular file: <file>` unless `-s` (ADR-0332, BL-752 Notes). `--remove-on-error` beside `-C` is refused while parsing,
+Skipping removal; not a regular file: <file>` unless `-s` (ADR-0332, BL-752 Notes). Messages a handler declared unrepeatable go with the
+file (ADR-2028). `--remove-on-error` beside `-C` is refused while parsing,
 as in curl 8.21.0 (BL-494 Notes).
 
 A URL paired with `--out-null` (or `--no-out-null`, which curl 8.21.0 treats the same) sends its

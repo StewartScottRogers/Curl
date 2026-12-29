@@ -9,7 +9,8 @@
 > RTSP, WebSocket, HTTP/2 and HTTP/3, the TLS options, `-v` and `--trace`, `-O` and
 > output naming, retries and `--limit-rate`, `--parallel`, netrc and `-K` config
 > files; SFTP and SCP are registered in `Curl.Console` too. `smb://` and `smbs://`
-> are served by the SMB handler, as in the OpenSSL reference build (ADR-1281). Each row ends
+> are served by the extended protocol `Curl.Extended.Protocol.Smb` and not by curl's own
+> set, since curl 8.23.0 dropped SMB (ADR-1528). Each row ends
 > with the tests that show it built,
 > or says which part is missing and names the task that covers it (checked
 > 2026-09-29).

@@ -64,34 +64,23 @@ public sealed class PhysicalFileSystemReplaceTests
     }
 
     [TestMethod]
-    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public async Task TryReplaceFileAsync_FileInAFolderNotWritableOffWindows_KeepsItsContent()
+    public async Task TryReplaceFileAsync_TemporaryFileRefused_KeepsTheContent()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        if (Environment.IsPrivilegedProcess)
-        {
-            Assert.Inconclusive("Root may create a file in a folder that is not writable.");
-        }
-
+        // The refusal is injected: a folder's permissions do not stop root, which many containers run tests as.
         string path = FileHolding("jar.txt", "old");
-        UnixFileMode folderMode = File.GetUnixFileMode(directory);
-        File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserExecute);
-
-        try
+        Directory.CreateDirectory(Path.Combine(directory, "sub"));
+        KernelPathCalls calls = new() { RefusesNewFiles = true };
+        PhysicalFileSystem fileSystem = new(setsUnixCreateMode: false, readReplaceableStatus: (SafeFileHandle _) => new(Mode0666, 1000, 1000))
         {
-            bool replaced = await new PhysicalFileSystem().TryReplaceFileAsync(path, "new"u8.ToArray(), Mode0666, CancellationToken.None);
+            PathFiles = new PathAsGivenFiles(true, calls),
+        };
 
-            Assert.IsFalse(replaced);
-            Assert.AreEqual("old", File.ReadAllText(path));
-        }
-        finally
-        {
-            File.SetUnixFileMode(directory, folderMode);
-        }
+        bool replaced = await fileSystem.TryReplaceFileAsync(
+            $"{directory.Replace('\\', '/')}/sub/../jar.txt", "new"u8.ToArray(), Mode0666, CancellationToken.None);
+
+        Assert.IsFalse(replaced);
+        Assert.AreEqual("old", File.ReadAllText(path));
+        Assert.HasCount(2, calls.Opened);
     }
 
     [TestMethod]

@@ -15,7 +15,7 @@ namespace Curl.Networking;
 public sealed class UdpDatagramConnectorResolutionTests
 {
     [TestMethod]
-    public async Task OpenAsync_LookedUpHost_GivesTheResolverAddressesAsNotFromAResolveEntry()
+    public async Task OpenAsync_LookedUpHost_GivesTheResolverAddressesAsNotFromTheDnsCache()
     {
         var connector = Connector(new FakeDnsResolver(IPAddress.IPv6Loopback, IPAddress.Loopback));
 
@@ -25,11 +25,11 @@ public sealed class UdpDatagramConnectorResolutionTests
         Assert.AreEqual("localhost", resolution.Host);
         Assert.AreEqual(45069, resolution.Port);
         CollectionAssert.AreEqual(new[] { IPAddress.IPv6Loopback, IPAddress.Loopback }, resolution.Addresses.ToArray());
-        Assert.IsFalse(resolution.IsFromResolveEntry);
+        Assert.IsFalse(resolution.IsFromDnsCache);
     }
 
     [TestMethod]
-    public async Task OpenAsync_ResolveEntry_GivesItsAddressesAsFromAResolveEntry()
+    public async Task OpenAsync_ResolveEntry_GivesItsAddressesAsFromTheDnsCache()
     {
         var connector = Connector(new FakeDnsResolver(IPAddress.IPv6Loopback), ResolveOverrides.Parse(["localhost:45069:127.0.0.1"]));
 
@@ -37,7 +37,7 @@ public sealed class UdpDatagramConnectorResolutionTests
 
         var resolution = result.Resolution!;
         CollectionAssert.AreEqual(new[] { IPAddress.Loopback }, resolution.Addresses.ToArray());
-        Assert.IsTrue(resolution.IsFromResolveEntry);
+        Assert.IsTrue(resolution.IsFromDnsCache);
     }
 
     [TestMethod]

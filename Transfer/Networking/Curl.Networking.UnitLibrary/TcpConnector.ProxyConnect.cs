@@ -30,7 +30,7 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
@@ -88,7 +88,10 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var (firstHop, headOutput, started) = route;
-        var (addresses, exitCode, message) = await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false);
+        // A proxy reached through ConnectTarget.OpenFirstHop is looked up at the far side, never here.
+        var (addresses, exitCode, message) = target.OpenFirstHop is null
+            ? await ResolveProxyAsync(firstHop, target, target.Events, cancellationToken).ConfigureAwait(false)
+            : ([], CurlExitCode.Ok, null);
         if (message is not null)
         {
             return ConnectResult.Failed(exitCode, message);
@@ -98,11 +101,16 @@ public sealed partial class TcpConnector
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
         // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
         var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
+
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
         var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
         var answersChallenge = kept is not null;
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
-        var lastStatusReply = new StrongBox<(int StatusCode, int HeaderCount)>();
+        var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
+        var holdsDigestNonce = new StrongBox<bool>();
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -110,7 +118,7 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastStatusReply = lastStatusReply },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);

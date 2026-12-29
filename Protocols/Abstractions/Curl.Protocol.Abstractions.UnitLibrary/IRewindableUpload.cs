@@ -27,4 +27,17 @@ public interface IRewindableUpload
     /// unless it is first put back to its start through <see cref="IUploadRewinder" />.
     /// </summary>
     bool HasBeenRead => false;
+
+    /// <summary>
+    /// Gets a value indicating whether curl is blocked while it reads the upload, as the tool is for <c>-T -</c>: until the read
+    /// ends it neither writes nor looks at its connection, so it meets a dead one only in its next write (ADR-2021).
+    /// </summary>
+    bool BlocksWhileRead => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the upload is being waited for in a read that curl gives up itself when <c>-m</c> passes, as the
+    /// tool does off Windows for standard input: its exit 28 then says <c>Timeout was reached</c>, and <c>-v</c>
+    /// <c>operation aborted by callback</c> (measured, curl 8.24.0, BL-7549).
+    /// </summary>
+    bool WaitsInReadThatMaxTimeAborts => false;
 }

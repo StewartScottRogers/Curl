@@ -14,6 +14,10 @@ public sealed class TransferReportHeaderCountTests
     public TestContext TestContext { get; set; } = null!;
 
     [TestMethod]
+    public void HeaderCount_AHeaderNotWritten_IsLeftOut() =>
+        Assert.AreEqual(1, new TransferReport { ResponseHeaders = [new("A", "1"), new("B", "2")], UnwrittenHeaderCount = 1 }.HeaderCount);
+
+    [TestMethod]
     public void HeaderCount_NothingReceived_IsZero() => AssertCount(0, new TransferReport());
 
     [TestMethod]

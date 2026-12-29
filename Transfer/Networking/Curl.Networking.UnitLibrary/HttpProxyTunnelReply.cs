@@ -59,16 +59,23 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
 
     /// <summary>
     /// Gets the reply's head exactly as read, from its status line to the blank line that
-    /// ends it; for a reply curl gives up on, the lines that had ended before (measured, STD-564).
+    /// ends it; for a reply curl gives up on, the lines that had ended before (measured, STD-564), or the
+    /// first line alone when that is empty or no HTTP status line, which curl writes before it refuses it (BL-7581).
     /// </summary>
     public ReadOnlyMemory<byte> Head { get; init; }
 
     /// <summary>
     /// Gets the line, as read, that the reply was refused at, which curl writes as a <c>-v</c> header-in line
-    /// though the head does not hold it: a first line that is no HTTP status line (STD-376, BL-6657), or a
-    /// header line that holds no colon, a NUL byte or a stray carriage return (STD-564); empty otherwise.
+    /// though the head does not hold it: a header line that holds no colon, or any line that holds a NUL byte
+    /// or a stray carriage return (STD-564); empty otherwise.
     /// </summary>
     public ReadOnlyMemory<byte> RefusedLine { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether curl writes no <c>-v</c> line for <see cref="FailureMessage" />, as for a
+    /// reply whose first line is empty (measured with curl 8.24.0, BL-7581).
+    /// </summary>
+    public bool FailsWithoutVerboseLine { get; init; }
 
     /// <summary>
     /// Gets how many header lines <see cref="Head" /> holds - its lines less the status line and
@@ -93,6 +100,13 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
         get => _messageWhenClosed ?? HttpProxyTunnel.ConnectAbortedMessage;
         init => _messageWhenClosed = value;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether the reply drew curl's <c>authproblem</c>, which ends the tunnel
+    /// (<see cref="ConnectTunnelVerboseLines.DrawsAuthenticationProblem" />); set once the reply is judged against what the
+    /// CONNECT sent.
+    /// </summary>
+    public bool DrewAuthenticationProblem { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the body is <c>Transfer-Encoding: chunked</c>, so it ends

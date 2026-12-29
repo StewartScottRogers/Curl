@@ -6,7 +6,7 @@ namespace Curl.Engine;
 /// <summary>
 /// Pins BL-7050: a transfer whose connect goes through a proxy reports <see cref="TransferReport.UsedProxy" />
 /// whatever its handler says, as curl 8.24.0 prints <c>%{proxy_used}</c> 1 for every scheme, also when the
-/// proxy could not be reached; a direct transfer's result is left as it was.
+/// proxy could not be reached, <c>tftp</c> included (BL-7534); a direct transfer's result is left as it was.
 /// </summary>
 [TestClass]
 public sealed class ConnectionEndPointRecorderUsedProxyTests
@@ -22,11 +22,17 @@ public sealed class ConnectionEndPointRecorderUsedProxyTests
     [TestMethod]
     [DataRow("tunnelled")]
     [DataRow("forwarded")]
+    [DataRow("asked for a UDP tunnel")]
     public async Task ConnectAsync_ThroughAProxyThatFails_ReportsThatAProxyWasUsed(string how)
     {
         ConnectionEndPointRecorder recorder = new();
         EndPointRecordingConnector connector = Recording(recorder);
-        ConnectTarget target = how == "tunnelled" ? Direct with { Proxy = Proxy } : Direct with { IsForwardProxy = true, ForwardProxy = Proxy };
+        ConnectTarget target = how switch
+        {
+            "tunnelled" => Direct with { Proxy = Proxy },
+            "forwarded" => Direct with { ForwardProxy = Proxy },
+            _ => Direct with { IsForwardProxy = true },
+        };
         Diagnostics.Arrange("proxy", how);
 
         await connector.ConnectAsync(target, CancellationToken.None);

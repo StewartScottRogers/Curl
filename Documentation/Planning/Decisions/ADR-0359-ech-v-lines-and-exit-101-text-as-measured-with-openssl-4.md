@@ -1,6 +1,8 @@
 # ADR-0359 — `--ech` `-v` lines and exit 101 text, as measured with OpenSSL 4
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR-0918, which refuses `--ech` with exit 2 on every platform unless the parse reads as a curl built with ECH, which the
+executable never does.
+  What this record decides runs only where a test turns that switch on.
 - **Date:** 2026-10-02
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-1107.

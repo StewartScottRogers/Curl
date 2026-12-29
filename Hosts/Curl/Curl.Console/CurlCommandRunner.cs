@@ -482,6 +482,14 @@ internal sealed partial class CurlCommandRunner(
         TransferResult.Failure(CurlExitCode.WriteError, WriteReceivedDataFailedMessage);
 
     /// <summary>
+    /// The result of a transfer whose <c>--create-dirs</c> directory for its <c>--etag-save</c> file could not be
+    /// created. It is compared by reference: curl 8.24.0 then ends the run with exit 23 and reports the transfer
+    /// neither with a failure line nor with <c>-w</c> (measured, BL-7542).
+    /// </summary>
+    private static readonly TransferResult CannotCreateEtagDirectoryFailure =
+        TransferResult.Failure(CurlExitCode.WriteError, WriteReceivedDataFailedMessage);
+
+    /// <summary>
     /// The result of a transfer skipped because its <c>--etag-save</c> file could not be created. It is
     /// compared by reference: the transfer is not reported, and a run without <c>-Z</c> whose every transfer
     /// was skipped ends with <see cref="NoTransferPerformedLine" /> and exit 26, as curl 8.21.0 does (measured
@@ -925,6 +933,7 @@ internal sealed partial class CurlCommandRunner(
         CannotOpenUploadFileFailure,
         CannotOpenHeaderFileFailure,
         CannotCreateDirectoryFailure,
+        CannotCreateEtagDirectoryFailure,
         IpfsGatewayDetectionFailure,
         IpfsMalformedGatewayOptionFailure,
         IpfsMalformedTargetUrlFailure,

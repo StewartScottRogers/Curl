@@ -6,6 +6,7 @@ using Curl.Extension.WireGuard.Configuration;
 using Curl.Extension.WireGuard.IpStack;
 using Curl.Extension.WireGuard.Tunnel;
 using Curl.Extension.WireGuard.UnitTests.IpStack;
+using Curl.Networking;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extension.WireGuard.UnitTests.Tunnel;
@@ -62,8 +63,8 @@ public sealed class WireGuardConnectorTests
 
     [TestMethod]
     [DataRow(ProxyKind.Socks5Hostname)]
-    [DataRow(ProxyKind.Http, DisplayName = "a CONNECT tunnel, or CONNECT-UDP for QUIC")]
-    public async Task Connect_TargetWithAProxy_IsRefusedWithExit7AndNothingIsOpened(ProxyKind kind)
+    [DataRow(ProxyKind.Http, DisplayName = "CONNECT-UDP")]
+    public async Task ConnectMultiplexed_TargetWithAProxy_IsRefusedWithExit4AndNothingIsOpened(ProxyKind kind)
     {
         const string Refusal = "--wireguard cannot go through the proxy proxy.example:1080, so 10.0.0.1 port 443 is not connected to";
         TunnelTestPeer peer = new();
@@ -71,16 +72,59 @@ public sealed class WireGuardConnectorTests
         WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()), quicConnector: unused);
         ConnectTarget target = new("10.0.0.1", 443, false) { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) };
 
-        ConnectResult tcp = await connector.ConnectAsync(target, CancellationToken.None);
         MultiplexedConnectResult quic = await connector.ConnectMultiplexedAsync(target, CancellationToken.None);
         ConnectResult session = await connector.ConnectMultiplexedSessionAsync(target, _ => throw new AssertFailedException("nothing opens"), CancellationToken.None);
+        ConnectResult withoutCurl = await unused.ConnectAsync(target, CancellationToken.None);
 
-        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (tcp.ExitCode, tcp.ErrorMessage));
-        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (quic.ExitCode, quic.ErrorMessage));
-        Assert.AreEqual((CurlExitCode.CouldntConnect, Refusal), (session.ExitCode, session.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, Refusal), (quic.ExitCode, quic.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, Refusal), (session.ExitCode, session.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, Refusal), (withoutCurl.ExitCode, withoutCurl.ErrorMessage));
         Assert.IsNull(peer.OpenedEndpoint);
     }
 
+    [TestMethod]
+    public async Task ConnectAsync_Socks5ForAHostName_IsRefusedBecauseItsLookupWouldLeaveTheTunnel()
+    {
+        TunnelTestPeer peer = new();
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, TimeProvider.System, RandomNumberGenerator.Create()));
+
+        ConnectResult result = await connector.ConnectAsync(new ConnectTarget("example.com", 80, false) { Proxy = new ProxyEndpoint(ProxyKind.Socks5, "10.0.0.2", 1080, null) }, CancellationToken.None);
+
+        Assert.AreEqual(CurlExitCode.NotBuiltIn, result.ExitCode);
+        Assert.IsNull(peer.OpenedEndpoint);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_TargetWithAProxy_HandsCurlsConnectorAnOpenerThatReachesTheProxyThroughTheTunnel()
+    {
+        TunnelTestPeer peer = new();
+        FirstHopOpeningConnector curl = new();
+        ManualTimeProvider clock = new();
+        WireGuardConnector connector = new(TunnelTestPeer.Configuration(), new WireGuardSharedTunnels(peer, clock, RandomNumberGenerator.Create()), quicConnector: curl, routing: new TunnelRouting(["proxy.example:1080:10.0.0.1"], []));
+
+        var connecting = connector.ConnectAsync(new ConnectTarget("example.com", 80, false) { Proxy = new ProxyEndpoint(ProxyKind.Socks5Hostname, "proxy.example", 1080, null) }, CancellationToken.None).AsTask();
+        await peer.AcceptHandshakeAsync();
+        await peer.AcceptTcpAsync();
+        ConnectResult result = await connecting;
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        Assert.IsNotNull(peer.OpenedEndpoint);
+        Assert.AreEqual("10.0.0.1:1080", result.Connection!.RemoteEndPoint!.ToString());
+
+        // The peer answers nothing from here on: disposing still ends, after a short bound (BL-7550).
+        var waiting = clock.NextTimerAsync();
+        var disposing = result.Connection.DisposeAsync().AsTask();
+        await waiting;
+        clock.Advance(TcpConnection.CloseAcknowledgementLimit);
+        await disposing;
+    }
+
+    // Stands for curl's connector: it asks the opener for the proxy, as TcpConnector does.
+    private sealed class FirstHopOpeningConnector : IConnector
+    {
+        public ValueTask<ConnectResult> ConnectAsync(ConnectTarget target, CancellationToken cancellationToken) =>
+            target.OpenFirstHop!(target.Proxy!.Host, target.Proxy.Port, cancellationToken);
+    }
     [TestMethod]
     public async Task ConnectAsync_TlsTargetWithoutTlsProvider_IsNotBuiltIn()
     {
@@ -381,6 +425,9 @@ public sealed class WireGuardConnectorTests
         CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "https" }).ToArray());
         CollectionAssert.AreEqual(new[] { "h2" }, connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 443, true) { PoolScheme = "HTTPS", ApplicationProtocols = ["h2"] }).ToArray());
         Assert.IsEmpty(connector.ApplicationProtocolsFor(new ConnectTarget("10.0.0.1", 993, true) { PoolScheme = "imaps" }));
+        ConnectTarget proxy = new("10.0.0.1", 443, true) { IsForwardProxy = true, PoolScheme = "http" };
+        CollectionAssert.AreEqual(new[] { "http/1.1" }, connector.ApplicationProtocolsFor(proxy).ToArray());
+        CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, connector.ApplicationProtocolsFor(proxy with { ApplicationProtocols = ["h2", "http/1.1"] }).ToArray());
     }
 
     [TestMethod]

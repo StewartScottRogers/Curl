@@ -43,6 +43,7 @@ public sealed class DataUrlEncodeSizeLimitTests
         CommandLineParseResult result = Parse(["-s", "--data-urlencode", "x@big", Url], _ => OneByteOverTheLimit);
 
         Diagnostics.Assert("exit code", CurlExitCode.FailedInit, result.Refusal?.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal?.ExitCode);
         CollectionAssert.AreEqual(
             new[]
             {

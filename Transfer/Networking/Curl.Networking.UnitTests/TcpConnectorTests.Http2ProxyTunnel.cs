@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 using Curl.Http2;
@@ -16,7 +17,7 @@ namespace Curl.Networking;
 public sealed partial class TcpConnectorTests
 {
     private static string[] Http2TunnelPrefaceLines =>
-        [.. ProxyResolvedAndTriedLines, "CONNECT: 'h2' negotiated", "Establish HTTP/2 proxy tunnel to example.test:443"];
+        [.. ProxyResolvedAndTriedLines, "CONNECT: 'h2' negotiated", "Establishing HTTP/2 proxy tunnel to example.test:443"];
 
     [TestMethod]
     public async Task ConnectAsync_ThroughAnHttpsProxyWithoutProxyHttp2_OffersHttp11Alone()
@@ -45,7 +46,7 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         CollectionAssert.AreEqual(new[] { "h2", "http/1.1" }, tlsProvider.ReceivedApplicationProtocols.ToArray());
         CollectionAssert.AreEqual(
-            Http2TunnelPrefaceLines.Concat(["CONNECT tunnel established, response 200", "CONNECT phase completed"]).ToArray(),
+            Http2TunnelPrefaceLines.Concat(["CONNECT Response Status 200", "Response Headers (0 total):", "CONNECT tunnel established, response 200", "CONNECT phase completed for HTTP/2 proxy"]).ToArray(),
             events.Info);
         var sentFrames = await ReadClientFramesAsync(proxyTls.Written);
         var headers = sentFrames.Single(frame => frame.Type == Http2FrameType.Headers);
@@ -70,11 +71,11 @@ public sealed partial class TcpConnectorTests
     [TestMethod]
     [DataRow("407", DisplayName = "407")]
     [DataRow("403", DisplayName = "403")]
-    public async Task ConnectAsync_WhenAnH2ProxyRefusesTheConnect_FailsWithExit7AndNoReplyLine(string status)
+    public async Task ConnectAsync_WhenAnH2ProxyRefusesTheConnect_FailsWithExit7AfterTheRepliesStatusAndFields(string status)
     {
-        // curl 8.18.0 against an h2 proxy answering :status 407 printed no "<" line for it,
-        // then "curl: (7) Could not connect to server" (measured, BL-1413 Notes).
-        var proxyTls = new ScriptedConnection(ProxyFrames(StatusHeaders(1, status, isEndStream: true)));
+        // curl 8.24.0 writes the status and each field, then "curl: (7) Could not connect to server" (measured, BL-7073).
+        var reply = new HpackEncoder().Encode([new HeaderField(":status", status), new HeaderField("content-length", "0")]);
+        var proxyTls = new ScriptedConnection(ProxyFrames(Http2FrameFactory.CreateHeaders(1, reply, isEndStream: true, isEndHeaders: true)));
         var events = new RecordingTransferEvents();
         var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
 
@@ -85,8 +86,56 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual("Could not connect to server", result.ErrorMessage);
         Assert.IsNull(result.Connection);
         Assert.IsTrue(proxyTls.IsDisposed);
-        CollectionAssert.AreEqual(Http2TunnelPrefaceLines, events.Info);
+        CollectionAssert.AreEqual(
+            Http2TunnelPrefaceLines.Concat([$"CONNECT Response Status {status}", "Response Headers (1 total):", "  content-length: 0"]).ToArray(),
+            events.Info);
     }
+
+    [TestMethod]
+    [DataRow("407", "Basic realm=\"r\"", true, DisplayName = "407 offering the scheme sent")]
+    [DataRow("407", "Digest realm=\"r\", nonce=\"n1\"", false, DisplayName = "407 offering another scheme")]
+    [DataRow("403", "Basic realm=\"r\"", false, DisplayName = "403")]
+    public async Task ConnectAsync_WhenAnH2ProxyRefusesBasicCredentials_WritesCurlsAuthenticationLines(string status, string challenge, bool refused)
+    {
+        // curl 8.24.0 on Linux, -U a:b against an h2 proxy (measured, BL-7543 Notes).
+        var reply = new HpackEncoder().Encode([new HeaderField(":status", status), new HeaderField("proxy-authenticate", challenge)]);
+        var proxyTls = new ScriptedConnection(ProxyFrames(Http2FrameFactory.CreateHeaders(1, reply, isEndStream: true, isEndHeaders: true)));
+        var events = new RecordingTransferEvents();
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(proxyTls, "h2"), proxyHttp2: true);
+        var proxy = HttpsProxy with { Credential = new NetworkCredential("a", "b") };
+
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = proxy });
+
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        string[] expected =
+        [
+            .. Http2TunnelPrefaceLines[..^1], "Proxy auth using Basic with user 'a'", Http2TunnelPrefaceLines[^1],
+            $"CONNECT Response Status {status}", "Response Headers (1 total):", $"  proxy-authenticate: {challenge}",
+            .. refused ? ["Basic authentication problem, ignoring."] : Array.Empty<string>(),
+        ];
+        CollectionAssert.AreEqual(expected, events.Info);
+    }
+
+    [TestMethod]
+    [DataRow(1, 0u, DisplayName = "covering the CONNECT stream")]
+    [DataRow(0, 2u, DisplayName = "refusing the CONNECT stream")]
+    public async Task ConnectAsync_WhenAnH2ProxySendsGoAway_WritesCurlsLineForIt(int lastStreamId, uint errorCode)
+    {
+        var frames = ProxyFrames(Http2FrameFactory.CreateGoAway(lastStreamId, (Http2ErrorCode)errorCode, default), StatusHeaders(1, "200"));
+        var events = new RecordingTransferEvents();
+        var connector = CreateHttp2ProxyConnector(new AlpnRecordingTlsProvider(new ScriptedConnection(frames), "h2"), proxyHttp2: true);
+
+        await ConnectLoggedAsync(connector, new ConnectTarget("example.test", 443, UseTls: false) { Events = events, Proxy = HttpsProxy });
+
+        Assert.AreEqual($"received GOAWAY, error={errorCode}, last_stream={lastStreamId}", events.Info[Http2TunnelPrefaceLines.Length]);
+    }
+
+    [TestMethod]
+    [DataRow(true, false, "OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0", DisplayName = "TLS target off Windows")]
+    [DataRow(true, true, null, DisplayName = "TLS target on Windows")]
+    [DataRow(false, false, null, DisplayName = "plain target")]
+    public void ProxyClosedMessageUnder_TargetsTlsAndPlatform_IsOpenSslsTextOnlyForTlsOffWindows(bool targetUsesTls, bool isWindows, string? expected) =>
+        Assert.AreEqual(expected, TcpConnector.ProxyClosedMessageUnder(targetUsesTls, isWindows));
 
     [TestMethod]
     public async Task ConnectAsync_WhenAnH2ProxyResetsTheConnectStream_FailsWithExit56OverAnOpenedTcpConnection()
@@ -198,7 +247,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("exit code", CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        Assert.Contains("CONNECT phase completed", events.Info);
+        Assert.Contains("CONNECT phase completed for HTTP/2 proxy", events.Info);
         Assert.DoesNotContain(TcpConnector.SslFilterAddedLine, events.Info);
     }
 

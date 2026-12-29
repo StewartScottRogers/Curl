@@ -96,6 +96,7 @@ public sealed class CommandLineRemoveOnErrorTests
         CommandLineParseResult result = Parse(["-s", "-C", "5", "--remove-on-error", Url]);
 
         Diagnostics.AssertRefusal(result, CurlExitCode.FailedInit, ["curl: option --remove-on-error: is badly used here", CommandLineRefusal.TryHelpLine]);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
         Assert.IsFalse(result.IsAccepted);
         CollectionAssert.AreEqual(
             new[] { "curl: option --remove-on-error: is badly used here", CommandLineRefusal.TryHelpLine },

@@ -1,6 +1,6 @@
 # ADR-1336: A Curl.Api body to an extension scheme reaches the handler as `-d` data
 
-- Status: Accepted (2026-11-22, BL-5758)
+- Status: Accepted (2026-11-22, BL-5758); a `PUT` to a scheme that takes `-T` is changed by ADR-2033
 - Decided by Claude under Stewart's delegation.
 
 ## Context

@@ -73,7 +73,7 @@ public sealed partial class TcpConnector
         var log = new NetworkDiagnosticLog(target.DiagnosticLog);
         var resolveStarted = log.IsEnabled(DiagnosticLogLevel.Info) ? timeProvider.GetTimestamp() : 0;
         var cacheKey = DnsCacheKey(host, port);
-        if ((_dnsCache.Find(cacheKey) ?? _dnsCache.Find(DnsCacheKey(AnyHost, port))) is { } cached)
+        if (_dnsCache.FindFor(host, port) is { } cached)
         {
             var reported = ReportingCacheAnswers(target);
             ReportCachedHttpsRecord(host, port, cacheKey, reported);
@@ -83,6 +83,7 @@ public sealed partial class TcpConnector
         }
 
         DnsResolution lookedUp;
+        target.ReportPhase(ResolvePhase);
         try
         {
             lookedUp = await LookUpAsync(host, port, target, cancellationToken).ConfigureAwait(false);
@@ -92,6 +93,7 @@ public sealed partial class TcpConnector
             throw new CanceledWhileResolvingException(canceled.CancellationToken);
         }
 
+        target.ReportPhase(ConnectPhase.Dialling);
         var (addresses, failure) = lookedUp;
         var answered = IsLocalhost(host) ? addresses : AddressFamilyFilter.Dialable(host, addresses, addressFamily);
         CacheLookUp(new DnsCacheEntry(host, port, answered), cacheKey, failure, target.Events);
@@ -184,6 +186,8 @@ public sealed partial class TcpConnector
             ? await doh.ResolveHttpsOriginWithFailureReasonAsync(host, port, cancellationToken).ConfigureAwait(false)
             : new DnsResolution(await resolver.ResolveHttpsOriginAsync(host, port, cancellationToken).ConfigureAwait(false), DnsLookupFailure.None);
 
+    private ConnectPhase ResolvePhase => KindOfResolver is DohDnsResolver ? ConnectPhase.ResolvingNameOverHttps : ConnectPhase.ResolvingName;
+
     // The resolver the look-ups reach, seen through a DNS shuffle wrapper: the kind decides the DoH, DNS-server and HTTPS-RR behaviour.
     private IDnsResolver KindOfResolver => dnsResolver is ShufflingDnsResolver shuffling ? shuffling.Inner : dnsResolver;
 
@@ -267,5 +271,5 @@ public sealed partial class TcpConnector
             ? string.Join(", ", inFamily)
             : "(none)";
 
-    private static string DnsCacheKey(string host, int port) => $"{host}:{port}";
+    private static string DnsCacheKey(string host, int port) => DnsCache.KeyOf(host, port);
 }

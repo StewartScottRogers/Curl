@@ -35,22 +35,27 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>
     /// Reports what the server's name resolved to as curl 8.23.0 notes it before <c>Trying</c>:
-    /// <c>Hostname H was found in DNS cache</c> when a <c>--resolve</c> entry answered, then
-    /// <c>Host H:P was resolved.</c>, <c>IPv6: ...</c> and <c>IPv4: ...</c>, each family's addresses
-    /// in order joined by <c>, </c> or <c>(none)</c>. A host named by an IP address literal reports
-    /// none of them, and neither does a result that carries no resolution (BL-6224).
+    /// <c>Hostname H was found in DNS cache</c> when a <c>--resolve</c> entry or an earlier transfer's
+    /// resolve answered, then <c>Host H:P was resolved.</c>, <c>IPv6: ...</c> and <c>IPv4: ...</c>, each
+    /// family's addresses in order joined by <c>, </c> or <c>(none)</c>. A host named by an IP address
+    /// literal reports the first line only (BL-7547), and a result that carries no resolution none (BL-6224).
     /// </summary>
     /// <param name="resolution">What the open resolved, or <see langword="null" />.</param>
     public void Resolved(DatagramResolution? resolution)
     {
-        if (resolution is null || IPAddress.TryParse(resolution.Host.Trim('[', ']'), out _))
+        if (resolution is null)
         {
             return;
         }
 
-        if (resolution.IsFromResolveEntry)
+        if (resolution.IsFromDnsCache)
         {
             events.ReportInfo($"Hostname {resolution.Host} was found in DNS cache");
+        }
+
+        if (IPAddress.TryParse(resolution.Host.Trim('[', ']'), out _))
+        {
+            return;
         }
 
         events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"Host {resolution.Host}:{resolution.Port} was resolved."));
@@ -216,8 +221,19 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>Reports <c>closing connection #N</c>.</summary>
     /// <param name="connectionNumber">curl's number for the connection.</param>
-    internal void Closing(long connectionNumber) =>
-        events.ReportInfo(string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}"));
+    internal void Closing(long connectionNumber) => events.ReportInfo(ClosingLine(connectionNumber));
+
+    /// <summary>Gets <c>closing connection #N</c>, curl's line for a connection it drops.</summary>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ClosingLine(long connectionNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"closing connection #{connectionNumber}");
+
+    /// <summary>Gets <c>shutting down connection #N</c>, curl's line for a connection it ends in order.</summary>
+    /// <param name="connectionNumber">curl's number for the connection.</param>
+    /// <returns>The line.</returns>
+    internal static string ShuttingDownLine(long connectionNumber) =>
+        string.Create(CultureInfo.InvariantCulture, $"shutting down connection #{connectionNumber}");
 
     /// <summary>
     /// Reports the message curl 8.21.0 notes when it refuses to send a request, such as
@@ -252,5 +268,5 @@ internal sealed class TftpTransferEvents(ITransferEvents events)
 
     /// <summary>Reports <c>shutting down connection #N</c>, N the number the channel was opened with (BL-969).</summary>
     /// <param name="connectionNumber">curl's number for the transfer's connection.</param>
-    public void ShuttingDown(long connectionNumber) => events.ReportInfo($"shutting down connection #{connectionNumber}");
+    public void ShuttingDown(long connectionNumber) => events.ReportInfo(ShuttingDownLine(connectionNumber));
 }

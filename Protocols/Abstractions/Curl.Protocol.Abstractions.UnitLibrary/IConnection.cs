@@ -153,6 +153,13 @@ public interface IConnection : IAsyncDisposable
     HttpNegotiateConnectionState? NegotiateState => null;
 
     /// <summary>
+    /// Gets where HTTP Negotiate authentication to the forward proxy stands on this connection, kept
+    /// as <see cref="NegotiateState" /> is for the origin, curl's <c>conn-&gt;proxy_negotiate_state</c>
+    /// (BL-7104); <see langword="null" />, the default, for a connection that keeps none.
+    /// </summary>
+    HttpNegotiateConnectionState? ProxyNegotiateState => null;
+
+    /// <summary>
     /// Notes that a request about to go out carries an NTLM or Negotiate value for the origin, which
     /// authenticates the connection rather than the request: from now on it carries only requests of
     /// <paramref name="identity" /> (STD-520, ADR-1677).

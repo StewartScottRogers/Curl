@@ -10,11 +10,22 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>The status of the proxy's reply to the CONNECT of the redirect hop before this one, or <c>0</c>.</summary>
     private int earlierHopConnectResponseCode;
 
+    /// <summary>
+    /// Gets or sets whether the transfer now running counts no CONNECT reply header line in <c>%{num_headers}</c>:
+    /// curl 8.24.0 prints 0 through a tunnel for ftp, gopher, imap, pop3, smtp and their TLS forms, and 1 for dict,
+    /// ldap, mqtt, telnet, ws and an rtsp that got no reply (measured, BL-7510).
+    /// <see cref="EndPointReportingProtocolHandler" /> sets it from the transfer's scheme.
+    /// </summary>
+    internal bool LeavesConnectReplyHeadersUncounted { get; set; }
+
     /// <summary>The bytes of the proxy's replies to every CONNECT of the transfer.</summary>
     private long proxyConnectHeaderBytes;
 
     /// <summary>How many header lines the proxy's reply to the transfer's last CONNECT held.</summary>
     private int connectReplyHeaderCount;
+
+    /// <summary>The bytes curl wrote of CONNECT replies it refused at their first line, which gave no status (BL-7581).</summary>
+    private long refusedConnectReplyBytes;
 
     /// <summary>How many connects of the transfer the proxy replied to with a CONNECT reply of their own.</summary>
     private int connectReplyCount;
@@ -24,7 +35,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// status, the source of <c>%{http_connect}</c> for every scheme (BL-5893), and, unless the connection was reused,
     /// its bytes and header lines, which count towards <c>%{size_header}</c> and <c>%{num_headers}</c> (BL-6019). A later
     /// reply's status and header lines replace the earlier one's and its bytes are added; a connect with no reply status
-    /// (no CONNECT) leaves what was recorded.
+    /// (no CONNECT, or one refused at its first line) leaves what was recorded, and adds only the bytes of that line.
     /// </summary>
     /// <param name="connect">The connect's result.</param>
     internal void RecordProxyConnect(ConnectResult connect)
@@ -33,6 +44,7 @@ internal sealed partial class ConnectionEndPointRecorder
         {
             // A hop with no CONNECT reply of its own - on the earlier hop's tunnel, direct, or after a CONNECT reply curl could not read - keeps the earlier hop's status (STD-393, STD-455).
             proxyConnectResponseCode = proxyConnectResponseCode == 0 ? earlierHopConnectResponseCode : proxyConnectResponseCode;
+            refusedConnectReplyBytes += connect.ProxyConnectHeaderBytes;
             return;
         }
 
@@ -48,10 +60,10 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>
     /// Records whether a connect of the transfer goes through a proxy, forwarded or tunnelled, before it is attempted:
     /// curl 8.24.0 reports <c>%{proxy_used}</c> 1 for every scheme whose transfer was set to use one, also when the
-    /// proxy or the tunnel failed (measured, BL-7050).
+    /// proxy or the tunnel failed (measured, BL-7050), and the HTTP proxy a <c>tftp</c> transfer asks for a UDP tunnel (BL-7534).
     /// </summary>
     /// <param name="target">Where the transfer is about to connect.</param>
-    internal void RecordProxyOf(ConnectTarget target) => Counts.UsedProxy |= target.Proxy is not null || target.ForwardProxy is not null;
+    internal void RecordProxyOf(ConnectTarget target) => Counts.UsedProxy |= target.IsForwardProxy || target.Proxy is not null || target.ForwardProxy is not null;
 
     /// <summary>
     /// Sets <see cref="TransferReport.UsedProxy" /> on <paramref name="result" />'s report when a connect went through a
@@ -68,6 +80,7 @@ internal sealed partial class ConnectionEndPointRecorder
         earlierHopConnectResponseCode = followingRedirect ? proxyConnectResponseCode : 0;
         proxyConnectResponseCode = 0;
         proxyConnectHeaderBytes = 0;
+        refusedConnectReplyBytes = 0;
         connectReplyHeaderCount = 0;
         connectReplyCount = 0;
     }
@@ -78,7 +91,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// none; <paramref name="result" /> itself when no CONNECT reply was recorded or the handler reported its own.
     /// </summary>
     private TransferResult WithProxyConnect(TransferResult result) =>
-        proxyConnectResponseCode == 0 || result.Report is { ProxyConnectResponseCode: not 0 }
+        (proxyConnectResponseCode == 0 && refusedConnectReplyBytes == 0) || result.Report is { ProxyConnectResponseCode: not 0 }
             ? result
             : result with
             {
@@ -87,14 +100,15 @@ internal sealed partial class ConnectionEndPointRecorder
 
     /// <summary>
     /// <paramref name="report" /> with the last CONNECT reply's status, every reply's bytes added to its header size and
-    /// the last reply's header lines counted as <see cref="CountedConnectReplyHeaders" /> says (ADR-1434).
+    /// the last reply's header lines counted as <see cref="CountedConnectReplyHeaders" /> says (ADR-1434). A refused first
+    /// line's bytes are added only to a header size of zero: the HTTP handler has counted them itself (BL-7581).
     /// </summary>
     private TransferReport WithConnectReplies(TransferReport report) =>
         report with
         {
             ProxyConnectResponseCode = proxyConnectResponseCode,
-            HeaderSize = report.HeaderSize + proxyConnectHeaderBytes,
-            ConnectReplyHeaderCount = CountedConnectReplyHeaders(report.PseudoHeaders.Count + report.ResponseHeaders.Count),
+            HeaderSize = report.HeaderSize + proxyConnectHeaderBytes + (report.HeaderSize == 0 ? refusedConnectReplyBytes : 0),
+            ConnectReplyHeaderCount = LeavesConnectReplyHeadersUncounted ? 0 : CountedConnectReplyHeaders(report.PseudoHeaders.Count + report.ResponseHeaders.Count),
         };
 
     /// <summary>

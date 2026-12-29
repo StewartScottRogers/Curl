@@ -39,10 +39,10 @@ internal sealed partial class CurlCommandRunner
         "diagnostic-log: Curl's own diagnostic log, not curl's -v: --log-level <level> sets how much is logged and --log-file <file> where. Schemes: none. Options: --log-level <level>, --log-file <file>.",
     ];
 
-    /// <summary>Whether <c>CURL_EXTENSIONS</c> is anything but <c>0</c>: under <c>0</c> the help pages are curl's own.</summary>
     // curl ignores a failed write of its help, version, manual and --libcurl text: exit 0 to a full or closed standard output (STD-642).
     private WriteFailureIgnoringStream InformationStandardOutput => new(standardOutput);
 
+    /// <summary>Whether <c>CURL_EXTENSIONS</c> is anything but <c>0</c>: under <c>0</c> the help pages are curl's own.</summary>
     private bool ExtensionsAreOn => EnvironmentVariables(ExtensionSwitch.Variable) != "0";
 
     /// <summary>

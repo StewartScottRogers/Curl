@@ -74,7 +74,7 @@ internal static class LdapSearch
         CancellationToken cancellationToken = context.CancellationToken;
         var encoder = new LdapFilterEncoder(dialect, exchange.Writer);
         byte[]? filter = search.Filter is null ? encoder.EncodeDefault() : encoder.Encode(search.Filter);
-        int messageId = exchange.TakeMessageId();
+        int messageId = exchange.TakeSearchMessageId();
         exchange.Log.Searching(search);
         if (filter is null)
         {

@@ -61,12 +61,12 @@ public sealed class HttpStatusLineTests
 
     [TestMethod]
     [DataRow("HTTP/2 101 OK", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/2 (test1704)")]
-    [DataRow("HTTP/3 200 OK", CurlExitCode.UnsupportedProtocol, "Unsupported HTTP version (3.0) in response", DisplayName = "HTTP/3")]
-    public void RefusalOverHttp1_StatusLine_GivesCurlsOpenSslFailure(string line, CurlExitCode exitCode, string message)
+    [DataRow("HTTP/3 200 OK", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/3)", DisplayName = "HTTP/3")]
+    public void RefusalOverHttp1_StatusLine_IsTheVersionMismatch(string line, CurlExitCode exitCode, string message)
     {
         Diagnostics.Arrange("line", line);
 
-        HttpTransferException refusal = HttpStatusLine.RefusalOverHttp1(line, withoutHttp2: false);
+        HttpTransferException refusal = HttpStatusLine.RefusalOverHttp1(line);
 
         Diagnostics.Act("refusal", $"exit code {refusal.ExitCode}, message '{refusal.Message}'");
         Diagnostics.Assert("exit code", exitCode, refusal.ExitCode);

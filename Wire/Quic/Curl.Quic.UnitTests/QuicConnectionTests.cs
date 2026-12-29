@@ -299,13 +299,14 @@ public sealed class QuicConnectionTests
         {
             await channel.WaitUntilReceiveWaitsAsync();
 
-            await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () =>
+            var failure = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(async () =>
             {
                 while (true)
                 {
                     await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
                 }
             });
+            Assert.AreEqual(CurlExitCode.RecvError, failure.ExitCode);
         }
     }
     [TestMethod]

@@ -78,6 +78,7 @@ public sealed class CurlCommandRunnerExtendedAttributesTests
         int exitCode = await RunAsync(["--xattr", "-o", "out.txt", "http://127.0.0.1:1/"], handler);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "second attribute written",
             "out.txt user.xdg.referrer.url=http://first.example/",
@@ -97,6 +98,7 @@ public sealed class CurlCommandRunnerExtendedAttributesTests
         int exitCode = await RunAsync(["--xattr", "-e", "http://ref.example/", "-o", "out.txt", "http://127.0.0.1:1/"], handler);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "attributes written",
             "out.txt user.creator=curl|out.txt user.xdg.referrer.url=http://ref.example/|out.txt user.xdg.origin.url=http://127.0.0.1:1/",

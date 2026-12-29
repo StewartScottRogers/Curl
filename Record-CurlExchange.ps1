@@ -190,6 +190,14 @@
     {PAUSE} between reply lines sends the lines before it, waits a second and sends the
     rest, e.g. 'RETR=150 Opening\r\n{PAUSE}\r\n425 Cannot open data connection' (CGR-099).
 
+.PARAMETER FtpProxyReply
+    With -Ftp, the listener is also the HTTP proxy curl tunnels through (-p -x 127.0.0.1:<Port>):
+    each entry, with the Response escapes, answers one CONNECT, in order. The control tunnel's
+    CONNECTs are answered until a 2xx, then FTP is served inside it. After each EPSV or PASV
+    reply curl's next connection is read as the data CONNECT: a 2xx makes it the data
+    connection, anything else is answered and closed (BL-7557). transcript.txt holds every
+    CONNECT head.
+
 .PARAMETER FtpCccAwaitsCloseNotify
     In -Ftp mode, answer CCC by waiting for curls close_notify before sending the servers
     own, instead of sending the servers at once (BL-4910).
@@ -800,6 +808,7 @@ param(
     [string] $StandardInput = '',
     [switch] $Ftp,
     [string[]] $FtpReply = @(),
+    [string[]] $FtpProxyReply = @(),
     [switch] $FtpCccAwaitsCloseNotify,
     [string] $FtpData = '',
     [ValidateRange(1, 600000)] [int] $FtpIdleMilliseconds = 5000,
@@ -1122,7 +1131,7 @@ $sessionHelpers = {
 # one array, writes the two-way transcript into $Transcript, and the bytes uploaded on
 # STOR and APPE data connections into $UploadedData.
 $serveFtpSession = {
-    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening, [bool] $DataKeepOpen)
+    param($Listener, [hashtable] $Overrides, [byte[]] $DataBytes, [System.Text.StringBuilder] $Transcript, [System.IO.MemoryStream] $UploadedData, $TlsCertificate, [bool] $ImplicitTls, [int] $ControlIdleMilliseconds, [System.Net.IPAddress] $ListenAddress, [string] $SessionHelpers, [int] $DataHoldMilliseconds, [bool] $FtpCccAwaitsCloseNotify, [bool] $DataReset, [bool] $DialBeforeOpening, [bool] $DataKeepOpen, [string[]] $ProxyReplies)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1140,6 +1149,43 @@ $serveFtpSession = {
     $activeEndPoint = $null
     # Set by PROT P, and by implicit TLS until a PROT C: data connections are TLS (BL-437).
     $protectData = $ImplicitTls
+
+    # -FtpProxyReply: reads one CONNECT head and answers it with the next entry; true for a 2xx.
+    $proxyReplyQueue = [System.Collections.Generic.Queue[string]]::new([string[]] @($ProxyReplies | Where-Object { $_ }))
+    $isProxy = $proxyReplyQueue.Count -gt 0
+    $tunneled = $null
+    function Answer-Connect {
+        param($Stream)
+        $head = ''
+        while (-not $head.EndsWith("`r`n`r`n")) {
+            $byte = $Stream.ReadByte()
+            if ($byte -lt 0) { return $null }
+            $head += [char] $byte
+        }
+        foreach ($line in ($head.TrimEnd() -split "`r`n")) { [void] $Transcript.Append("> $line`r`n") }
+        $reply = if ($proxyReplyQueue.Count -gt 0) { $proxyReplyQueue.Dequeue() } else { 'HTTP/1.1 200 OK\r\n\r\n' }
+        $reply = $reply.Replace('\r', "`r").Replace('\n', "`n")
+        $bytes = $latin1.GetBytes($reply)
+        $Stream.Write($bytes, 0, $bytes.Length)
+        $Stream.Flush()
+        [void] $Transcript.Append("< $($reply.Split("`r")[0])`r`n")
+        return $reply -match '^HTTP/1\.\d 2'
+    }
+
+    # After an EPSV or PASV reply, takes curl's data CONNECT on the proxy port.
+    function Open-Tunnel {
+        $accept = $Listener.AcceptTcpClientAsync()
+        if (-not $accept.Wait(5000)) { return $null }
+        $tunnel = $accept.Result.GetStream()
+        $tunnel.ReadTimeout = $ControlIdleMilliseconds
+        # A refused CONNECT may be sent again on the same connection, as after a 407.
+        do {
+            try { $opened = Answer-Connect -Stream $tunnel } catch [System.IO.IOException] { $opened = $null }
+            if ($opened) { return $accept.Result }
+        } while ($null -ne $opened)
+        $accept.Result.Close()
+        return $null
+    }
 
     # Answers CCC's acceptance: sends close_notify and hands back the plain network stream
     # the TLS layer ran over, with the first byte curl sends next (BL-636). A TLS alert
@@ -1173,7 +1219,9 @@ $serveFtpSession = {
     # accepts on the passive listener; either way wrapped in TLS once PROT P was accepted.
     function Open-DataConnection {
         param([string] $Verb, $ActiveEndPoint, [bool] $Protect)
-        if ($null -ne $ActiveEndPoint) {
+        if ($null -ne $tunneled) {
+            $dataClient = $tunneled
+        } elseif ($null -ne $ActiveEndPoint) {
             $dataClient = New-Object System.Net.Sockets.TcpClient($ActiveEndPoint.AddressFamily)
             $dataClient.Connect($ActiveEndPoint)
         } else {
@@ -1226,6 +1274,7 @@ $serveFtpSession = {
             $plainStream = $stream
             if ($ImplicitTls) { $stream = Wrap-Tls -Stream $stream }
             $stream.ReadTimeout = $ControlIdleMilliseconds
+            while ($isProxy -and -not (Answer-Connect -Stream $stream)) { if ($proxyReplyQueue.Count -eq 0) { break } }
             $greeting = if ($Overrides.ContainsKey('GREETING')) { Get-Override -Verb 'GREETING' } else { '220 Recorder ready' }
             if ($greeting -cne 'STALL') { Send-Reply -Stream $stream -Reply $greeting }
             $line = New-Object System.IO.MemoryStream
@@ -1297,8 +1346,14 @@ $serveFtpSession = {
                         $restOffset = [long] ($command -split ' ', 2)[1]
                         Send-Reply -Stream $stream -Reply "350 Restarting at $restOffset"
                     }
-                    'EPSV' { Send-Reply -Stream $stream -Reply "229 Entering Extended Passive Mode (|||$dataPort|)" }
-                    'PASV' { Send-Reply -Stream $stream -Reply "227 Entering Passive Mode ($($ListenAddress.ToString().Replace('.', ',')),$([Math]::Floor($dataPort / 256)),$($dataPort % 256))" }
+                    'EPSV' {
+                        Send-Reply -Stream $stream -Reply "229 Entering Extended Passive Mode (|||$dataPort|)"
+                        if ($isProxy) { $tunneled = Open-Tunnel }
+                    }
+                    'PASV' {
+                        Send-Reply -Stream $stream -Reply "227 Entering Passive Mode ($($ListenAddress.ToString().Replace('.', ',')),$([Math]::Floor($dataPort / 256)),$($dataPort % 256))"
+                        if ($isProxy) { $tunneled = Open-Tunnel }
+                    }
                     { $_ -eq 'RETR' -or $_ -eq 'LIST' -or $_ -eq 'NLST' } {
                         $opening = if ($Overrides.ContainsKey('RETROPEN')) { Get-Override -Verb 'RETROPEN' } else { '150 Opening BINARY mode data connection' }
                         $dialsFirst = $DialBeforeOpening -and $null -ne $activeEndPoint
@@ -3865,7 +3920,7 @@ try {
         $serverRun = $null
         $http2Proxy.Start()
     } elseif ($Ftp) {
-        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening).AddArgument([bool] $FtpDataKeepOpen)
+        [void] $server.AddScript($serveFtpSession).AddArgument($listener).AddArgument($ftpOverrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $FtpData)).AddArgument($transcript).AddArgument($uploadedData).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($FtpIdleMilliseconds).AddArgument($ListenAddress).AddArgument($sessionHelpers.ToString()).AddArgument($FtpDataHoldMilliseconds).AddArgument([bool] $FtpCccAwaitsCloseNotify).AddArgument([bool] $FtpDataReset).AddArgument([bool] $FtpDialBeforeOpening).AddArgument([bool] $FtpDataKeepOpen).AddArgument([string[]] @($FtpProxyReply))
     } elseif ($Smtp) {
         [void] $server.AddScript($serveSmtpSession).AddArgument($listener).AddArgument($smtpOverrides).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($SmtpIdleMilliseconds).AddArgument($sessionHelpers.ToString())
     } elseif ($Imap) {

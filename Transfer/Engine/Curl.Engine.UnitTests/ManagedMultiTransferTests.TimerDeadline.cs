@@ -74,6 +74,31 @@ public sealed partial class ManagedMultiTransferTests
         CollectionAssert.AreEqual(started, calls, string.Join(" | ", calls));
     }
 
+    [TestMethod]
+    public async Task SocketActionAsync_DeadlineOneMillisecondAfterAToldZero_IsTold()
+    {
+        List<string> calls = [];
+        FrozenUtcTimeProvider time = new();
+        await using ManagedCurlEngine engine = new(time, null);
+        await using ManagedMultiTransfer multi = NewMulti(time);
+        multi.Options = RecordingOptions(calls);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
+        await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
+        {
+            wait.TakeSocket(WrappedSocket.Handle);
+            wait.BeginExpectContinueWait(TimeSpan.FromMilliseconds(1));
+            await wait.WaitUntilReadableAsync(token);
+            return CurlCode.Ok;
+        });
+        multi.Add(transfer);
+        string[] added = [.. calls];
+
+        await multi.SocketActionAsync(OtherSocket, CurlSocketSelect.None, CancellationToken.None);
+
+        Assert.AreEqual("timer 0", added[^1], string.Join(" | ", added));
+        Assert.AreEqual("timer 1", calls[^1], string.Join(" | ", calls));
+    }
+
     private static readonly CurlSocket OtherSocket = new(0x4321);
 
     /// <summary>

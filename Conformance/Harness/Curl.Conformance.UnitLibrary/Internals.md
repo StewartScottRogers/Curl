@@ -339,9 +339,11 @@ moves on by each wait at once, so `writedelay` and `<postcmd>` `wait` keep their
 no real time (ADR-0404, BL-1355). The run is under a time limit from an injected
 `TimeProvider` (a run past it cannot be stopped, since curl's runner takes no cancellation
 token, so the case fails and the run is abandoned). `CaseThreadPoolSampler` samples the thread pool (`ThreadPoolSample`:
-threads, pending and completed work items, processor time, memory load) at the times its caller gives, on a thread of its own
-since a timer needs a pool thread, and adds the samples to the failure of a case that ran past the first (ADR-1709); the test
-project starts one per case attempt, at 10, 20 and 30 seconds. `UpstreamCaseVerification` compares the `UpstreamCaseRun` against
+threads, pending and completed work items, processor time, memory load, and in a `ProcessSchedulingSample` the process's
+priority class, its threads by state and wait reason and the share of the processors every readable process used since the
+sample before) at the times its caller gives, on a thread of its own since a timer needs a pool thread, and adds the samples to
+the failure of a case that ran past the first (ADR-1709); `DescribeSamples` gives them for one that passed late. The test
+project starts one per case attempt, at 9, 10, 20 and 30 seconds, and writes a late pass's samples as a test warning. `UpstreamCaseVerification` compares the `UpstreamCaseRun` against
 `<verify>` (protocol after `<strip>` / `<strippart>`, run as `UpstreamPerlSubstitution`s
 compiled by `UpstreamRegex`; stdout; stderr; exit code; `<verify><file>`).
 When the expected `<stderr>` names the case's `%LOGDIR` (`UpstreamCaseRun.LogDirectory`), both sides first have curl's 79-column-wrapped `Note:` and `Warning:` lines joined (`UpstreamWrappedMessageLines`, ADR-0475), since the absolute `%LOGDIR` wraps a note `runtests.pl`'s short `log` keeps on one line (test994, test996, test1491). `UpstreamFirstDifference` names the first differing byte and line, then `UpstreamLineDifference` shows the lines that differ (up to two lines of context each side, expected lines marked `-` and produced lines `+`, at most five of each, control characters escaped). `UpstreamCaseDisplayName` names each test row `test<N> [<servers>]: <name>` from `<client><server>` and `<client><name>`, at most 80 characters (BL-2154). `UpstreamCaseDebugSettings` reads `CURL_UPSTREAM_CASE` (the one case the manual test runs) and `CURL_UPSTREAM_KEEP_LOGS=1` (keep every case's log folder) for debugging a case (BL-2155).

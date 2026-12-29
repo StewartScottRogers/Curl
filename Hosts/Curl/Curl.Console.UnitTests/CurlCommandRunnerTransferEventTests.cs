@@ -205,6 +205,7 @@ public sealed class CurlCommandRunnerTransferEventTests
         Assert.AreEqual(0, exitCode);
         string expectedStandardError =
             ReadResetLine
+            + ReadResetLine
             + MeasuredVerboseLines(string.Empty).Replace("* Connection #0", ReadResetLine + "* Connection #0", StringComparison.Ordinal);
         Diagnostics.Diff("stderr", expectedStandardError, StandardErrorText);
         Assert.AreEqual(expectedStandardError, StandardErrorText);
@@ -234,12 +235,12 @@ public sealed class CurlCommandRunnerTransferEventTests
     [TestMethod]
     [DataRow("-vvv")]
     [DataRow("-vvvv")]
-    public async Task RunAsync_ThreeOrMoreVs_WriteBothClientResetLines(string verbosity)
+    public async Task RunAsync_ThreeOrMoreVs_WriteThreeClientResetLines(string verbosity)
     {
         await RunAsync(["-s", verbosity, "http://127.0.0.1:18441/f.txt", "-o", "o"], MeasuredExchange(18441, 55116));
 
         Diagnostics.Assert("client reset lines", 2, StandardErrorText.Split("* [READ] client_reset, clear readers" + InfoEnd).Length - 1);
-        Assert.AreEqual(2, StandardErrorText.Split("* [READ] client_reset, clear readers" + InfoEnd).Length - 1);
+        Assert.AreEqual(3, StandardErrorText.Split("[READ] client_reset, clear readers").Length - 1);
     }
 
     [TestMethod]
@@ -247,8 +248,8 @@ public sealed class CurlCommandRunnerTransferEventTests
     {
         await RunAsync(["-s", "--trace-config", "read", "-v", "--trace-ids", "http://127.0.0.1:18441/f.txt", "-o", "o"], MeasuredExchange(18441, 55116));
 
-        Diagnostics.Assert("stderr starts with the x-marked client reset line", true, StandardErrorText.StartsWith("[0-x] " + ReadResetLine + "[0-0] *   Trying 127.0.0.1:18441..." + InfoEnd, StringComparison.Ordinal));
-        StringAssert.StartsWith(StandardErrorText, "[0-x] " + ReadResetLine + "[0-0] *   Trying 127.0.0.1:18441..." + InfoEnd);
+        Diagnostics.Assert("stderr starts with the x-marked client reset line", true, StandardErrorText.StartsWith("[0-x] " + ReadResetLine + "[0-x] " + ReadResetLine + "[0-0] *   Trying 127.0.0.1:18441..." + InfoEnd, StringComparison.Ordinal));
+        StringAssert.StartsWith(StandardErrorText, "[0-x] " + ReadResetLine + "[0-x] " + ReadResetLine + "[0-0] *   Trying 127.0.0.1:18441..." + InfoEnd);
         Diagnostics.Assert("stderr ends with the marked client reset and connection lines", true, StandardErrorText.EndsWith("[0-0] " + ReadResetLine + "[0-0] * Connection #0 to host 127.0.0.1:18441 left intact" + InfoEnd, StringComparison.Ordinal));
         StringAssert.EndsWith(StandardErrorText, "[0-0] " + ReadResetLine + "[0-0] * Connection #0 to host 127.0.0.1:18441 left intact" + InfoEnd);
     }
@@ -302,14 +303,12 @@ public sealed class CurlCommandRunnerTransferEventTests
         Assert.AreEqual(0, exitCode);
         string expectedHeaderLines =
             "< HTTP/1.1 200 OK" + HeaderEnd
-            + "* [WRITE] [OUT] wrote 17 header bytes -> 17" + InfoEnd
-            + "* [WRITE] [PAUSE] writing 17/17 bytes of type c -> 0" + InfoEnd
+            + "* [WRITE] [OUT] wrote 17 header bytes, type=3 -> 17" + InfoEnd
             + "* [WRITE] download_write header(type=c, blen=17) -> 0" + InfoEnd
             + "* [WRITE] client_write(type=c, len=17) -> 0" + InfoEnd
             + "< Content-Type: text/plain" + HeaderEnd
             + "* [WRITE] header_collect pushed(type=1, len=26) -> 0" + InfoEnd
-            + "* [WRITE] [OUT] wrote 26 header bytes -> 26" + InfoEnd
-            + "* [WRITE] [PAUSE] writing 26/26 bytes of type 4 -> 0" + InfoEnd
+            + "* [WRITE] [OUT] wrote 26 header bytes, type=3 -> 26" + InfoEnd
             + "* [WRITE] download_write header(type=4, blen=26) -> 0" + InfoEnd
             + "* [WRITE] client_write(type=4, len=26) -> 0" + InfoEnd
             + "< Content-Length: 6" + HeaderEnd;
@@ -319,12 +318,12 @@ public sealed class CurlCommandRunnerTransferEventTests
             expectedHeaderLines);
         string expectedBodyLines =
             "{ [6 bytes data]" + InfoEnd
-            + "* [WRITE] [OUT] wrote 6 body bytes -> 6" + InfoEnd
-            + "* [WRITE] [PAUSE] writing 6/6 bytes of type 1 -> 0" + InfoEnd
+            + "* [WRITE] [OUT] wrote 6 body bytes, type=1 -> 6" + InfoEnd
             + "* [WRITE] download_write body(type=1, blen=6) -> 0" + InfoEnd
             + "* [WRITE] client_write(type=1, len=6) -> 0" + InfoEnd
             + "* [WRITE] xfer_write_resp(len=70, eos=0) -> 0" + InfoEnd
             + "* [WRITE] [OUT] done" + InfoEnd
+            + "* [WRITE] client_flush(eos=1) -> 0" + InfoEnd
             + "* Connection #0 to host 127.0.0.1:18441 left intact" + InfoEnd;
         Diagnostics.Assert("stderr ends with the client writer lines after the body", true, StandardErrorText.EndsWith(expectedBodyLines, StringComparison.Ordinal));
         StringAssert.EndsWith(
@@ -382,24 +381,21 @@ public sealed class CurlCommandRunnerTransferEventTests
             + "* [MULTI] [SETUP] [PGRS-STARTSINGLE] set" + InfoEnd
             + "* [MULTI] [SETUP] -> [CONNECT]" + InfoEnd
             + "* [MULTI] [CONNECT] transfer credentials: -" + InfoEnd
-            + "* [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members" + InfoEnd
             + "* [MULTI] [CONNECT] [PGRS-POSTQUEUE] set" + InfoEnd
+            + "* [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members" + InfoEnd
             + "* [MULTI] [CONNECT] Curl_conn_setup() -> 0" + InfoEnd
             + "* [MULTI] [CONNECT] -> [CONNECTING]" + InfoEnd
-            + "* [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 0ns" + InfoEnd
-            + "* [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]" + InfoEnd
-            + "* [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]" + InfoEnd
+            + "* [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 0us" + InfoEnd
             + "*   Trying 127.0.0.1:18441..." + InfoEnd
-            + "* [MULTI] [CONNECTING] pollset[fd=3 OUT], timeouts=0" + InfoEnd
-            + "* [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=-1" + InfoEnd
-            + "* [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]" + InfoEnd
-            + "* [MULTI] [CONNECTING] [PGRS-CONNECT] added 0ns" + InfoEnd
+            + "* [MULTI] [CONNECTING] pollset[fd=3 OUT], timeouts=1" + InfoEnd
+            + "* [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=300000" + InfoEnd
+            + "* [MULTI] [CONNECTING] [PGRS-CONNECT] added 0us" + InfoEnd
             + "* Established connection to 127.0.0.1 (127.0.0.1 port 18441) from 127.0.0.1 port 55116 " + InfoEnd
-            + "* [MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]" + InfoEnd
-            + "* [MULTI] [CONNECTING] reduced to [0][TCP]" + InfoEnd
+            + "* [MULTI] [CONNECTING] connected [CHAIN][DNS][SETUP][HAPPY-EYEBALLS][TCP]<fd=3>" + InfoEnd
+            + "* [MULTI] [CONNECTING] reduced to [CHAIN][TCP]<fd=3>" + InfoEnd
             + "* [MULTI] [CONNECTING] -> [PROTOCONNECT]" + InfoEnd
             + "* [MULTI] [PROTOCONNECT] -> [DO]" + InfoEnd
-            + "* [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0" + InfoEnd
+            + "* [MULTI] [DO] xfer_setup: want_recv=1, want_send=1" + InfoEnd
             + "> GET /f.txt HTTP/1.1" + HeaderEnd
             + "> Host: 127.0.0.1:18441" + HeaderEnd
             + "> User-Agent: curl/8.24.0" + HeaderEnd
@@ -407,13 +403,13 @@ public sealed class CurlCommandRunnerTransferEventTests
             + "> " + HeaderEnd
             + "* Request completely sent off" + InfoEnd
             + "* [MULTI] [DO] -> [DID]" + InfoEnd
-            + "* [MULTI] [DID] [PGRS-PRETRANSFER] added 0ns" + InfoEnd
-            + "* [MULTI] [DID] [PGRS-POSTRANSFER] added 0ns" + InfoEnd
+            + "* [MULTI] [DID] [PGRS-PRETRANSFER] added 0us" + InfoEnd
+            + "* [MULTI] [DID] [PGRS-POSTRANSFER] added 0us" + InfoEnd
             + "* [MULTI] [DID] -> [PERFORMING]" + InfoEnd
-            + "* [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=0" + InfoEnd
-            + "* [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=-1" + InfoEnd
+            + "* [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=1" + InfoEnd
+            + "* [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=300000" + InfoEnd
             + "< HTTP/1.1 200 OK" + HeaderEnd
-            + "* [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0ns" + InfoEnd
+            + "* [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0us" + InfoEnd
             + "< Content-Type: text/plain" + HeaderEnd
             + "< Content-Length: 6" + HeaderEnd
             + "< " + HeaderEnd
@@ -423,6 +419,7 @@ public sealed class CurlCommandRunnerTransferEventTests
             + "* [MULTI] [DONE] multi_done_locked, in use=0" + InfoEnd
             + "* Connection #0 to host 127.0.0.1:18441 left intact" + InfoEnd
             + "* [MULTI] [DONE] -> [COMPLETED]" + InfoEnd
+            + "* [MULTI] [COMPLETED] [TIMEOUT] all cleared" + InfoEnd
             + "* [MULTI] [COMPLETED] -> [MSGSENT]" + InfoEnd
             + "* [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1" + InfoEnd;
         Diagnostics.Diff("stderr", expectedStandardError, StandardErrorText);
@@ -440,8 +437,8 @@ public sealed class CurlCommandRunnerTransferEventTests
         string expectedPerformingLines =
             "* [MULTI] [DID] -> [PERFORMING]" + InfoEnd
             + "* [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=2" + InfoEnd
-            + "* [TIMER] [CONNECTTIMEOUT] expires in 1000000ns" + InfoEnd
-            + "* [TIMER] [TIMEOUT] expires in 5000000ns" + InfoEnd
+            + "* [TIMER] [CONNECTTIMEOUT] expires in 1000000us" + InfoEnd
+            + "* [TIMER] [TIMEOUT] expires in 5000000us" + InfoEnd
             + "* [TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms" + InfoEnd
             + "* [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=1000" + InfoEnd;
         string expectedConnectingLines = "timeouts=2" + InfoEnd + "* [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=1000" + InfoEnd;
@@ -463,7 +460,7 @@ public sealed class CurlCommandRunnerTransferEventTests
         await RunAsync(["-s", "--trace-config", "multi", "-v", "-m", "5", "http://127.0.0.1:18441/f.txt", "-o", "o"], MeasuredExchange(18441, 55116));
 
         string expectedPollLines =
-            "* [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=1" + InfoEnd
+            "* [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=2" + InfoEnd
             + "* [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=5000" + InfoEnd;
         Diagnostics.Assert("stderr contains the poll lines counting one timer", true, StandardErrorText.Contains(expectedPollLines, StringComparison.Ordinal));
         StringAssert.Contains(
@@ -474,12 +471,12 @@ public sealed class CurlCommandRunnerTransferEventTests
     }
 
     [TestMethod]
-    public async Task RunAsync_TraceConfigTimerWithoutMaxTimeOrConnectTimeout_WritesNoResponseWaitTimerLine()
+    public async Task RunAsync_TraceConfigTimerWithoutMaxTimeOrConnectTimeout_WritesTheDefaultConnectTimeoutsLine()
     {
         await RunAsync(["-s", "--trace-config", "timer", "-v", "http://127.0.0.1:18441/f.txt", "-o", "o"], MeasuredExchange(18441, 55116));
 
         Diagnostics.Assert("stderr contains a multi timeout line", false, StandardErrorText.Contains("gives multi timeout", StringComparison.Ordinal));
-        Assert.DoesNotContain("gives multi timeout", StandardErrorText);
+        StringAssert.Contains(StandardErrorText, "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 300000ms");
     }
 
     [TestMethod]
@@ -520,6 +517,7 @@ public sealed class CurlCommandRunnerTransferEventTests
             "* [MULTI] [PERFORMING] -> [DONE]" + InfoEnd
             + "* [MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0" + InfoEnd
             + "* [WRITE] [OUT] done" + InfoEnd
+            + "* [WRITE] client_flush(eos=1) -> 0" + InfoEnd
             + "* [READ] client_reset, clear readers" + InfoEnd
             + "* [MULTI] [DONE] multi_done_locked, in use=0" + InfoEnd
             + "* Connection #0 to host 127.0.0.1:18441 left intact" + InfoEnd;

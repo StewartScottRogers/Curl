@@ -119,6 +119,7 @@ public sealed class SshProtocolHandlerAdversarialTests
         TransferResult[] results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(async () => await RunAgainst("sftp", Encoding.ASCII.GetBytes(Banner), packet))));
 
         Diagnostics.Assert("eight at once", $"{alone} x8", string.Join(" | ", results.Distinct()));
+        AssertSessionFailed(alone);
         Assert.IsTrue(results.All(result => result == alone));
     }
 

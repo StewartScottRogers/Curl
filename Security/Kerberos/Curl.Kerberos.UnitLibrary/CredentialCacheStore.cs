@@ -89,6 +89,19 @@ public sealed class CredentialCacheStore(
             : new KerberosPathExpansion(userId, readEnvironmentVariable, readUserName ?? (() => Environment.UserName)).Expand(configured);
     }
 
+    /// <summary>
+    /// Gets how MIT names the file of the cache <paramref name="cacheName" /> names at the end of a message,
+    /// <c> (filename: path)</c>, for a <c>FILE:</c> or <c>DIR:</c> cache; empty for a cache of any other type,
+    /// which is no file.
+    /// </summary>
+    /// <param name="cacheName">A cache name, as <see cref="Read" /> takes it.</param>
+    /// <returns>The note.</returns>
+    public string FileNoteOf(string cacheName)
+    {
+        KerberosFileName parsed = KerberosFileName.Parse(cacheName);
+        return parsed.Type is KerberosFileName.FileType or DirectoryType ? $" (filename: {CacheFilePath(parsed)})" : string.Empty;
+    }
+
     /// <summary>Reads the default credential cache.</summary>
     /// <returns>The cache's default principal and credentials.</returns>
     /// <exception cref="KerberosFileException">The cache cannot be read; <see cref="KerberosFileException.Error" /> says why.</exception>
@@ -207,12 +220,20 @@ public sealed class CredentialCacheStore(
         }
     }
 
-    /// <summary>Gets the file's bytes. MIT opens a directory and finds no cache in it, so one is <see cref="KerberosFileError.Truncated" />.</summary>
+    /// <summary>
+    /// Gets the file's bytes. What the user may not read is <see cref="KerberosFileError.AccessDenied" />. MIT
+    /// opens a directory it may read and finds no cache in it, so one is <see cref="KerberosFileError.Truncated" />.
+    /// </summary>
     private byte[] ReadCacheFile(string path)
     {
         if (files.ReadAllBytes(path) is { } bytes)
         {
             return bytes;
+        }
+
+        if (files.IsReadRefused(path))
+        {
+            throw new KerberosFileException(KerberosFileError.AccessDenied, path);
         }
 
         throw files.ListFileNames(path) is null

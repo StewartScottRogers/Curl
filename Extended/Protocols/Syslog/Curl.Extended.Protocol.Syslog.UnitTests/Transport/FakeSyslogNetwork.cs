@@ -46,6 +46,13 @@ internal sealed class FakeSyslogNetwork : IDatagramConnector, IConnector
         return ValueTask.FromResult(ConnectFailure ?? ConnectResult.Connected(connection));
     }
 
+    public ValueTask<DatagramOpenResult> OpenUdpTunnelAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
+        Actions.Add($"tunnel {target.Host}:{target.Port}");
+        ConnectProxy = target.Proxy;
+        return ValueTask.FromResult(DatagramOpenResult.Opened(new Channel(this)));
+    }
+
     private void Fail()
     {
         if (SendFailure is not null)

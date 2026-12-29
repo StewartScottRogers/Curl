@@ -139,8 +139,8 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="Engine">
 /// curl's <c>--engine</c> name, verbatim; <see langword="null" /> when not given. No provider loads
-/// a crypto engine: as ADR-0151 decides, the console ignores it on Windows and fails the transfer
-/// before it connects elsewhere, so a handshake never sees one.
+/// a crypto engine: as ADR-0151 decides, the Schannel build ignores it and the OpenSSL build fails
+/// the handshake before it starts (<see cref="OpenSslEngineLoad" />).
 /// </param>
 /// <param name="RequireCertificateStatus">
 /// <see langword="true" /> for curl's <c>--cert-status</c>: the handshake asks for the server's stapled

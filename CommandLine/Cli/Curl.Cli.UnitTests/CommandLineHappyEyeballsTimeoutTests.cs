@@ -165,6 +165,7 @@ public sealed class CommandLineHappyEyeballsTimeoutTests
     {
         Diagnostics.Assert("accepted", false, result.IsAccepted);
         Diagnostics.Assert("exit code", CurlExitCode.FailedInit, result.Refusal?.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal?.ExitCode);
         Diagnostics.Assert("stderr lines", CommandLineParseDiagnostics.QuoteEach(standardErrorLines), CommandLineParseDiagnostics.QuoteEach(result.Refusal?.StandardErrorLines ?? []));
     }
 

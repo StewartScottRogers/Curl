@@ -25,7 +25,8 @@ internal sealed class ScriptedQuicConnector(MultiplexedConnectResult quic, IConn
 
     public ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
-        QuicTargets.Add(target);
+        // Every connect has a phase progress of its own, so it is left out for tests that compare whole targets.
+        QuicTargets.Add(target with { PhaseProgress = null });
         return ValueTask.FromResult(quic);
     }
 }

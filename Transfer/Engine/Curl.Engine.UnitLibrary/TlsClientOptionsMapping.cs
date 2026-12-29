@@ -153,7 +153,8 @@ internal static class TlsClientOptionsMapping
             CaCertificateBlob: proxy.CertificateAuthorityBlob,
             PemPassPhrasePrompt: TerminalPemPassPhrasePrompt.Instance,
             TracesHandshakeMessages: tracesHandshakeMessages,
-            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession);
+            ResumesOnlyFtpControlSession: tls.ResumesOnlyFtpControlSession,
+            Engine: tls.Engine);
     }
 
     /// <summary>

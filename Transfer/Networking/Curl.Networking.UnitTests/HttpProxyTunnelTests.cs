@@ -422,10 +422,9 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    public async Task ReadReplyAsync_WhenTheSecondLineHoldsNoColon_FailsWithInvalidResponseHeader()
+    public async Task ReadReplyAsync_WhenTheFirstLineIsNoStatusLine_FailsWithInvalidResponseHeaderAndThatLineAsTheHead()
     {
-        // Upstream test750: curl 8.23.0 fails the reply once its second line, "<head>", ends
-        // holding no colon, exit 8 (after an HTTP status line it is exit 43, STD-260).
+        // Upstream test750: exit 8 as soon as the first line has ended; curl 8.24.0 writes and counts that line (BL-7581).
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("<html>\r\n<head>\r\n"));
         ArrangeReply("<html>\r\n<head>\r\n");
 
@@ -436,7 +435,7 @@ public sealed class HttpProxyTunnelTests
         Diagnostics.Assert("failure message", "Invalid response header", result.FailureMessage);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual("Invalid response header", result.FailureMessage);
-        Assert.IsTrue(result.Head.IsEmpty);
+        Assert.AreEqual("<html>\r\n", Encoding.Latin1.GetString(result.Head.Span));
     }
 
     [TestMethod]

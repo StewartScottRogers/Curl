@@ -328,6 +328,12 @@ public sealed partial class TcpConnector(
     /// </summary>
     public TimeSpan? GivenConnectTimeout { get; init; }
 
+    /// <summary>curl's connect timeout in seconds when none is given, which its timer trace lines name.</summary>
+    public const int DefaultConnectTimeoutSeconds = 300;
+
+    /// <summary>Whether the TCP trace says <c>Set TCP_KEEP*</c>, as only curl's Windows build does.</summary>
+    public bool WritesKeepAliveLine { get; init; } = OperatingSystem.IsWindows();
+
     /// <summary>
     /// Gets a value indicating whether the connect limit given is a <c>-m</c> that runs out before the
     /// <c>--connect-timeout</c> would, so the exit 28 message of a connect it ends is curl's <c>Connection timed out

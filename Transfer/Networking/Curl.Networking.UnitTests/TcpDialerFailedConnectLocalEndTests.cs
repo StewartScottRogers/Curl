@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Sockets;
 
+using Curl.Networking.Fakes;
+
 namespace Curl.Networking;
 
 /// <summary>
@@ -14,13 +16,10 @@ public sealed class TcpDialerFailedConnectLocalEndTests
     [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
     public async Task DialAsync_ARefusedLoopbackConnect_NamesTheLocalAddressAndPort()
     {
-        var closed = new TcpListener(IPAddress.Loopback, 0);
-        closed.Start();
-        var endPoint = (IPEndPoint)closed.LocalEndpoint;
-        closed.Stop();
+        using var refused = await RefusedLoopbackPort.OpenAsync();
 
         var failure = await Assert.ThrowsExactlyAsync<BoundConnectFailedException>(
-            async () => await new TcpDialer().DialAsync(endPoint, CancellationToken.None));
+            async () => await new TcpDialer().DialAsync(refused.EndPoint, CancellationToken.None));
 
         Assert.AreEqual(SocketError.ConnectionRefused, failure.SocketErrorCode);
         Assert.AreEqual(OperatingSystem.IsWindows() ? IPAddress.Any : IPAddress.Loopback, failure.LocalEndPoint.Address);

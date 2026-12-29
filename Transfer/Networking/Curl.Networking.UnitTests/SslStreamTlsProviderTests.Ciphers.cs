@@ -137,6 +137,7 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)] // Windows has no CipherSuitesPolicy, so no named suite can be negotiated there.
     [DataRow("ECDHE-RSA-AES128-GCM-SHA256", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256)]
     [DataRow("TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384)]
     [DataRow("BOGUS:ECDHE-RSA-AES256-SHA", TlsCipherSuite.TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA)]
@@ -145,7 +146,6 @@ public sealed partial class SslStreamTlsProviderTests
         TlsCipherSuite expected)
     {
         Diagnostics.Arrange("ciphers", ciphers);
-        AssertCipherSuitesPolicyIsSupported();
 
         var negotiated = await NegotiateAsync(
             new TlsClientOptions(Insecure: true, Ciphers: ciphers), SslProtocols.Tls12, s_tls12ServerSuites);
@@ -155,6 +155,8 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)] // Windows has no CipherSuitesPolicy, so no named suite can be negotiated there.
     [DataRow("TLS_AES_128_GCM_SHA256", TlsCipherSuite.TLS_AES_128_GCM_SHA256)]
     [DataRow("BOGUS:TLS_CHACHA20_POLY1305_SHA256", TlsCipherSuite.TLS_CHACHA20_POLY1305_SHA256)]
     public async Task AuthenticateAsClientAsync_WithTls13CiphersInTheOpenSslBuildOverTls13_NegotiatesTheNamedSuite(
@@ -162,24 +164,12 @@ public sealed partial class SslStreamTlsProviderTests
         TlsCipherSuite expected)
     {
         Diagnostics.Arrange("TLS 1.3 ciphers", tls13Ciphers);
-        AssertCipherSuitesPolicyIsSupported();
-        await AssertTls13IsAvailableAsync();
 
         var negotiated = await NegotiateAsync(
             new TlsClientOptions(Insecure: true, Tls13Ciphers: tls13Ciphers), SslProtocols.Tls13, serverSuites: null);
 
         Diagnostics.Assert("negotiated suite", expected, negotiated);
         Assert.AreEqual(expected, negotiated);
-    }
-
-    private void AssertCipherSuitesPolicyIsSupported()
-    {
-        Diagnostics.Act("CipherSuitesPolicy supported", !OperatingSystem.IsWindows());
-        Diagnostics.Assert("CipherSuitesPolicy supported", true, !OperatingSystem.IsWindows());
-        if (OperatingSystem.IsWindows())
-        {
-            Assert.Inconclusive("CipherSuitesPolicy is not supported on Windows, so no named suite can be negotiated here.");
-        }
     }
 
     // Every TLS 1.2 suite the data rows expect, offered together so the client's list alone

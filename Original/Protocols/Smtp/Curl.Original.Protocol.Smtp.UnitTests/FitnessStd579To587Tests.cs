@@ -47,9 +47,10 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_ConnectTimeoutBeforeTheGreeting_SaysServerResponseTimeout()
     {
-        TransferContext context = Mail(connectTimeout: TimeSpan.FromMilliseconds(50));
+        HandAdvancedClock clock = new();
+        TransferContext context = Mail(clock, connectTimeout: TimeSpan.FromMilliseconds(50));
 
-        SmtpRun run = await RunAsync(context, new ScriptedConnection() { HangsWhenExhausted = true });
+        SmtpRun run = await RunAsync(context, new ScriptedConnection() { HangsWhenExhausted = true, WhenItHangs = () => clock.Advance(TimeSpan.FromMilliseconds(50)) });
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, run.Result.ExitCode);
         Assert.AreEqual("server response timeout", run.Result.ErrorMessage);
@@ -120,10 +121,11 @@ public sealed class FitnessStd579To587Tests
     [DataRow("junk\r\n")]
     public async Task ExecuteAsync_MaxTimeAtEndOfData_SaysQuit(string part)
     {
-        using var maxTime = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        using var maxTime = new CancellationTokenSource();
         var connection = new ScriptedConnection(part.Length == 0 ? [Encoding.Latin1.GetBytes(UpToData)] : [Encoding.Latin1.GetBytes(UpToData), Encoding.Latin1.GetBytes(part)])
         {
             HangsWhenExhausted = true,
+            WhenItHangs = maxTime.Cancel,
         };
 
         SmtpRun run = await RunAsync(Mail(maxTime: maxTime.Token), connection);
@@ -136,9 +138,11 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_ConnectTimeoutInTheStartTlsHandshake_Reports220()
     {
-        TransferContext context = Mail(connectTimeout: TimeSpan.FromMilliseconds(50), sslLevel: TransportSecurityLevel.Required);
+        HandAdvancedClock clock = new();
+        TransferContext context = Mail(clock, connectTimeout: TimeSpan.FromMilliseconds(50), sslLevel: TransportSecurityLevel.Required);
         var handler = new SmtpProtocolHandler(
-            new QueuedConnector(ConnectResult.Connected(Replying("220 mock\r\n250-mock\r\n250 STARTTLS\r\n220 go\r\n"))), new StalledTlsProvider());
+            new QueuedConnector(ConnectResult.Connected(Replying("220 mock\r\n250-mock\r\n250 STARTTLS\r\n220 go\r\n"))),
+            new StalledTlsProvider(() => clock.Advance(TimeSpan.FromMilliseconds(50))));
 
         TransferResult result = await handler.ExecuteAsync(context);
 
@@ -149,10 +153,10 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_MaxTimeInTheStartTlsHandshake_Reports220()
     {
-        using var maxTime = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        using var maxTime = new CancellationTokenSource();
         TransferContext context = Mail(sslLevel: TransportSecurityLevel.Required, maxTime: maxTime.Token);
         var handler = new SmtpProtocolHandler(
-            new QueuedConnector(ConnectResult.Connected(Replying("220 mock\r\n250-mock\r\n250 STARTTLS\r\n220 go\r\n"))), new StalledTlsProvider());
+            new QueuedConnector(ConnectResult.Connected(Replying("220 mock\r\n250-mock\r\n250 STARTTLS\r\n220 go\r\n"))), new StalledTlsProvider(maxTime.Cancel));
 
         var cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await handler.ExecuteAsync(context));
 
@@ -162,8 +166,8 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_MaxTimeWhileUploading_ReportsTheBytesSentAsTheRequestSize()
     {
-        using var maxTime = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        TransferContext context = Mail(maxTime: maxTime.Token, upload: new StalledUpload(70000));
+        using var maxTime = new CancellationTokenSource();
+        TransferContext context = Mail(maxTime: maxTime.Token, upload: new StalledUpload(70000, maxTime.Cancel));
         var handler = new SmtpProtocolHandler(new QueuedConnector(ConnectResult.Connected(Replying(UpToData))), new QueuedTlsProvider());
 
         var cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await handler.ExecuteAsync(context));
@@ -179,18 +183,19 @@ public sealed class FitnessStd579To587Tests
         Assert.AreEqual("response reading failed (errno: 11)", SmtpSessionMessages.ResponseReadingFailedWithErrno(isWindows: false, isMacOs: false));
     }
 
-    private sealed class StalledTlsProvider : ITlsProvider
+    private sealed class StalledTlsProvider(Action whenItStalls) : ITlsProvider
     {
         public async ValueTask<ConnectResult> AuthenticateAsClientAsync(
             IConnection plaintext, string targetHost, CancellationToken cancellationToken)
         {
+            whenItStalls();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return ConnectResult.Connected(plaintext);
         }
     }
 
-    /// <summary>Gives its first <paramref name="length" /> bytes, then waits until it is cancelled.</summary>
-    private sealed class StalledUpload(int length) : MemoryStream(Encoding.Latin1.GetBytes(new string('a', length)))
+    /// <summary>Gives its first <paramref name="length" /> bytes, then says it stalls and waits until it is cancelled.</summary>
+    private sealed class StalledUpload(int length, Action whenItStalls) : MemoryStream(Encoding.Latin1.GetBytes(new string('a', length)))
     {
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
@@ -199,6 +204,7 @@ public sealed class FitnessStd579To587Tests
                 return await base.ReadAsync(buffer, cancellationToken);
             }
 
+            whenItStalls();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return 0;
         }

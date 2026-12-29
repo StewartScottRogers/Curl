@@ -55,8 +55,9 @@ public sealed class SmtpProtocolHandlerCommandTests
         Diagnostics.Diff("output", Verified, run.Output);
         Assert.AreEqual(Verified, run.Output);
         AssertResult(run.Result, CurlExitCode.Ok, null, 250, 35);
-        Diagnostics.AssertValues("downloaded progress", "35,(null)", string.Join(";", run.Progress.Downloaded.Select(item => $"{item.Item1},{item.Item2?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "(null)"}")));
-        CollectionAssert.AreEqual(new[] { (35L, (long?)null) }, run.Progress.Downloaded);
+        Diagnostics.AssertValues("downloaded progress", "", string.Join(";", run.Progress.Downloaded));
+        Assert.IsEmpty(run.Progress.Downloaded, "curl 8.24.0's meter counts none of the reply (BL-7508)");
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]
@@ -285,6 +286,7 @@ public sealed class SmtpProtocolHandlerCommandTests
         Diagnostics.Diff("output", string.Empty, run.Output);
         Assert.AreEqual(string.Empty, run.Output);
         AssertResult(run.Result, CurlExitCode.WeirdServerReply, CommandFailed550, 550, 0);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]
@@ -344,12 +346,12 @@ public sealed class SmtpProtocolHandlerCommandTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_ServerClosesMidReply_FailsWithExit56WithoutQuit()
+    public async Task ExecuteAsync_ServerClosesMidReply_FailsWithExit56AfterQuit()
     {
         CommandRun run = await RunAsync(EhloReply + "250-a\r\n", new MailRequestOptions { CustomCommand = "NOOP" });
 
-        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n", run.Sent);
-        Assert.AreEqual(Ehlo + "NOOP\r\n", run.Sent);
+        Diagnostics.Diff("sent", Ehlo + "NOOP\r\n" + Quit, run.Sent);
+        Assert.AreEqual(Ehlo + "NOOP\r\n" + Quit, run.Sent);
         Diagnostics.Diff("output", "250-a\r\n", run.Output);
         Assert.AreEqual("250-a\r\n", run.Output);
         AssertResult(run.Result, CurlExitCode.RecvError, SmtpSessionMessages.ResponseReadingFailed, 0, 7);

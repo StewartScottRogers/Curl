@@ -251,6 +251,7 @@ public sealed class CommandLineProtocolSetOptionTests
     {
         CommandLineRefusal? refusal = CommandLineParseDiagnostics.Peek(result.Refusal);
         Diagnostics.Assert("exit code", expectedExitCode, refusal?.ExitCode);
+        Assert.AreEqual(expectedExitCode, refusal?.ExitCode);
         Diagnostics.Assert(
             "stderr",
             CommandLineParseDiagnostics.QuoteEach(expectedLines),

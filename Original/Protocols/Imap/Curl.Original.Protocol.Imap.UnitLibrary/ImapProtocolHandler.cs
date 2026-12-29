@@ -271,6 +271,7 @@ public sealed class ImapProtocolHandler : IProtocolHandler
                 }
             }
 
+            context.Progress.ReportTransferDone();
             ReportConnectionEnd(context.Events, result, session.Phase, target, connected.ConnectionNumber);
             return StampTimings(result, context, started, connected, connectEnded, session);
         }

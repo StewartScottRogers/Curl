@@ -201,14 +201,25 @@ public sealed partial class ReadmeTests
     }
 
     [TestMethod]
+    [DoNotParallelize] // Console.SetOut is process-wide; another sample's lines must not land in this writer.
     public async Task Sample_Cancel_FailedTransfer_IsCaughtAsCurlException()
     {
         ScriptedEasyTransfer easy = Scripted();
         easy.Result = CurlCode.CouldntConnect;
         await using CurlClient client = ClientOver(() => easy);
+        TextWriter console = Console.Out;
+        using StringWriter written = new();
+        Console.SetOut(written);
+        try
+        {
+            await ReadmeSamples.CancelAndHandleErrorsAsync(client, CancellationToken.None);
+        }
+        finally
+        {
+            Console.SetOut(console);
+        }
 
-        await ReadmeSamples.CancelAndHandleErrorsAsync(client, CancellationToken.None);
-
+        Assert.StartsWith("curl error 7: ", written.ToString());
         Assert.IsTrue(easy.Disposed);
     }
 

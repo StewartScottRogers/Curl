@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.Reflection;
 using System.Security.Cryptography;
 using Curl.Testing;
 using static Curl.Tls.Tls12PipeDriver;
@@ -287,6 +289,53 @@ public sealed class Tls12ClientRenegotiationTests
         Assert.AreEqual(TlsAlertDescription.ProtocolVersion, output.Failure!.Alert);
     }
 
+    // RFC 5746 section 3.5: both sides' verify data, whole and unchanged. Each fault leaves all other bytes right.
+    [TestMethod]
+    [DataRow(24, -1, false, DisplayName = "the right 24 bytes")]
+    [DataRow(24, 0, true, DisplayName = "the first byte of the client's verify data wrong")]
+    [DataRow(24, 11, true, DisplayName = "the last byte of the client's verify data wrong")]
+    [DataRow(24, 12, true, DisplayName = "the first byte of the server's verify data wrong")]
+    [DataRow(24, 23, true, DisplayName = "the last byte of the server's verify data wrong")]
+    [DataRow(12, -1, true, DisplayName = "the client's verify data alone")]
+    [DataRow(23, -1, true, DisplayName = "one byte missing")]
+    [DataRow(25, -1, true, DisplayName = "one byte too many")]
+    [DataRow(0, -1, true, DisplayName = "empty")]
+    public void CreateRenegotiation_ServerSendsThisVerifyData_IsRefusedUnlessItIsTheConnections(int length, int wrongByte, bool isRefused)
+    {
+        Tls12TestServer server = new(Ecdsa()) { RefuseResumption = true };
+        Tls12ClientHandshake completed = new(DefaultSettings, SystemTlsRandomSource.Instance, new RecordingCertificateVerifier());
+        Tls12HandshakeOutput flight = Receive(completed, server.Answer(completed.Start().MessagesToSend[0].Bytes));
+        Receive(completed, server.ReceiveClientFlight(flight.MessagesToSend));
+        byte[] verifyData = [.. completed.ClientVerifyData, .. completed.ServerVerifyData];
+        Array.Resize(ref verifyData, length);
+        if (wrongByte >= 0)
+        {
+            verifyData[wrongByte] ^= 1;
+        }
+
+        server.RenegotiationInfo = verifyData;
+        Tls12ClientHandshake renegotiation = completed.CreateRenegotiation();
+        byte[] serverHello = server.Answer(renegotiation.Start().MessagesToSend[0].Bytes)[0].Bytes;
+
+        Tls12HandshakeOutput output = renegotiation.ReceiveHandshake(serverHello);
+
+        Diagnostics.Act("alert", output.Failure?.Alert);
+        Assert.AreEqual(isRefused ? TlsAlertDescription.HandshakeFailure : null, output.Failure?.Alert);
+    }
+
+    // How long a comparison takes shows in no result, so the compiled method is read for the call it makes.
+    [TestMethod]
+    public void CheckRenegotiationInfo_ComparesTheVerifyDataInFixedTime()
+    {
+        MethodInfo check = typeof(Tls12ClientHandshake).GetMethod("CheckRenegotiationInfo", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        string[] called = [.. MethodsCalledBy(check).Select(method => $"{method.DeclaringType!.Name}.{method.Name}")];
+
+        Diagnostics.Act("called methods", string.Join(", ", called));
+        Assert.Contains("CryptographicOperations.FixedTimeEquals", called);
+        Assert.DoesNotContain("MemoryExtensions.SequenceEqual", called);
+    }
+
     // SSL_OP_LEGACY_SERVER_CONNECT covers a connection's first handshake alone.
     [TestMethod]
     public void CreateRenegotiation_ServerWithoutRenegotiationInfo_IsRefusedWhereLegacyServersAreAccepted()
@@ -313,6 +362,31 @@ public sealed class Tls12ClientRenegotiationTests
         }
 
         return output;
+    }
+
+    // A call instruction is the byte 0x28 and the called method's token. A 0x28 inside another operand gives a token of no method.
+    private static IEnumerable<MethodBase> MethodsCalledBy(MethodInfo method)
+    {
+        byte[] instructions = method.GetMethodBody()!.GetILAsByteArray()!;
+        for (int i = 0; i + 4 < instructions.Length; i++)
+        {
+            if (instructions[i] == 0x28 && MethodOf(method.Module, BinaryPrimitives.ReadInt32LittleEndian(instructions.AsSpan(i + 1))) is { } called)
+            {
+                yield return called;
+            }
+        }
+    }
+
+    private static MethodBase? MethodOf(Module module, int token)
+    {
+        try
+        {
+            return module.ResolveMethod(token);
+        }
+        catch (Exception exception) when (exception is ArgumentException or BadImageFormatException)
+        {
+            return null;
+        }
     }
 
     private static TestServerCredential Ecdsa() => TestServerCredential.Ecdsa(ECCurve.NamedCurves.nistP256, TlsSignatureScheme.EcdsaSecp256r1Sha256);

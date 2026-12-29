@@ -115,6 +115,7 @@ public sealed class CurlCommandRunnerConfigFileTests
         int exitCode = await RunAsync(["-s", "-v", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("stderr", string.Empty, Visible(StandardErrorText));
         Assert.AreEqual(string.Empty, StandardErrorText);
     }
@@ -125,6 +126,7 @@ public sealed class CurlCommandRunnerConfigFileTests
         int exitCode = await RunAsync(["--trace-ascii", "t.txt", "-v", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "stderr",
             Visible("Warning: -v, --verbose overrides an earlier trace option" + NewLine + MeasuredNote),
@@ -157,6 +159,7 @@ public sealed class CurlCommandRunnerConfigFileTests
         int exitCode = await RunAsync(arguments);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("stderr", string.Empty, Visible(StandardErrorText));
         Assert.AreEqual(string.Empty, StandardErrorText);
     }

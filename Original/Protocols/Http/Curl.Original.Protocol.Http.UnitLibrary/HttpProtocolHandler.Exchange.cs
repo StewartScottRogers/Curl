@@ -80,7 +80,7 @@ public sealed partial class HttpProtocolHandler
         internal HttpAuthSchemes AuthSchemePicked { get; init; }
 
         /// <summary>
-        /// Gets the scheme the exchange's request answered a proxy's challenge with, the
+        /// Gets the scheme the exchange's request answered a proxy's challenge with, or an earlier hop picked, the
         /// report's <see cref="TransferReport.ProxyAuthSchemePicked" /> (BL-2367).
         /// </summary>
         internal HttpAuthSchemes ProxyAuthSchemePicked { get; init; }
@@ -115,6 +115,9 @@ public sealed partial class HttpProtocolHandler
         /// <see cref="TransferReport.DigestStaysAvailable" /> is decided (BL-2820).
         /// </summary>
         internal bool HeldDigestNonce { get; init; }
+
+        /// <summary>Gets a value indicating whether the transfer held a forward proxy's Digest nonce before the exchange's response (<see cref="HttpRequestPlan.HoldsProxyDigestNonce" />, BL-7542).</summary>
+        internal bool HeldProxyDigestNonce { get; init; }
 
         /// <summary>
         /// Gets a value indicating whether the exchange's request was sent with an NTLM
@@ -168,7 +171,7 @@ public sealed partial class HttpProtocolHandler
         /// <returns>The report.</returns>
         internal TransferReport Report(HttpResponseBodyReader body)
         {
-            TransferReport report = new()
+            TransferReport report = StatusSoFar() with
             {
                 Method = method,
                 RequestSize = RequestSizeSoFar() + HeadSizeSent() + upload.BytesSent,
@@ -186,6 +189,8 @@ public sealed partial class HttpProtocolHandler
                 ProxyAuthSchemesOffered = ProxyAuthSchemesOffered,
                 DigestAuthorizationSent = DigestAuthorizationSent,
                 ProxyDigestAuthorizationSent = ProxyDigestAuthorizationSent,
+                HoldsDigestNonce = HoldsNonceOnceOffered(HeldDigestNonce, AuthSchemesOffered),
+                HoldsProxyDigestNonce = HoldsNonceOnceOffered(HeldProxyDigestNonce, ProxyAuthSchemesOffered),
                 ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
                 UsedProxy = UsedProxy,
                 LocalEndPoint = connect.LocalEndPoint ?? connection.LocalEndPoint as IPEndPoint,
@@ -196,10 +201,25 @@ public sealed partial class HttpProtocolHandler
             return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
         }
 
+        /// <summary>
+        /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
+        /// failed before a whole status line arrived, as curl 8.24.0 does: its header API then still holds the
+        /// CONNECT reply as the last response (measured, BL-7519).
+        /// </summary>
+        internal TransferReport WithTunnelHeadersCounted(TransferReport report, HttpTransferException failure) =>
+            Head is null && newConnection && !connect.IsReused && !failure.HeadBytesBeforeFailure.Contains((byte)'\n')
+                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
+                : report;
+
         // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
         // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
         private IReadOnlyList<ReadOnlyMemory<byte>> PeerCertificatesSoFar() =>
             connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
+
+        // An attempt that gets no response leaves the status, version and content type of the challenge it answers, as curl 8.24.0's
+        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes).
+        private TransferReport StatusSoFar() =>
+            earlier is null ? new() : new() { ResponseCode = earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 
@@ -223,6 +243,8 @@ public sealed partial class HttpProtocolHandler
                 HttpVersion = head.StatusLine.Version,
                 // HTTP/2 and HTTP/3 trailers stay out of the headers, so %header{} and %{header_json} leave them out as curl does (BL-5392); their count is TrailerCount.
                 ResponseHeaders = [.. head.Headers.Select(header => KeyValuePair.Create(header.Name, header.Value))],
+                UnwrittenHeaderCount = head.HasUnwrittenHeader ? 1 : 0,
+                FollowedHeaderCount = 0,
                 TrailerCount = streamTrailers.Count,
                 ContentType = head.Headers.LastOrDefault(IsContentType)?.Value,
                 HeaderSize = report.HeaderSize + head.HeadBytes.Length,

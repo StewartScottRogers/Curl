@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Net;
 
 using Curl.Http2;
@@ -17,7 +18,8 @@ namespace Curl.Networking;
 /// of its own.
 /// </remarks>
 /// <param name="proxyConnection">The connection to the proxy.</param>
-internal sealed class Http2TunnelFrameConnection(IConnection proxyConnection) : IConnection
+/// <param name="reportGoAway">Takes curl's <c>-v</c> line for each GOAWAY read; <see langword="null" /> to drop them.</param>
+internal sealed class Http2TunnelFrameConnection(IConnection proxyConnection, Action<string>? reportGoAway = null) : IConnection
 {
     private readonly ConnectionStream _proxyStream = new(proxyConnection);
     private ReadOnlyMemory<byte> _bufferedFrame;
@@ -63,7 +65,19 @@ internal sealed class Http2TunnelFrameConnection(IConnection proxyConnection) : 
             received += await _proxyStream.ReadAtLeastAsync(frame.AsMemory(received), payloadLength, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
         }
 
+        ReportGoAway(frame.AsSpan(0, received));
         return frame.AsMemory(0, received);
+    }
+
+    // curl's line for a GOAWAY: the payload is the last stream id, then the error code.
+    private void ReportGoAway(ReadOnlySpan<byte> frame)
+    {
+        const int errorOffset = Http2FrameCodec.HeaderLength + 4;
+        if (frame.Length >= errorOffset + 4 && (Http2FrameType)frame[3] == Http2FrameType.GoAway)
+        {
+            var lastStream = BinaryPrimitives.ReadUInt32BigEndian(frame[Http2FrameCodec.HeaderLength..]) & int.MaxValue;
+            reportGoAway?.Invoke($"received GOAWAY, error={BinaryPrimitives.ReadUInt32BigEndian(frame[errorOffset..])}, last_stream={lastStream}");
+        }
     }
 
     /// <summary>Gives bytes of the frame <see cref="BufferFrameAsync" /> read, or 0 when there are no more.</summary>

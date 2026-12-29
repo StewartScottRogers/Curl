@@ -29,22 +29,36 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class MultiStateTraceEvents : ITransferEvents
 {
-    /// <summary>The lines curl writes as the transfer joins the multi handle, before anything else of it.</summary>
-    public static readonly IReadOnlyList<string> StartLines =
-    [
-        "[MULTI] [INIT] added to multi, mid=1, running=1, total=2",
-        "[MULTI] [INIT] pollset[], timeouts=0, paused 0/0 (r/w)",
-        "[MULTI] [INIT] multi_wait(fds=0, timeout=0) tinternal=0",
-        "[MULTI] [INIT] -> [SETUP]",
-        "[MULTI] [SETUP] [PGRS-STARTOP] set",
-        "[MULTI] [SETUP] [PGRS-STARTSINGLE] set",
-        "[MULTI] [SETUP] -> [CONNECT]",
-    ];
+    /// <summary>The lines curl 8.24.0 writes as the transfer joins the multi handle, before it resolves anything.</summary>
+    /// <param name="runsOnWindows">Whether to write the Windows build's count of waited descriptors; the Linux build also waits on a wake-up one (BL-7366).</param>
+    /// <param name="tracesRead">Whether <c>read</c> is traced, whose reader reset curl writes twice among them.</param>
+    /// <param name="timerSetLines">The <c>[TIMER]</c> lines of the timers curl sets here.</param>
+    /// <returns>The lines in order.</returns>
+    public static IReadOnlyList<string> StartLines(bool runsOnWindows, bool tracesRead, IReadOnlyList<string> timerSetLines)
+    {
+        string[] reset = tracesRead ? [ClientReaderResetTraceEvents.ResetLine] : [];
+        return
+        [
+            "[MULTI] [INIT] added to multi, mid=1, running=1, total=2",
+            "[MULTI] [INIT] pollset[], timeouts=0, paused 0/0 (r/w)",
+            Invariant($"[MULTI] [INIT] multi_wait(fds={(runsOnWindows ? 0 : 1)}, timeout=0) tinternal=0"),
+            .. reset,
+            "[MULTI] [INIT] -> [SETUP]",
+            "[MULTI] [SETUP] [PGRS-STARTOP] set",
+            "[MULTI] [SETUP] [PGRS-STARTSINGLE] set",
+            .. timerSetLines,
+            "[MULTI] [SETUP] -> [CONNECT]",
+            .. reset,
+        ];
+    }
 
     /// <summary>The socket descriptor the poll lines name when no <c>[TCP] connected on fd=</c> line is traced.</summary>
     public const string DefaultSocketDescriptor = "3";
 
     private const string TcpConnectedPrefix = "[TCP] connected on fd=";
+
+    // Happy eyeballing's line naming the attempt that answered, which curl writes after the connect's poll lines.
+    private const string AnsweredAttemptPrefix = "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=";
 
     // The first stream of a new HTTP/2 and of a new HTTP/3 connection; curl writes its [DO] lines before it (BL-7335).
     private const string Http2FirstStreamPrefix = "[HTTP/2] [1] OPENED";
@@ -52,6 +66,8 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private const string ConnectionPrefix = "Connection #";
     private const string LeftIntactSuffix = " left intact";
     private const string ShuttingDownPrefix = "shutting down connection #";
+    private const string TimeoutTimerPrefix = "[TIMER] [TIMEOUT] ";
+    private const string ConnectTimeoutTimerPrefix = "[TIMER] [CONNECTTIMEOUT] ";
 
     /// <summary>Stands for the first response header among the anchors; no info line can equal it.</summary>
     private const string ResponseHeaderAnchor = "\0response header";
@@ -67,25 +83,27 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private const string FailedToConnectPrefix = "Failed to connect to ";
 
     /// <summary>The index of the group whose poll lines a failed connect writes before it fails.</summary>
-    private const int ConnectPolledMilestone = 5;
+    private const int ConnectPolledMilestone = 3;
+
+    /// <summary>The index of the group that names the connected filter chain reduced to its sockets.</summary>
+    private const int ReducedChainMilestone = 5;
 
     /// <summary>The index of the first group a reused connection writes after its own lines: the request's.</summary>
-    private const int RequestSentMilestone = 9;
+    private const int RequestSentMilestone = 7;
 
     /// <summary>The lines of a group that writes none on one side of its line.</summary>
     private static readonly Func<string[]> None = Fixed();
 
     /// <summary>The lines curl writes before a reused connection's <c>Reusing existing</c> line.</summary>
-    private static readonly string[] ReusedBeforeLines = ["[MULTI] [CONNECT] transfer credentials: -"];
+    private static readonly string[] ReusedBeforeLines = ["[MULTI] [CONNECT] transfer credentials: -", "[MULTI] [CONNECT] [PGRS-POSTQUEUE] set"];
 
     /// <summary>The lines curl writes after a reused connection's <c>Reusing existing</c> line, up to the request.</summary>
     private static readonly string[] ReusedAfterLines =
     [
-        "[MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
         "[MULTI] [CONNECT] -> [CONNECTING]",
         "[MULTI] [CONNECTING] -> [PROTOCONNECT]",
         "[MULTI] [PROTOCONNECT] -> [DO]",
-        "[MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
+        "[MULTI] [DO] xfer_setup: want_recv=1, want_send=1",
     ];
 
     private readonly ITransferEvents inner;
@@ -101,6 +119,11 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private long connectionId;
     private string failedHostAndPort = string.Empty;
     private string socketDescriptor = DefaultSocketDescriptor;
+    private readonly int waitedDescriptors;
+    private readonly bool usesHttp2PriorKnowledge;
+    private bool usesTls;
+    private bool usesHttp2;
+    private string hostAndPort = string.Empty;
 
     /// <summary>Creates the events, taking the transfer's start time from <paramref name="timeProvider" />.</summary>
     /// <param name="inner">The transfer's own events.</param>
@@ -116,13 +139,19 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <c>--trace-config timer</c> is on too (<see cref="TransferTimers.WaitLines" />); none when
     /// <see langword="null" />.
     /// </param>
+    /// <param name="runsOnWindows">Whether the poll lines count the Windows build's waited descriptors.</param>
+    /// <param name="usesHttp2PriorKnowledge">Whether a clear-text connection is HTTP/2, so its filter chain names it.</param>
     public MultiStateTraceEvents(
         ITransferEvents inner,
         TimeProvider timeProvider,
         Func<long> takeConnectionId,
         TransferTimers? timers = null,
-        IReadOnlyList<string>? responseWaitTimerLines = null)
+        IReadOnlyList<string>? responseWaitTimerLines = null,
+        bool runsOnWindows = false,
+        bool usesHttp2PriorKnowledge = false)
     {
+        waitedDescriptors = runsOnWindows ? 1 : 3;
+        this.usesHttp2PriorKnowledge = usesHttp2PriorKnowledge;
         this.inner = inner;
         this.timeProvider = timeProvider;
         this.takeConnectionId = takeConnectionId;
@@ -133,17 +162,15 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         [
             new(["[DNS] [A+AAAA] created ", "[DNS] [A] created ", "[DNS] [AAAA] created "], ConnectionCreatedLines),
             new(["[DNS] [A+AAAA] cf_dns_start", "[DNS] [A] cf_dns_start", "[DNS] [AAAA] cf_dns_start"], Fixed("[MULTI] [CONNECT] Curl_conn_setup() -> 0", "[MULTI] [CONNECT] -> [CONNECTING]")),
-            new(["[SETUP] happy eyeballing"], NameLookedUpLines),
-            new(["[HAPPY-EYEBALLS] init ip ballers"], Fixed("[MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]")),
-            new(["  Trying "], None),
-            new([TcpConnectedPrefix], ConnectPolledLines),
-            new([ConnectionOpenedAnchor], ConnectedLines, Fixed("[MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]")),
-            new(["[TCP] query ALPN", Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [CONNECTING] reduced to [0][TCP]", "[MULTI] [CONNECTING] -> [PROTOCONNECT]", "[MULTI] [PROTOCONNECT] -> [DO]")),
-            new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0")),
+            new(["[SETUP] happy eyeballing", "[DNS] get ", "[HAPPY-EYEBALLS] init ip ballers", "  Trying "], NameLookedUpLines),
+            new([AnsweredAttemptPrefix, TcpConnectedPrefix], ConnectPolledLines),
+            new([ConnectionOpenedAnchor], ConnectedLines, ConnectedChainLines),
+            new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], ReducedChainLines),
+            new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [DO] xfer_setup: want_recv=1, want_send=1")),
             new(["Request completely sent off"], None, RequestSentLines),
             new([ResponseHeaderAnchor], ResponsePolledLines, ResponseStartedLines),
             new([ClientWriterTraceEvents.DoneLine, ClientReaderResetTraceEvents.ResetLine, TransferEndAnchor], Fixed("[MULTI] [PERFORMING] -> [DONE]", "[MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0")),
-            new([TransferEndAnchor], Fixed("[MULTI] [DONE] multi_done_locked, in use=0"), Fixed("[MULTI] [DONE] -> [COMPLETED]", "[MULTI] [COMPLETED] -> [MSGSENT]", "[MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1")),
+            new([TransferEndAnchor], Fixed("[MULTI] [DONE] multi_done_locked, in use=0"), Fixed("[MULTI] [DONE] -> [COMPLETED]", "[MULTI] [COMPLETED] [TIMEOUT] all cleared", "[MULTI] [COMPLETED] -> [MSGSENT]", "[MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1")),
         ];
         failedConnectMilestones =
         [
@@ -155,9 +182,11 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
-        if (StartsWith(text, TcpConnectedPrefix))
+        TrackSocketDescriptor(text);
+        if (next < RequestSentMilestone && IsTimerSetLine(text))
         {
-            socketDescriptor = text[TcpConnectedPrefix.Length..];
+            // Written at the transfer's start by StartLines, where curl 8.24.0 sets its timers.
+            return;
         }
 
         if (!connectFailed)
@@ -165,9 +194,45 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
             FollowConnectFailure(text);
         }
 
-        List<string> after = Advance(EndsTheTransfer(text) ? TransferEndAnchor : text);
+        List<string> after = Advance(AnchorOf(text));
+        WriteTerminatingLine(text);
         inner.ReportInfo(text);
         Write(after);
+    }
+
+    private void TrackSocketDescriptor(string text)
+    {
+        if (StartsWith(text, TcpConnectedPrefix))
+        {
+            socketDescriptor = text[TcpConnectedPrefix.Length..];
+        }
+        else if (StartsWith(text, AnsweredAttemptPrefix))
+        {
+            socketDescriptor = text[AnsweredAttemptPrefix.Length..^1];
+        }
+    }
+
+    // curl 8.24.0 writes it before it shuts down a connection the transfer used.
+    private void WriteTerminatingLine(string text)
+    {
+        if (next > ConnectPolledMilestone && StartsWith(text, ShuttingDownPrefix) && !connectFailed)
+        {
+            inner.ReportInfo(Invariant($"[MULTI] [DONE] multi_done, terminating conn #{connectionId} to {hostAndPort}, forbid=0, close=1, premature=0, conn_multiplex=0"));
+        }
+    }
+
+    private static bool IsTimerSetLine(string text) =>
+        (StartsWith(text, TimeoutTimerPrefix) || StartsWith(text, ConnectTimeoutTimerPrefix)) && text.Contains(" set for ", StringComparison.Ordinal);
+
+    // The first send of a connected transfer ends its connect groups; a TLS handshake's sends come before that.
+    private string AnchorOf(string text)
+    {
+        if (EndsTheTransfer(text))
+        {
+            return TransferEndAnchor;
+        }
+
+        return next == ReducedChainMilestone && StartsWith(text, "[TCP] send(") ? Http2FirstStreamPrefix : text;
     }
 
     /// <summary>
@@ -196,6 +261,8 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <inheritdoc />
     public void ReportConnectionOpened(ConnectionOpenedEvent opened)
     {
+        hostAndPort = Invariant($"{opened.HostName}:{opened.RemoteEndPoint.Port}");
+        usesHttp2 |= usesHttp2PriorKnowledge && !usesTls;
         List<string> after = Advance(ConnectionOpenedAnchor);
         inner.ReportConnectionOpened(opened);
         Write(after);
@@ -211,7 +278,16 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     }
 
     /// <inheritdoc />
-    public void ReportTlsHandshake(TlsHandshakeEvent handshake) => inner.ReportTlsHandshake(handshake);
+    public void ReportTlsHandshake(TlsHandshakeEvent handshake)
+    {
+        if (handshake is { IsProxy: false })
+        {
+            usesTls = true;
+            usesHttp2 = handshake.NegotiatedApplicationProtocol == "h2";
+        }
+
+        inner.ReportTlsHandshake(handshake);
+    }
 
     /// <inheritdoc />
     public void ReportTlsData(ReadOnlySpan<byte> bytes, bool sent) => inner.ReportTlsData(bytes, sent);
@@ -310,8 +386,8 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         return
         [
             "[MULTI] [CONNECT] transfer credentials: -",
-            Invariant($"[MULTI] [CONNECT] [CPOOL] added connection {connectionId}. The cache now contains 1 members"),
             "[MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
+            Invariant($"[MULTI] [CONNECT] [CPOOL] added connection {connectionId}. The cache now contains 1 members"),
         ];
     }
 
@@ -319,7 +395,7 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <returns>The lines, naming the connection and the host and port that failed.</returns>
     private string[] FailedConnectLines() =>
     [
-        "[MULTI] [CONNECTING] failed to connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+        "[MULTI] [CONNECTING] failed to connect [CHAIN][!DNS][!SETUP][!HAPPY-EYEBALLS]",
         "[MULTI] [CONNECTING] connect failed -> 7",
         "[MULTI] [CONNECTING] multi_done: status: 7 prem: 1 done: 0",
         "[MULTI] [CONNECTING] multi_done_locked, in use=0",
@@ -329,24 +405,45 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private string[] FailedConnectCompletedLines() =>
     [
         "[MULTI] [CONNECTING] -> [COMPLETED]",
-        Added("COMPLETED", "PRETRANSFER"),
-        Added("COMPLETED", "POSTRANSFER"),
-        Added("COMPLETED", "STARTTRANSFER"),
+        "[MULTI] [COMPLETED] [TIMEOUT] all cleared",
         "[MULTI] [COMPLETED] -> [MSGSENT]",
         "[MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
     ];
 
     private string[] NameLookedUpLines() =>
-        [Added("CONNECTING", "NAMELOOKUP"), "[MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]"];
+        [Added("CONNECTING", "NAMELOOKUP")];
 
     private string[] ConnectPolledLines() =>
     [
         Invariant($"[MULTI] [CONNECTING] pollset[fd={socketDescriptor} OUT], timeouts={timers.Count}"),
-        $"[MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal={timers.InternalTimeout}",
-        "[MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+        Invariant($"[MULTI] [CONNECTING] multi_wait(fds={waitedDescriptors}, timeout=1000) tinternal={timers.InternalTimeout}"),
     ];
 
-    private string[] ConnectedLines() => [Added("CONNECTING", "CONNECT")];
+    private string[] ConnectedLines() =>
+        usesTls ? [Added("CONNECTING", "APPCONNECT"), Added("CONNECTING", "CONNECT")] : [Added("CONNECTING", "CONNECT")];
+
+    // curl names the connection's filters, outermost first; a TLS one has its ALPN connect and SSL filters.
+    private string[] ConnectedChainLines()
+    {
+        string alpnConnect = usesTls ? "[HTTPS-CONNECT]" : string.Empty;
+        string http2 = usesHttp2 ? "[HTTP/2]" : string.Empty;
+        string ssl = usesTls ? "[SSL]" : string.Empty;
+        return [$"[MULTI] [CONNECTING] connected [CHAIN][DNS]{alpnConnect}[SETUP]{http2}{ssl}[HAPPY-EYEBALLS][TCP]<fd={socketDescriptor}>"];
+    }
+
+    private string[] ReducedChainLines()
+    {
+        string http2 = usesHttp2 ? "[HTTP/2]" : string.Empty;
+        string ssl = usesTls ? "[SSL]" : string.Empty;
+        string[] multiChanged = usesHttp2 ? ["[MULTI] [PROTOCONNECT] multi changed, check CONNECT_PEND queue"] : [];
+        return
+        [
+            $"[MULTI] [CONNECTING] reduced to [CHAIN]{http2}{ssl}[TCP]<fd={socketDescriptor}>",
+            "[MULTI] [CONNECTING] -> [PROTOCONNECT]",
+            .. multiChanged,
+            "[MULTI] [PROTOCONNECT] -> [DO]",
+        ];
+    }
 
     private string[] RequestSentLines() =>
         ["[MULTI] [DO] -> [DID]", Added("DID", "PRETRANSFER"), Added("DID", "POSTRANSFER"), "[MULTI] [DID] -> [PERFORMING]"];
@@ -357,7 +454,7 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     [
         Invariant($"[MULTI] [PERFORMING] pollset[fd={socketDescriptor} IN], timeouts={timers.Count}"),
         .. responseWaitTimerLines,
-        $"[MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal={timers.InternalTimeout}",
+        Invariant($"[MULTI] [PERFORMING] multi_wait(fds={waitedDescriptors}, timeout=1000) tinternal={timers.InternalTimeout}"),
     ];
 
     private string[] ResponseStartedLines() => [Added("PERFORMING", "STARTTRANSFER")];
@@ -367,7 +464,7 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <param name="timer">The name of the progress timer, without <c>PGRS-</c>.</param>
     /// <returns>The line.</returns>
     private string Added(string state, string timer) =>
-        Invariant($"[MULTI] [{state}] [PGRS-{timer}] added {(long)timeProvider.GetElapsedTime(startTimestamp).TotalMicroseconds}ns");
+        Invariant($"[MULTI] [{state}] [PGRS-{timer}] added {(long)timeProvider.GetElapsedTime(startTimestamp).TotalMicroseconds}us");
 
     /// <summary>Makes a group side whose lines do not depend on the transfer.</summary>
     /// <param name="lines">The lines.</param>

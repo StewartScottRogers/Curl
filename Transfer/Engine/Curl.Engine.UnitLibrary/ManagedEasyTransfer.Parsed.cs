@@ -81,7 +81,7 @@ internal sealed partial class ManagedEasyTransfer
             callbackProgress,
             callbackReads)).ConfigureAwait(false);
         await CleanUpUnlessToolDoesAsync(toolInputs, options, settings, cookies, state, transferUrl).ConfigureAwait(false);
-        KeepHandleStateOf(recorder, negotiateFailure, abortedHead is null ? result : abortedHead.ReportOn(result), url);
+        KeepHandleStateOf(recorder, negotiateFailure, abortedHead is null ? result : abortedHead.ReportOn(result), url, options);
         long connectionId = toolEvents is null ? ConnectionIdOf(result, state) : ToolConnectionIdOf(result, state, toolEvents);
         return FinishPerformed(LastResult, options, transferUrl, transferId, cookies, connectionId, AbortedTextOf(callbackReads), toolEvents?.State);
     }
@@ -148,21 +148,48 @@ internal sealed partial class ManagedEasyTransfer
 
     /// <summary>
     /// Keeps what the handle carries from a finished perform to the next: <see cref="LastResult" /> (with the
-    /// verify results <paramref name="recorder" /> kept, when there is one), the Digest challenges of a final 401 and
-    /// the origin they came from, and the scheme the server picked (<see cref="keptAuthSchemePicked" />).
+    /// verify results <paramref name="recorder" /> kept, when there is one), and its HTTP authentication and the origin
+    /// that came from (<see cref="keptAuthentication" />).
     /// </summary>
     /// <param name="recorder">The verify-result recorder, or <see langword="null" /> when the runner's events report.</param>
     /// <param name="negotiateFailure">The recorder of the first SSPI failure line, or <see langword="null" /> when the runner's events report.</param>
     /// <param name="result">The perform's result, or <see langword="null" /> after an abort.</param>
     /// <param name="url">The URL performed.</param>
-    private void KeepHandleStateOf(TlsVerifyResultRecordingTransferEvents? recorder, NegotiateFailureRecordingTransferEvents? negotiateFailure, TransferResult? result, CurlUrl url)
+    /// <param name="options">The perform's options.</param>
+    private void KeepHandleStateOf(TlsVerifyResultRecordingTransferEvents? recorder, NegotiateFailureRecordingTransferEvents? negotiateFailure, TransferResult? result, CurlUrl url, EasyOptions options)
     {
         LastResult = recorder is null ? result : negotiateFailure!.ReportOn(recorder.ReportOn(result));
-        keptDigestChallenges = ChallengesOfLast401(result);
-        keptDigestStaysAvailable = DigestStaysAvailableAfter(result);
-        keptDigestOrigin = OriginOf(url);
-        keptAuthSchemePicked = AuthSchemeKeptAfter(result, keptAuthSchemePicked);
+        keptAuthentication = AuthenticationKeptAfter(result, KeptAuthenticationFor(url, options)).SetUpWith(options);
+        keptAuthenticationOrigin = OriginOf(url);
     }
+
+    /// <summary>The HTTP authentication state the handle keeps after a perform.</summary>
+    /// <param name="result">The perform's result, or <see langword="null" /> after an abort.</param>
+    /// <param name="kept">The state the perform started with.</param>
+    /// <returns>The state for the next perform.</returns>
+    internal static KeptHttpAuthentication AuthenticationKeptAfter(TransferResult? result, KeptHttpAuthentication kept)
+    {
+        IReadOnlyList<string> challenges = ChallengesOfLast401(result);
+        KeptHttpAuthentication sent = result?.Report is { } report ? AuthenticationStateOf(report) : kept;
+        return sent with
+        {
+            DigestChallenges = challenges,
+            DigestStaysAvailable = DigestStaysAvailableAfter(result),
+            SchemePicked = AuthSchemeKeptAfter(result, kept.SchemePicked),
+            DigestAuthorization = challenges.Any(OffersDigest) ? null : sent.DigestAuthorization,
+        };
+    }
+
+    private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
+    {
+        DigestAuthorization = report.DigestAuthorizationSent,
+        ProxyDigestAuthorization = report.ProxyDigestAuthorizationSent,
+        ProxySchemePicked = report.ProxyAuthSchemePicked,
+        HoldsDigestNonce = report.HoldsDigestNonce,
+        HoldsProxyDigestNonce = report.HoldsProxyDigestNonce,
+    };
+
+    private static bool OffersDigest(string challenge) => challenge.StartsWith("Digest ", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether Digest stays available after a perform: its report says so; never after an abort or without a report.</summary>
     /// <param name="result">The perform's result, or <see langword="null" /> after an abort.</param>

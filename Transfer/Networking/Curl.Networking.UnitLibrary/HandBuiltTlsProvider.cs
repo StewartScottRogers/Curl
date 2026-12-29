@@ -1257,6 +1257,17 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
+        IReadOnlyList<string> offeredApplicationProtocols) =>
+        OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage)
+            ? (null, ConnectResult.Failed(engineExitCode, engineMessage), null)
+            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+
+    // What Prepare does once no --engine stands in the way: the cipher and curve lists, the --cert files and the trust.
+    private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) PrepareWithLists(
+        ServerCertificateVerification verification,
+        ITransferEvents events,
+        HandBuiltHandshakeMessageTrace? messageTrace,
+        string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols)
     {
         var (suites, cipherFailure) = SelectCipherSuites();
@@ -1399,6 +1410,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             RequestOcspStatus = _options.RequireCertificateStatus,
             MatchesOpenSslBuild = !_matchesSchannelBuild,
             MayShareUnlistedGroups = SharesUnlistedGroups,
+            HoldsCurvesToSuiteB = SharesUnlistedGroups,
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
@@ -1667,6 +1679,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // OpenSSL's Suite B mode sends the default key shares though its groups list leaves them out (BL-7460).
         internal bool MayShareUnlistedGroups { get; init; }
 
+        // Suite B: each ECDSA suite holds the server's TLS 1.2 key and share to one curve (BL-7541).
+        internal bool HoldsCurvesToSuiteB { get; init; }
+
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
@@ -1758,6 +1773,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         internal Tls12ClientSettings ToTls12(TlsClientOptions options) => new()
         {
             SessionToResume = Tls12ResumptionSession,
+            HoldsCurvesToSuiteB = HoldsCurvesToSuiteB,
             ServerName = ServerName,
             MinimumDhPrimeBits = MinimumDhPrimeBits,
             MinimumVersion = Tls12Minimum(options),

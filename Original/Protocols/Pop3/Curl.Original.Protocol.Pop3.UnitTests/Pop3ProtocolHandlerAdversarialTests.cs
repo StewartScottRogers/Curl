@@ -173,13 +173,13 @@ public sealed class Pop3ProtocolHandlerAdversarialTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_LowerCaseErrLine_IsNotAStatusLineSoTheHangUpIsExit56WithoutQuit()
+    public async Task ExecuteAsync_LowerCaseErrLine_IsNotAStatusLineSoTheHangUpIsExit56AfterQuit()
     {
-        // Measured: RETR=-err no, then the recorder's hang-up: exit 56, no QUIT.
+        // Measured against curl 8.24.0 (BL-7544): RETR=-err no, then the server closes: exit 56, QUIT sent.
         Pop3Run run = await RunAsync(Url + "1", null, null, Greeting, UserOnlyCapaReply, "-err no\r\n");
 
-        Diagnostics.Diff("sent", Capa + Retr1, run.Sent);
-        Assert.AreEqual(Capa + Retr1, run.Sent);
+        Diagnostics.Diff("sent", Capa + Retr1 + Quit, run.Sent);
+        Assert.AreEqual(Capa + Retr1 + Quit, run.Sent);
         Assert.IsEmpty(run.Output);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }

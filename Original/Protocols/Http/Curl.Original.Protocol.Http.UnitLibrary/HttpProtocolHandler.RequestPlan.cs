@@ -164,9 +164,12 @@ public sealed partial class HttpProtocolHandler
         /// Gets a value indicating whether the transfer holds a Digest nonce when this request is
         /// sent: one the handle's previous transfer kept (<see cref="HttpRequestOptions.KeptDigestChallenges" />)
         /// or one an earlier 401 of this transfer offered, which curl 8.22.0 stores even when Digest is
-        /// not allowed (<see cref="HoldingDigestNonceAfter" />, BL-2820).
+        /// not allowed (BL-2820), or one an earlier hop or attempt left (<see cref="HttpRequestOptions.HoldsDigestNonce" />, BL-7542).
         /// </summary>
-        public bool HoldsDigestNonce { get; set; }
+        public bool HoldsDigestNonce { get; init; }
+
+        /// <summary>Gets a value indicating whether the transfer holds a forward proxy's Digest nonce when this request is sent, as <see cref="HoldsDigestNonce" /> does for the server (BL-7542).</summary>
+        public bool HoldsProxyDigestNonce { get; init; }
 
         /// <summary>
         /// Gets or sets a value indicating whether the request is one curl builds by re-reading the
@@ -174,18 +177,6 @@ public sealed partial class HttpProtocolHandler
         /// (<see cref="HttpUrlText.OriginTarget(CurlUrl, System.Text.Encoding, bool)" />, BL-3856).
         /// </summary>
         public bool RereadsUrl { get; set; }
-
-        /// <summary>
-        /// Marks this retry as holding a Digest nonce (<see cref="HoldsDigestNonce" />) when
-        /// <paramref name="head" />, the 401 it answers, offers Digest.
-        /// </summary>
-        /// <param name="head">The 401 the retry answers.</param>
-        /// <returns>This plan.</returns>
-        public HttpRequestPlan HoldingDigestNonceAfter(HttpResponseHead head)
-        {
-            HoldsDigestNonce |= OffersDigest(ValuesOf(head, "WWW-Authenticate"));
-            return this;
-        }
 
         /// <summary>
         /// Gets every scheme a 401's <c>WWW-Authenticate</c> challenges offered during the
@@ -436,6 +427,17 @@ public sealed partial class HttpProtocolHandler
             };
 
         /// <summary>
+        /// Lets the origin be answered with every scheme the options allow, not only the one an earlier
+        /// hop or <c>--retry</c> attempt picked, as curl picks afresh from a new 401 (BL-7518).
+        /// </summary>
+        public void AllowEveryScheme() => AuthRequest = AuthRequest with { AllowedSchemes = Options.AuthSchemes };
+
+        /// <summary>Lets the forward proxy be answered with every scheme it may be, as <see cref="AllowEveryScheme" /> does for the origin (BL-7542).</summary>
+        /// <param name="schemes">The schemes <c>--proxy-anyauth</c> and the like allow.</param>
+        public void AllowEveryProxyScheme(HttpAuthSchemes schemes) =>
+            ProxyAuthRequest = ProxyAuthRequest is { } request ? request with { AllowedSchemes = schemes } : null;
+
+        /// <summary>
         /// Sets <see cref="HttpAuthRequest.NegotiateConnection" /> on <see cref="AuthRequest" /> to the
         /// Negotiate state of the connection the request goes over, so a Negotiate context that fails
         /// after a token was sent can mark the connection closed (curl 8.24.0, STD-496).
@@ -541,7 +543,8 @@ public sealed partial class HttpProtocolHandler
                 StreamRefusedRetries = StreamRefusedRetries,
                 ConnectionDeathResends = ConnectionDeathResends,
                 DowngradedToHttp11 = DowngradedToHttp11,
-                HoldsDigestNonce = HoldsDigestNonce,
+                HoldsDigestNonce = HoldsNonceOnceOffered(HoldsDigestNonce, AuthSchemesOffered),
+                HoldsProxyDigestNonce = HoldsNonceOnceOffered(HoldsProxyDigestNonce, ProxyAuthSchemesOffered),
                 RereadsUrl = RereadsUrl,
                 AuthSchemesOffered = AuthSchemesOffered,
                 ProxyAuthSchemesOffered = ProxyAuthSchemesOffered,

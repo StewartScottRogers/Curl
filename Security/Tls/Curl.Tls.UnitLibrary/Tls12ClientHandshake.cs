@@ -296,7 +296,7 @@ public sealed class Tls12ClientHandshake
         }
 
         byte[] expected = settings.Renegotiated is { } renegotiated ? [.. renegotiated.ClientVerifyData, .. renegotiated.ServerVerifyData] : [];
-        return decoded.Value.AsSpan().SequenceEqual(expected) ? null : TlsAlertDescription.HandshakeFailure;
+        return CryptographicOperations.FixedTimeEquals(decoded.Value, expected) ? null : TlsAlertDescription.HandshakeFailure;
     }
 
     // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
@@ -707,12 +707,30 @@ public sealed class Tls12ClientHandshake
         }
 
         Tls12ServerKeyExchange message = decoded.Value;
+        if (BreaksSuiteB(message))
+        {
+            readFault = TlsReadFault.WrongCurve;
+            return TlsAlertDescription.IllegalParameter;
+        }
+
         TlsAlertDescription? alert = signed ? CheckServerKeyExchangeSignature(message) : null;
         return alert ?? message.Parameters switch
         {
             Tls12EcdheParameters ecdhe => AgreeEcdhe(ecdhe),
             _ => AgreeDhe((Tls12DheParameters)message.Parameters),
         };
+    }
+
+    private bool BreaksSuiteB(Tls12ServerKeyExchange message) =>
+        settings.HoldsCurvesToSuiteB && !UsesSuiteBCurve((Tls12EcdheParameters)message.Parameters);
+
+    // Suite B offers only its two ECDSA suites, so the parameters are ECDHE ones; the AES-256 suite is P-384's.
+    private bool UsesSuiteBCurve(Tls12EcdheParameters parameters)
+    {
+        (ushort group, string curveOid) = CipherSuite!.UsesSha384Prf
+            ? (TlsNamedGroup.Secp384r1, "1.3.132.0.34")
+            : (TlsNamedGroup.Secp256r1, "1.2.840.10045.3.1.7");
+        return parameters.NamedGroup == group && serverKey!.CurveOid == curveOid;
     }
 
     private TlsAlertDescription? CheckServerKeyExchangeSignature(Tls12ServerKeyExchange message)

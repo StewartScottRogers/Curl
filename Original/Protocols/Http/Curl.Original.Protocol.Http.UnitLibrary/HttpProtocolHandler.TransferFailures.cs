@@ -33,7 +33,7 @@ public sealed partial class HttpProtocolHandler
         TransferResult failed = TransferResult.Failure(failure.ExitCode, failure.Message, body.BytesWritten)
             with
         {
-            Report = WithoutFirstByteWhenHttp09Refused(WithHeadBeforeFailure(exchange.Report(body), failure), failure),
+            Report = WithoutFirstByteWhenHttp09Refused(exchange.WithTunnelHeadersCounted(WithHeadBeforeFailure(exchange.Report(body), failure, exchange.Head is not null), failure), failure),
         };
         HttpAttemptOutcome outcome = FailedOutcome(plan, reusedConnection, upload, headReader, failure, failed);
         ReportEmptyReply(plan.Context.Events, failure, outcome);
@@ -114,8 +114,8 @@ public sealed partial class HttpProtocolHandler
     /// <paramref name="report" />, as libcurl 8.22.0 keeps them after a header line it refuses (BL-3195);
     /// <paramref name="report" /> itself when the head was read whole or the failure came before its status line.
     /// </summary>
-    private static TransferReport WithHeadBeforeFailure(TransferReport report, HttpTransferException failure) =>
-        WithStatusLineBeforeFailure(WithAnsweredHeaders(report, failure), failure);
+    private static TransferReport WithHeadBeforeFailure(TransferReport report, HttpTransferException failure, bool headWasRead) =>
+        WithStatusLineBeforeFailure(WithAnsweredHeaders(report, failure), failure, headWasRead);
 
     /// <summary>Puts the headers of the 401 or 407 whose challenge went unanswered on <paramref name="report" />, which curl keeps (BL-5331).</summary>
     private static TransferReport WithAnsweredHeaders(TransferReport report, HttpTransferException failure) =>
@@ -130,8 +130,8 @@ public sealed partial class HttpProtocolHandler
             ? report with { HeaderSize = report.HeaderSize + failure.HeadBytesBeforeFailure.Length }
             : report;
 
-    private static TransferReport WithStatusLineBeforeFailure(TransferReport report, HttpTransferException failure) =>
-        report.ResponseCode != 0
+    private static TransferReport WithStatusLineBeforeFailure(TransferReport report, HttpTransferException failure, bool headWasRead) =>
+        headWasRead
             ? WithReceiveErrno(report, failure)
             : failure.StatusLineBeforeFailure is not { } statusLine
             ? WithEmptyLinesBeforeHttp09Refusal(WithReceiveErrno(report, failure), failure)
@@ -141,7 +141,7 @@ public sealed partial class HttpProtocolHandler
                 HttpVersion = statusLine.Version,
                 HeaderSize = report.HeaderSize + failure.HeadBytesBeforeFailure.Length,
                 ResponseHeadersStored = Math.Max(report.ResponseHeadersStored, failure.HeadersStoredBeforeFailure),
-                ContentType = failure.ContentTypeBeforeFailure ?? report.ContentType,
+                ContentType = failure.ContentTypeBeforeFailure,
             });
 
     /// <summary>
@@ -149,7 +149,8 @@ public sealed partial class HttpProtocolHandler
     /// one they are counted (<see cref="TransferReport.InformationalHeaderCount" />, for <c>%{num_headers}</c>)
     /// but kept out of <see cref="TransferReport.ResponseHeaders" />, which <c>%{header_json}</c> and
     /// <c>%header{}</c> read: curl 8.22.0 and 8.18.0 show none of them (STD-147, BL-5466). Only the last head's lines
-    /// count, none when it has none, whatever earlier 1xx heads held (curl 8.24.0, BL-7224).
+    /// count, none when it has none, whatever earlier 1xx heads held (curl 8.24.0, BL-7224), and of a 1xx head whose
+    /// write failed only the headers written (BL-7419).
     /// </summary>
     private static TransferReport WithHeadersBeforeFailure(TransferReport report, HttpTransferException failure, HttpStatusLine statusLine, TransferReport cut)
     {
@@ -160,7 +161,7 @@ public sealed partial class HttpProtocolHandler
 
         KeyValuePair<string, string>[] headers = HeadersBeforeFailure(failure.HeadBytesBeforeFailure);
         return statusLine.IsInformational
-            ? cut with { ResponseHeaders = [], InformationalHeaderCount = headers.Length }
+            ? cut with { ResponseHeaders = [], InformationalHeaderCount = failure.InformationalHeadersWritten ?? headers.Length }
             : cut with { ResponseHeaders = headers };
     }
 
@@ -216,7 +217,8 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Reports a timed-out exchange's held header lines, and gives the attempt's outcome: exit
-    /// 28 with the report as far as the exchange got, on a connection that is not kept.
+    /// 28 with the report as far as the exchange got, on a connection that is not kept. When the upload's own read gave up
+    /// at <c>-m</c> (<see cref="IRewindableUpload.WaitsInReadThatMaxTimeAborts" />) the lines are those of the aborted read.
     /// </summary>
     private static HttpAttemptOutcome OutcomeOfTimeout(
         HttpRequestPlan plan,
@@ -230,8 +232,11 @@ public sealed partial class HttpProtocolHandler
         headReader.ReportHeldLines();
         exchangeLog.Failed(CurlExitCode.OperationTimedOut, canceled);
         long? size = exchange.Head is null ? headReader.SizeOfCutHead : body.ExpectedLength;
-        string message = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, size);
-        plan.Context.Events.ReportInfo(message);
+        string timedOutMessage = HttpTransferMessages.OperationTimedOut(plan.Deadline.OperationElapsedMilliseconds, body.BytesArrived, size);
+        (string message, string infoLine) = plan.Context.Upload is IRewindableUpload { WaitsInReadThatMaxTimeAborts: true }
+            ? (HttpTransferMessages.TimeoutWasReached, HttpTransferMessages.OperationAbortedByCallback)
+            : (timedOutMessage, timedOutMessage);
+        plan.Context.Events.ReportInfo(infoLine);
         TransferReport report = exchange.ReportOfTimeout(body);
         if (exchange.Head is null)
         {

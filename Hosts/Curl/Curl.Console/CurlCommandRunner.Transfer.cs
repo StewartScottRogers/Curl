@@ -28,8 +28,7 @@ internal sealed partial class CurlCommandRunner
     /// </param>
     /// <param name="headerOutput">Where the <c>-D</c> header lines go, or <see langword="null" /> without <c>-D</c>.</param>
     /// <returns>
-    /// The transfer's result; <see cref="NoCryptoEngines.LoadFailure" />'s failure, before any upload
-    /// file is opened or the URL parsed, for an <c>--engine</c> off Windows; the
+    /// The transfer's result; the set-up failure, before any upload file is opened or the URL parsed; the
     /// <c>-F</c> body's build failure, with nothing transferred, when a form file cannot be opened;
     /// <see cref="CannotOpenUploadFileResult" />, with nothing transferred, when the <c>-T</c> file
     /// cannot be opened, after curl's <c>curl: cannot open</c> and try-help lines, which curl 8.21.0
@@ -63,7 +62,7 @@ internal sealed partial class CurlCommandRunner
 
         await WriteCustomRequestLinesAsync(options, uploadFile).ConfigureAwait(false);
         Stream? etagWatchedHeaderOutput = Running.SaveEtag is not null ? new EtagSaveStream(etagLine => Running.KeptEtag = etagLine, headerOutput) : headerOutput;
-        if (await transferPerformer.SetupFailureAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), runsOnWindows, WriteWrappedWarningAsync).ConfigureAwait(false) is { } setupFailure)
+        if (await transferPerformer.SetupFailureAsync(dispatch.Cookies, EasyOptionsFromCommandLine.TransferSettingsOf(options), WriteWrappedWarningAsync).ConfigureAwait(false) is { } setupFailure)
         {
             Running.EndedBeforeBeingPerformed = true;
             return setupFailure;

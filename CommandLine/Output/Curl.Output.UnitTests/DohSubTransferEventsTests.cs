@@ -30,7 +30,7 @@ public sealed class DohSubTransferEventsTests
         ReportEveryEvent(new VerboseTransferEventWriter(direct, writesDataLines: true, tlsBackend));
         ReportEveryEvent(new DohSubTransferEvents(new VerboseTransferEventWriter(prefixed, writesDataLines: true, tlsBackend), tlsBackend));
 
-        string[] expected = [.. Lines(direct).Select(line => line.StartsWith("* ", StringComparison.Ordinal) ? "* [DoH] " + line[2..] : line)];
+        string[] expected = [.. Lines(direct).Select(line => line.StartsWith("* ", StringComparison.Ordinal) && !line.StartsWith("* TLSv", StringComparison.Ordinal) ? "* [DoH] " + line[2..] : line)];
         string[] actual = Lines(prefixed);
         diagnostics.Act("prefixed lines", string.Join(" | ", actual));
         diagnostics.Diff("prefixed lines", string.Join("\n", expected), string.Join("\n", actual));
@@ -72,6 +72,18 @@ public sealed class DohSubTransferEventsTests
         diagnostics.Diff("lines", string.Join("\n", expected), string.Join("\n", actual));
         diagnostics.Assert("line count", expected.Length, actual.Length);
         CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    public void ReportTlsMessage_WritesOpenSslsLineWithoutThePrefix()
+    {
+        // curl 8.24.0 -v --trace-config network --doh-url writes "* TLSv1.3 (OUT), TLS handshake, Client hello (1):" for a sub-transfer (BL-7514).
+        using var output = new MemoryStream();
+        var events = new DohSubTransferEvents(new VerboseTransferEventWriter(output, writesDataLines: true, TlsBackend.OpenSsl), TlsBackend.OpenSsl);
+
+        events.ReportTlsMessage(new TlsMessageEvent { ProtocolVersion = 0x0304, ContentType = TlsContentType.Handshake, Sent = true, Bytes = new byte[] { 1, 0, 0, 1, 0 } });
+
+        Assert.AreEqual("* TLSv1.3 (OUT), TLS handshake, Client hello (1):", Lines(output)[0]);
     }
 
     private static void ReportEveryEvent(ITransferEvents events)

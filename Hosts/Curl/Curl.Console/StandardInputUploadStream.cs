@@ -23,6 +23,23 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// </summary>
     public bool HasBeenRead { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether curl is blocked while it reads standard input (<see cref="BlocksCurl" />), a pipe or a
+    /// terminal, rather than going on reading the connection meanwhile (measured, curl 8.24.0, ADR-2021).
+    /// </summary>
+    public bool BlocksWhileRead { get; private init; }
+
+    // The last read when it had to wait for input and curl would give it up under -m; null for any other.
+    private Task<int>? _readMaxTimeAborts;
+
+    /// <summary>Gets a value indicating whether <c>-m</c> passing makes curl give up a read that waits for input (<see cref="MaxTimeAbortsReads" />).</summary>
+    private bool GivesUpReadAtMaxTime { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether a read that curl gives up when <c>-m</c> passes waits for input, or was cancelled while it did.
+    /// </summary>
+    public bool WaitsInReadThatMaxTimeAborts => _readMaxTimeAborts is { IsCompleted: false } or { IsCanceled: true };
+
     /// <summary>Gets or sets the stream the reads go to: standard input, or its seekable form once rewound.</summary>
     protected Stream Source { get; set; } = inner;
 
@@ -36,8 +53,10 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// <param name="standardInput">Standard input.</param>
     /// <param name="openSeekableStandardInput">Opens standard input as a seekable stream, or gives <see langword="null" /> when it is not a file.</param>
     /// <param name="readsThroughSocket">Whether curl reads standard input through a socket (<see cref="ReadsThroughSocket" />), so the upload is a plain one that cannot be rewound once read.</param>
+    /// <param name="blocksWhileRead">Whether curl is blocked while it reads standard input (<see cref="BlocksWhileRead" />).</param>
+    /// <param name="givesUpReadAtMaxTime">Whether curl gives up a waiting read when <c>-m</c> passes (<see cref="MaxTimeAbortsReads" />).</param>
     /// <returns>The upload stream.</returns>
-    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput, bool readsThroughSocket = false)
+    internal static StandardInputUploadStream Over(Stream standardInput, Func<Stream?> openSeekableStandardInput, bool readsThroughSocket = false, bool blocksWhileRead = false, bool givesUpReadAtMaxTime = false)
     {
         if (readsThroughSocket)
         {
@@ -45,7 +64,7 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
         }
 
         Stream? seekable = standardInput.CanSeek ? standardInput : openSeekableStandardInput();
-        return seekable is null ? new StandardInputUploadStream(standardInput) : new RewindableStandardInputUploadStream(standardInput, seekable);
+        return seekable is null ? new StandardInputUploadStream(standardInput) { BlocksWhileRead = blocksWhileRead, GivesUpReadAtMaxTime = givesUpReadAtMaxTime } : new RewindableStandardInputUploadStream(standardInput, seekable);
     }
 
     /// <summary>
@@ -56,6 +75,27 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
     /// <returns><see langword="true" /> for <c>.</c> on Windows.</returns>
     internal static bool ReadsThroughSocket(string uploadFile, bool runsOnWindows) => runsOnWindows && uploadFile == ".";
+
+    /// <summary>
+    /// Tells whether curl is blocked while it reads standard input from a pipe or a terminal: for <c>-T -</c>, and off Windows
+    /// also for <c>-T .</c> under <c>-m</c>, where curl waits for the input until the time is up (measured, curl 8.24.0, BL-7448).
+    /// </summary>
+    /// <param name="uploadFile">The <c>-T</c> file: <c>-</c> or <c>.</c>.</param>
+    /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
+    /// <param name="maxTime">The <c>-m</c> limit; <see langword="null" /> or zero for none.</param>
+    /// <returns><see langword="true" /> when curl does nothing else while it waits for input.</returns>
+    internal static bool BlocksCurl(string uploadFile, bool runsOnWindows, TimeSpan? maxTime) =>
+        uploadFile == "-" || MaxTimeAbortsReads(runsOnWindows, maxTime);
+
+    /// <summary>
+    /// Tells whether curl's read of standard input waits for it no longer than <c>-m</c> and then aborts the transfer: off
+    /// Windows, whenever <c>-m</c> is given (measured, curl 8.24.0, BL-7549).
+    /// </summary>
+    /// <param name="runsOnWindows">Whether Curl runs on Windows.</param>
+    /// <param name="maxTime">The <c>-m</c> limit; <see langword="null" /> or zero for none.</param>
+    /// <returns><see langword="true" /> when the read itself ends at the limit.</returns>
+    internal static bool MaxTimeAbortsReads(bool runsOnWindows, TimeSpan? maxTime) =>
+        !runsOnWindows && maxTime.GetValueOrDefault() > TimeSpan.Zero;
 
     /// <summary>
     /// Opens this process's standard input as a stream that seeks, which it does when a file is
@@ -147,7 +187,15 @@ internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUplo
     public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
     {
         HasBeenRead = true;
-        return Source.ReadAsync(buffer, cancellationToken);
+        ValueTask<int> read = Source.ReadAsync(buffer, cancellationToken);
+        if (read.IsCompleted || !GivesUpReadAtMaxTime)
+        {
+            _readMaxTimeAborts = null;
+            return read;
+        }
+
+        _readMaxTimeAborts = read.AsTask();
+        return new ValueTask<int>(_readMaxTimeAborts);
     }
 
     /// <inheritdoc />

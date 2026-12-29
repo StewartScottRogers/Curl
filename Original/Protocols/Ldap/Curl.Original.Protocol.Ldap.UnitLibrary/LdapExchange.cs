@@ -27,6 +27,8 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
 
     private int nextMessageId = 1;
 
+    private int? searchMessageId;
+
     /// <summary>
     /// Gets WinLDAP's result code for a search whose reply cannot be read (closed, or not
     /// unsealed): <c>Server Down</c> unless <see cref="StartSecurityLayer" /> said otherwise.
@@ -229,6 +231,25 @@ internal sealed class LdapExchange(IConnection connection, LdapBerWriter writer,
     /// </summary>
     /// <returns>The messageID.</returns>
     public int TakeMessageId() => nextMessageId++;
+
+    /// <summary>
+    /// Takes the search's messageID: the next one, or, after <see cref="CarryOnMessageIdsOf" />, the one the lost
+    /// session's search had.
+    /// </summary>
+    /// <returns>The messageID.</returns>
+    public int TakeSearchMessageId() => searchMessageId ??= nextMessageId++;
+
+    /// <summary>
+    /// Numbers this session's requests after <paramref name="lost" />'s, as WinLDAP does when it binds and searches again
+    /// on a new connection: the BindRequest takes the next messageID and the SearchRequest keeps the one it had
+    /// (curl 8.24.0 sends bind 1, search 2, bind 3, search 2, unbind 4; measured, BL-7423).
+    /// </summary>
+    /// <param name="lost">The session whose connection was lost under its search.</param>
+    public void CarryOnMessageIdsOf(LdapExchange lost)
+    {
+        nextMessageId = lost.nextMessageId;
+        searchMessageId = lost.searchMessageId;
+    }
 
     /// <summary>Reads the next reply to the search with <paramref name="messageId" />.</summary>
     /// <param name="messageId">The SearchRequest's messageID.</param>

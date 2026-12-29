@@ -158,26 +158,17 @@ internal sealed partial class TransferPerformer
             : null;
 
     /// <summary>
-    /// Reports the <c>-v</c> line curl writes for proxy text it cannot use; it writes none for a <c>-U</c> it refuses
-    /// (measured on curl 8.24.0, BL-7502).
-    /// </summary>
-    private static void ReportProxyRefusal(ITransferEvents events, TransferResult refusal)
-    {
-        if (!ReferenceEquals(refusal, TransferProxySelection.NulInProxyUserFailure))
-        {
-            events.ReportInfo(refusal.ErrorMessage!);
-        }
-    }
-
-    /// <summary>
-    /// Refuses an <c>--interface</c> and then an <c>--ech</c> value curl's setopt refuses, before the transfer connects.
+    /// Refuses a <c>-U</c> user, then an <c>--interface</c> and then an <c>--ech</c> value curl's setopt refuses, before the
+    /// URL is read and the transfer connects.
     /// </summary>
     /// <param name="network">The option group's network options, for <c>--interface</c>.</param>
-    /// <param name="settings">The tool settings, for <c>--ech</c>.</param>
+    /// <param name="settings">The tool settings, for <c>-U</c> and <c>--ech</c>.</param>
     /// <param name="events">The transfer's events before connecting.</param>
-    /// <returns>The first refusal, or <see langword="null" /> when both are accepted.</returns>
+    /// <returns>The first refusal, or <see langword="null" /> when all are accepted.</returns>
     internal static TransferResult? RefuseMalformedSetopt(EasyNetworkOptions network, EngineTransferSettings settings, ITransferEvents events) =>
-        RefuseMalformedInterface(network, events) ?? RefuseMalformedEchMode(settings, events);
+        TransferProxySelection.RefuseNulInProxyUser(settings.ProxyCredentials)
+        ?? RefuseMalformedInterface(network, events)
+        ?? RefuseMalformedEchMode(settings, events);
 
     /// <summary>
     /// Chooses the transfer's proxy with <see cref="TransferProxySelection" />, then its credentials
@@ -233,7 +224,7 @@ internal sealed partial class TransferPerformer
 
         if (!TransferProxySelection.TrySelect(dispatch.ProxySelector, proxyOptions, settings.OverUnixSocket, settings.ProxyCredentials, url, out proxy, out failure, diagnosticLog))
         {
-            ReportProxyRefusal(events, failure);
+            EngineComposition.ReportRefusedProxy(dispatch.ProxySelector, proxyOptions, url.Scheme, failure, events.ReportInfo);
             return false;
         }
 
@@ -387,22 +378,20 @@ internal sealed partial class TransferPerformer
     /// is opened or the URL parsed: when the group's joined <c>-b name=value</c> strings reach
     /// <see cref="CookieEngine.LongestCookieLine" /> bytes, <see cref="CookieEngine.CookieLineTooLongWarning" />
     /// unless <c>-s</c> and exit 100 with <c>A value or data field grew larger than allowed</c>, as curl's
-    /// <c>cookie_setopts</c> does (measured 2026-10-03, BL-1391); else <see cref="NoCryptoEngines.LoadFailure" />'s.
+    /// <c>cookie_setopts</c> does (measured 2026-10-03, BL-1391).
     /// </summary>
     /// <param name="cookies">The option group's cookies, or <see langword="null" />.</param>
-    /// <param name="settings">The tool settings, for <c>--engine</c> and <c>-s</c>.</param>
-    /// <param name="runsOnWindows">Whether the run is the Windows build's.</param>
+    /// <param name="settings">The tool settings, for <c>-s</c>.</param>
     /// <param name="writeWarning">Writes a warning's text to standard error, wrapped as every warning is.</param>
     /// <returns>The failure, or <see langword="null" /> when the transfer goes ahead.</returns>
     internal async Task<TransferResult?> SetupFailureAsync(
         CookieEngine? cookies,
         EngineTransferSettings settings,
-        bool runsOnWindows,
         Func<string, Task> writeWarning)
     {
         if (cookies is not { CookieLineTooLong: true })
         {
-            return NoCryptoEngines.LoadFailure(settings.Engine, runsOnWindows);
+            return null;
         }
 
         if (!settings.Silent)

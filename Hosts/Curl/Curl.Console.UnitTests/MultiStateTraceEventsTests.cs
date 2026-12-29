@@ -5,9 +5,9 @@ using Curl.Testing;
 namespace Curl.Console;
 
 /// <summary>
-/// Pins <see cref="MultiStateTraceEvents" />: curl 8.21.0's <c>[MULTI]</c> lines of a plain HTTP transfer, each
+/// Pins <see cref="MultiStateTraceEvents" />: curl 8.24.0's <c>[MULTI]</c> lines of a plain HTTP transfer, each
 /// group beside the line or event curl writes it next to, whichever other components are traced, with every
-/// event passed on unchanged (measured, BL-1188 Notes).
+/// event passed on unchanged (measured, BL-1188 and BL-7366 Notes).
 /// </summary>
 [TestClass]
 public sealed class MultiStateTraceEventsTests
@@ -28,7 +28,7 @@ public sealed class MultiStateTraceEventsTests
     public void StartLines_AreCurlsLinesUpToConnect()
     {
         Diagnostics.Arrange("source", "MultiStateTraceEvents.StartLines");
-        string[] actual = MultiStateTraceEvents.StartLines.ToArray();
+        string[] actual = [.. MultiStateTraceEvents.StartLines(runsOnWindows: true, tracesRead: false, [])];
         Diagnostics.Act("start line count", actual.Length);
 
         string[] expected =
@@ -43,6 +43,63 @@ public sealed class MultiStateTraceEventsTests
             ];
         Diagnostics.Assert("start lines", string.Join(" | ", expected), string.Join(" | ", actual));
         CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    public void StartLines_OnLinuxTracingReadAndTimer_WaitOnOneDescriptorAndPutTheResetsAndTheTimersAsCurlDoes()
+    {
+        // curl 8.24.0 on Linux, -s -v --trace-config multi,timer,read (measured, BL-7366 Notes).
+        string[] actual = [.. MultiStateTraceEvents.StartLines(runsOnWindows: false, tracesRead: true, ["[TIMER] [CONNECTTIMEOUT] set for 300000000us"])];
+        Diagnostics.Act("start line count", actual.Length);
+
+        string[] expected =
+            [
+                "[MULTI] [INIT] added to multi, mid=1, running=1, total=2",
+                "[MULTI] [INIT] pollset[], timeouts=0, paused 0/0 (r/w)",
+                "[MULTI] [INIT] multi_wait(fds=1, timeout=0) tinternal=0",
+                "[READ] client_reset, clear readers",
+                "[MULTI] [INIT] -> [SETUP]",
+                "[MULTI] [SETUP] [PGRS-STARTOP] set",
+                "[MULTI] [SETUP] [PGRS-STARTSINGLE] set",
+                "[TIMER] [CONNECTTIMEOUT] set for 300000000us",
+                "[MULTI] [SETUP] -> [CONNECT]",
+                "[READ] client_reset, clear readers",
+            ];
+        Diagnostics.Assert("start lines", string.Join(" | ", expected), string.Join(" | ", actual));
+        CollectionAssert.AreEqual(expected, actual);
+    }
+
+    [TestMethod]
+    [DataRow("h2", false, "[HTTPS-CONNECT][SETUP][HTTP/2][SSL]", "[HTTP/2][SSL]")]
+    [DataRow("http/1.1", false, "[HTTPS-CONNECT][SETUP][SSL]", "[SSL]")]
+    [DataRow(null, true, "[SETUP][HTTP/2]", "[HTTP/2]")]
+    public void ATlsOrPriorKnowledgeConnection_NamesItsFilterChain(string? protocol, bool priorKnowledge, string connected, string reduced)
+    {
+        // curl 8.24.0 on Linux, https with and without h2, and --http2-prior-knowledge (measured, BL-7366 Notes).
+        CallRecordingEvents inner = new();
+        MultiStateTraceEvents events = new(inner, new MicrosecondClock(), () => 0, runsOnWindows: false, usesHttp2PriorKnowledge: priorKnowledge);
+        events.ReportInfo("[TCP] connected on fd=5");
+        if (!priorKnowledge)
+        {
+            events.ReportTlsHandshake(new TlsHandshakeEvent
+            {
+                ProtocolVersion = System.Security.Authentication.SslProtocols.Tls13,
+                CipherSuite = default,
+                NegotiatedApplicationProtocol = protocol,
+                OfferedApplicationProtocols = [],
+                ServerCertificate = null,
+                CertificateVerified = false,
+            });
+        }
+
+        events.ReportConnectionOpened(Opened);
+        events.ReportRequestHeader("GET / HTTP/1.1\r\n"u8);
+        Diagnostics.Act("recorded calls", string.Join(" | ", inner.Calls));
+
+        CollectionAssert.Contains(inner.Calls, $"Info [MULTI] [CONNECTING] connected [CHAIN][DNS]{connected}[HAPPY-EYEBALLS][TCP]<fd=5>");
+        CollectionAssert.Contains(inner.Calls, $"Info [MULTI] [CONNECTING] reduced to [CHAIN]{reduced}[TCP]<fd=5>");
+        Assert.AreEqual(priorKnowledge || protocol == "h2", inner.Calls.Contains("Info [MULTI] [PROTOCONNECT] multi changed, check CONNECT_PEND queue"));
+        Assert.AreEqual(!priorKnowledge, inner.Calls.Any(call => call.Contains("[PGRS-APPCONNECT]", StringComparison.Ordinal)));
     }
 
     [TestMethod]
@@ -73,34 +130,31 @@ public sealed class MultiStateTraceEventsTests
         string[] expected =
             [
                 "Info [MULTI] [CONNECT] transfer credentials: -",
-                "Info [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
+                "Info [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] Curl_conn_setup() -> 0",
                 "Info [MULTI] [CONNECT] -> [CONNECTING]",
-                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 59ns",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 59us",
                 "Info   Trying 127.0.0.1:47821...",
                 "Info [MULTI] [CONNECTING] pollset[fd=3 OUT], timeouts=0",
-                "Info [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=-1",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
-                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 633ns",
+                "Info [MULTI] [CONNECTING] multi_wait(fds=3, timeout=1000) tinternal=-1",
+                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 633us",
                 "Opened",
-                "Info [MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]",
-                "Info [MULTI] [CONNECTING] reduced to [0][TCP]",
+                "Info [MULTI] [CONNECTING] connected [CHAIN][DNS][SETUP][HAPPY-EYEBALLS][TCP]<fd=3>",
+                "Info [MULTI] [CONNECTING] reduced to [CHAIN][TCP]<fd=3>",
                 "Info [MULTI] [CONNECTING] -> [PROTOCONNECT]",
                 "Info [MULTI] [PROTOCONNECT] -> [DO]",
-                "Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
+                "Info [MULTI] [DO] xfer_setup: want_recv=1, want_send=1",
                 "RequestHeader 16",
                 "Info Request completely sent off",
                 "Info [MULTI] [DO] -> [DID]",
-                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 732ns",
-                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 732ns",
+                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 732us",
+                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 732us",
                 "Info [MULTI] [DID] -> [PERFORMING]",
                 "Info [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=0",
-                "Info [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=-1",
+                "Info [MULTI] [PERFORMING] multi_wait(fds=3, timeout=1000) tinternal=-1",
                 "ResponseHeader 17",
-                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 30768ns",
+                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 30768us",
                 "ResponseHeader 19",
                 "DataReceived 2",
                 "Info [MULTI] [PERFORMING] -> [DONE]",
@@ -108,6 +162,7 @@ public sealed class MultiStateTraceEventsTests
                 "Info [MULTI] [DONE] multi_done_locked, in use=0",
                 "Info Connection #0 to host 127.0.0.1:47821 left intact",
                 "Info [MULTI] [DONE] -> [COMPLETED]",
+                "Info [MULTI] [COMPLETED] [TIMEOUT] all cleared",
                 "Info [MULTI] [COMPLETED] -> [MSGSENT]",
                 "Info [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
             ];
@@ -137,7 +192,7 @@ public sealed class MultiStateTraceEventsTests
 
         events.ReportConnectionOpened(Opened);
         events.ReportInfo("[DNS] destroy");
-        events.ReportInfo("[TCP] query ALPN");
+        events.ReportInfo("[TCP] send(len=79) -> 0, 79");
         events.ReportInfo("Request completely sent off");
         events.ReportResponseHeader("HTTP/1.1 200 OK\r\n"u8);
         events.ReportInfo("[WRITE] [OUT] done");
@@ -149,42 +204,39 @@ public sealed class MultiStateTraceEventsTests
         string[] expected =
             [
                 "Info [MULTI] [CONNECT] transfer credentials: -",
-                "Info [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
+                "Info [MULTI] [CONNECT] [CPOOL] added connection 0. The cache now contains 1 members",
                 "Info [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47823, transport=3",
                 "Info [DNS] added",
                 "Info [MULTI] [CONNECT] Curl_conn_setup() -> 0",
                 "Info [MULTI] [CONNECT] -> [CONNECTING]",
                 "Info [DNS] [A+AAAA] cf_dns_start host 127.0.0.1:47823",
-                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 0ns",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]",
+                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 0us",
                 "Info [SETUP] happy eyeballing to origin 127.0.0.1:47823",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
                 "Info [HAPPY-EYEBALLS] init ip ballers for transport 3",
                 "Info   Trying 127.0.0.1:47823...",
                 "Info [HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
                 "Info [MULTI] [CONNECTING] pollset[fd=436 OUT], timeouts=0",
-                "Info [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=-1",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+                "Info [MULTI] [CONNECTING] multi_wait(fds=3, timeout=1000) tinternal=-1",
                 "Info [TCP] connected on fd=436",
-                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 0ns",
+                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 0us",
                 "Opened",
-                "Info [MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]",
+                "Info [MULTI] [CONNECTING] connected [CHAIN][DNS][SETUP][HAPPY-EYEBALLS][TCP]<fd=436>",
                 "Info [DNS] destroy",
-                "Info [MULTI] [CONNECTING] reduced to [0][TCP]",
+                "Info [MULTI] [CONNECTING] reduced to [CHAIN][TCP]<fd=436>",
                 "Info [MULTI] [CONNECTING] -> [PROTOCONNECT]",
                 "Info [MULTI] [PROTOCONNECT] -> [DO]",
-                "Info [TCP] query ALPN",
-                "Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
+                "Info [MULTI] [DO] xfer_setup: want_recv=1, want_send=1",
+                "Info [TCP] send(len=79) -> 0, 79",
                 "Info Request completely sent off",
                 "Info [MULTI] [DO] -> [DID]",
-                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 0ns",
-                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 0ns",
+                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 0us",
+                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 0us",
                 "Info [MULTI] [DID] -> [PERFORMING]",
                 "Info [MULTI] [PERFORMING] pollset[fd=436 IN], timeouts=0",
-                "Info [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=-1",
+                "Info [MULTI] [PERFORMING] multi_wait(fds=3, timeout=1000) tinternal=-1",
                 "ResponseHeader 17",
-                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0ns",
+                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0us",
                 "Info [MULTI] [PERFORMING] -> [DONE]",
                 "Info [MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0",
                 "Info [WRITE] [OUT] done",
@@ -192,6 +244,7 @@ public sealed class MultiStateTraceEventsTests
                 "Info [MULTI] [DONE] multi_done_locked, in use=0",
                 "Info Connection #0 to host 127.0.0.1:47823 left intact",
                 "Info [MULTI] [DONE] -> [COMPLETED]",
+                "Info [MULTI] [COMPLETED] [TIMEOUT] all cleared",
                 "Info [MULTI] [COMPLETED] -> [MSGSENT]",
                 "Info [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
             ];
@@ -226,27 +279,28 @@ public sealed class MultiStateTraceEventsTests
         string[] expected =
             [
                 "Info [MULTI] [CONNECT] transfer credentials: -",
-                "Reused",
                 "Info [MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
+                "Reused",
                 "Info [MULTI] [CONNECT] -> [CONNECTING]",
                 "Info [MULTI] [CONNECTING] -> [PROTOCONNECT]",
                 "Info [MULTI] [PROTOCONNECT] -> [DO]",
-                "Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0",
+                "Info [MULTI] [DO] xfer_setup: want_recv=1, want_send=1",
                 "RequestHeader 17",
                 "Info Request completely sent off",
                 "Info [MULTI] [DO] -> [DID]",
-                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 229ns",
-                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 229ns",
+                "Info [MULTI] [DID] [PGRS-PRETRANSFER] added 229us",
+                "Info [MULTI] [DID] [PGRS-POSTRANSFER] added 229us",
                 "Info [MULTI] [DID] -> [PERFORMING]",
                 "Info [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=0",
-                "Info [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=-1",
+                "Info [MULTI] [PERFORMING] multi_wait(fds=3, timeout=1000) tinternal=-1",
                 "ResponseHeader 17",
-                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 4002ns",
+                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 4002us",
                 "Info [MULTI] [PERFORMING] -> [DONE]",
                 "Info [MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0",
                 "Info [MULTI] [DONE] multi_done_locked, in use=0",
                 "Info Connection #0 to host 127.0.0.1:18712 left intact",
                 "Info [MULTI] [DONE] -> [COMPLETED]",
+                "Info [MULTI] [COMPLETED] [TIMEOUT] all cleared",
                 "Info [MULTI] [COMPLETED] -> [MSGSENT]",
                 "Info [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
             ];
@@ -276,30 +330,25 @@ public sealed class MultiStateTraceEventsTests
         string[] expected =
             [
                 "Info [MULTI] [CONNECT] transfer credentials: -",
-                "Info [MULTI] [CONNECT] [CPOOL] added connection 4. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] [PGRS-POSTQUEUE] set",
+                "Info [MULTI] [CONNECT] [CPOOL] added connection 4. The cache now contains 1 members",
                 "Info [MULTI] [CONNECT] Curl_conn_setup() -> 0",
                 "Info [MULTI] [CONNECT] -> [CONNECTING]",
-                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 69ns",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP]",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+                "Info [MULTI] [CONNECTING] [PGRS-NAMELOOKUP] added 69us",
                 "Info   Trying 127.0.0.1:1...",
                 "Info [MULTI] [CONNECTING] pollset[fd=3 OUT], timeouts=0",
-                "Info [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=-1",
-                "Info [MULTI] [CONNECTING] cf_setup_connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+                "Info [MULTI] [CONNECTING] multi_wait(fds=3, timeout=1000) tinternal=-1",
                 "Info [MULTI] [CONNECTING] Curl_multi_will_close fd=3",
                 "Info connect to 127.0.0.1 port 1 from 0.0.0.0 port 0 failed: Connection refused",
                 "Info Failed to connect to 127.0.0.1:1 after 2024 ms: Could not connect to server",
-                "Info [MULTI] [CONNECTING] failed to connect [0][!DNS][!SETUP][!HAPPY-EYEBALLS]",
+                "Info [MULTI] [CONNECTING] failed to connect [CHAIN][!DNS][!SETUP][!HAPPY-EYEBALLS]",
                 "Info [MULTI] [CONNECTING] connect failed -> 7",
                 "Info [MULTI] [CONNECTING] multi_done: status: 7 prem: 1 done: 0",
                 "Info [MULTI] [CONNECTING] multi_done_locked, in use=0",
                 "Info [MULTI] [CONNECTING] multi_done, terminating conn #4 to 127.0.0.1:1, forbid=0, close=0, premature=1, conn_multiplex=0",
                 "Info closing connection #4",
                 "Info [MULTI] [CONNECTING] -> [COMPLETED]",
-                "Info [MULTI] [COMPLETED] [PGRS-PRETRANSFER] added 2024209ns",
-                "Info [MULTI] [COMPLETED] [PGRS-POSTRANSFER] added 2024209ns",
-                "Info [MULTI] [COMPLETED] [PGRS-STARTTRANSFER] added 2024209ns",
+                "Info [MULTI] [COMPLETED] [TIMEOUT] all cleared",
                 "Info [MULTI] [COMPLETED] -> [MSGSENT]",
                 "Info [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
             ];
@@ -325,9 +374,9 @@ public sealed class MultiStateTraceEventsTests
             [
                 "Info [MULTI] [CONNECTING] Curl_multi_will_close fd=3",
                 "Info connect to 127.0.0.2 port 80 from 0.0.0.0 port 0 failed: Connection refused",
-                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 0ns",
+                "Info [MULTI] [CONNECTING] [PGRS-CONNECT] added 0us",
                 "Opened",
-                "Info [MULTI] [CONNECTING] connected [0][DNS][SETUP][HAPPY-EYEBALLS][TCP]",
+                "Info [MULTI] [CONNECTING] connected [CHAIN][DNS][SETUP][HAPPY-EYEBALLS][TCP]<fd=3>",
             ];
         Diagnostics.Assert("recorded calls", string.Join(" | ", expected), string.Join(" | ", inner.Calls));
         CollectionAssert.AreEqual(expected, inner.Calls);
@@ -366,13 +415,15 @@ public sealed class MultiStateTraceEventsTests
         string[] expected =
             [
                 "Info [MULTI] [PERFORMING] pollset[fd=3 IN], timeouts=0",
-                "Info [MULTI] [PERFORMING] multi_wait(fds=1, timeout=1000) tinternal=-1",
-                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0ns",
+                "Info [MULTI] [PERFORMING] multi_wait(fds=3, timeout=1000) tinternal=-1",
+                "Info [MULTI] [PERFORMING] [PGRS-STARTTRANSFER] added 0us",
                 "Info [MULTI] [PERFORMING] -> [DONE]",
                 "Info [MULTI] [DONE] multi_done: status: 0 prem: 0 done: 0",
                 "Info [MULTI] [DONE] multi_done_locked, in use=0",
+                "Info [MULTI] [DONE] multi_done, terminating conn #0 to , forbid=0, close=1, premature=0, conn_multiplex=0",
                 "Info shutting down connection #0",
                 "Info [MULTI] [DONE] -> [COMPLETED]",
+                "Info [MULTI] [COMPLETED] [TIMEOUT] all cleared",
                 "Info [MULTI] [COMPLETED] -> [MSGSENT]",
                 "Info [MULTI] [COMPLETED] removed from multi, mid=1, running=0, total=1",
             ];
@@ -434,7 +485,7 @@ public sealed class MultiStateTraceEventsTests
 
         int stream = inner.Calls.IndexOf("Info " + opened);
         Diagnostics.Act("call before the stream line", inner.Calls[stream - 1]);
-        Assert.AreEqual("Info [MULTI] [DO] xfer_setup: recv_idx=0, send_idx=0", inner.Calls[stream - 1]);
+        Assert.AreEqual("Info [MULTI] [DO] xfer_setup: want_recv=1, want_send=1", inner.Calls[stream - 1]);
         CollectionAssert.Contains(inner.Calls.Take(stream).ToList(), "Info [MULTI] [PROTOCONNECT] -> [DO]");
     }
 

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
 
@@ -10,9 +11,36 @@ public sealed partial class TcpConnector
     /// CONNECT with <c>:protocol connect-udp</c> (RFC 9298), with curl 8.24.0's <c>-v</c> lines (measured, BL-7049).
     /// Any <c>2xx</c> opens it, with or without <c>capsule-protocol</c>; any other status is exit 7
     /// <c>Failed to establish CONNECT-UDP tunnel, response &lt;n&gt;</c>, and an exchange that fails is exit 56. A
-    /// <c>407</c> is not answered, and nothing goes to the header output.
+    /// <c>407</c> is not answered, and nothing goes to the header output. The proxy's connection is disposed unless the
+    /// tunnel opens, a cancelled or timed-out CONNECT included (BL-7555).
     /// </summary>
     private async ValueTask<(IConnection? Tunnel, MultiplexedConnectResult? Failure)> OpenHttp2UdpTunnelAsync(
+        IConnection connection,
+        TunnelRequest tunnel,
+        string? proxyAuthorization,
+        CancellationToken cancellationToken)
+    {
+        (IConnection? Tunnel, MultiplexedConnectResult? Failure) result = default;
+        ExceptionDispatchInfo? exception = null;
+        try
+        {
+            result = await ExchangeHttp2ConnectUdpAsync(connection, tunnel, proxyAuthorization, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception caught)
+        {
+            exception = ExceptionDispatchInfo.Capture(caught);
+        }
+
+        if (result.Tunnel is null)
+        {
+            await connection.DisposeAsync().ConfigureAwait(false);
+            exception?.Throw();
+        }
+
+        return result;
+    }
+
+    private static async ValueTask<(IConnection? Tunnel, MultiplexedConnectResult? Failure)> ExchangeHttp2ConnectUdpAsync(
         IConnection connection,
         TunnelRequest tunnel,
         string? proxyAuthorization,
@@ -26,11 +54,10 @@ public sealed partial class TcpConnector
         (int StatusCode, Http2ProxyTunnelConnection? Tunnel) opened;
         try
         {
-            opened = await Http2ProxyTunnelConnection.OpenAsync(connection, headerFields, fields => replyFields = fields, cancellationToken).ConfigureAwait(false);
+            opened = await Http2ProxyTunnelConnection.OpenAsync(connection, headerFields, fields => replyFields = fields, reportGoAway: null, cancellationToken).ConfigureAwait(false);
         }
         catch (Http2ProxyConnectFailedException failure)
         {
-            await connection.DisposeAsync().ConfigureAwait(false);
             events.ReportInfo(failure.Message);
             return (null, MultiplexedConnectResult.Failed(CurlExitCode.RecvError, failure.Message));
         }
@@ -38,7 +65,6 @@ public sealed partial class TcpConnector
         ReportConnectUdpReply(events, opened.StatusCode, replyFields);
         if (opened.Tunnel is null)
         {
-            await connection.DisposeAsync().ConfigureAwait(false);
             var message = $"Failed to establish CONNECT-UDP tunnel, response {opened.StatusCode}";
             events.ReportInfo(message);
             return (null, MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, message));

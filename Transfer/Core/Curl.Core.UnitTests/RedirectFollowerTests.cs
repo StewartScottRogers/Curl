@@ -392,6 +392,25 @@ public sealed class RedirectFollowerTests
         Assert.AreEqual("Digest nc=00000001", handler.Contexts[1].Http!.KeptProxyDigestAuthorization);
     }
 
+    // curl 8.24.0 keeps the proxy's picked scheme and nonce over every redirect, the server's nonce only on its own origin (measured, BL-7542).
+    [TestMethod]
+    [DataRow(Next, true, DisplayName = "same-origin")]
+    [DataRow("http://localhost:18203/next", false, DisplayName = "other-host")]
+    public async Task FollowAsync_HopHeldDigestNonces_KeepsTheServersOnlyOnItsOrigin(string target, bool keepsServers)
+    {
+        TransferResult first = Redirect(302, target) with
+        {
+            Report = Redirect(302, target).Report! with { HoldsDigestNonce = true, HoldsProxyDigestNonce = true, ProxyAuthSchemePicked = HttpAuthSchemes.Basic },
+        };
+        ScriptedHandler handler = new(first, Ok(200, 0));
+
+        await Follow(handler, Context(Location(), credentials: true));
+
+        Assert.AreEqual(keepsServers, handler.Contexts[1].Http!.HoldsDigestNonce);
+        Assert.IsTrue(handler.Contexts[1].Http!.HoldsProxyDigestNonce);
+        Assert.AreEqual(HttpAuthSchemes.Basic, handler.Contexts[1].Http!.ProxyAuthSchemePicked);
+    }
+
     [TestMethod]
     public async Task FollowAsync_AfterAnHttp10Response_SendsEveryLaterHopAsHttp10()
     {
@@ -1375,6 +1394,8 @@ public sealed class RedirectFollowerTests
 
         TransferResult result = await Follow(handler, Context(Location()), policy);
 
+        Diagnostics.Assert("result.ExitCode", CurlExitCode.UnsupportedProtocol, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, result.ExitCode);
         Diagnostics.Assert("result.ErrorMessage", "Protocol \"file\" is disabled (in redirect)", result.ErrorMessage);
         Assert.AreEqual("Protocol \"file\" is disabled (in redirect)", result.ErrorMessage);
     }

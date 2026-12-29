@@ -79,7 +79,7 @@ public sealed class ConnectTunnelVerboseLinesTests
         Diagnostics.Arrange("status code", statusCode);
         Diagnostics.Arrange("for CONNECT-UDP", forConnectUdp);
 
-        ConnectTunnelVerboseLines.ReportReplyHead(events, System.Text.Encoding.Latin1.GetBytes(head), statusCode, null, digestNonceIsStale: false, forConnectUdp);
+        ConnectTunnelVerboseLines.ReportReplyHead(events, System.Text.Encoding.Latin1.GetBytes(head), [], statusCode, forConnectUdp);
 
         Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));
         Diagnostics.Assert("ignoring line", expected, events.Transcript.Count > 2 ? events.Transcript[2] : "(missing)");
@@ -95,7 +95,7 @@ public sealed class ConnectTunnelVerboseLinesTests
         Diagnostics.Arrange("status code", statusCode);
         Diagnostics.Arrange("for CONNECT-UDP", forConnectUdp);
 
-        ConnectTunnelVerboseLines.ReportReplyHead(events, "HTTP/1.1 101 X\r\nContent-Length: 0\r\nX-Length: 1\r\n\r\n"u8, statusCode, null, digestNonceIsStale: false, forConnectUdp);
+        ConnectTunnelVerboseLines.ReportReplyHead(events, "HTTP/1.1 101 X\r\nContent-Length: 0\r\nX-Length: 1\r\n\r\n"u8, [], statusCode, forConnectUdp);
 
         var anyIgnoringLine = events.Transcript.Any(line => line.StartsWith("* ", StringComparison.Ordinal));
         Diagnostics.Act("transcript", string.Join(" | ", events.Transcript));

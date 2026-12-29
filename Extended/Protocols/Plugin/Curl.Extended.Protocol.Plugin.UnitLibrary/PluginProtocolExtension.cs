@@ -40,7 +40,7 @@ public static class PluginProtocolExtension
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(extensionSchemes);
         return services.ProcessStarter is { } starter
-            ? Create(starter.ReadEnvironmentVariable, OperatingSystem.IsWindows(), ListHelperFiles, new ExtensionHelperProcessStarter(starter), extensionSchemes)
+            ? Create(starter.ReadEnvironmentVariable, OperatingSystem.IsWindows(), ListHelperFiles, new ExtensionHelperProcessStarter(starter, services.RedirectedStandardError), extensionSchemes)
             : Create(ReadProcessEnvironmentVariable, OperatingSystem.IsWindows(), ListHelperFiles, new SystemHelperProcessStarter(), extensionSchemes);
     }
 

@@ -34,7 +34,7 @@ public sealed class ConnectAttemptTraceEventsTests
         var inner = new CountingTransferEvents();
         Diagnostics.Arrange("host", "127.0.0.1");
         Diagnostics.Arrange("endpoint", IPv4);
-        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: true, tracesTcp: true);
+        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: true, tracesTcp: true, runsOnWindows: true);
 
         events.ReportInfo("  Trying 127.0.0.1:48763...");
         events.AttemptConnected(IPv4);
@@ -47,6 +47,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "[HAPPY-EYEBALLS] check for next AAAA address: none",
             "[HAPPY-EYEBALLS] check for next A address: found",
             "[HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0",
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
             "  Trying 127.0.0.1:48763...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
@@ -54,8 +55,10 @@ public sealed class ConnectAttemptTraceEventsTests
             "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=3>",
             "[TCP] connected on fd=3",
             "[HAPPY-EYEBALLS] connect attempt #0 successful",
+            "[HAPPY-EYEBALLS] merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd=3>",
             "[HAPPY-EYEBALLS] Connected to 127.0.0.1 (127.0.0.1) port 48763",
         };
         Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
@@ -69,7 +72,7 @@ public sealed class ConnectAttemptTraceEventsTests
         var inner = new CountingTransferEvents();
         Diagnostics.Arrange("host", "localhost");
         Diagnostics.Arrange("second family delay", TimeSpan.FromMilliseconds(200));
-        var events = new ConnectAttemptTraceEvents(inner, "localhost", tracesHappyEyeballs: true, tracesTcp: true);
+        var events = new ConnectAttemptTraceEvents(inner, "localhost", tracesHappyEyeballs: true, tracesTcp: true, runsOnWindows: true);
 
         events.RaceStarting(TimeSpan.FromMilliseconds(200));
         events.ReportInfo("  Trying [::1]:48763...");
@@ -84,6 +87,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "[HAPPY-EYEBALLS] want to do more",
             "[HAPPY-EYEBALLS] check for next AAAA address: found",
             "[HAPPY-EYEBALLS] starting first attempt for ipv6 -> 0",
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
             "  Trying [::1]:48763...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
@@ -99,6 +103,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "[HAPPY-EYEBALLS] check for next A address: found",
             "[HAPPY-EYEBALLS] starting next attempt for ipv4 -> 0",
             "[TCP] not connected yet on fd=3",
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
             "  Trying 127.0.0.1:48763...",
             "[TCP] Set TCP_KEEP* on fd=4",
             "[TCP] cf_socket_open() -> 0, fd=4",
@@ -107,11 +112,13 @@ public sealed class ConnectAttemptTraceEventsTests
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=4",
             "[HAPPY-EYEBALLS] adjust_pollset -> 0, 2 socks",
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=4>",
             "[TCP] not connected yet on fd=3",
             "[TCP] connected on fd=4",
             "[HAPPY-EYEBALLS] connect attempt #1 successful",
             "[TCP] destroy",
             "[TCP] cf_socket_close, fd=3",
+            "[HAPPY-EYEBALLS] merged winner [CHAIN][!DNS][!SETUP][HAPPY-EYEBALLS][TCP]<fd=4>",
             "[HAPPY-EYEBALLS] Connected to localhost (127.0.0.1) port 48763",
         };
         Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
@@ -123,7 +130,7 @@ public sealed class ConnectAttemptTraceEventsTests
     {
         // curl -s -v --trace-config happy-eyeballs,tcp http://127.0.0.1:1/, one poll round kept.
         var inner = new CountingTransferEvents();
-        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: true, tracesTcp: true);
+        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: true, tracesTcp: true, runsOnWindows: true);
         var refused = new IPEndPoint(IPAddress.Loopback, 1);
         Diagnostics.Arrange("host", "127.0.0.1");
         Diagnostics.Arrange("refused endpoint", refused);
@@ -138,6 +145,7 @@ public sealed class ConnectAttemptTraceEventsTests
 
         var expected = new[]
         {
+            "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
             "  Trying 127.0.0.1:1...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
@@ -168,7 +176,7 @@ public sealed class ConnectAttemptTraceEventsTests
         Diagnostics.Arrange("traces happy eyeballs", tracesHappyEyeballs);
         Diagnostics.Arrange("traces TCP", tracesTcp);
         Diagnostics.Arrange("prefix", prefix);
-        var events = new ConnectAttemptTraceEvents(inner, "localhost", tracesHappyEyeballs, tracesTcp);
+        var events = new ConnectAttemptTraceEvents(inner, "localhost", tracesHappyEyeballs, tracesTcp, runsOnWindows: true);
 
         events.RaceStarting(TimeSpan.FromMilliseconds(200));
         events.ReportInfo("  Trying [::1]:48763...");
@@ -207,25 +215,25 @@ public sealed class ConnectAttemptTraceEventsTests
         var subset = new[]
         {
             "[HAPPY-EYEBALLS] next HAPPY_EYEBALLS timeout in 200ms",
-            "[TIMER] [HAPPY_EYEBALLS] set for 200000ns",
+            "[TIMER] [HAPPY_EYEBALLS] set for 200000us",
             "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms",
             "[HAPPY-EYEBALLS] connect attempt #1 successful",
-            "[TIMER] [HAPPY_EYEBALLS] cleared",
             "[HAPPY-EYEBALLS] Connected to localhost (127.0.0.1) port 48763",
+            "[TIMER] [HAPPY_EYEBALLS] cleared",
         };
         Diagnostics.Assert("expected lines missing from the calls", 0, subset.Count(line => !inner.Calls.Contains(line)));
         CollectionAssert.IsSubsetOf(subset, inner.Calls);
         var timeoutAt = inner.Calls.IndexOf("[HAPPY-EYEBALLS] next HAPPY_EYEBALLS timeout in 200ms");
         Diagnostics.Act("line after the timeout line", inner.Calls[timeoutAt + 1]);
         Diagnostics.Act("second line after the timeout line", inner.Calls[timeoutAt + 2]);
-        Diagnostics.Assert("line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] set for 200000ns", inner.Calls[timeoutAt + 1]);
-        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] set for 200000ns", inner.Calls[timeoutAt + 1]);
+        Diagnostics.Assert("line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] set for 200000us", inner.Calls[timeoutAt + 1]);
+        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] set for 200000us", inner.Calls[timeoutAt + 1]);
         Diagnostics.Assert("second line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 2]);
         Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 2]);
         var connectedAt = inner.Calls.IndexOf("[HAPPY-EYEBALLS] Connected to localhost (127.0.0.1) port 48763");
         Diagnostics.Act("line before Connected", inner.Calls[connectedAt - 1]);
-        Diagnostics.Assert("line before Connected", "[TIMER] [HAPPY_EYEBALLS] cleared", inner.Calls[connectedAt - 1]);
-        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] cleared", inner.Calls[connectedAt - 1]);
+        Diagnostics.Assert("line after Connected", "[TIMER] [HAPPY_EYEBALLS] cleared", inner.Calls[connectedAt + 1]);
+        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] cleared", inner.Calls[connectedAt + 1]);
     }
 
     [TestMethod]
@@ -262,8 +270,8 @@ public sealed class ConnectAttemptTraceEventsTests
         events.AttemptConnected(IPv4);
         Diagnostics.Act("calls", Lines(inner.Calls));
 
-        string[] expiry = tracesTimerExpiry ? ["[TIMER] [CONNECTTIMEOUT] expires in 1000000ns"] : [];
-        var expected = new[] { "[TIMER] [CONNECTTIMEOUT] set for 1000000ns", "  Trying 127.0.0.1:48763..." }
+        string[] expiry = tracesTimerExpiry ? ["[TIMER] [CONNECTTIMEOUT] expires in 1000000us"] : [];
+        var expected = new[] { "[TIMER] [CONNECTTIMEOUT] set for 1000000us", "  Trying 127.0.0.1:48763..." }
             .Concat(expiry)
             .Concat(["[TIMER] [CONNECTTIMEOUT] gives multi timeout in 1000ms", "[TIMER] [HAPPY_EYEBALLS] cleared"])
             .ToArray();
@@ -292,14 +300,14 @@ public sealed class ConnectAttemptTraceEventsTests
 
         var expected = new[]
         {
-            "[TIMER] [CONNECTTIMEOUT] set for 1000000ns",
+            "[TIMER] [CONNECTTIMEOUT] set for 1000000us",
             "  Trying [::1]:48763...",
-            "[TIMER] [HAPPY_EYEBALLS] set for 200000ns",
-            "[TIMER] [HAPPY_EYEBALLS] expires in 200000ns",
-            "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns",
+            "[TIMER] [HAPPY_EYEBALLS] set for 200000us",
+            "[TIMER] [HAPPY_EYEBALLS] expires in 200000us",
+            "[TIMER] [CONNECTTIMEOUT] expires in 1000000us",
             "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms",
             "  Trying 127.0.0.1:48763...",
-            "[TIMER] [CONNECTTIMEOUT] expires in 800000ns",
+            "[TIMER] [CONNECTTIMEOUT] expires in 800000us",
             "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 800ms",
             "[TIMER] [HAPPY_EYEBALLS] cleared",
         };
@@ -323,7 +331,7 @@ public sealed class ConnectAttemptTraceEventsTests
 
         var expected = new[]
         {
-            "[TIMER] [TIMEOUT] set for 5000000ns",
+            "[TIMER] [TIMEOUT] set for 5000000us",
             "  Trying 127.0.0.1:48763...",
             "[TIMER] [TIMEOUT] gives multi timeout in 5000ms",
             "[TIMER] [HAPPY_EYEBALLS] cleared",
@@ -333,8 +341,8 @@ public sealed class ConnectAttemptTraceEventsTests
     }
 
     [TestMethod]
-    [DataRow(5, 1, "CONNECTTIMEOUT", 1000, "[TIMER] [CONNECTTIMEOUT] expires in 1000000ns", "[TIMER] [TIMEOUT] expires in 5000000ns")]
-    [DataRow(1, 5, "TIMEOUT", 1000, "[TIMER] [TIMEOUT] expires in 1000000ns", "[TIMER] [CONNECTTIMEOUT] expires in 5000000ns")]
+    [DataRow(5, 1, "CONNECTTIMEOUT", 1000, "[TIMER] [CONNECTTIMEOUT] expires in 1000000us", "[TIMER] [TIMEOUT] expires in 5000000us")]
+    [DataRow(1, 5, "TIMEOUT", 1000, "[TIMER] [TIMEOUT] expires in 1000000us", "[TIMER] [CONNECTTIMEOUT] expires in 5000000us")]
     public void MaxTimeAndAConnectTimeout_SetBothAndTheNearestGivesTheMultiTimeout(
         int maxTimeSeconds, int connectTimeoutSeconds, string nearest, int nearestMilliseconds, string firstExpiry, string secondExpiry)
     {
@@ -354,8 +362,8 @@ public sealed class ConnectAttemptTraceEventsTests
 
         var expected = new[]
         {
-            $"[TIMER] [TIMEOUT] set for {maxTimeSeconds * 1000000}ns",
-            $"[TIMER] [CONNECTTIMEOUT] set for {connectTimeoutSeconds * 1000000}ns",
+            $"[TIMER] [TIMEOUT] set for {maxTimeSeconds * 1000000}us",
+            $"[TIMER] [CONNECTTIMEOUT] set for {connectTimeoutSeconds * 1000000}us",
             "  Trying 127.0.0.1:48763...",
             firstExpiry,
             secondExpiry,
@@ -386,9 +394,9 @@ public sealed class ConnectAttemptTraceEventsTests
 
         var expected = new[]
         {
-            "[TIMER] [TIMEOUT] set for 5000000ns",
+            "[TIMER] [TIMEOUT] set for 5000000us",
             "  Trying [::1]:48763...",
-            "[TIMER] [HAPPY_EYEBALLS] set for 200000ns",
+            "[TIMER] [HAPPY_EYEBALLS] set for 200000us",
             "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms",
             "  Trying 127.0.0.1:48763...",
             "[TIMER] [TIMEOUT] gives multi timeout in 4800ms",
@@ -465,7 +473,7 @@ public sealed class ConnectAttemptTraceEventsTests
         var inner = new CountingTransferEvents();
         Diagnostics.Arrange("host", "h");
         Diagnostics.Arrange("endpoint", IPv4);
-        var events = new ConnectAttemptTraceEvents(inner, "h", tracesHappyEyeballs: true, tracesTcp: true);
+        var events = new ConnectAttemptTraceEvents(inner, "h", tracesHappyEyeballs: true, tracesTcp: true, runsOnWindows: true);
 
         events.ReportInfo("Host h:80 was resolved.");
         events.ReportConnectionOpened(new ConnectionOpenedEvent { HostName = "h", RemoteEndPoint = IPv4, LocalEndPoint = IPv4, ConnectionNumber = 0 });

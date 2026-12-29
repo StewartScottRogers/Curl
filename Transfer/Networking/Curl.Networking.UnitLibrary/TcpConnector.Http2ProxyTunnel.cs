@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using Curl.Http2;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
@@ -17,11 +18,12 @@ public sealed partial class TcpConnector
 
     /// <summary>
     /// Tunnels through an HTTPS proxy that agreed on <c>h2</c> with an HTTP/2 <c>CONNECT</c> stream
-    /// (<see cref="Http2ProxyTunnelConnection" />, ADR-0408), with curl 8.18.0's <c>-v</c> lines
-    /// (measured, BL-1413 Notes): <c>Establish HTTP/2 proxy tunnel to</c> first; on a <c>2xx</c>
-    /// <c>CONNECT tunnel established, response</c> then <c>CONNECT phase completed</c>, the reverse
-    /// of the HTTP/1.1 tunnel's order. Any other answer is exit 7 with curl's
-    /// <c>Could not connect to server</c> and no line for the proxy's reply; a proxy that closes its
+    /// (<see cref="Http2ProxyTunnelConnection" />, ADR-0408), with curl 8.24.0's <c>-v</c> lines
+    /// (measured, BL-7073 and BL-7543 Notes): <c>Proxy auth using</c> when a scheme is picked; <c>Establishing
+    /// HTTP/2 proxy tunnel to</c>; the answer's status and header fields, with a <c>407</c>'s <c>authentication problem,
+    /// ignoring.</c> line after the challenge the sent value used; on a <c>2xx</c> <c>CONNECT tunnel established, response</c> then <c>CONNECT phase completed for
+    /// HTTP/2 proxy</c>, the reverse of the HTTP/1.1 tunnel's order; a GOAWAY is a line of its own whenever it is
+    /// read. Any other answer is exit 7 with curl's <c>Could not connect to server</c>; a proxy that closes its
     /// connection first is exit 7 with <c>proxy closed connection</c>, and one that resets or refuses the
     /// stream, or whose connection fails, is exit 56 (STD-523, ADR-1686).
     /// </summary>
@@ -32,8 +34,7 @@ public sealed partial class TcpConnector
         CancellationToken cancellationToken)
     {
         var events = tunnel.Target.Events;
-        var authority = HttpProxyTunnel.FormatAuthority(tunnel.Destination.Host, tunnel.Destination.Port);
-        events.ReportInfo($"Establish HTTP/2 proxy tunnel to {authority}");
+        ConnectTunnelVerboseLines.ReportBeforeConnect(events, ProxyAuthRequestOf(tunnel.Destination, tunnel.Proxy), proxyAuthorization, answersChallenge: false, "HTTP/2");
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelRequested(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port);
         var headerFields = Http2ProxyTunnelConnection.ConnectHeaderFields(tunnel.Destination.Host, tunnel.Destination.Port, tunnel.Proxy, _proxyTunnelOptions, proxyAuthorization);
         (int StatusCode, Http2ProxyTunnelConnection? Tunnel) opened = default;
@@ -41,7 +42,12 @@ public sealed partial class TcpConnector
         ExceptionDispatchInfo? exception = null;
         try
         {
-            opened = await Http2ProxyTunnelConnection.OpenAsync(dialed.Connection, headerFields, cancellationToken).ConfigureAwait(false);
+            opened = await Http2ProxyTunnelConnection.OpenAsync(
+                dialed.Connection,
+                headerFields,
+                fields => ReportHttp2ConnectReply(fields, events, proxyAuthorization),
+                events.ReportInfo,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (Http2ProxyConnectFailedException failure)
         {
@@ -65,13 +71,38 @@ public sealed partial class TcpConnector
 
         EndProxyAuthorization(proxyAuthorization);
         events.ReportInfo($"CONNECT tunnel established, response {statusCode}");
-        events.ReportInfo("CONNECT phase completed");
+        events.ReportInfo("CONNECT phase completed for HTTP/2 proxy");
+        tunnelConnection.ProxyClosedMessage = ProxyClosedMessageUnder(tunnel.Target.UseTls, OperatingSystem.IsWindows());
         var timings = new ConnectTimings(tunnel.Started, tunnel.NameResolved, timeProvider.GetTimestamp(), null);
         new NetworkDiagnosticLog(tunnel.Target.DiagnosticLog).TunnelEstablished(tunnel.Proxy, tunnel.Destination.Host, tunnel.Destination.Port, statusCode);
         var securing = SecureWhenAskedAsync(dialed with { Connection = tunnelConnection }, tunnel.Target, timings, NoRecordedConnectCode, cancellationToken);
         var secured = await CarryingConnectReplyAsync(securing, dialed, new ConnectReply(NoRecordedConnectCode, 0, 0)).ConfigureAwait(false);
         return secured.WithProxyAuthenticatedWithNegotiate(IsNegotiateValue(proxyAuthorization));
     }
+
+    // curl's lines for the proxy's answer: the status, then the fields after :status, which comes first.
+    private static void ReportHttp2ConnectReply(IReadOnlyList<HeaderField> fields, ITransferEvents events, string? proxyAuthorization)
+    {
+        events.ReportInfo($"CONNECT Response Status {fields[0].Value}");
+        events.ReportInfo($"Response Headers ({fields.Count - 1} total):");
+        var refusedSchemes = fields[0].Value == "407"
+            ? ConnectTunnelVerboseLines.RefusedSchemes(proxyAuthorization, DigestStaleChallenge.IsOfferedIn([.. fields.Select(field => field.Value)]))
+            : [];
+        foreach (var field in fields.Skip(1))
+        {
+            var line = $"{field.Name}: {field.Value}";
+            events.ReportInfo($"  {line}");
+            ConnectTunnelVerboseLines.ReportProblemLines(events, line, refusedSchemes);
+        }
+    }
+
+    /// <summary>
+    /// Gives curl's exit-56 message for a proxy that closes its connection cleanly under the target's TLS: off
+    /// Windows the OpenSSL build reads it as a system-call failure (measured with curl 8.24.0 on Linux, BL-7073
+    /// Notes); <see langword="null" />, the exit code's own text, on Windows and for a target without TLS.
+    /// </summary>
+    internal static string? ProxyClosedMessageUnder(bool targetUsesTls, bool isWindows) =>
+        targetUsesTls && !isWindows ? "OpenSSL SSL_read: SSL_ERROR_SYSCALL, errno 0" : null;
 
     /// <summary>
     /// Gives the failure of a CONNECT that opened no tunnel: exit 56 with <paramref name="unansweredMessage" /> when the

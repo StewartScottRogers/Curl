@@ -123,10 +123,18 @@ public static partial class LibcurlSourceCode
     {
         uint requested = CurlAuthBits.Where(pair => (options.RequestedAuthSchemes & pair.Key) != 0).Aggregate(0u, (all, pair) => all | pair.Value);
         uint bits = options.EveryAuthSchemeRequested ? AuthAny & ~(AuthNamedSchemes & ~requested) : requested;
-        bits |= options.BearerToken is null ? 0 : AuthBearer;
-        bits |= options.AwsSigV4 is null ? 0 : AuthAwsSigV4;
+        bits |= AuthBitsOfOtherOptions(options);
         return bits == 0 ? [] : [SetoptBitmask("CURLOPT_HTTPAUTH", bits, AuthNames)];
     }
+
+    /// <summary>
+    /// The bits <c>--oauth2-bearer</c>, <c>--aws-sigv4</c> and <c>--httpsig-algo</c> add; curl's tool sets the last,
+    /// <c>CURLAUTH_HTTPSIG</c>, for the algorithm option alone, and names it with no constant (BL-7519).
+    /// </summary>
+    private static uint AuthBitsOfOtherOptions(CommandLineOptions options) =>
+        (options.BearerToken is null ? 0 : AuthBearer)
+        | (options.AwsSigV4 is null ? 0 : AuthAwsSigV4)
+        | (options.HttpSignatureAlgorithm is null ? 0 : AuthHttpSignature);
 
     /// <summary>
     /// The lines of curl 8.22.0's <c>ssl_ca_setopts</c> and <c>ssl_setopts</c> for the server and the proxy,

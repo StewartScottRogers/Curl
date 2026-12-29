@@ -110,6 +110,25 @@ public sealed class MaxTimeWatchdog : IDisposable
     }
 
     /// <summary>
+    /// Gets the failure of an attempt <paramref name="cancelled" /> ended: <see cref="Failure" />, or curl 8.24.0's
+    /// <c>Resolving timed out after N milliseconds</c> when the cancellation reached the attempt's connect while it
+    /// was resolving a host name (<see cref="ConnectCancellationKeys.ArrivedWhileResolving" />, BL-7548).
+    /// </summary>
+    /// <param name="cancelled">What <see cref="Token" />'s cancellation made the attempt throw.</param>
+    /// <returns>The failure.</returns>
+    public TransferResult FailureOf(OperationCanceledException cancelled)
+    {
+        ArgumentNullException.ThrowIfNull(cancelled);
+        TransferResult failure = Failure;
+        return cancelled.Data[ConnectCancellationKeys.ArrivedWhileResolving] is true && !transferStarted
+            ? TransferResult.Failure(
+                CurlExitCode.OperationTimedOut,
+                string.Create(CultureInfo.InvariantCulture, $"Resolving timed out after {(long)elapsedWhenTimedOut.TotalMilliseconds} milliseconds"),
+                failure.BytesTransferred)
+            : failure;
+    }
+
+    /// <summary>
     /// Starts a watchdog for curl's <c>-m</c> as given on the command line: none, like
     /// <c>-m 0</c>, watches nothing.
     /// </summary>

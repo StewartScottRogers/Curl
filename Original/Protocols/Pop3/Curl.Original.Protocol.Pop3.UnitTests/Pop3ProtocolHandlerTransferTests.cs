@@ -84,6 +84,7 @@ public sealed class Pop3ProtocolHandlerTransferTests
         Diagnostics.Assert("last download report", (52L, (long?)null), run.Progress.Downloaded[^1]);
         Assert.IsTrue(run.Progress.Started);
         Assert.AreEqual((52L, (long?)null), run.Progress.Downloaded[^1]);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]
@@ -132,17 +133,18 @@ public sealed class Pop3ProtocolHandlerTransferTests
         Assert.IsEmpty(run.Output);
         Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.WeirdServerReply, "Weird server reply"), run.Result);
+        CollectionAssert.AreEqual(new[] { "reset", "done" }, run.Progress.Meter);
     }
 
     [TestMethod]
     [DataRow(Url + "1", "RETR 1", DisplayName = "RETR=CLOSE")]
     [DataRow(Url, "LIST", DisplayName = "LIST=CLOSE")]
-    public async Task ExecuteAsync_ServerClosesBeforeTheStatusLine_FailsWithExit56WithoutQuit(string url, string command)
+    public async Task ExecuteAsync_ServerClosesBeforeTheStatusLine_FailsWithExit56AfterQuit(string url, string command)
     {
         Pop3Run run = await RunAsync(url, Opening);
 
-        Diagnostics.Diff("sent", Capa + command + "\r\n", run.Sent);
-        Assert.AreEqual(Capa + command + "\r\n", run.Sent);
+        Diagnostics.Diff("sent", Capa + command + "\r\n" + Quit, run.Sent);
+        Assert.AreEqual(Capa + command + "\r\n" + Quit, run.Sent);
         Diagnostics.AssertResult(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.RecvError, Pop3SessionMessages.ResponseReadingFailed), run.Result);
     }

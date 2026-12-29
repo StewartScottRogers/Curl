@@ -376,20 +376,11 @@ internal sealed partial class ManagedEasyTransfer(
     private readonly TransferHeaderStore headers = new();
 
     /// <summary>
-    /// The <c>WWW-Authenticate</c> values of the 401 that ended the last perform, which the next
-    /// perform's first request answers when Digest is then the one scheme allowed, as libcurl
-    /// 8.22.0 keeps its Digest state on the easy handle (BL-2747, ADR-0692); empty after any other
-    /// outcome and after <see cref="Reset" />.
+    /// What the last perform left of its HTTP authentication, which the next perform's first request goes on from, as libcurl
+    /// keeps it on the easy handle (BL-2747, BL-2709, BL-7518); kept through a perform that ends with no result, and
+    /// <see cref="KeptHttpAuthentication.None" /> before any perform and after <see cref="Reset" />.
     /// </summary>
-    private IReadOnlyList<string> keptDigestChallenges = [];
-
-    /// <summary>
-    /// The scheme the last perform's server picked (<see cref="TransferReport.AuthSchemePicked" />), which the next
-    /// perform starts from, as libcurl 8.22.0 keeps <c>data->state.authhost.picked</c> on the easy handle and
-    /// <c>Curl_pretransfer</c> resets only <c>want</c> (upstream test694, BL-2709); kept through a perform that ends
-    /// with no result, and <see cref="HttpAuthSchemes.None" /> before any perform and after <see cref="Reset" />.
-    /// </summary>
-    private HttpAuthSchemes keptAuthSchemePicked;
+    private KeptHttpAuthentication keptAuthentication = KeptHttpAuthentication.None;
 
     /// <summary>The alt-svc cache the handle's first perform opened, kept across performs and <see cref="Reset" /> and saved by <see cref="DisposeAsync" /> (BL-2671).</summary>
     private AltSvcTransferCache? handleAltSvc;
@@ -398,25 +389,20 @@ internal sealed partial class ManagedEasyTransfer(
     private CookieEngine? handleCookieJar;
 
     /// <summary>
-    /// The <c>host:port</c> of the last perform's URL (<see cref="OriginOf" />), to which alone
-    /// <see cref="keptDigestChallenges" /> are answered, as curl 8.22.0 sends no kept Digest answer to another
+    /// The <c>host:port</c> of the last perform's URL (<see cref="OriginOf" />), to which alone the origin's part of
+    /// <see cref="keptAuthentication" /> is sent, as curl 8.22.0 sends no kept Digest answer to another
     /// host (upstream test1985); <see langword="null" /> before any perform.
     /// </summary>
-    private string? keptDigestOrigin;
+    private string? keptAuthenticationOrigin;
 
-    /// <summary>
-    /// Whether the last perform ended with Digest still marked available (<see cref="TransferReport.DigestStaysAvailable" />),
-    /// which the next perform to the same origin carries beside <see cref="keptDigestChallenges" />, as libcurl 8.22.0 keeps
-    /// <c>authhost.avail</c> on the easy handle (upstream test2030, BL-2820); <see langword="false" /> after <see cref="Reset" />.
-    /// </summary>
-    private bool keptDigestStaysAvailable;
-
-    /// <summary>Whether a perform of <paramref name="url" /> carries <see cref="keptDigestStaysAvailable" />: only to the origin it came from.</summary>
+    /// <summary>What a perform of <paramref name="url" /> goes on from: <see cref="keptAuthentication" />, whole only to the origin and with the credentials it came from.</summary>
     /// <param name="url">The transfer's URL.</param>
-    /// <returns><see langword="true" /> when Digest stays marked available for the perform.</returns>
-    private bool KeptDigestStaysAvailableFor(CurlUrl url) => keptDigestStaysAvailable && OriginOf(url) == keptDigestOrigin;
+    /// <param name="options">The perform's options, which name its credentials.</param>
+    /// <returns>The state.</returns>
+    private KeptHttpAuthentication KeptAuthenticationFor(CurlUrl url, EasyOptions options) =>
+        (OriginOf(url) == keptAuthenticationOrigin ? keptAuthentication : keptAuthentication.ForAnotherOrigin()).ForCredentialsOf(options);
 
-    /// <summary>The <c>host:port</c> the kept Digest challenges are answered to.</summary>
+    /// <summary>The <c>host:port</c> the kept Digest answers are sent to.</summary>
     /// <param name="url">The transfer's URL.</param>
     /// <returns>The host and port.</returns>
     private static string OriginOf(CurlUrl url) => $"{url.Host}:{url.Port}";

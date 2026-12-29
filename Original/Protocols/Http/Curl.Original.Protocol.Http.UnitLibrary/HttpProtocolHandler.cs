@@ -323,7 +323,7 @@ public sealed partial class HttpProtocolHandler(
         HttpRequestFraming framing = HttpRequestFraming.Of(options, HttpRequestHeadFormatter.CustomHeadersOf(options.Headers, options), context.NoBody, context.Upload, context.ResumeFrom, context.RangeText, context.ResumeUploadFromUnknownOffset, context.ConvertLineEndings);
         HttpAuthRequest authRequest = OriginAuthRequestOf(context, options, framing);
         ProxyEndpoint? forwardProxy = ForwardProxyOf(context.Url, options);
-        HttpAuthRequest? proxyAuthRequest = ProxyAuthRequestOrNull(authRequest, forwardProxy);
+        HttpAuthRequest? proxyAuthRequest = ProxyAuthRequestOrNull(authRequest, forwardProxy, options.ProxyAuthSchemePicked);
         using HttpTransferDeadline deadline = new(context);
         HttpInfoLineRecorder authorizationLines = new();
         HttpInfoLineRecorder proxyAuthorizationLines = new();
@@ -340,7 +340,8 @@ public sealed partial class HttpProtocolHandler(
             AuthorizationFailure = authorizationFailure,
             AuthorizationInfoLines = authorizationLines.Lines,
             AuthorizationAnswersKeptDigestChallenges = answersKeptChallenges,
-            HoldsDigestNonce = OffersDigest(options.KeptDigestChallenges),
+            HoldsDigestNonce = HoldsDigestNonceAtStart(options),
+            HoldsProxyDigestNonce = options.HoldsProxyDigestNonce,
             Started = started,
             Deadline = deadline,
             Progress = new HttpTransferProgress(context.Progress),
@@ -353,6 +354,9 @@ public sealed partial class HttpProtocolHandler(
         TransferResult result = await ExchangeOfPlanAsync(plan).ConfigureAwait(false);
         return plan.OpenedConnection ? WithFirstAuthorizationFailure(result, authRequest, authorizationLines.Lines) : result;
     }
+
+    private static bool HoldsDigestNonceAtStart(HttpRequestOptions options) =>
+        options.HoldsDigestNonce || OffersDigest(options.KeptDigestChallenges);
 
     /// <summary>
     /// Gives the options the transfer asked for, or the defaults when it asked for none.

@@ -24,8 +24,10 @@ and `MasqueExtension` is the option (ADR-1153).
 
 - `MasqueUriTemplate` expands a proxy's URI template with `target_host`/`target_port`
   or `target`/`ipproto`, percent-encoding values as RFC 6570 simple expansion does.
-- A template's `user:password@` goes to the proxy as `Authorization: Basic`, never into the request line,
-  and no error message shows it.
+- A template's `user:password@` goes to the proxy only, with the Basic scheme, never into the request line,
+  and no error message shows it. The first upgrade carries it in `Authorization`, which a 401 asks for. After a
+  407 whose `Proxy-Authenticate` offers Basic, one more upgrade goes over a new connection with it in
+  `Proxy-Authorization` alone (BL-7562, ADR-2032). Any other refusal is exit 7 with its status.
 - `MasqueUpgrade` builds the HTTP/1.1 upgrade request and checks the proxy's reply
   (`101` with the `Upgrade` token and `Connection: Upgrade`, anything else refused).
 - `ConnectIpCapsuleCodec` encodes and decodes `ADDRESS_ASSIGN`, `ADDRESS_REQUEST` and
