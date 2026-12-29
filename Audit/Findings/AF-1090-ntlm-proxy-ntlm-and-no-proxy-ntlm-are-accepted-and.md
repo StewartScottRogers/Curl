@@ -3,8 +3,8 @@ id: AF-1090
 title: --ntlm, --proxy-ntlm and --no-proxy-ntlm are accepted and the request is sent, where curl 8.24.0 refuses them with exit 2
 auditor: conformance
 severity: High
-status: proposed
-reason:
+status: rejected
+reason: Rejected by Stewart (2026-12-28: "reject it"): kept on purpose. curl 8.24.0 dropped NTLM; Curl keeps it as an extension that is on by default, so scripts that use --ntlm keep working (ADR-1641, ADR-1644). With CURL_EXTENSIONS=0 Curl refuses it as curl does.
 key: conformance:--ntlm:installed-libcurl-refusal:exit-code
 reproduction: none
 task: none
@@ -45,3 +45,5 @@ dotnet build Hosts/Curl/Curl.Console -c Release -nologo -v q; $o = Join-Path $en
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> deferred (Stewart), to reject it.
+- 2026-12-28: deferred -> rejected (Stewart). Rejected by Stewart (2026-12-28: "reject it"): kept on purpose. curl 8.24.0 dropped NTLM; Curl keeps it as an extension that is on by default, so scripts that use --ntlm keep working (ADR-1641, ADR-1644). With CURL_EXTENSIONS=0 Curl refuses it as curl does.
