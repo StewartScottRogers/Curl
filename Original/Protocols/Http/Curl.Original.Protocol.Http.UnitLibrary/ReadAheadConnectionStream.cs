@@ -1,3 +1,4 @@
+using System.Buffers;
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
 
@@ -46,6 +47,8 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     private readonly CancellationTokenSource writesStopped = new();
 
     private Task lastWrite = Task.CompletedTask;
+
+    private ArrayBufferWriter<byte>? heldWrites;
 
     /// <inheritdoc />
     public override bool CanRead => true;
@@ -181,11 +184,87 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     {
         lock (writeGate)
         {
+            if (heldWrites is not null)
+            {
+                heldWrites.Write(source.Span);
+                return ValueTask.CompletedTask;
+            }
+
             lastWrite = WriteAfterAsync(lastWrite, source);
             IsWriteGivenUp |= lastWrite.IsCanceled;
             // A failed write is left in LastWrite, never thrown here: the frames the server sent before it closed, its
             // answer among them, are still to be read, and reading writes too (BL-7469).
             return lastWrite.IsCompleted && !lastWrite.IsFaulted ? new ValueTask(lastWrite) : ValueTask.CompletedTask;
+        }
+    }
+
+    /// <summary>
+    /// Starts reading the connection, unless a read is under way, without waiting for it: what a peer has already sent
+    /// is then taken before a write that would make it reset the connection, whose unread bytes Windows drops. The read's
+    /// failure is left for whoever reads, and an end of the stream is read again.
+    /// </summary>
+    public void StartReading()
+    {
+        TaskCompletionSource? started;
+        lock (gate)
+        {
+            started = end == 0 && !isEnded && filling is null ? filling = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) : null;
+        }
+
+        if (started is not null)
+        {
+            // An end of the stream found this early is not kept: a write to a peer that has closed can turn it into
+            // the reset curl reports, which the next read gets.
+            _ = FillAsync(started, keepsEnd: false);
+        }
+    }
+
+    /// <summary>
+    /// Keeps every write from now until <see cref="SendHeldWrites" />, which sends them as one, as curl sends the client
+    /// preface with the first HEADERS: a peer that answers and closes between two writes would refuse the second.
+    /// </summary>
+    public void HoldWrites()
+    {
+        lock (writeGate)
+        {
+            heldWrites = new ArrayBufferWriter<byte>();
+        }
+    }
+
+    /// <summary>Sends what <see cref="HoldWrites" /> kept, in one write; nothing when nothing is held.</summary>
+    public void SendHeldWrites()
+    {
+        lock (writeGate)
+        {
+            if (heldWrites is { WrittenCount: > 0 } held)
+            {
+                lastWrite = WriteAfterAsync(lastWrite, held.WrittenMemory);
+            }
+
+            heldWrites = null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the connection once when nothing is buffered, and tells whether bytes are there to take: what a peer sent
+    /// before it refused a write is still read. A read that fails gives none.
+    /// </summary>
+    /// <param name="cancellationToken">Ends the wait, not the read of the connection.</param>
+    /// <returns>Whether bytes are buffered.</returns>
+    public async Task<bool> HasReceivedBytesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await WaitForBytesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+
+        lock (gate)
+        {
+            return start < end;
         }
     }
 
@@ -308,7 +387,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         }
     }
 
-    private async Task FillAsync(TaskCompletionSource started)
+    private async Task FillAsync(TaskCompletionSource started, bool keepsEnd = true)
     {
         try
         {
@@ -316,7 +395,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
             lock (gate)
             {
                 end += read;
-                isEnded = read == 0;
+                isEnded = read == 0 && keepsEnd;
                 filling = null;
             }
 
