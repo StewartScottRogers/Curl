@@ -72,7 +72,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The peers this provider has begun a handshake with: the Schannel build keeps one credential
     // handle per peer and says so on the next handshake to it (CGR-290).
-    private readonly HashSet<string> _credentialHandlePeers = [];
+    private readonly SchannelCredentialHandlePeers _credentialHandlePeers = new();
 
     private readonly SslProtocols _offeredProtocols;
 
@@ -167,12 +167,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _matchesSchannelBuild = matchesSchannelBuild;
         _verification = new ServerCertificateVerification(options, matchesSchannelBuild, timeProvider);
         Warnings = WarningsFor(options, matchesSchannelBuild);
-        _sessionResumingProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance));
+        _handBuiltProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance));
     }
 
     // The hand-built client the OpenSSL build runs a session-resuming handshake on: SslStream
-    // offers no way to resume one connection's session on a connection to another port.
-    private readonly Lazy<HandBuiltTlsProvider> _sessionResumingProvider;
+    // offers no way to resume one connection's session on a connection to another port. Both builds present a client
+    // certificate from a file or from memory on it (ADR-2034).
+    private readonly Lazy<HandBuiltTlsProvider> _handBuiltProvider;
 
     /// <summary>
     /// Performs a handshake that resumes, or leaves a session for a later handshake to resume,
@@ -194,7 +195,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CancellationToken cancellationToken) =>
         _matchesSchannelBuild
             ? AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], SessionPeerOf(sessionSource), cancellationToken)
-            : _sessionResumingProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
+            : _handBuiltProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
 
     // An FTP control connection opened without a known peer still lends its data connection its session: that peer is the one
     // connection, by both ends' addresses.
@@ -525,6 +526,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(plaintext);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
+
+        // SslStream refuses a key Windows keeps in no file, so such a certificate is presented by hand (ADR-2034). TlsClientRouting
+        // has chosen the hand-built client already, but for a caller that makes this provider itself.
+        if (ClientCertificateLoader.LoadsKeyFromFileOrMemory(_options, _matchesSchannelBuild))
+        {
+            return await _handBuiltProvider.Value.AuthenticateWithAsync(verification, plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken).ConfigureAwait(false);
+        }
+
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
@@ -543,7 +552,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         X509Certificate2? offeredCertificate = null;
-        events.ReportTlsTrust(DescribeTrust(_options, targetHost) with { ReusesCredentialHandle = AcquiresCachedCredentialHandle(plaintext, targetHost, isProxy) });
+        events.ReportTlsTrust(DescribeTrust(_options, targetHost) with { ReusesCredentialHandle = ReusesCredentialHandle(targetHost, plaintext.RemoteEndPoint, isProxy) });
         X509ChainPolicy? chainPolicy;
         X509Certificate2Collection anchorsBesideSystemStore;
         CertificateRevocationListFile? revocationLists;
@@ -1236,21 +1245,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return lowercased.EndsWith('.') ? lowercased[..^1] : lowercased;
     }
 
-    // True when the Schannel build already holds a credential handle for this peer, as curl's
-    // schannel_acquire_credential_handle finds it in its cache; the OpenSSL build has none.
-    private bool AcquiresCachedCredentialHandle(IConnection plaintext, string targetHost, bool isProxy)
-    {
-        if (!_matchesSchannelBuild)
-        {
-            return false;
-        }
-
-        var peer = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{isProxy}|{targetHost.ToLowerInvariant()}|{plaintext.RemoteEndPoint}");
-        lock (_credentialHandlePeers)
-        {
-            return !_credentialHandlePeers.Add(peer);
-        }
-    }
+    // The OpenSSL build has no credential handle.
+    private bool ReusesCredentialHandle(string targetHost, EndPoint? remoteEndPoint, bool isProxy) =>
+        _matchesSchannelBuild && _credentialHandlePeers.HoldsOrAdds(targetHost, remoteEndPoint, isProxy);
 
     // ADR-0011, ADR-0896: the Schannel build reads --ciphers as ALG_IDs and ignores
     // --tls13-ciphers; the OpenSSL build offers what they name. CipherSuitesPolicy cannot be
