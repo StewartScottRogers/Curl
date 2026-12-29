@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary/ConnectReplyHeaderCounting.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7599 — Report the code and header count of an FTP data connection its proxy refuses as curl does
 
@@ -61,3 +61,4 @@ Measured against curl 8.24.0 by lane 3 in BL-7587; its Notes hold the cases.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: f4324b0e 74ca09b3 4ddba670 36831e26 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the stalled reply is BL-7606; claimed again with it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 764feb8d 74ca09b3 4ddba670 36831e26 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52565451078 passed

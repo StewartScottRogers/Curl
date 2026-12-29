@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Known-Upstream-Curl-Defects.md, Documentation/Planning/Decisions/ADR-1986-a-quic-failure-inside-a-connect-udp-tunnel-is-worded-by-itself.md, Documentation/Planning/Decisions/ADR-1987-connect-timeout-ends-a-silent-tunnel-handshake-as-the-connector-words-it.md, Documentation/Planning/Decisions/ADR-2039-a-broken-connect-udp-tunnel-ends-as-the-connect-it-is-part-of.md, Documentation/Planning/Decisions/README.md, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferDeadline.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpTransferDeadlineTunnelExpiryTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/MultiplexedConnectResult.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/MultiplexedConnectResultTests.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EndPointRecordingConnector.cs, Transfer/Engine/Curl.Engine.UnitTests/ConnectReplyHeaderCountingTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ConnectTimeout.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.Http2UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.ProxyConnect.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpTunnelBrokenException.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt166Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.UdpTunnelFailures.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.UdpTunnelProxyConnected.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorQuicTests.UdpTunnelReplyCounts.cs, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.Http2UdpTunnel.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpTunnelBrokenExceptionTests.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7598 — End a broken CONNECT-UDP tunnel with curl's exit code, message and connect count
 
@@ -60,3 +60,4 @@ Differences left:
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: ebda754e 4d643a2e 4ddba670 36831e26 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52565451078 passed

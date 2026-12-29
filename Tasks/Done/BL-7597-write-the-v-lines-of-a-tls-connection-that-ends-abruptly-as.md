@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7597 — Write the -v lines of a TLS connection that ends abruptly as curl does
 
@@ -84,3 +84,4 @@ changes outside `touches`, in `Curl.Protocol.Abstractions` and the HTTP library.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 71e9566e e4280475 486d87ff c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Linux criterion reworded, the rest is BL-7604; claimed again with it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 71e9566e 34f41f18 486d87ff c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52565451078 passed

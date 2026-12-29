@@ -8,7 +8,7 @@ depends-on: []
 touches: [.github/workflows/release.yml, .github/workflows/gource.yml, .github/site/download, DOWNLOAD.md, README.md, llms.txt, Hosts/Api/Curl.Api/README.md, Hosts/Libcurl/Libcurl/README.md, Hosts/Curl/Curl.Console/README.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7600 — Publish full releases instead of previews and link the downloads to the latest release
 
@@ -40,3 +40,4 @@ Stewart, 2026-12-29: "Change publishing from preview to released." `release.yml`
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 1201db00 b0071fa5 58cb62d2 09a52e9d ea3e06ed efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52565451078 passed
