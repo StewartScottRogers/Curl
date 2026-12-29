@@ -1,0 +1,13 @@
+h1 100,w1000,413k,stay
+h1 100,w1000,fin,stay
+h1 100,w1000,200,stay
+h1 w2000,413k,stay
+h1 w2000,200,stay
+h1 w2000,200k,w500,drain
+h1 w2000,junk,stay
+h1 w2000,fin,stay
+h1 w2000,rst
+h1 100,w1000,rst
+h1 w2000,part,w500,rst
+h1 100,w1000,200,rst
+h1 100,w1000,200k,w500,drain

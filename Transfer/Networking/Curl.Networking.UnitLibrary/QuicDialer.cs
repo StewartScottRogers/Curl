@@ -731,7 +731,7 @@ public sealed class QuicDialer
         }
         catch (SocketException exception)
         {
-            return (request.IsThroughTunnel ? TunnelReceiveFailure(exception) : ReceiveFailure(exception, endPoint), null);
+            return (request.IsThroughTunnel ? TunnelReceiveFailure(exception, channel) : ReceiveFailure(exception, endPoint), null);
         }
         catch (IOException exception) when (request.IsThroughTunnel)
         {
@@ -762,13 +762,13 @@ public sealed class QuicDialer
     // Inside a CONNECT-UDP tunnel the tunnel channel fails the receive: a read or an HTTP/2 write that failed has curl's
     // own line, a tunnel closed cleanly its "Recv failure:" line, and a capsule curl does not take its words for exit 56
     // (curl 8.24.0, BL-7394, BL-7598, ADR-1986, ADR-2039).
-    private QuicHandshakeFailure TunnelReceiveFailure(SocketException exception) =>
-        new(CurlExitCode.RecvError, TunnelReceiveLine(exception) ?? WordsOf(CurlExitCode.RecvError));
+    private QuicHandshakeFailure TunnelReceiveFailure(SocketException exception, IDatagramChannel channel) =>
+        new(CurlExitCode.RecvError, TunnelReceiveLine(exception, channel) ?? WordsOf(CurlExitCode.RecvError));
 
-    private string? TunnelReceiveLine(SocketException exception) => exception switch
+    private string? TunnelReceiveLine(SocketException exception, IDatagramChannel channel) => (channel, exception) switch
     {
-        UdpTunnelBrokenException broken => broken.CurlLine(_matchesSchannelBuild),
-        { SocketErrorCode: SocketError.ConnectionReset } => $"Recv failure: {SocketFailureReason(exception)}",
+        (CapsuleDatagramChannel { Break: { } tunnelBreak }, _) => tunnelBreak.CurlLine(_matchesSchannelBuild),
+        (_, { SocketErrorCode: SocketError.ConnectionReset }) => $"Recv failure: {SocketFailureReason(exception)}",
         _ => null,
     };
 

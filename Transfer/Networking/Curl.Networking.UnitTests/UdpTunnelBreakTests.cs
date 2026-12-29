@@ -12,7 +12,7 @@ namespace Curl.Networking;
 /// Also pins that a read the caller cancelled is no broken tunnel.
 /// </summary>
 [TestClass]
-public sealed class UdpTunnelBrokenExceptionTests
+public sealed class UdpTunnelBreakTests
 {
     private static readonly IPEndPoint Proxy = new(IPAddress.Parse("192.0.2.10"), 3128);
 
@@ -22,10 +22,10 @@ public sealed class UdpTunnelBrokenExceptionTests
         var reset = new IOException("gone", new SocketException((int)SocketError.ConnectionReset));
         await using var channel = new CapsuleDatagramChannel(new ScriptedConnection([]) { ExceptionOnWrite = reset }, Proxy, isOverHttp2: true);
 
-        var broken = await Assert.ThrowsExactlyAsync<UdpTunnelBrokenException>(() => channel.SendAsync(new byte[] { 1 }, Proxy, CancellationToken.None).AsTask());
+        var broken = await Assert.ThrowsExactlyAsync<SocketException>(() => channel.SendAsync(new byte[] { 1 }, Proxy, CancellationToken.None).AsTask());
 
         Assert.AreEqual(SocketError.ConnectionReset, broken.SocketErrorCode);
-        Assert.AreEqual("Send failure: Connection was reset", broken.CurlLine(isWindows: true));
+        Assert.AreEqual("Send failure: Connection was reset", channel.Break!.CurlLine(isWindows: true));
     }
 
     [TestMethod]
@@ -37,6 +37,7 @@ public sealed class UdpTunnelBrokenExceptionTests
         var thrown = await Assert.ThrowsExactlyAsync<IOException>(() => channel.SendAsync(new byte[] { 1 }, Proxy, CancellationToken.None).AsTask());
 
         Assert.AreSame(reset, thrown);
+        Assert.IsNull(channel.Break);
     }
 
     [TestMethod]
@@ -44,7 +45,7 @@ public sealed class UdpTunnelBrokenExceptionTests
     {
         const string words = "HTTP/2 stream 1 reset by server (error 0x7 REFUSED_STREAM)";
 
-        Assert.AreEqual(words, new UdpTunnelBrokenException(new HttpProxyTunnelEndedException(words), isWrite: true).CurlLine(isWindows: true));
+        Assert.AreEqual(words, new UdpTunnelBreak(new HttpProxyTunnelEndedException(words), isWrite: true).CurlLine(isWindows: true));
     }
 
     /// <summary>

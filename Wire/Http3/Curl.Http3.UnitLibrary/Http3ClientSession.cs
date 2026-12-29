@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Http3;
@@ -382,7 +383,7 @@ public sealed class Http3ClientSession : IAsyncDisposable
         {
             await Connection.CloseAsync(errorCode, CancellationToken.None).ConfigureAwait(false);
         }
-        catch (IOException)
+        catch (Exception error) when (error is IOException or SocketException)
         {
             // The connection is lost already; there is nobody to tell.
         }
