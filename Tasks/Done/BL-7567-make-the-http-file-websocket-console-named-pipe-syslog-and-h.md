@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpFile, Extended/Features/WebSocketRepl, Extended/Features/NamedPipe, Extended/Features/Har, Extended/Protocols/Syslog]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7567 — Make the HTTP file, WebSocket console, named pipe, syslog and HAR tests catch the faults the audit put in
 
@@ -53,3 +53,4 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52428110808 passed

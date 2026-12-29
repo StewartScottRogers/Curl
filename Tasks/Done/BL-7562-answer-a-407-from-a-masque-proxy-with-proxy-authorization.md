@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/Masque]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7562 — Answer a 407 from a MASQUE proxy with Proxy-Authorization
 
@@ -30,7 +30,7 @@ Reported by Surly on 2026-12-28 against v0.4.0-preview.33 (message 20261229T0052
 - [x] Surly's command against Surl's MASQUE proxy ends with exit 0, measured, or Notes say why it could not be run.
 - [x] The Masque `CLAUDE.md`, the ADR and `--ai-help` say what is sent when.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -43,3 +43,4 @@ Reported by Surly on 2026-12-28 against v0.4.0-preview.33 (message 20261229T0052
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: cd108d50 5a2f2372 b0111fae f4235332 6125b1f7 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52428110808 passed
