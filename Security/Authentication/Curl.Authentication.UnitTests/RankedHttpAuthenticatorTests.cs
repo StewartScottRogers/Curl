@@ -43,6 +43,21 @@ public sealed class RankedHttpAuthenticatorTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void KeepsNonceOfRefusedDigestAnswer_EitherBuild_IsTheDigestAuthenticators(bool matchesSspiBuild)
+    {
+        ScriptedSecurityContextFactory contexts = new();
+        RankedHttpAuthenticator authenticator = new(
+            new BasicAndBearerAuthenticator(Encoding.UTF8),
+            new DigestAuthenticator(Encoding.UTF8, () => "c", matchesSspiBuild: matchesSspiBuild),
+            new NegotiateHttpAuthenticator(contexts),
+            new NtlmHttpAuthenticator(contexts, matchesSspiBuild));
+
+        Assert.AreEqual(matchesSspiBuild, authenticator.KeepsNonceOfRefusedDigestAnswer);
+    }
+
+    [TestMethod]
     public void RepeatAuthorization_DigestAnswer_CountsItsNonceOn()
     {
         var diagnostics = TestDiagnostics.For(TestContext);

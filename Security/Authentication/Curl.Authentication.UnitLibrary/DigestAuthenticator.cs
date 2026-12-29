@@ -139,6 +139,9 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
         return SchemeName + " " + CreateResponse(challenge, userName, realm, credential.Password, request, createClientNonce(), FirstNonceCount);
     }
 
+    /// <inheritdoc />
+    public bool KeepsNonceOfRefusedDigestAnswer => matchesSspiBuild;
+
     /// <summary>
     /// Sends a Digest answer this authenticator made once more with its nonce counted on: the
     /// same <c>cnonce</c>, the next <c>nc</c> and the hash for that count, as curl 8.21.0 does

@@ -157,7 +157,8 @@ public sealed partial class HttpProtocolHandler
     {
         if (RepeatKeptDigestAuthorization(options, request) is { } repeated)
         {
-            return (repeated, false);
+            // With a kept refused nonce, an earlier transfer's answer is resent as that of its kept challenges is (BL-7596).
+            return (repeated, Authenticator.KeepsNonceOfRefusedDigestAnswer && options.RedirectsFollowed == 0);
         }
 
         string? answer = await AnswerKeptDigestChallengesAsync(options, request, cancellationToken).ConfigureAwait(false);

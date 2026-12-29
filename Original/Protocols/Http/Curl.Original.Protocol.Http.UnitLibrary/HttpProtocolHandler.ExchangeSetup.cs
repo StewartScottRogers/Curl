@@ -87,7 +87,7 @@ public sealed partial class HttpProtocolHandler
     /// Builds the record of an exchange that <see cref="HttpExchange.Report" /> turns into the
     /// transfer's report.
     /// </summary>
-    private static HttpExchange CreateExchange(
+    private HttpExchange CreateExchange(
         HttpRequestPlan plan,
         ConnectResult connect,
         IConnection connection,
@@ -108,6 +108,7 @@ public sealed partial class HttpProtocolHandler
             DigestAuthorizationSent = DigestAuthorizationSentBy(plan.Authorization),
             ProxyDigestAuthorizationSent = DigestAuthorizationSentBy(plan.ProxyAuthorization),
             HeldDigestNonce = plan.HoldsDigestNonce,
+            KeepsRefusedDigestNonce = Authenticator.KeepsNonceOfRefusedDigestAnswer,
             HeldProxyDigestNonce = plan.HoldsProxyDigestNonce,
             SentNtlmAuthorization = SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Ntlm,
         };

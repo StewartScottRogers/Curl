@@ -22,8 +22,9 @@ public sealed class CurlEasyKeptDigestTests
         $"HTTP/1.1 401 Wrong\r\nWWW-Authenticate: Digest realm=\"testrealm\", nonce=\"{nonce}\"\r\nContent-Length: 0\r\n\r\n";
 
     /// <summary>
-    /// lib2023's second round: a perform whose Digest answer is refused keeps the refusing 401's nonce, so the next
-    /// perform answers it up front and, as libcurl ignores that perform's first 401 Digest header as a duplicate,
+    /// lib2023's second round: a perform whose Digest answer is refused leaves a nonce to the next perform, which answers
+    /// with it up front: the one refused (4) in the Schannel build, the refusing 401's (5) in the OpenSSL build (measured
+    /// with libcurl 8.24.0, BL-7596). As libcurl ignores that perform's first 401 Digest header as a duplicate, it
     /// sends the same answer once more before the next 401 ends it. The pattern takes both builds' separators: the
     /// Schannel build's SSPI writes <c>nonce="5",uri=</c>, the OpenSSL build's own Digest code <c>nonce="5", uri=</c>.
     /// </summary>
@@ -45,7 +46,8 @@ public sealed class CurlEasyKeptDigestTests
         string second = written[written.IndexOf("GET /second", StringComparison.Ordinal)..];
         Assert.AreEqual(CurlCode.Ok, code);
         Assert.AreEqual(2, second.Split("GET /second HTTP/1.1\r\n").Length - 1);
-        Assert.AreEqual(2, Regex.Count(second, "nonce=\"5\", ?uri=\"/second\""));
+        string kept = OperatingSystem.IsWindows() ? "4" : "5";
+        Assert.AreEqual(2, Regex.Count(second, $"nonce=\"{kept}\", ?uri=\"/second\""));
         Assert.DoesNotContain("nonce=\"7\"", second);
     }
 

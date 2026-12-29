@@ -98,6 +98,13 @@ public interface IHttpAuthenticator
     string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization) => sentAuthorization;
 
     /// <summary>
+    /// Gets a value indicating whether a Digest challenge without <c>stale=true</c> that refuses an answer leaves the answer's
+    /// nonce in use, so the next transfer on the handle sends it again, counted on: curl 8.24.0's SSPI build keeps the context
+    /// it made, where its own Digest code takes the new nonce (BL-7596). <see langword="false" /> by default.
+    /// </summary>
+    bool KeepsNonceOfRefusedDigestAnswer => false;
+
+    /// <summary>
     /// Ends the handshake that sent <paramref name="sentAuthorization" />, because the response
     /// to it was not a challenge (a 401, or a 407 for a proxy's answer), so no leg will follow:
     /// a Negotiate context kept for its next leg is disposed of without being stepped, even when

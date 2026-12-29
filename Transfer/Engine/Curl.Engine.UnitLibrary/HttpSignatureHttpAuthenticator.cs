@@ -50,6 +50,9 @@ internal sealed class HttpSignatureHttpAuthenticator(IHttpAuthenticator otherSch
     }
 
     /// <inheritdoc />
+    public bool KeepsNonceOfRefusedDigestAnswer => otherSchemes.KeepsNonceOfRefusedDigestAnswer;
+
+    /// <inheritdoc />
     public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization)
     {
         ArgumentNullException.ThrowIfNull(request);

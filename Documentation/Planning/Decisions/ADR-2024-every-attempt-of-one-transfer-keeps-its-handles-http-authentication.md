@@ -52,10 +52,11 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windo
   last answer at once, also a Basic one to another proxy, and gives up when that proxy refuses it. Curl needs one more request there, and succeeds where curl
   ends with the 407. No credential goes to a target or another proxy, so this stays as it is.
 
-## Amendment, 2026-12-29 (BL-7596): the nonce count after a final 401
+## Amendment, 2026-12-29 (BL-7596): the nonce after a refused Digest answer, by platform
 
-Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows (BL-7596 Notes).
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 and libcurl on Windows and with curl 8.24.0 on Linux (BL-7596 Notes).
 
-- A transfer that ends with a 401 whose Digest challenge has no `stale=true`, after it sent a Digest answer, keeps that answer: curl does not decode such a
-  challenge, so the next perform sends the old nonce again with its count one on, whatever nonce the 401 named. Curl used to answer the new challenge with `nc=00000001`.
-- A `stale=true` challenge replaces the nonce and starts the count again, as before.
+- The two builds differ after a 401 with no `stale=true` refuses a Digest answer. The Schannel build (SSPI) keeps the answer's nonce and sends it again,
+  counted on; the OpenSSL build takes the 401's nonce and counts from 1. Curl follows the platform (`IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer`).
+- On both, a next transfer whose first answer is refused sends it once more before it gives up.
+- A `stale=true` challenge replaces the nonce and starts the count again on both.
