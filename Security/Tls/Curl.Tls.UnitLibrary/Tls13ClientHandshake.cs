@@ -176,6 +176,9 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <summary>Gets how many NewSessionTicket messages were received, those no longer kept included.</summary>
     public long ReceivedTicketCount { get; private set; }
 
+    /// <summary>Gets how many well-formed CertificateRequest messages were received after the handshake (RFC 8446 section 4.6.2).</summary>
+    public long PostHandshakeCertificateRequestCount { get; private set; }
+
     /// <summary>
     /// Gets a session record for each ticket in <see cref="ReceivedTickets" />, in order: the ticket, its
     /// resumption PSK (RFC 8446 section 4.6.1), its lifetime, age add and early data limit,
@@ -830,6 +833,7 @@ public sealed class Tls13ClientHandshake : IDisposable
 
         if (state == State.Connected)
         {
+            PostHandshakeCertificateRequestCount++;
             return AnswerPostHandshakeRequest(certificateRequestContext, requestedSchemes!, encoded, output);
         }
 

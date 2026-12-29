@@ -315,11 +315,13 @@ public sealed class TlsClientRoutingTests
     }
 
     [TestMethod]
-    [DataRow(true, TlsClientRoute.SslStream)]
-    [DataRow(false, TlsClientRoute.HandBuilt)]
-    public void ChooseInBuild_WithAClientCertificate_IsSslStreamOnlyInTheSchannelBuild(bool matchesSchannelBuild, TlsClientRoute expected)
+    [DataRow(true, "client.p12", TlsClientRoute.HandBuilt)]
+    [DataRow(true, @"CurrentUser\MY\0123456789abcdef0123456789abcdef01234567", TlsClientRoute.SslStream)]
+    [DataRow(false, "client.p12", TlsClientRoute.HandBuilt)]
+    [DataRow(false, @"CurrentUser\MY\0123456789abcdef0123456789abcdef01234567", TlsClientRoute.HandBuilt)]
+    public void ChooseInBuild_WithAClientCertificate_IsSslStreamOnlyForAStoresInTheSchannelBuild(bool matchesSchannelBuild, string path, TlsClientRoute expected)
     {
-        var options = new TlsClientOptions(ClientCertificate: "client.p12", Passphrase: "secret");
+        var options = new TlsClientOptions(ClientCertificate: path, Passphrase: "secret");
         Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
 
         var actual = TlsClientRouting.ChooseInBuild(options, matchesSchannelBuild);
@@ -384,16 +386,22 @@ public sealed class TlsClientRoutingTests
         Assert.AreEqual(expected, actual);
     }
 
+    private const string SchannelClientCertificateReason =
+        "the client certificate's private key is kept in memory alone, and SslStream signs on Windows only with a key Windows stores";
+
     // STD-471 (BL-6880): curl 8.24.0's OpenSSL build refuses an unverified server before it sends the client certificate,
     // which SslStream on Linux sends first, so an OpenSSL-build connection with --cert runs on the
     // hand-built client; under -k too, because SslStream leaves out the intermediates of the --cert file (STD-518, BL-6974).
+    // In the Schannel build the key of a file or blob is in memory alone (BL-7586, ADR-2034).
     [TestMethod]
     [DataRow(false, "cli.pem", false, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
     [DataRow(false, null, true, false, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
     [DataRow(false, "cli.pem", false, true, "the OpenSSL build verifies the server before it sends the client certificate, and sends the certificate's whole chain, which SslStream does not")]
     [DataRow(false, null, false, false, OpenSslBehaviourReason)]
-    [DataRow(true, "cli.pem", false, false, null)]
-    public void ReasonInBuild_WithAClientCertificate_RunsAnOpenSslBuildConnectionByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
+    [DataRow(true, "cli.p12", false, false, SchannelClientCertificateReason)]
+    [DataRow(true, null, true, false, SchannelClientCertificateReason)]
+    [DataRow(true, null, false, false, null)]
+    public void ReasonInBuild_WithAClientCertificate_NamesWhyItRunsByHand(bool matchesSchannelBuild, string? clientCertificate, bool hasBlob, bool insecure, string? expected)
     {
         var options = new TlsClientOptions(ClientCertificate: clientCertificate, ClientCertificateBlob: hasBlob ? new ReadOnlyMemory<byte>([1]) : (ReadOnlyMemory<byte>?)null, Insecure: insecure);
         Diagnostics.Arrange("Schannel build", matchesSchannelBuild);
