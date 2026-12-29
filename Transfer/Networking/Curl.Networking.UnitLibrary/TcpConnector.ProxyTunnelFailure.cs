@@ -21,7 +21,7 @@ public sealed partial class TcpConnector
         }
 
         var authenticationProblem = negotiateFailed || reply.DrewAuthenticationProblem;
-        var (exitCode, message) = RefusalOf(target, reply.StatusCode, authenticationProblem);
+        var (exitCode, message) = RefusalOf(target, "CONNECT", reply.StatusCode, authenticationProblem);
         if (message != HttpResponseCodeSaidError)
         {
             target.Events.ReportInfo(message);
@@ -30,13 +30,14 @@ public sealed partial class TcpConnector
         return ConnectResult.Failed(exitCode, firstSspiFailure ?? message, null, 0, reply.StatusCode, connectReplyHeadersStored: reply.HeaderCount, proxyConnectHeaderBytes: headBytes);
     }
 
-    // How curl ends a CONNECT whose reply it read whole: exit 7, unless -f fails the transfer on the status first, which
-    // names the status, or gives exit 22's own text, and no -v line, after an authentication problem (STD-227, BL-6049).
-    private static (CurlExitCode ExitCode, string Message) RefusalOf(ConnectTarget target, int statusCode, bool authenticationProblem)
+    // How curl ends a CONNECT or CONNECT-UDP, the method, whose reply it read whole: exit 7, unless -f fails the transfer on
+    // the status first, which names the status, or gives exit 22's own text, and no -v line, after an authentication problem
+    // (STD-227, BL-6049; CONNECT-UDP measured with curl 8.24.0, BL-7587).
+    private static (CurlExitCode ExitCode, string Message) RefusalOf(ConnectTarget target, string method, int statusCode, bool authenticationProblem)
     {
         if (!target.FailsOnHttpErrorStatus || statusCode < LowestHttpErrorStatus)
         {
-            return (CurlExitCode.CouldntConnect, $"CONNECT tunnel failed, response {statusCode}");
+            return (CurlExitCode.CouldntConnect, $"{method} tunnel failed, response {statusCode}");
         }
 
         return (CurlExitCode.HttpReturnedError, authenticationProblem ? HttpResponseCodeSaidError : $"The requested URL returned error: {statusCode}");

@@ -132,6 +132,9 @@ public sealed partial class TcpConnectorTests
         Diagnostics.Assert("exit code", CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual("Unsupported Content-Length value", result.ErrorMessage);
+        Assert.AreEqual(407, result.ProxyConnectResponseCode);
+        Assert.AreEqual(1, result.ConnectReplyHeadersStored);
+        Assert.AreEqual(46L, result.ProxyConnectHeaderBytes);
         Assert.IsTrue(proxyConnection.IsDisposed);
         CollectionAssert.AreEqual(
             new[] { "< HTTP/1.1 407 Proxy Auth", "< Content-Length: abc", "* Unsupported Content-Length value" },

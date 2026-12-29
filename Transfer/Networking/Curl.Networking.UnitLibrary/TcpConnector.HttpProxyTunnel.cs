@@ -256,7 +256,7 @@ public sealed partial class TcpConnector
             }
 
             trace.ReportReceiving(events);
-            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
+            var reply = await ReadReplyKeepingCutShortHeadAsync(connection, tunnel, tunnel.HeadOutput, forConnectUdp: false, resendsOnSameConnection, cancellationToken).ConfigureAwait(false);
             reply = ProxyConnectClosure.Judge(reply, request, proxyAuthorization, tunnel.HoldsDigestNonce.Value) with
             {
                 DrewAuthenticationProblem = DrawsAuthenticationProblem(reply, tunnel, proxyAuthorization),

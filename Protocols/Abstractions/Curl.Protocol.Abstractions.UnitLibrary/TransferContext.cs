@@ -183,6 +183,9 @@ public sealed class TransferContext : ITransferContext
     public ITransferEvents Events { get; init; } = NoTransferEvents.Instance;
 
     /// <inheritdoc />
+    public bool SuppressesConnectHeaders { get; init; }
+
+    /// <inheritdoc />
     public IDiagnosticLog DiagnosticLog { get; init; } = NoDiagnosticLog.Instance;
 
     /// <inheritdoc />

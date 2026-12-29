@@ -305,7 +305,13 @@ public sealed class HttpProxyTunnelTests
     [DataRow("", 0)]
     [DataRow("HTTP/1.1 200 OK\r\n\r\n", 0)]
     [DataRow("HTTP/1.1 200 OK\r\nX-A: 1\r\nX-B: 2\r\nX-C: 3\r\n\r\n", 3)]
-    public void HeaderCount_IsTheHeadsLinesLessTheStatusLineAndTheBlankLine(string head, int expected)
+    [DataRow("HTTP/1.1 200 OK\r\nX-A: 1\r\n", 1, DisplayName = "cut short")]
+    [DataRow("HTTP/1.1 403 a:b\r\nX-A: 1\r\n\r\n", 2, DisplayName = "a colon in the reason")]
+    [DataRow("garbage: x\r\n", 1, DisplayName = "a first line that is no status line")]
+    [DataRow(" garbage: x\r\n", 1, DisplayName = "one that starts with a space")]
+    [DataRow("HTTP/1.1 403 No\r\nX-A: 1\r\n b:c\r\n\td:e\r\nX-B: 2\r\n\r\n", 2, DisplayName = "folded lines")]
+    [DataRow("HTTP/1.1 200 OK\r\nX-A: 1\r\nbad\r\n\r\n", 1, DisplayName = "a line without a colon, which ftp skips")]
+    public void HeaderCount_IsTheHeadsUnfoldedLinesWithAColon(string head, int expected)
     {
         var reply = new HttpProxyTunnelReply(200, null) { Head = Encoding.Latin1.GetBytes(head) };
 
@@ -588,12 +594,14 @@ public sealed class HttpProxyTunnelTests
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Diagnostics.Assert("failure message", "Unsupported Content-Length value", result.FailureMessage);
-        Diagnostics.Assert("status code", 0, result.StatusCode);
+        // The status is kept (measured with curl 8.24.0, BL-7587).
+        var status = int.Parse(before.AsSpan(9, 3), System.Globalization.CultureInfo.InvariantCulture);
+        Diagnostics.Assert("status code", status, result.StatusCode);
         Diagnostics.Diff("head", before + field, Encoding.Latin1.GetString(result.Head.Span));
         Diagnostics.Assert("opens the tunnel", false, result.OpensTunnel);
         Assert.AreEqual(CurlExitCode.WeirdServerReply, result.FailureExitCode);
         Assert.AreEqual("Unsupported Content-Length value", result.FailureMessage);
-        Assert.AreEqual(0, result.StatusCode);
+        Assert.AreEqual(status, result.StatusCode);
         Assert.AreEqual(before + field, Encoding.Latin1.GetString(result.Head.Span));
         Assert.IsFalse(result.OpensTunnel);
     }

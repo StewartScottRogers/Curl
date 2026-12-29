@@ -164,6 +164,30 @@ public sealed class MultiplexedConnectResultTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithConnectReply_OfASuccessOrAFailure_GivesTheConnectResultTheReplyAndKeepsTheRest(bool connected)
+    {
+        var timings = new ConnectTimings(1, null, 2, 2);
+        IReadOnlyList<ReadOnlyMemory<byte>> chain = [new byte[] { 0x30 }];
+        var result = connected
+            ? MultiplexedConnectResult.Connected(new UnusedMultiplexedConnection(), timings)
+            : MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.WeirdServerReply, "no");
+
+        var replied = result.WithConnectReply(403, 2, 44).WithPeerCertificates(chain);
+        var connect = replied.ToConnectResult(_ => new SessionConnection());
+
+        Assert.AreEqual(connected, connect.Connection is not null);
+        Assert.AreEqual(connected ? CurlExitCode.Ok : CurlExitCode.WeirdServerReply, connect.ExitCode);
+        Assert.AreSame(connected ? timings : null, connect.Timings);
+        Assert.AreEqual(!connected, replied.IsRefusedBeforeOpening);
+        Assert.AreSame(chain, connect.PeerCertificates);
+        Assert.AreEqual(403, connect.ProxyConnectResponseCode);
+        Assert.AreEqual(2, connect.ConnectReplyHeadersStored);
+        Assert.AreEqual(44L, connect.ProxyConnectHeaderBytes);
+    }
+
+    [TestMethod]
     [DataRow(true, -1)]
     [DataRow(false, 0)]
     public void ToConnectResult_OfAFailure_NumbersNoConnectionOnlyWhenRefusedBeforeOpening(bool refused, int expectedNumber)

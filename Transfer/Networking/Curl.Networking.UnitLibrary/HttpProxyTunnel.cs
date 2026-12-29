@@ -237,9 +237,24 @@ internal static class HttpProxyTunnel
             // Part of the head arrived: curl words it as an aborted CONNECT.
             return GivenUpReply(header, lineStart, ConnectAbortedMessage);
         }
+        catch (OperationCanceledException canceled) when (lineStart > 0)
+        {
+            canceled.Data[CutShortReplyKey] = GivenUpReply(header, lineStart, ConnectAbortedMessage);
+            throw;
+        }
 
         return GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
     }
+
+    // Where a cancellation that came in the middle of a reply's head carries the lines that had ended.
+    private const string CutShortReplyKey = "Curl.HttpProxyTunnel.CutShortReply";
+
+    /// <summary>
+    /// Gives the reply whose head <paramref name="canceled" /> cut short after at least one line had ended, or
+    /// <see langword="null" /> when no line had.
+    /// </summary>
+    internal static HttpProxyTunnelReply? ReplyCutShortBy(OperationCanceledException canceled) =>
+        canceled.Data[CutShortReplyKey] as HttpProxyTunnelReply?;
 
     // The exit 56 reply for a head that did not end: curl 8.24.0 keeps the status and the lines that had ended
     // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564).
@@ -474,7 +489,7 @@ internal static class HttpProxyTunnel
                 case "CONTENT-LENGTH" when readsContentLength:
                     if (!framing.TryAddContentLength(value))
                     {
-                        return UnsupportedContentLengthReply(header, lineEnd);
+                        return UnsupportedContentLengthReply(statusCode, header, lineEnd);
                     }
 
                     break;
@@ -499,9 +514,10 @@ internal static class HttpProxyTunnel
     }
 
     // The exit 8 reply, its head the bytes up to the end of the offending line, as curl's -v
-    // shows no reply line after it (measured, BL-1399).
-    private static HttpProxyTunnelReply UnsupportedContentLengthReply(List<byte> header, int lineEnd) =>
-        HttpProxyTunnelReply.Failed(UnsupportedContentLength) with
+    // shows no reply line after it (measured, BL-1399). curl 8.24.0 keeps the status and counts the lines up to that one
+    // (measured on Windows and Linux, BL-7587).
+    private static HttpProxyTunnelReply UnsupportedContentLengthReply(int statusCode, List<byte> header, int lineEnd) =>
+        new(statusCode, UnsupportedContentLength)
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
             Head = header[..lineEnd].ToArray(),

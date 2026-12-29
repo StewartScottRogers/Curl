@@ -13,9 +13,6 @@ namespace Curl.Engine;
 /// <param name="recorder">The recorder the handler's connectors record into.</param>
 internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler, ConnectionEndPointRecorder recorder) : IProtocolHandler
 {
-    // The schemes curl 8.24.0 prints no CONNECT reply header for in %{num_headers} through a tunnel (BL-7510).
-    private static readonly string[] SchemesCountingNoConnectReplyHeader = ["ftp", "ftps", "gopher", "gophers", "imap", "imaps", "pop3", "pop3s", "smtp", "smtps"];
-
     /// <summary>Gets the schemes <see cref="Handler" /> serves.</summary>
     public IReadOnlyCollection<string> SupportedSchemes => handler.SupportedSchemes;
 
@@ -51,7 +48,8 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     {
         recorder.Clear(context.Http?.RedirectsFollowed > 0);
         recorder.TransferClock = context.TimeProvider;
-        recorder.LeavesConnectReplyHeadersUncounted = SchemesCountingNoConnectReplyHeader.Contains(context.Url.Scheme);
+        recorder.ConnectReplyHeaderCounting = context.SuppressesConnectHeaders ? ConnectReplyHeaderCounting.Never : ConnectReplyHeaderCountingRule.Of(context.Url.Scheme);
+        recorder.ServerReplies = context.Events as ServerReplyNotingTransferEvents;
         long started = context.TimeProvider.GetTimestamp();
         long uploadStart = UploadPosition(context);
         TransferTlsRefusal tlsRefusal = TransferTlsRefusal.Watch();

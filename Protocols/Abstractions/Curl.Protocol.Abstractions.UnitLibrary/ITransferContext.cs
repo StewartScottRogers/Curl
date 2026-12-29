@@ -570,6 +570,13 @@ public interface ITransferContext
     ITransferEvents Events { get; }
 
     /// <summary>
+    /// Gets whether <c>--suppress-connect-headers</c> was given: the header lines of a proxy's reply to a CONNECT or
+    /// CONNECT-UDP are then written nowhere and not counted in <c>%{num_headers}</c>, though their bytes still count in
+    /// <c>%{size_header}</c> (measured with curl 8.24.0, BL-7587). <see langword="false" /> by default.
+    /// </summary>
+    bool SuppressesConnectHeaders => false;
+
+    /// <summary>
     /// Gets where the handler and its connector write Curl's own diagnostic log for
     /// <c>--log-level</c>. Never <see langword="null" />.
     /// </summary>

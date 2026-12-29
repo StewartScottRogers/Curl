@@ -286,7 +286,8 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             Mail = MailRequestOptionsMapping.FromCommandLine(settings, transfer, protocol.Smtp, authentication, url.Scheme, featureMask, http.MimePost is not null || http.HttpPost is not null),
             Ssh = ssh,
             Progress = WatchedProgress(progress, lowSpeedWatchdog, maxTimeWatchdog),
-            Events = EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput)),
+            Events = EventsNotingServerReplies(url, proxy, EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput))),
+            SuppressesConnectHeaders = proxyOptions.SuppressConnectHeaders,
             TimeProvider = clock,
             DiagnosticLog = DiagnosticLog,
             CancellationToken = TokenOf(abortToken, lowSpeedWatchdog, maxTimeWatchdog),
@@ -661,6 +662,20 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
     private static ITransferEvents EventsWritingConnectReplyHeads(EasyProxyOptions proxyOptions, ProxyEndpoint? proxy, ITransferEvents events, Stream? headerOutput) =>
         IsHttpOrHttpsProxy(proxy) && headerOutput is not null && !proxyOptions.SuppressConnectHeaders
             ? new ConnectReplyHeadWritingEvents(events, headerOutput)
+            : events;
+
+    /// <summary>
+    /// Gets <paramref name="events" /> noting each line the server sends as well, for the count of a CONNECT reply's
+    /// header lines (<see cref="ConnectReplyHeaderCounting.UntilServerReplies" />); or <paramref name="events" /> as it is when
+    /// there is no HTTP or HTTPS proxy, or the scheme's count does not turn on it.
+    /// </summary>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
+    /// <param name="events">The transfer's events.</param>
+    /// <returns>The events the context carries.</returns>
+    private static ITransferEvents EventsNotingServerReplies(CurlUrl url, ProxyEndpoint? proxy, ITransferEvents events) =>
+        IsHttpOrHttpsProxy(proxy) && ConnectReplyHeaderCountingRule.Of(url.Scheme) == ConnectReplyHeaderCounting.UntilServerReplies
+            ? new ServerReplyNotingTransferEvents(events)
             : events;
 
     /// <summary>
