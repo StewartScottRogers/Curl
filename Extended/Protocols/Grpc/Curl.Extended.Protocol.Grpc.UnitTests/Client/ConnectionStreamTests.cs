@@ -16,6 +16,7 @@ public sealed class ConnectionStreamTests
         await stream.FlushAsync();
 
         Assert.AreEqual(2, read);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 0, 0 }, buffer);
         CollectionAssert.AreEqual(new byte[] { 3 }, connection.Sent);
         Assert.IsTrue(stream.CanRead);
         Assert.IsTrue(stream.CanWrite);

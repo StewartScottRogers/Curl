@@ -18,6 +18,7 @@ internal sealed class GrpcProtoContext(ITransferContext inner, string protoPath)
     public HttpRequestOptions? Http => inner.Http;
     public CurlUrl Url => inner.Url;
     public Stream? Upload => inner.Upload;
+    public bool UploadSizeIsDeclared => inner.UploadSizeIsDeclared;
     public long? ResumeFrom => inner.ResumeFrom;
     public bool ResumeUploadFromUnknownOffset => inner.ResumeUploadFromUnknownOffset;
     public ByteRange? Range => inner.Range;
@@ -29,6 +30,7 @@ internal sealed class GrpcProtoContext(ITransferContext inner, string protoPath)
     public ReadOnlyMemory<byte>? PostData => inner.PostData;
     public bool PostWithoutData => inner.PostWithoutData;
     public System.Net.NetworkCredential? Credentials => inner.Credentials;
+    public bool UserNameGivenEmpty => inner.UserNameGivenEmpty;
     public IReadOnlyList<string> TelnetOptions => inner.TelnetOptions;
     public int? TftpBlockSize => inner.TftpBlockSize;
     public bool TftpNoOptions => inner.TftpNoOptions;
@@ -65,6 +67,7 @@ internal sealed class GrpcProtoContext(ITransferContext inner, string protoPath)
     public ITransferProgress Progress => inner.Progress;
     public CancellationToken CancellationToken => inner.CancellationToken;
     public IDiagnosticLog DiagnosticLog => inner.DiagnosticLog;
+    public long ReceiveBufferSize => inner.ReceiveBufferSize;
     public Stream? HeaderOutput => inner.HeaderOutput;
     public Stream? DumpHeaderOutput => inner.DumpHeaderOutput;
 }
