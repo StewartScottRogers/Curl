@@ -95,6 +95,7 @@ public sealed class QueryUrlTests
             CommandLineRefusal.TryHelpLine,
         ];
         Diagnostics.AssertRefusal(result, Curl.Protocol.Abstractions.CurlExitCode.ReadError, expectedStandardErrorLines);
+        Assert.AreEqual(Curl.Protocol.Abstractions.CurlExitCode.ReadError, result.Refusal!.ExitCode);
         Assert.IsFalse(result.IsAccepted);
         CollectionAssert.AreEqual(
             new[]

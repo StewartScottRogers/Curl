@@ -257,6 +257,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(Serve(SetsCookie), ["-s", "-c", "jar.txt", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("jar.txt", Lf(NativeLines(JarHeader + GotLine)), Lf(Latin1(fileSystem.Written["jar.txt"].ToArray())));
         Assert.AreEqual(NativeLines(JarHeader + GotLine), Latin1(fileSystem.Written["jar.txt"].ToArray()));
     }
@@ -267,6 +268,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(Serve(SetsCookie), ["-s", "-b", "in.txt", "-j", "-c", "jarj.txt", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("jarj.txt", Lf(NativeLines(JarHeader + GotLine + KeepLine)), Lf(Latin1(fileSystem.Written["jarj.txt"].ToArray())));
         Assert.AreEqual(NativeLines(JarHeader + GotLine + KeepLine), Latin1(fileSystem.Written["jarj.txt"].ToArray()));
     }
@@ -277,6 +279,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(Serve(SetsCookie), ["-s", "-b", "in.txt", "-c", "-", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stdout", JarHeader + GotLine + KeepLine + SessLine, StandardOutputText);
         Assert.AreEqual(JarHeader + GotLine + KeepLine + SessLine, StandardOutputText);
     }
@@ -289,6 +292,7 @@ public sealed class CurlCommandRunnerCookieTests
             ["-s", "-c", "-", "-o", "out.bin", Url]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stdout", (JarHeader + GotLine).Replace("\n", "\r\n", StringComparison.Ordinal), StandardOutputText);
         Diagnostics.Diff("out.bin", "body\n", Latin1(fileSystem.Written["out.bin"].ToArray()));
         Assert.AreEqual((JarHeader + GotLine).Replace("\n", "\r\n", StringComparison.Ordinal), StandardOutputText);
@@ -305,6 +309,7 @@ public sealed class CurlCommandRunnerCookieTests
 
         string jar = JarHeader + GotLine;
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stdout", $"body\n[w]\n{jar}body\n[w]\n{jar}", StandardOutputText);
         Diagnostics.Assert(
             "request bytes start with both requests",
@@ -326,6 +331,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(server, ["-s", "-b", "a=1", "http://127.0.0.1:18231/1", "http://127.0.0.1:18231/2"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "request bytes start with both requests",
             true,
@@ -345,6 +351,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(server, ["-s", "-b", "", "http://127.0.0.1:18231/1", "http://127.0.0.1:18231/2"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "request bytes start with both requests",
             true,
@@ -364,6 +371,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(server, ["-s", "-L", "-b", "", "http://127.0.0.1:18231/1"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "request bytes start with both hops",
             true,
@@ -383,6 +391,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(server, ["-s", "-L", "-b", "a=1", "http://127.0.0.1:18231/1"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "request bytes start with both hops",
             true,
@@ -402,6 +411,7 @@ public sealed class CurlCommandRunnerCookieTests
         int exitCode = await RunAsync(server, ["-s", "-b", "in.txt", "-b", "a=1", "http://127.0.0.1:18231/1", "http://127.0.0.1:18231/2"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert(
             "request bytes start with both requests",
             true,

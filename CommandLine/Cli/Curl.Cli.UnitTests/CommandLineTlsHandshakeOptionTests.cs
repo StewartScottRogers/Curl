@@ -116,6 +116,7 @@ public sealed class CommandLineTlsHandshakeOptionTests
             result,
             CurlExitCode.FailedInit,
             [$"curl: option {spelledOption}: the given option cannot be reversed with a --no- prefix", TryHelp]);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
         CollectionAssert.AreEqual(
             new[] { $"curl: option {spelledOption}: the given option cannot be reversed with a --no- prefix", TryHelp },
             result.Refusal!.StandardErrorLines.ToArray());

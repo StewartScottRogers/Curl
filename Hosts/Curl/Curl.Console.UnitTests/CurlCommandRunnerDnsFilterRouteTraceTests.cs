@@ -99,6 +99,7 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
 
         List<string> lines = StandardErrorLines();
         Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntConnect, exitCode);
+        Assert.AreEqual((int)CurlExitCode.CouldntConnect, exitCode);
         Diagnostics.Assert("first line", "* [DNS] [A+AAAA] created DNS filter for 127.0.0.1:47115, transport=3", lines[0]);
         DiagnoseLines(
             "last four lines",
@@ -216,6 +217,7 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
         int exitCode = await RunAsync("-s", "-v", "-6", "--resolve", "foo:47500:127.0.0.1", "http://foo:47500/");
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntResolveHost, exitCode);
+        Assert.AreEqual((int)CurlExitCode.CouldntResolveHost, exitCode);
         DiagnoseLines(
             "stderr lines",
             [
@@ -248,6 +250,7 @@ public sealed class CurlCommandRunnerDnsFilterRouteTraceTests
 
         List<string> lines = StandardErrorLines();
         Diagnostics.Assert("exit code", (int)CurlExitCode.CouldntConnect, exitCode);
+        Assert.AreEqual((int)CurlExitCode.CouldntConnect, exitCode);
         DiagnoseLines(
             "resolve lines",
             [

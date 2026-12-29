@@ -265,6 +265,7 @@ public sealed class CurlCommandRunnerAltSvcTests
         int exitCode = await RunAsync(server, ["-s", "--alt-svc", CacheFile, "http://localhost:18499/"]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("alt-svc route", "<null>", server.Targets.Single().AltSvcRoute?.ToString() ?? "<null>");
         Assert.IsNull(server.Targets.Single().AltSvcRoute);
     }
@@ -330,6 +331,7 @@ public sealed class CurlCommandRunnerAltSvcTests
         int exitCode = await RunAsync(server, ["-s", "--connect-to", "localhost:18499:localhost:18443", "--alt-svc", CacheFile, AlternativeOrigin]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("alt-svc route", "<null>", server.Targets.Single().AltSvcRoute?.ToString() ?? "<null>");
         Diagnostics.Assert("request has Alt-Used", false, Encoding.Latin1.GetString(server.Written).Contains("Alt-Used", StringComparison.Ordinal));
         Assert.IsNull(server.Targets.Single().AltSvcRoute);
@@ -345,6 +347,7 @@ public sealed class CurlCommandRunnerAltSvcTests
         int exitCode = await RunAsync(refusing, ["-s", "--connect-to", "localhost:18499:[bad", "--alt-svc", CacheFile, AlternativeOrigin]);
 
         Diagnostics.Assert("exit code", 7, exitCode);
+        Assert.AreEqual(7, exitCode);
         Diagnostics.Assert("every target without a route", true, refusing.Targets.All(target => target.AltSvcRoute is null));
         Assert.IsTrue(refusing.Targets.All(target => target.AltSvcRoute is null));
     }
@@ -384,6 +387,7 @@ public sealed class CurlCommandRunnerAltSvcTests
         int exitCode = await RunAsync(server, ["-v", AlternativeOrigin]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("alt-svc route", "<null>", server.Targets.Single().AltSvcRoute?.ToString() ?? "<null>");
         Diagnostics.Assert("files written", 0, files.Written.Count);
         Assert.IsNull(server.Targets.Single().AltSvcRoute);

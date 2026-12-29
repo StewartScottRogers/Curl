@@ -76,6 +76,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
 
         string expectedStandardError = "** Resuming transfer from byte position 4" + NewLine + Meter;
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(expectedStandardError), Lf(StandardErrorText));
         Assert.AreEqual(expectedStandardError, StandardErrorText);
     }
@@ -123,6 +124,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         int exitCode = await RunAsync(["-C", "0", "-T", "f.txt", UploadUrl], handler: RecordingProtocolHandler.WritingPath("http"));
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(Meter), Lf(StandardErrorText));
         Assert.AreEqual(Meter, StandardErrorText);
     }
@@ -133,6 +135,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         int exitCode = await RunAsync(["-C", "0", "-o", "o1", SourceUrl]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(Meter), Lf(StandardErrorText));
         Assert.AreEqual(Meter, StandardErrorText);
     }
@@ -160,6 +163,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         int exitCode = await RunAsync(["--no-progress-meter", "--progress-meter", "-o", "o1", SourceUrl]);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(Meter), Lf(StandardErrorText));
         Assert.AreEqual(Meter, StandardErrorText);
     }
@@ -174,6 +178,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
 
         System.Text.RegularExpressions.Regex forbidden = new("% Total|Dload|Resuming");
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Assert("stderr matches meter or resuming text", false, forbidden.IsMatch(StandardErrorText));
         StringAssert.DoesNotMatch(StandardErrorText, forbidden);
     }
@@ -197,6 +202,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         int exitCode = await RunAsync([SourceUrl], standardOutputIsTerminal: true);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", string.Empty, Lf(StandardErrorText));
         Assert.AreEqual(string.Empty, StandardErrorText);
     }
@@ -207,6 +213,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         int exitCode = await RunAsync(["-o", "o1", SourceUrl], standardOutputIsTerminal: true);
 
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(Meter), Lf(StandardErrorText));
         Assert.AreEqual(Meter, StandardErrorText);
     }
@@ -218,6 +225,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
 
         string expectedStandardError = Meter + Meter;
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", Lf(expectedStandardError), Lf(StandardErrorText));
         Assert.AreEqual(expectedStandardError, StandardErrorText);
     }
@@ -261,6 +269,7 @@ public sealed class CurlCommandRunnerProgressMeterTests
         Diagnostics.Act("exit code", exitCode);
         Diagnostics.Act("stderr", Lf(StandardErrorText));
         Diagnostics.Assert("exit code", 0, exitCode);
+        Assert.AreEqual(0, exitCode);
         Diagnostics.Diff("stderr", string.Empty, Lf(StandardErrorText));
         Assert.AreEqual(string.Empty, StandardErrorText);
     }

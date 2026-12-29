@@ -78,6 +78,7 @@ public sealed class CommandLineProxyTlsSrpOptionTests
     {
         CommandLineRefusal? refusal = CommandLineParseDiagnostics.Peek(result.Refusal);
         Diagnostics.Assert("exit code", CurlExitCode.FailedInit, refusal?.ExitCode);
+        Assert.AreEqual(CurlExitCode.FailedInit, refusal?.ExitCode);
         Diagnostics.Assert(
             "stderr",
             CommandLineParseDiagnostics.QuoteEach(expectedLines),

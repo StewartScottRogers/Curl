@@ -56,6 +56,7 @@ public sealed class Cgr041Tests
 
         Diagnostics.ActParse(result);
         Diagnostics.AssertRefusal(result, CurlExitCode.FailedInit, [refusal, CommandLineRefusal.TryHelpLine]);
+        Assert.AreEqual(CurlExitCode.FailedInit, result.Refusal!.ExitCode);
         Assert.IsFalse(result.IsAccepted);
         Assert.AreEqual(refusal, result.Refusal.StandardErrorLines[0]);
     }
