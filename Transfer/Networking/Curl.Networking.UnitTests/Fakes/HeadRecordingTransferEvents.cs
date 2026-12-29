@@ -11,11 +11,14 @@ public sealed class HeadRecordingTransferEvents : IConnectReplyHeadWritingEvents
     /// <summary>Gets every <see cref="WriteConnectReplyHeadAsync" /> head, in order.</summary>
     public List<string> Heads { get; } = [];
 
+    /// <summary>Gets what a head's write does once the head is recorded: completes at once unless set.</summary>
+    public Func<ValueTask> Write { get; init; } = static () => ValueTask.CompletedTask;
+
     /// <inheritdoc />
     public ValueTask WriteConnectReplyHeadAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
     {
         Heads.Add(System.Text.Encoding.Latin1.GetString(head.Span));
-        return ValueTask.CompletedTask;
+        return Write();
     }
 
     /// <inheritdoc />

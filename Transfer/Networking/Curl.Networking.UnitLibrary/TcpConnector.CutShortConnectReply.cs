@@ -5,6 +5,7 @@ namespace Curl.Networking;
 /// <summary>
 /// A CONNECT or CONNECT-UDP reply whose head a time limit cut short: the lines that had ended are shown, written and
 /// counted before the cancellation goes on, as curl 8.24.0 does (measured on Windows and Linux, BL-7587, ADR-2037).
+/// An output that fails leaves the cancellation in place (BL-7613); one that takes nothing is waited for, as curl waits.
 /// </summary>
 public sealed partial class TcpConnector
 {
@@ -21,7 +22,14 @@ public sealed partial class TcpConnector
         ConnectTunnelVerboseLines.ReportReplyHead(tunnel.Target.Events, reply.Head.Span, [], reply.StatusCode, forConnectUdp);
         if (headOutput is not null)
         {
-            await headOutput.WriteConnectReplyHeadAsync(storedHead, CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await headOutput.WriteConnectReplyHeadAsync(storedHead, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+                // The output has said so itself. The time limit still ends the transfer, and the caller still disposes.
+            }
         }
     }
 }
