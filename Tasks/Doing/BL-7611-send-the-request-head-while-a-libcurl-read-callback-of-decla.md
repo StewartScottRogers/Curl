@@ -33,6 +33,20 @@ Found by the shift-end review of 2026-12-29 by reading the code; not reproduced 
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
+Reproduced (2026-12-29) by `PerformAsync_UploadPausedBeforeItsFirstByte_SendsTheHeadAndSeesTheEarlyAnswer`: with
+`CURLOPT_INFILESIZE` the transfer timed out. libcurl 8.24.0 (static build, Linux) against an early `401` sends the head,
+`Content-Length: 3` with the size and `Transfer-Encoding: chunked` + `Expect: 100-continue` without, and finishes with
+result 0; a Libcurl program now sends the same bytes and gets the same answer for both.
+
+Production streams that reach `OfUpload`: a `-T` `FileStream` (at hand); `UploadSizedBeforeTraceStream` (says so when it
+wraps a file, `IContentAtHandSource`); `RateLimitedUploadStream`, `StandardInputUploadStream`,
+`RewindableStandardInputUploadStream`, `CallbackReadStream`, `SeekingCallbackReadStream`,
+`IoctlRewoundCallbackReadStream`, `MimeCallbackReadStream`, `ReadCountingStream`, `RewindableReadCountingStream` and
+`WindowsTextModeReadStream` (not). `StreamBody`: the form builder's body is at hand unless a part, however deep, is
+standard input, a pipe or a `curl_mime_data_cb` callback (encoded sub-parts lost that mark, fixed here); the CRLF
+wrapper keeps the mark; every other `StreamBody` leaves it off. A Curl.Api or libcurl upload of declared length from
+a callback over local data now sends its head alone if the callback pauses, as libcurl does.
+
 ## Log
 
 - 2026-12-29: Created.
