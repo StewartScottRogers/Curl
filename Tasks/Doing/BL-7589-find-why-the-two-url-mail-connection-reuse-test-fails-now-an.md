@@ -22,12 +22,20 @@ Its `smtp` case failed once on 2026-12-28 in a full local run by lane 3 (BL-7581
 
 ## Acceptance criteria
 
-- [ ] The cause is named in Notes from a reproduced failure, or Notes give the number of runs under load that did not reproduce it.
-- [ ] When the cause is in Curl, it is fixed there and a unit test pins it; when it is in the test, the test no longer depends on timing and still fails if reuse is wrong.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The cause is named in Notes from a reproduced failure, or Notes give the number of runs under load that did not reproduce it.
+- [x] When the cause is in Curl, it is fixed there and a unit test pins it; when it is in the test, the test no longer depends on timing and still fails if reuse is wrong.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Session lane 1, 2026-12-29. Not reproduced, so the cause of the one failure is unknown.
+
+- Runs that did not reproduce it, with three busy processes beside them: the smtp case 1500 times in one process (every one exit 0, two control connections), then the whole `Curl.Console.UnitTests` project 5 times and one full fast run.
+- Steps with no fixed order: the stand-in server's sides ran in unawaited tasks, so the test could read `CommandsOverTls` while a side still wrote it; `protectsData` passes between two of those tasks (`ftp` only); the client gives a `QUIT` reply 2 seconds, which changes neither exit code nor count.
+- Reuse in Curl: `smtp` never pools an upgraded connection (`SmtpKeptConnection.TryKeep` takes only the pooled connection itself), so two URLs open two control connections whatever the timing. No wrong reuse found; no product code changed.
+- Test fix: every run now waits for the server sides to end before the test reads what they saw, and a side that ends early puts its exception in the assertion message, which was swallowed before. A next failure names its cause.
+- Shown: with a server side made to throw, the message carries that exception beside curl's `(56)` line; with the pool made never to reuse, the `ftp` row and both kept-connection tests fail.
 
 ## Log
 
