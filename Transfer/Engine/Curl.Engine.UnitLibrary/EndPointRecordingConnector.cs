@@ -105,7 +105,8 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
 
     /// <summary>
     /// Opens the QUIC session through the wrapped connector, so its pool shares it, recording
-    /// the endpoints of a new or reused one, or a failure's last socket error, as <see cref="ConnectAsync" /> does (BL-735).
+    /// the endpoints of a new or reused one, or a failure's last socket error, as <see cref="ConnectAsync" /> does (BL-735),
+    /// and the proxy's replies to a CONNECT-UDP, those a cancellation carries included (BL-7587).
     /// </summary>
     /// <param name="target">What to connect to.</param>
     /// <param name="openSession">Builds the session over a new QUIC connection.</param>
@@ -117,7 +118,24 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
         CancellationToken cancellationToken)
     {
         recorder.RecordProxyOf(target);
-        ConnectResult connect = await connector.ConnectMultiplexedSessionAsync(target, openSession, cancellationToken).ConfigureAwait(false);
+        ConnectResult connect;
+        try
+        {
+            connect = await connector.ConnectMultiplexedSessionAsync(target, openSession, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException canceled) when (canceled.Data.Contains(ConnectResult.TcpConnectedOnCancellationKey))
+        {
+            RecordCancelledHandshake(canceled);
+            throw;
+        }
+
+        // A connect that failed once the TCP connection to its proxy was open counts in %{num_connects}, whatever the
+        // proxy replied to the CONNECT-UDP (measured with curl 8.24.0, BL-7598).
+        if (connect.IsTcpConnectedBeforeFailure)
+        {
+            recorder.RecordFailedAfterOpening();
+        }
+
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)
         {

@@ -161,23 +161,13 @@ public sealed class GopherProtocolHandler : IProtocolHandler
     private static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;
 
     /// <summary>
-    /// Ends a transfer whose connect failed, reporting <c>closing connection #N</c>: under
-    /// <c>-f</c>, exit 22 when a proxy refused the CONNECT with 400 or above, naming the status,
-    /// or curl's generic text when the <c>407</c> drew its authentication problem; otherwise the
-    /// connector's own failure, as curl 8.22.0 does (measured, BL-6089).
+    /// Ends a transfer whose connect failed with the connector's own failure, reporting
+    /// <c>closing connection #N</c>. The connector has already decided what a CONNECT refused under
+    /// <c>-f</c> ends with, exit 22 or a broken reply's own code (BL-6089, BL-7588, ADR-2035).
     /// </summary>
     private static TransferResult FailedConnectResult(ITransferContext context, ConnectResult connected)
     {
         context.Events.ReportInfo(GopherTransferMessages.ClosingConnection(connected.ConnectionNumber));
-        int status = connected.ProxyConnectResponseCode;
-        if (FailsOnProxyStatus(context) && status >= 400)
-        {
-            string message = connected.IsProxyAuthenticationProblem
-                ? "HTTP response code said error"
-                : string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {status}");
-            return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
-        }
-
         return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
     }
 

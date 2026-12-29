@@ -33,7 +33,6 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
         Assert.AreEqual(407, result.ProxyConnectResponseCode);
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
         Assert.IsFalse(events.Info.Any(line => line.StartsWith("Ignore ", StringComparison.Ordinal)));
     }
 
@@ -78,7 +77,6 @@ public sealed partial class TcpConnectorTests
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { Events = events });
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
         CollectionAssert.Contains(events.Info, "NTLM handshake failure (internal error)");
         CollectionAssert.DoesNotContain(events.Info, "Ignore chunked response-body");
     }
@@ -96,7 +94,6 @@ public sealed partial class TcpConnectorTests
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
     }
 
     private static ScriptedConnection RefusalConnection(string? challenge, string framingAndBody, bool staysOpen) =>

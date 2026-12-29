@@ -7,9 +7,9 @@ curl command-line tool (<https://github.com/StewartScottRogers/Curl>), over stan
 output, using the Model Context Protocol (MCP). Any MCP client can use it: GitHub Copilot in VS
 Code and Visual Studio, Claude, and others.
 
-It is a thin host. The tool logic lives in [`Curl.Mcp.UnitLibrary`](../Curl.Mcp.UnitLibrary/README.md) (base class library only);
+It is a thin host. The tool logic lives in [`Curl.Mcp.UnitLibrary`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Mcp/Curl.Mcp.UnitLibrary/README.md) (base class library only);
 this project holds the Microsoft MCP SDK wiring and the packing. Design: ADR-0548 and
-`Documentation/Planning/Curl-Mcp.md`. It sits beside the other hosts, [Curl.Console](../Curl.Console/README.md) (the `curl` executable, whose `--ai-help` text it serves as MCP resources) and [Curl.Api](../Curl.Api/README.md). Terms are those of the [Glossary](../Documentation/Wiki/Glossary.md).
+`Documentation/Planning/Curl-Mcp.md`. It sits beside the other hosts, [Curl.Console](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Curl/Curl.Console/README.md) (the `curl` executable, whose `--ai-help` text it serves as MCP resources) and [Curl.Api](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api/README.md). Terms are those of the [Glossary](https://github.com/StewartScottRogers/Curl/blob/master/Documentation/Wiki/Glossary.md).
 
 ## Run it
 

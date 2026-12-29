@@ -1,6 +1,6 @@
 # Curl.Api
 
-A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.22.0. Install: `dotnet add package Surly.Curl.Api --prerelease`.
+A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.22.0. Install: `dotnet add package Surly.Curl.Api`.
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
@@ -518,10 +518,10 @@ Every folder of `Curl.Api` is one concern; the namespace is `Curl.Api` (`Curl.Ap
 `Curl.Api` is held to the solution's gates: 100% line and branch coverage from the fast tests,
 cyclomatic complexity at most 10 per method and a CRAP score at most 30. Its tests are
 `Curl.Api.UnitTests`, which also test `Curl.Api.UnitLibrary`: run
-`dotnet test Hosts/Api/Curl.Api.UnitTests --filter "TestCategory!=Integration"`. `Curl.Api` references [`Curl.Api.UnitLibrary`](../Curl.Api.UnitLibrary/README.md) (the engine contracts, callbacks, codes, info and option records that carry
+`dotnet test Hosts/Api/Curl.Api.UnitTests --filter "TestCategory!=Integration"`. `Curl.Api` references [`Curl.Api.UnitLibrary`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api.UnitLibrary/README.md) (the engine contracts, callbacks, codes, info and option records that carry
 no I/O) and `Curl.Engine.UnitLibrary` (the engine it sends through); `Curl.Api` is not itself a
-`Curl.<Area>.UnitLibrary`, but a naming exception like [`Curl.Console`](../Curl.Console/README.md) and [`Libcurl`](../Libcurl/README.md), the libcurl-faithful programming interface over the same engine. Terms are those of the [Glossary](../Documentation/Wiki/Glossary.md).
+`Curl.<Area>.UnitLibrary`, but a naming exception like [`Curl.Console`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Curl/Curl.Console/README.md) and [`Libcurl`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Libcurl/Libcurl/README.md), the libcurl-faithful programming interface over the same engine. Terms are those of the [Glossary](https://github.com/StewartScottRogers/Curl/blob/master/Documentation/Wiki/Glossary.md).
 
 ## Get the package
 
-Numbered releases are on nuget.org: `dotnet add package Surly.Curl.Api --prerelease` adds the package from there. The rolling `preview` release never reaches nuget.org. To use it, download `Surly.Curl.Api.<version>.nupkg` (and check it against `SHA256SUMS`) from https://github.com/StewartScottRogers/Curl/releases/tag/preview into a folder, then add it from that folder with `dotnet add package Surly.Curl.Api --prerelease --source <folder>`. The package bundles the Curl libraries it needs, so it restores nothing else.
+Releases are on nuget.org: `dotnet add package Surly.Curl.Api` adds the latest from there. The `preview` pre-release on GitHub is a test build of `master` and never reaches nuget.org. To use it, download `Surly.Curl.Api.<version>.nupkg` (and check it against `SHA256SUMS`) from https://github.com/StewartScottRogers/Curl/releases/tag/preview into a folder, then add it from that folder with `dotnet add package Surly.Curl.Api --prerelease --source <folder>`. The package bundles the Curl libraries it needs, so it restores nothing else.

@@ -139,17 +139,21 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
         return SchemeName + " " + CreateResponse(challenge, userName, realm, credential.Password, request, createClientNonce(), FirstNonceCount);
     }
 
+    /// <inheritdoc />
+    public bool KeepsNonceOfRefusedDigestAnswer => matchesSspiBuild;
+
     /// <summary>
     /// Sends a Digest answer this authenticator made once more with its nonce counted on: the
-    /// same <c>cnonce</c>, the next <c>nc</c> and the hash for that count, as curl 8.21.0 does
-    /// when a request keeps the answer while it answers the other party's challenge (BL-869).
+    /// same <c>cnonce</c>, the next <c>nc</c> and the hash for that count, as curl 8.21.0 does; without a <c>qop</c> there is no count,
+    /// and the hash is made again for this request's target (BL-7596). A request keeps an answer while it answers the other
+    /// party's challenge (BL-869).
     /// </summary>
     /// <param name="request">The request being authorised; its method and target are hashed again.</param>
     /// <param name="sentAuthorization">The header value the last request sent.</param>
     /// <returns>
     /// The answer counted on; or <paramref name="sentAuthorization" /> as sent when there is no
-    /// credential, or it is not a Digest answer with a <c>qop</c>, a <c>cnonce</c> and an
-    /// <c>nc</c>, which curl has nothing to count.
+    /// credential, or it is not a Digest answer that can be made again: one with a <c>qop</c> needs its <c>cnonce</c> and
+    /// <c>nc</c>, and one without must not be of a <c>-sess</c> algorithm.
     /// </returns>
     public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization)
     {
@@ -173,13 +177,26 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
             return null;
         }
 
-        IReadOnlyList<KeyValuePair<string, string>> pairs = DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!;
-        return DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) is { Qop: not null } challenge
-            && ValueOf(pairs, "cnonce") is { } clientNonce
-            && uint.TryParse(ValueOf(pairs, "nc"), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint nonceCount)
-                ? (challenge, clientNonce, nonceCount)
-                : null;
+        if (DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) is not { } challenge)
+        {
+            return null;
+        }
+
+        if (challenge.Qop is not null)
+        {
+            return ReadCountOf(challenge, DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!);
+        }
+
+        // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596). A -sess
+        // challenge without a qop never reads (DigestChallengeBuilder.Build).
+        return (challenge, string.Empty, 0);
     }
+
+    private static (DigestChallenge Challenge, string ClientNonce, uint NonceCount)? ReadCountOf(DigestChallenge challenge, IReadOnlyList<KeyValuePair<string, string>> pairs) =>
+        ValueOf(pairs, "cnonce") is { } clientNonce
+        && uint.TryParse(ValueOf(pairs, "nc"), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint nonceCount)
+            ? (challenge, clientNonce, nonceCount)
+            : null;
 
     private static string? ValueOf(IReadOnlyList<KeyValuePair<string, string>> pairs, string key) =>
         pairs.Where(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Select(pair => pair.Value).LastOrDefault();

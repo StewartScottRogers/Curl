@@ -4,8 +4,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/StewartScottRogers/Curl/master/install.sh | sh
 #
 # Environment:
-#   CURL_VERSION      release tag to install, e.g. v0.1.0 (default: the newest release,
-#                     pre-releases included)
+#   CURL_VERSION      release tag to install, e.g. vX.Y.Z (default: the latest release;
+#                     `preview` is the test build of master)
 #   CURL_INSTALL_DIR  where the binary goes (default: $HOME/.curl-dotnet/bin)
 #
 # The binary is named `curl`. It is installed into a directory of its own so it never
@@ -39,19 +39,17 @@ fetch() {
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# releases/latest skips pre-releases, so ask the API for the newest release of any kind.
+# releases/latest is the newest full release; pre-releases and the preview test build are skipped.
 if [ "$version" = latest ]; then
-  fetch "https://api.github.com/repos/$repo/releases?per_page=1" "$tmp/releases.json"
-  version="$(sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' "$tmp/releases.json" | head -n 1)"
-  if [ -z "$version" ]; then
-    echo "install.sh: no release found at https://github.com/$repo/releases" >&2
-    exit 1
-  fi
+  base="https://github.com/$repo/releases/latest/download"
+else
+  base="https://github.com/$repo/releases/download/$version"
 fi
-base="https://github.com/$repo/releases/download/$version"
-
 echo "Downloading $package ($version)"
-fetch "$base/$package" "$tmp/$package"
+if ! fetch "$base/$package" "$tmp/$package"; then
+  echo "install.sh: could not download $package ($version). The releases are at https://github.com/$repo/releases; set CURL_VERSION to a tag there, or to preview for the test build of master." >&2
+  exit 1
+fi
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS"
 
 expected="$(grep " $package\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)"

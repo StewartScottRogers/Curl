@@ -26,18 +26,19 @@ public sealed class FtpProtocolHandlerProxyConnectFailTests
         "220 hi\r\n331 pw\r\n230 ok\r\n257 \"/\"\r\n500 no\r\n227 Entering Passive Mode (127,0,0,1,7,208)\r\n";
 
     [TestMethod]
-    [DataRow(HttpFailMode.Fail, 403, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
-    [DataRow(HttpFailMode.Fail, 407, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 407")]
-    [DataRow(HttpFailMode.Fail, 407, true, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
-    [DataRow(HttpFailMode.Fail, 302, false, CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 302")]
-    [DataRow(HttpFailMode.FailWithBody, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    [DataRow(HttpFailMode.None, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    public async Task ExecuteAsync_ProxyRefusesTheControlConnect_EndsAsCurlDoesAndClosesTheConnection(
-        HttpFailMode fail, int status, bool authenticationProblem, CurlExitCode expectedExitCode, string expectedMessage)
+    [DataRow(HttpFailMode.Fail, 403, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
+    [DataRow(HttpFailMode.Fail, 407, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
+    [DataRow(HttpFailMode.Fail, 403, CurlExitCode.RecvError, "Proxy CONNECT aborted")]
+    [DataRow(HttpFailMode.Fail, 407, CurlExitCode.WeirdServerReply, "NUL byte in header")]
+    [DataRow(HttpFailMode.Fail, 302, CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 302")]
+    [DataRow(HttpFailMode.FailWithBody, 403, CurlExitCode.CouldntConnect, Refused)]
+    [DataRow(HttpFailMode.None, 403, CurlExitCode.CouldntConnect, Refused)]
+    public async Task ExecuteAsync_ConnectorFailsTheControlConnect_PassesItsFailureOnAndClosesTheConnection(
+        HttpFailMode fail, int status, CurlExitCode expectedExitCode, string expectedMessage)
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var events = new RecordingTransferEvents();
-        var connector = new QueuedConnector(RefusedConnect(status, authenticationProblem));
+        var connector = new QueuedConnector(FailedConnect(status, expectedExitCode, expectedMessage));
         diagnostics.Arrange("fail mode", fail);
         diagnostics.Arrange("CONNECT status", status);
 
@@ -54,7 +55,7 @@ public sealed class FtpProtocolHandlerProxyConnectFailTests
     public async Task ExecuteAsync_NoHttpOptionsAndTheProxyRefusesTheControlConnect_KeepsTheConnectorsExitCode()
     {
         var diagnostics = TestDiagnostics.For(TestContext);
-        var connector = new QueuedConnector(RefusedConnect(403, authenticationProblem: false));
+        var connector = new QueuedConnector(FailedConnect(403, CurlExitCode.CouldntConnect, Refused));
 
         TransferResult result = await new FtpProtocolHandler(connector).ExecuteAsync(ContextOf(null, new RecordingTransferEvents()));
         diagnostics.ActResult(result);
@@ -72,7 +73,7 @@ public sealed class FtpProtocolHandlerProxyConnectFailTests
     {
         var diagnostics = TestDiagnostics.For(TestContext);
         var control = new ScriptedConnection(Encoding.Latin1.GetBytes(Login));
-        var connector = new QueuedConnector(ConnectResult.Connected(control), RefusedConnect(403, authenticationProblem: false));
+        var connector = new QueuedConnector(ConnectResult.Connected(control), FailedConnect(403, expectedExitCode, expectedMessage));
         var context = ContextOf(new HttpRequestOptions { Fail = fail }, new RecordingTransferEvents(), disableEpsv: false);
         diagnostics.ArrangeFtp(Url, Login);
         diagnostics.Arrange("fail mode", fail);
@@ -85,9 +86,8 @@ public sealed class FtpProtocolHandlerProxyConnectFailTests
         Assert.AreEqual(fail == HttpFailMode.Fail, connector.Targets[1].FailsOnHttpErrorStatus);
     }
 
-    private static ConnectResult RefusedConnect(int status, bool authenticationProblem) =>
-        ConnectResult.Failed(CurlExitCode.CouldntConnect, $"CONNECT tunnel failed, response {status}", null, 0, status)
-            .WithProxyAuthenticationProblem(authenticationProblem);
+    private static ConnectResult FailedConnect(int status, CurlExitCode exitCode, string message) =>
+        ConnectResult.Failed(exitCode, message, null, 0, status);
 
     private static TransferContext ContextOf(HttpRequestOptions? http, ITransferEvents events, bool disableEpsv = false) =>
         new()

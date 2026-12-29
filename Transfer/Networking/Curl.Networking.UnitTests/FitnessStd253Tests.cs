@@ -55,6 +55,67 @@ public sealed class FitnessStd253Tests
         Assert.AreEqual(SocketError.ConnectionAborted, ((SocketException)failure.InnerException!).SocketErrorCode);
     }
 
+    // The hand-built client's handshake has posted one read by then, which must not be lost (BL-7586).
+    [TestMethod]
+    public async Task ReadAsync_ReadAheadStartedAfterAPostedRead_ServesThatReadThenReadsOn()
+    {
+        var connection = new DiscardingOnResetConnection();
+        await using var stream = new ConnectionStream(connection);
+        stream.StartReadAhead();
+        stream.StartReadAhead();
+
+        connection.Deliver([1, 2]);
+        connection.Deliver(Alert);
+        connection.Reset();
+        var buffer = new byte[64];
+
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, buffer[..await stream.ReadAsync(buffer)]);
+        CollectionAssert.AreEqual(Alert, buffer[..await stream.ReadAsync(buffer)]);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_ReadAheadStartedAfterAPostedReadThatFoundTheEnd_IsTheEnd()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await using var stream = new ConnectionStream(new StreamConnection(client, null));
+        stream.StartReadAhead();
+        await server.DisposeAsync();
+        stream.StartReadAhead();
+
+        Assert.AreEqual(0, await stream.ReadAsync(new byte[8]));
+    }
+
+    [TestMethod]
+    [DataRow(true, true, true, DisplayName = "-k in the Schannel build reads ahead")]
+    [DataRow(true, false, false, DisplayName = "verifying the server it does not")]
+    [DataRow(false, true, false, DisplayName = "nor does the OpenSSL build")]
+    public async Task ClearTlsAsync_AfterAHandBuiltTls13Handshake_ServesWhatTheReadAheadTook(bool schannelBuild, bool insecure, bool readsAhead)
+    {
+        using var pki = new Fakes.Tls13Server.OcspTestPki();
+        var (client, serverStream) = InMemoryDuplexStream.CreatePair();
+        var records = new Fakes.Tls13Server.Tls13RecordTestServer(serverStream, new Fakes.Tls13Server.Tls13TestServer(pki.LeafCredential));
+        var serverTask = records.HandshakeAsync();
+        var caFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pem");
+        await File.WriteAllTextAsync(caFile, pki.Ca.ExportCertificatePem());
+        try
+        {
+            var options = new TlsClientOptions(Insecure: insecure, CaCertificateFile: caFile, SkipRevocationCheck: true, MinimumVersion: TlsVersion.Tls13);
+            var provider = new HandBuiltTlsProvider(options, schannelBuild, TimeProvider.System, new FakeClientCertificateStore(), Curl.Tls.SystemTlsRandomSource.Instance);
+            var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, null), "localhost", CancellationToken.None);
+            Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+            await serverTask;
+
+            await records.SendAsync(Curl.Tls.TlsContentType.Alert, [1, 0]);
+            var plain = await result.Connection!.ClearTlsAsync(sendCloseNotifyFirst: false, CancellationToken.None);
+
+            Assert.AreEqual(readsAhead, plain is ReadAheadServedConnection);
+        }
+        finally
+        {
+            File.Delete(caFile);
+        }
+    }
+
     [TestMethod]
     public async Task ReadAsync_ReadAheadReadMoreThanTheCallerAsks_ServesTheRestToLaterReadsInOrder()
     {
@@ -122,7 +183,7 @@ public sealed class FitnessStd253Tests
         Assert.IsTrue(connection.ReadPending);
     }
 
-    // curl 8.24.0 reads a TLS 1.2 client-certificate refusal before the reset that follows it at once (BL-7389).
+    // curl 8.24.0 reads a TLS 1.2 client-certificate refusal before a reset that follows some milliseconds later (BL-7389, BL-7601).
     [TestMethod]
     public async Task ReadAheadUnderInsecure_Tls12AfterACertificateRequest_StartsTheReadAhead()
     {
@@ -170,7 +231,90 @@ public sealed class FitnessStd253Tests
 
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
 
+        AssertAbortedReceiveWithCurlsVerboseLines(failure, scenario);
+    }
+
+    // BL-7601: the handler that reports the failure writes its text under -v, so the connection must not write it too.
+    private static void AssertAbortedReceiveWithCurlsVerboseLines(MissingCloseNotifyException failure, AlertScenario scenario)
+    {
         Assert.AreEqual(AbortedReadText, failure.Message);
+        CollectionAssert.AreEqual(new[] { "schannel: recv returned error 56" }, failure.VerboseLines.ToArray());
+        Assert.IsEmpty(scenario.Events.Info);
+    }
+
+    // curl 8.24.0 (Schannel) with -k over TLS 1.2, against a server that closes with its alert: its request has met the reset
+    // by the time it reads (BL-7601).
+    [TestMethod]
+    public async Task ReadAsync_SchannelInsecureTls12RefusalAlertAndTheReadAheadMetTheReset_IsTheAbortedReceive()
+    {
+        var transport = new DiscardingOnResetConnection();
+        transport.Reset();
+        await using var scenario = await AlertScenario.ConnectAsync(transport, peerVerified: false, readsAheadOverTls12: true);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        AssertAbortedReceiveWithCurlsVerboseLines(failure, scenario);
+    }
+
+    // The same, against a server that resets later, or not at all: curl has read the alert by then (BL-7389, BL-7601).
+    [TestMethod]
+    public async Task ReadAsync_SchannelInsecureTls12RefusalAlertAndNoResetYet_IsTheDecryptFailure()
+    {
+        await using var scenario = await AlertScenario.ConnectAsync(new DiscardingOnResetConnection(), peerVerified: false, readsAheadOverTls12: true);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        const string DecryptFailure = "schannel: failed to read data from server: SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.";
+        Assert.AreEqual(DecryptFailure, failure.Message);
+        Assert.IsEmpty(failure.VerboseLines);
+        CollectionAssert.AreEqual(new[] { DecryptFailure }, scenario.Events.Info);
+    }
+
+    [TestMethod]
+    [DataRow(SocketError.ConnectionAborted, true)]
+    [DataRow(SocketError.ConnectionReset, true)]
+    [DataRow(SocketError.TimedOut, false)]
+    public async Task HasReadAheadMetResetAsync_TheReadAheadFailed_IsWhetherItWasAReset(SocketError error, bool expected)
+    {
+        await using var stream = new ConnectionStream(new FailingConnection(new IOException("read", new SocketException((int)error))));
+        stream.StartReadAhead();
+
+        Assert.AreEqual(expected, await stream.HasReadAheadMetResetAsync(CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task HasReadAheadMetResetAsync_NoReadAheadOrOneStillWaiting_IsFalse()
+    {
+        await using var stream = new ConnectionStream(new DiscardingOnResetConnection());
+
+        Assert.IsFalse(await stream.HasReadAheadMetResetAsync(CancellationToken.None));
+        stream.StartReadAhead();
+        Assert.IsFalse(await stream.HasReadAheadMetResetAsync(CancellationToken.None));
+    }
+
+    [TestMethod]
+    [DataRow(new byte[] { 1 }, false, DisplayName = "bytes are waiting")]
+    [DataRow(new byte[0], true, DisplayName = "the server closed, then its reset answered the request")]
+    public async Task HasReadAheadMetResetAsync_TheResetCameAfterTheReadAheadsLastRead_IsTrueOnlyBehindTheEnd(byte[] lastRead, bool expected)
+    {
+        var connection = new DiscardingOnResetConnection();
+        await using var stream = new ConnectionStream(connection);
+        stream.StartReadAhead();
+        connection.Deliver(lastRead);
+        connection.Reset();
+
+        Assert.AreEqual(expected, await stream.HasReadAheadMetResetAsync(CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task HasReadAheadMetResetAsync_TheServerClosedAndNoResetCame_IsFalse()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await server.DisposeAsync();
+        await using var stream = new ConnectionStream(new StreamConnection(client, null));
+        stream.StartReadAhead();
+
+        Assert.IsFalse(await stream.HasReadAheadMetResetAsync(CancellationToken.None));
     }
 
     [TestMethod]
@@ -283,7 +427,7 @@ public sealed class FitnessStd253Tests
     {
         public RecordingTransferEvents Events => events;
 
-        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified)
+        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified, bool readsAheadOverTls12 = false)
         {
             using var key = RSA.Create(2048);
             var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -294,11 +438,21 @@ public sealed class FitnessStd253Tests
             var sslStream = new SslStream(alertStream, false, (_, _, _, _) => true);
             var serverStream = new SslStream(server);
             var serverTask = serverStream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate });
-            await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" });
+            await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
+            {
+                TargetHost = "localhost",
+                EnabledSslProtocols = readsAheadOverTls12 ? SslProtocols.Tls12 : SslProtocols.None,
+            });
             await serverTask;
             alertStream.FailReads = true;
             var events = new RecordingTransferEvents();
-            var connection = new SslStreamConnection(sslStream, new ConnectionStream(transport), transport, null, string.Empty, matchesOpenSslBuild: false)
+            var transportStream = new ConnectionStream(transport);
+            if (readsAheadOverTls12)
+            {
+                transportStream.StartReadAhead();
+            }
+
+            var connection = new SslStreamConnection(sslStream, transportStream, transport, null, string.Empty, matchesOpenSslBuild: false)
             {
                 TicketEvents = events,
                 MatchesSchannelBuild = true,

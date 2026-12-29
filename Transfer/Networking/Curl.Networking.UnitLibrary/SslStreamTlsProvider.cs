@@ -72,7 +72,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The peers this provider has begun a handshake with: the Schannel build keeps one credential
     // handle per peer and says so on the next handshake to it (CGR-290).
-    private readonly HashSet<string> _credentialHandlePeers = [];
+    private readonly SchannelCredentialHandlePeers _credentialHandlePeers = new();
 
     private readonly SslProtocols _offeredProtocols;
 
@@ -83,6 +83,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private readonly TimeProvider _timeProvider;
 
     private readonly IClientCertificateStore _certificateStore;
+
+    // SslStream follows Windows' settings by itself; the hand-built client is told them (ADR-2042).
+    private readonly WindowsTlsPolicy? _windowsPolicy;
 
     private readonly ServerCertificateVerification _verification;
 
@@ -106,7 +109,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// pass the connector's, so a reader can subtract one connector timestamp from another.
     /// </param>
     public SslStreamTlsProvider(TlsClientOptions options, TimeProvider timeProvider)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), WindowsTlsPolicy.ForBuild(OperatingSystem.IsWindows()))
     {
     }
 
@@ -149,6 +152,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </param>
     /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>
     /// <param name="certificateStore">Opens the store a Schannel <c>--cert</c> store path names.</param>
+    /// <param name="windowsPolicy">What Windows allows the hand-built client this provider hands a handshake to; everything when it is <see langword="null" />.</param>
     /// <exception cref="ArgumentException">
     /// <see cref="TlsClientOptions.MinimumVersion" /> is above <see cref="TlsClientOptions.MaximumVersion" />.
     /// </exception>
@@ -156,8 +160,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         TlsClientOptions options,
         bool matchesSchannelBuild,
         TimeProvider timeProvider,
-        IClientCertificateStore certificateStore)
+        IClientCertificateStore certificateStore,
+        WindowsTlsPolicy? windowsPolicy = null)
     {
+        _windowsPolicy = windowsPolicy;
         _options = options ?? throw new ArgumentNullException(nameof(options));
         var offeredRange = SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild);
         _offeredProtocols = TlsVersionRange.ToSslProtocols(offeredRange.MinimumVersion, offeredRange.MaximumVersion);
@@ -167,12 +173,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _matchesSchannelBuild = matchesSchannelBuild;
         _verification = new ServerCertificateVerification(options, matchesSchannelBuild, timeProvider);
         Warnings = WarningsFor(options, matchesSchannelBuild);
-        _sessionResumingProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance));
+        _handBuiltProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance, windowsPolicy: windowsPolicy));
     }
 
     // The hand-built client the OpenSSL build runs a session-resuming handshake on: SslStream
-    // offers no way to resume one connection's session on a connection to another port.
-    private readonly Lazy<HandBuiltTlsProvider> _sessionResumingProvider;
+    // offers no way to resume one connection's session on a connection to another port. Both builds present a client
+    // certificate from a file or from memory on it (ADR-2034).
+    private readonly Lazy<HandBuiltTlsProvider> _handBuiltProvider;
 
     /// <summary>
     /// Performs a handshake that resumes, or leaves a session for a later handshake to resume,
@@ -194,7 +201,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         CancellationToken cancellationToken) =>
         _matchesSchannelBuild
             ? AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], SessionPeerOf(sessionSource), cancellationToken)
-            : _sessionResumingProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
+            : _handBuiltProvider.Value.AuthenticateAsClientResumingSessionOfAsync(plaintext, sessionSource, targetHost, events, cancellationToken);
 
     // An FTP control connection opened without a known peer still lends its data connection its session: that peer is the one
     // connection, by both ends' addresses.
@@ -262,6 +269,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </summary>
     internal TlsClientOptions Options => _options;
 
+    /// <summary>Gets what Windows allows the hand-built client this provider hands a handshake to.</summary>
+    internal WindowsTlsPolicy? WindowsPolicy => _windowsPolicy;
+
     /// <summary>
     /// Gets the provider that runs a redialled handshake in place of the
     /// <see cref="HandBuiltTlsProvider" /> built from the same settings (ADR-1459), or
@@ -291,7 +301,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A copy of this provider with other settings, sharing everything else it holds.
     private SslStreamTlsProvider WithOptions(TlsClientOptions options) =>
-        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore)
+        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore, _windowsPolicy)
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,
@@ -525,6 +535,14 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ArgumentNullException.ThrowIfNull(events);
         ArgumentNullException.ThrowIfNull(plaintext);
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
+
+        // SslStream refuses a key Windows keeps in no file, so such a certificate is presented by hand (ADR-2034). TlsClientRouting
+        // has chosen the hand-built client already, but for a caller that makes this provider itself.
+        if (ClientCertificateLoader.LoadsKeyFromFileOrMemory(_options, _matchesSchannelBuild))
+        {
+            return await _handBuiltProvider.Value.AuthenticateWithAsync(verification, plaintext, targetHost, events, isProxy, applicationProtocols, sessionPeer, cancellationToken).ConfigureAwait(false);
+        }
+
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var (cipherSuitesPolicy, cipherFailure) = CreateCipherSuitesPolicy();
         if (cipherFailure is not null)
@@ -543,7 +561,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         }
 
         X509Certificate2? offeredCertificate = null;
-        events.ReportTlsTrust(DescribeTrust(_options, targetHost) with { ReusesCredentialHandle = AcquiresCachedCredentialHandle(plaintext, targetHost, isProxy) });
+        events.ReportTlsTrust(DescribeTrust(_options, targetHost) with { ReusesCredentialHandle = ReusesCredentialHandle(targetHost, plaintext.RemoteEndPoint, isProxy) });
         X509ChainPolicy? chainPolicy;
         X509Certificate2Collection anchorsBesideSystemStore;
         CertificateRevocationListFile? revocationLists;
@@ -671,8 +689,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// failed send (BL-7416; measured, curl 8.24.0), and it reads the alert that refuses a client certificate
     /// before the reset discards it (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
     /// later, so no read is posted early then. After a TLS 1.2 handshake it is started only when the server asked
-    /// for a client certificate, whose refusal curl reads before a reset that follows at once (BL-7389; measured,
-    /// curl 8.24.0, 20 of 20).
+    /// for a client certificate, whose refusal curl reads before a reset that follows some milliseconds later (BL-7389);
+    /// one it has met by the time it reads takes the refusal from it (BL-7601; both measured, curl 8.24.0).
     /// </summary>
     /// <param name="transport">The stream the TLS runs over.</param>
     /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>
@@ -744,7 +762,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>
         HostsRunByHand.ContainsKey(targetHost)
-            ? HandBuiltRedialProvider ?? new HandBuiltTlsProvider(_options, _matchesSchannelBuild, _timeProvider, _certificateStore, SystemTlsRandomSource.Instance)
+            ? HandBuiltRedialProvider ?? new HandBuiltTlsProvider(_options, _matchesSchannelBuild, _timeProvider, _certificateStore, SystemTlsRandomSource.Instance, windowsPolicy: _windowsPolicy)
             : this;
 
     /// <inheritdoc />
@@ -1236,21 +1254,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return lowercased.EndsWith('.') ? lowercased[..^1] : lowercased;
     }
 
-    // True when the Schannel build already holds a credential handle for this peer, as curl's
-    // schannel_acquire_credential_handle finds it in its cache; the OpenSSL build has none.
-    private bool AcquiresCachedCredentialHandle(IConnection plaintext, string targetHost, bool isProxy)
-    {
-        if (!_matchesSchannelBuild)
-        {
-            return false;
-        }
-
-        var peer = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{isProxy}|{targetHost.ToLowerInvariant()}|{plaintext.RemoteEndPoint}");
-        lock (_credentialHandlePeers)
-        {
-            return !_credentialHandlePeers.Add(peer);
-        }
-    }
+    // The OpenSSL build has no credential handle.
+    private bool ReusesCredentialHandle(string targetHost, EndPoint? remoteEndPoint, bool isProxy) =>
+        _matchesSchannelBuild && _credentialHandlePeers.HoldsOrAdds(targetHost, remoteEndPoint, isProxy);
 
     // ADR-0011, ADR-0896: the Schannel build reads --ciphers as ALG_IDs and ignores
     // --tls13-ciphers; the OpenSSL build offers what they name. CipherSuitesPolicy cannot be

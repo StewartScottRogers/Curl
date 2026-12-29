@@ -224,27 +224,15 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Gives the failed connect's result: its own exit code, or exit 22 under <c>-f</c> when a proxy refused the CONNECT with 400 or above (STD-125).
+    /// Gives the failed connect's result: the connector's own exit code and message. The connector has already decided what
+    /// a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own code (STD-125, BL-7588, ADR-2035).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target)
-    {
-        // -f turns a refused CONNECT (status 400 or above) into exit 22, as curl does (STD-125, BL-5443).
-        bool failsOnConnectStatus = plan.Options.Fail == HttpFailMode.Fail && connect.ProxyConnectResponseCode >= 400;
-        return TransferResult.Failure(
-            failsOnConnectStatus ? CurlExitCode.HttpReturnedError : connect.ExitCode,
-            failsOnConnectStatus ? FailedConnectStatusMessage(connect) : connect.ErrorMessage!) with
+    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target) =>
+        TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
             Report = FailedConnectReport(plan, connect, target),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
-    }
-
-    // The exit 22 text of a refused CONNECT under -f: curl's generic text when the 407 drew its
-    // authproblem, which ends the transfer without a failf, else the status (STD-227, ADR-1465).
-    private static string FailedConnectStatusMessage(ConnectResult connect) =>
-        connect.IsProxyAuthenticationProblem
-            ? HttpTransferMessages.HttpResponseCodeSaidError
-            : HttpTransferMessages.RequestedUrlReturnedError(connect.ProxyConnectResponseCode);
 
     /// <summary>
     /// Reports a connect that failed: whether it went to a forward proxy, and the transfer's
@@ -252,7 +240,8 @@ public sealed partial class HttpProtocolHandler
     /// <c>%{time_starttransfer}</c> left unstamped, as curl 8.24.0 leaves them when a transfer fails
     /// before its request phase (ADR-1651, superseding ADR-0075), and whatever connect timings
     /// the connector recorded before it failed, so a refused dial still reports
-    /// <c>%{time_namelookup}</c> (measured, ADR-0091).
+    /// <c>%{time_namelookup}</c> (measured, ADR-0091). The authentication the transfer started with is reported back,
+    /// so a <c>--retry</c> attempt that cannot connect does not make the handle forget it (BL-7591).
     /// </summary>
     private static TransferReport FailedConnectReport(HttpRequestPlan plan, ConnectResult connect, ConnectTarget? target = null)
     {
@@ -268,6 +257,15 @@ public sealed partial class HttpProtocolHandler
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
             PeerCertificates = connect.PeerCertificates,
+            // No request was made, so what the handle kept of its authentication stays as it was, as curl 8.24.0 keeps it (BL-7591).
+            FailedBeforeRequest = true,
+            AuthSchemePicked = plan.Options.AuthSchemePicked,
+            ProxyAuthSchemePicked = plan.Options.ProxyAuthSchemePicked,
+            DigestAuthorizationSent = plan.Options.KeptDigestAuthorization,
+            ProxyDigestAuthorizationSent = plan.Options.KeptProxyDigestAuthorization,
+            HoldsDigestNonce = plan.Options.HoldsDigestNonce,
+            HoldsProxyDigestNonce = plan.Options.HoldsProxyDigestNonce,
+            DigestStaysAvailable = plan.Options.DigestStaysAvailable,
         };
     }
 

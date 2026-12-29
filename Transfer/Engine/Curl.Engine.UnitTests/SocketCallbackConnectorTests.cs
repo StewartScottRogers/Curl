@@ -250,6 +250,22 @@ public sealed class SocketCallbackConnectorTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task ConnectMultiplexedAsync_InsideAConnectUdpTunnel_KeepsTheProxysReply(bool accepts)
+    {
+        MultiplexedConnectResult tunnelled = MultiplexedConnectResult.Connected(new FakeMultiplexedConnection(), null).WithConnectReply(200, 2, 52);
+        SocketCallbackConnector connector = Create(new FakeConnector(tunnelled), new EasyCallbackOptions { SocketOption = (_, _) => accepts ? SocketOptionResult.Ok : SocketOptionResult.Error });
+
+        MultiplexedConnectResult connect = await connector.ConnectMultiplexedAsync(Target, CancellationToken.None);
+
+        Assert.AreEqual(accepts, connect.Connection is not null);
+        Assert.AreEqual(200, connect.ProxyConnectResponseCode);
+        Assert.AreEqual(2, connect.ConnectReplyHeadersStored);
+        Assert.AreEqual(52L, connect.ProxyConnectHeaderBytes);
+    }
+
+    [TestMethod]
     public async Task ConnectMultiplexedAsync_InnerConnectFails_ReturnsItsResultAndCallsNoCallback()
     {
         int calls = 0;

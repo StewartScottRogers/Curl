@@ -30,7 +30,7 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithProxyAuthenticationProblem(result.IsProxyAuthenticationProblem).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
@@ -78,6 +78,15 @@ public sealed partial class TcpConnector
         /// answer (<see cref="HttpProxyTunnelReply.OpensUdpTunnel" />).
         /// </summary>
         public bool RequiresUpgradeReply { get; init; }
+
+        /// <summary>Gets the running count of the CONNECT-UDP reply heads' bytes, as <see cref="TunnelRequest.ReplyHeadBytes" /> is a CONNECT's.</summary>
+        public StrongBox<long> ReplyHeadBytes { get; } = new();
+
+        /// <summary>Gets what the last CONNECT-UDP reply said, as <see cref="TunnelRequest.LastWrittenReply" /> does of a CONNECT's.</summary>
+        public StrongBox<(int StatusCode, int HeaderCount)> LastWrittenReply { get; } = new();
+
+        /// <summary>Gets whether a TCP connection to the proxy of a CONNECT-UDP was opened, which curl counts in <c>%{num_connects}</c>.</summary>
+        public StrongBox<bool> ProxyConnected { get; } = new();
     }
 
     private async ValueTask<ConnectResult> ConnectThroughProxyTracedAsync(

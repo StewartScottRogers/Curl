@@ -59,8 +59,13 @@ internal static partial class EngineComposition
     /// Finds a host's ECHConfigList for <c>--ech true</c> or <c>hard</c> without <c>ecl:</c>: the run's
     /// <see cref="DohDnsResolver" /> under <c>--doh-url</c> (ADR-0327); <see langword="null" /> for none.
     /// </param>
-    internal static ITlsProviderWithWarnings CreateTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions = null, IEchConfigListLookup? echConfigs = null) =>
+    /// <param name="dialsInMemory">
+    /// Whether the handshakes run with a harness's servers in memory (<see cref="EngineDialing" />): the hand-built client then
+    /// leaves the TLS settings of this computer's Windows unread (ADR-2042).
+    /// </param>
+    internal static ITlsProviderWithWarnings CreateTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions = null, IEchConfigListLookup? echConfigs = null, bool dialsInMemory = false) =>
         TlsClientRouting.Choose(options) != TlsClientRoute.HandBuilt ? new SslStreamTlsProvider(options, timeProvider)
+            : dialsInMemory ? new HandBuiltTlsProvider(options, timeProvider, sessions, echConfigs, windowsPolicy: null)
             : new HandBuiltTlsProvider(options, timeProvider, sessions, echConfigs);
 
     /// <summary>
@@ -158,9 +163,9 @@ internal static partial class EngineComposition
         IDnsResolver dnsResolver = keptDohResolver?.ResolverFor(network, tls, http.HttpVersion, createResolver, certificateCheckOptions) ?? createResolver();
         IDnsResolver lookUps = LookUpsOf(dnsResolver, network, resolver => wrapLookUps(SocketActionGatedResolver.Over(resolver, socketWait)));
         TlsClientOptions tlsClientOptions = TlsClientOptionsMapping.Of(tls, http.SslEnableAlpn, tool.SslSessionsFile, http.HttpVersion, tracesHandshakeMessages: tool.TracesTransfer);
-        ITlsProviderWithWarnings tlsProvider = CreateTlsProvider(tlsClientOptions, timeProvider, tlsSessions, dnsResolver as IEchConfigListLookup);
+        ITlsProviderWithWarnings tlsProvider = CreateTlsProvider(tlsClientOptions, timeProvider, tlsSessions, dnsResolver as IEchConfigListLookup, dialsInMemory: dialing is not null);
         TlsClientOptions proxyTlsClientOptions = TlsClientOptionsMapping.ProxyOf(tls, http.SslEnableAlpn, tracesHandshakeMessages: tool.TracesTransfer);
-        ITlsProviderWithWarnings proxyTlsProvider = CreateTlsProvider(proxyTlsClientOptions, timeProvider, tlsSessions);
+        ITlsProviderWithWarnings proxyTlsProvider = CreateTlsProvider(proxyTlsClientOptions, timeProvider, tlsSessions, dialsInMemory: dialing is not null);
         LateBoundSecurityContextFactory proxyContexts = new();
         HttpProxyTunnelOptions proxyTunnelOptions = CreateProxyTunnelOptions(http, proxy, authentication, proxyContexts, diagnosticLog);
         DnsCache dnsCache = runDnsCache ?? new DnsCache();

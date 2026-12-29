@@ -111,6 +111,39 @@ public sealed class TcpConnectorConnectPhaseTests
         Assert.AreEqual(ConnectPhase.HandshakingOverTcp, progress.Phase);
     }
 
+    [TestMethod]
+    [DataRow(ProxyKind.Socks4, "")]
+    [DataRow(ProxyKind.Socks5, "0500")]
+    public async Task ConnectAsync_SocksProxySilentAfterTheLocalLookup_LeavesThePhaseAtHandshakingOverTcp(ProxyKind kind, string repliesBeforeTheSilence)
+    {
+        // curl 8.24.0 (Schannel) --socks4 and --socks5 --connect-timeout 2 against a proxy that reads the request and says no
+        // more: curl: (28) Connection timed out after 2007 milliseconds, as with -m 2.
+        var time = new ManualTimeProvider();
+        var resolver = new FakeDnsResolver(IPAddress.Loopback);
+        var connection = new RepliesThenSilenceConnection(Convert.FromHexString(repliesBeforeTheSilence), () => time.Advance(1000));
+        var dialer = new FakeTcpDialer { DialOutcome = _ => connection };
+
+        var phase = await PhaseAtTheLimitAsync(new TcpConnector(resolver, dialer, new FakeTlsProvider(), time, connectTimeout: OneSecond), Through(kind));
+
+        CollectionAssert.Contains(resolver.ResolvedHosts, "example.test");
+        Assert.AreEqual(ConnectPhase.HandshakingOverTcp, phase);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_StallingInTheLocalLookupOfASocksProxy_LeavesThePhaseAtHandshakingOverTcp()
+    {
+        var resolver = new StallingForTheDestinationDnsResolver();
+        var dialer = new FakeTcpDialer { DialOutcome = _ => new FakeConnection() };
+        var connector = new TcpConnector(resolver, dialer, new FakeTlsProvider(), new ManualTimeProvider());
+        ConnectPhaseProgress progress = new();
+        var target = Through(ProxyKind.Socks4) with { PhaseProgress = progress };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await connector.ConnectAsync(target, CancellationToken.None));
+
+        CollectionAssert.Contains(resolver.ResolvedHosts, "example.test");
+        Assert.AreEqual(ConnectPhase.HandshakingOverTcp, progress.Phase);
+    }
+
     private static ConnectTarget Through(ProxyKind kind) => Direct with { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) };
 
     private static async Task<ConnectPhase> PhaseAtTheLimitAsync(TcpConnector connector, ConnectTarget target)
@@ -121,6 +154,49 @@ public sealed class TcpConnectorConnectPhaseTests
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         return progress.Phase;
+    }
+
+    /// <summary>A proxy that answers with <paramref name="replies" /> and then says no more.</summary>
+    private sealed class RepliesThenSilenceConnection(byte[] replies, Action onSilence) : IConnection
+    {
+        private readonly StallingConnection _silence = new() { OnStalled = onSilence };
+
+        private int _given;
+
+        public bool IsSecure => false;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            if (_given == replies.Length)
+            {
+                return _silence.ReadAsync(buffer, cancellationToken);
+            }
+
+            var count = Math.Min(buffer.Length, replies.Length - _given);
+            replies.AsMemory(_given, count).CopyTo(buffer);
+            _given += count;
+            return ValueTask.FromResult(count);
+        }
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>Resolves the proxy, and ends the destination's look-up as a time limit would.</summary>
+    private sealed class StallingForTheDestinationDnsResolver : IDnsResolver
+    {
+        public List<string> ResolvedHosts { get; } = [];
+
+        public ValueTask<IReadOnlyList<IPAddress>> ResolveAsync(string host, CancellationToken cancellationToken)
+        {
+            ResolvedHosts.Add(host);
+            return host == "example.test" ? throw new OperationCanceledException() : ValueTask.FromResult<IReadOnlyList<IPAddress>>([IPAddress.Loopback]);
+        }
     }
 
     /// <summary>A connector whose connect ends only when its token is cancelled.</summary>

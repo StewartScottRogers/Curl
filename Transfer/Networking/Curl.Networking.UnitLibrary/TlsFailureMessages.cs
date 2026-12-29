@@ -1664,6 +1664,13 @@ internal static class TlsFailureMessages
         "schannel: AcquireCredentialsHandle failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.";
 
     /// <summary>
+    /// The Schannel build's message for exit 35 when a version is left but no cipher suite or group for it: Schannel gives the
+    /// credential and then no ClientHello (the status measured on Windows 11 with every suite's key exchange turned off, ADR-2042).
+    /// </summary>
+    public const string SchannelNothingToOffer =
+        "schannel: initial InitializeSecurityContext failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 59: no entry of the <c>--ciphers</c> list names a
     /// TLS 1.2-and-below suite it knows.
     /// </summary>
@@ -1859,4 +1866,11 @@ internal static class TlsFailureMessages
 
         return null;
     }
+
+    /// <summary><c>SSL_write</c>'s line in curl's OpenSSL build for a write after a reset (measured with curl 8.24.0, BL-7597).</summary>
+    internal const string OpenSslWriteAfterResetFailure =
+        "OpenSSL SSL_write: OpenSSL/3.5.5: error:80000020:system library::Broken pipe, errno 32";
+
+    /// <summary><c>SSL_write</c>'s line in curl's OpenSSL build for a write after an end without <c>close_notify</c> (measured with curl 8.24.0, BL-7597).</summary>
+    internal const string OpenSslWriteAfterEndFailure = "OpenSSL SSL_write: SSL_ERROR_SYSCALL, errno 0";
 }

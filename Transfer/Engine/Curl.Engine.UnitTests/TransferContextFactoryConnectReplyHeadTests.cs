@@ -112,10 +112,11 @@ public sealed class TransferContextFactoryConnectReplyHeadTests
     private static bool WritesConnectReplyHeads(string[] arguments, ProxyEndpoint proxy, Stream? headerOutput, string url = Url)
     {
         using MemoryStream output = new();
-        return ContextOf(arguments, proxy, headerOutput, url, output).Events is IConnectReplyHeadWritingEvents;
+        IConnectReplyHeadWritingEvents.PassOnAsync(ContextOf(arguments, proxy, headerOutput, url, output).Events, "HTTP/1.1 200 OK\r\n\r\n"u8.ToArray(), CancellationToken.None).GetAwaiter().GetResult();
+        return output.Length > 0 || headerOutput is { Length: > 0 };
     }
 
-    private static TransferContext ContextOf(string[] arguments, ProxyEndpoint? proxy, Stream? headerOutput, string url, Stream output)
+    internal static TransferContext ContextOf(string[] arguments, ProxyEndpoint? proxy, Stream? headerOutput, string url, Stream output)
     {
         using MemoryStream standardInput = new();
         CommandLineOptions options = CommandLineParser.Parse(arguments, _ => true).Options!;

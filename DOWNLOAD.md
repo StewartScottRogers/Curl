@@ -13,26 +13,28 @@ with no .NET runtime to install. Every package is built by the
 
 ## Supported platforms
 
-Current version: **[the latest build](https://github.com/StewartScottRogers/Curl/releases/tag/preview)**, a pre-release rebuilt from `master` on every merge, so these links always give the newest Curl. Numbered releases are listed on the [releases page](https://github.com/StewartScottRogers/Curl/releases).
+Current version: **[the latest release](https://github.com/StewartScottRogers/Curl/releases/latest)**; these links always give its files.
 
 | Platform | Processor | Package |
 | --- | --- | --- |
-| Windows | x64 | [curl-win-x64.zip](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-win-x64.zip) |
-| Windows | Arm64 | [curl-win-arm64.zip](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-win-arm64.zip) |
-| Linux | x64 | [curl-linux-x64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-linux-x64.tar.gz) |
-| Linux | Arm64 | [curl-linux-arm64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-linux-arm64.tar.gz) |
-| macOS | Apple silicon | [curl-osx-arm64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-osx-arm64.tar.gz) |
-| macOS | Intel | [curl-osx-x64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-osx-x64.tar.gz) |
+| Windows | x64 | [curl-win-x64.zip](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-win-x64.zip) |
+| Windows | Arm64 | [curl-win-arm64.zip](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-win-arm64.zip) |
+| Linux | x64 | [curl-linux-x64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-linux-x64.tar.gz) |
+| Linux | Arm64 | [curl-linux-arm64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-linux-arm64.tar.gz) |
+| macOS | Apple silicon | [curl-osx-arm64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-osx-arm64.tar.gz) |
+| macOS | Intel | [curl-osx-x64.tar.gz](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-osx-x64.tar.gz) |
 
-Checksums: [SHA256SUMS](https://github.com/StewartScottRogers/Curl/releases/download/preview/SHA256SUMS).
-Older versions are on the [releases page](https://github.com/StewartScottRogers/Curl/releases).
+Checksums: [SHA256SUMS](https://github.com/StewartScottRogers/Curl/releases/latest/download/SHA256SUMS).
+Older versions are on the [releases page](https://github.com/StewartScottRogers/Curl/releases). The
+[`preview` pre-release](https://github.com/StewartScottRogers/Curl/releases/tag/preview) there is a test build of
+`master`, rebuilt on every merge; it is not a release.
 Linux packages are built on Ubuntu 22.04 and need glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and later). Alpine and other musl-based distributions are not supported yet. Windows and macOS versions follow the [.NET 10 supported OS list](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md).
 
 ## From nuget.org: curl as a .NET tool
 
 With the .NET 10 SDK you can run the same `curl` from nuget.org, as the tool package
 `Surly.Curl`. It is published by each numbered release's tag from the first one made after
-2026-11-27; the rolling `preview` never reaches nuget.org. To run it without installing it,
+2026-11-27; the `preview` test build never reaches nuget.org. To run it without installing it,
 naming the version:
 
 ```sh
@@ -45,7 +47,7 @@ then reads curl's options as its own.
 Or install it as the command `curl`:
 
 ```sh
-dotnet tool install -g Surly.Curl --prerelease
+dotnet tool install -g Surly.Curl
 ```
 
 A global install can shadow the system curl on PATH, depending on the order of the directories in
@@ -59,7 +61,7 @@ up to 0.4.0-preview.22 of this tool with URLs you do not trust: their install is
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
-Curl.Api is the async, `HttpClient`-shaped client ([Hosts/Api/Curl.Api/README.md](Hosts/Api/Curl.Api/README.md)). Its `Surly.Curl.Api.<version>.nupkg` is attached to each release, at the release's version; numbered releases also push it to nuget.org. To use the rolling `preview` build, which never reaches nuget.org, download it from the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) into a folder and use the folder as a package source. The package is platform-neutral, so there is one file for every platform.
+Curl.Api is the async, `HttpClient`-shaped client ([Hosts/Api/Curl.Api/README.md](Hosts/Api/Curl.Api/README.md)). Its `Surly.Curl.Api.<version>.nupkg` is attached to each release, at the release's version; releases also push it to nuget.org, from where `dotnet add package Surly.Curl.Api` adds it. To use the `preview` test build, which never reaches nuget.org, download it from the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) into a folder and use the folder as a package source. The package is platform-neutral, so there is one file for every platform.
 
 ```sh
 dotnet add package Surly.Curl.Api --prerelease --source ./folder-with-the-nupkg
@@ -75,7 +77,7 @@ Verify the download first against the release's `SHA256SUMS` (the same file cove
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
-Libcurl is the libcurl API shaped for C#: `CurlGlobal.Init()`, `CurlEasy` with `SetOption` and `Perform` ([Hosts/Libcurl/Libcurl/README.md](Hosts/Libcurl/Libcurl/README.md)). Its `Surly.Libcurl.<version>.nupkg` is attached to each release and is platform-neutral; numbered releases also push it to nuget.org. Use a rolling `preview` build from a folder the same way.
+Libcurl is the libcurl API shaped for C#: `CurlGlobal.Init()`, `CurlEasy` with `SetOption` and `Perform` ([Hosts/Libcurl/Libcurl/README.md](Hosts/Libcurl/Libcurl/README.md)). Its `Surly.Libcurl.<version>.nupkg` is attached to each release and is platform-neutral; releases also push it to nuget.org, from where `dotnet add package Surly.Libcurl` adds it. Use the `preview` test build from a folder the same way (its version is a pre-release, hence `--prerelease`).
 
 ```sh
 dotnet add package Surly.Libcurl --prerelease --source ./folder-with-the-nupkg
@@ -87,27 +89,27 @@ Verify it against `SHA256SUMS` with the same commands as for Curl.Api above, on 
 Curl.Mcp runs Curl for AI agents over the Model Context Protocol (standard input and
 output). Its seven NuGet packages are attached to each release, at the release's version.
 Numbered releases also push them to nuget.org, from where `dnx Surly.Curl.Mcp@<version>` runs
-the server; the rolling `preview` never reaches nuget.org. See
+the server; the `preview` test build never reaches nuget.org. See
 [Hosts/Mcp/Curl.Mcp/README.md](Hosts/Mcp/Curl.Mcp/README.md) for the tools it offers.
 
 | Package | What it is |
 | --- | --- |
-| [Surly.Curl.Mcp](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | The tool package (`curl-mcp`) with `.mcp/server.json` |
-| [Surly.Curl.Mcp.win-x64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | Windows x64 |
-| [Surly.Curl.Mcp.win-arm64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | Windows Arm64 |
-| [Surly.Curl.Mcp.linux-x64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | Linux x64 |
-| [Surly.Curl.Mcp.linux-arm64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | Linux Arm64 |
-| [Surly.Curl.Mcp.osx-x64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | macOS Intel |
-| [Surly.Curl.Mcp.osx-arm64](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | macOS Apple silicon |
+| [Surly.Curl.Mcp](https://github.com/StewartScottRogers/Curl/releases/latest) | The tool package (`curl-mcp`) with `.mcp/server.json` |
+| [Surly.Curl.Mcp.win-x64](https://github.com/StewartScottRogers/Curl/releases/latest) | Windows x64 |
+| [Surly.Curl.Mcp.win-arm64](https://github.com/StewartScottRogers/Curl/releases/latest) | Windows Arm64 |
+| [Surly.Curl.Mcp.linux-x64](https://github.com/StewartScottRogers/Curl/releases/latest) | Linux x64 |
+| [Surly.Curl.Mcp.linux-arm64](https://github.com/StewartScottRogers/Curl/releases/latest) | Linux Arm64 |
+| [Surly.Curl.Mcp.osx-x64](https://github.com/StewartScottRogers/Curl/releases/latest) | macOS Intel |
+| [Surly.Curl.Mcp.osx-arm64](https://github.com/StewartScottRogers/Curl/releases/latest) | macOS Apple silicon |
 
-Each package's file name carries its build's version, which changes with every build, so these
-link to the latest build's release page, where all seven are listed.
+Each package's file name carries its release's version, so these link to the latest release's
+page, where all seven are listed.
 
 To run one without nuget.org, download all seven into one folder and install from it
 (the tool package picks the matching `Surly.Curl.Mcp.<rid>` package from the same folder):
 
 ```sh
-dotnet tool install --global --add-source ./folder-with-the-packages Surly.Curl.Mcp --prerelease
+dotnet tool install --global --add-source ./folder-with-the-packages Surly.Curl.Mcp
 CURL_MCP_ROOT="$HOME/curl-work" curl-mcp
 ```
 
@@ -126,7 +128,7 @@ the binary in a directory of its own so it never replaces the system curl by acc
 curl -fsSL https://raw.githubusercontent.com/StewartScottRogers/Curl/master/install.sh | sh
 ```
 
-Pick a version or directory with `CURL_VERSION=v0.1.0` or `CURL_INSTALL_DIR=/usr/local/bin`
+Both install the latest release. Pick a version or directory with `CURL_VERSION=vX.Y.Z` or `CURL_INSTALL_DIR=/usr/local/bin`
 in front of `sh`.
 
 **Windows (PowerShell)** - installs to `%LOCALAPPDATA%\Programs\curl-dotnet\bin`:
@@ -135,7 +137,7 @@ in front of `sh`.
 irm https://raw.githubusercontent.com/StewartScottRogers/Curl/master/install.ps1 | iex
 ```
 
-To pass options, download it first: `.\install.ps1 -Version v0.1.0 -AddToPath`.
+To pass options, download it first: `.\install.ps1 -Version vX.Y.Z -AddToPath`.
 
 ## Install by hand
 
@@ -204,10 +206,10 @@ operating system it runs on.
 
 ## For AI agents: resources.json and ai-help.md
 
-Every build of the rolling `preview` release (and every numbered release) also carries two
+Every release (and every `preview` test build) also carries two
 files that an agent can start from:
 
-- `resources.json` at `https://github.com/StewartScottRogers/Curl/releases/download/preview/resources.json`
+- `resources.json` at `https://github.com/StewartScottRogers/Curl/releases/latest/download/resources.json`
   lists every other file in the release. It is made from the files actually attached, and the
   release run fails if it disagrees with them.
 - `ai-help.md` is the output of `curl --ai-help all` from that same build.

@@ -2599,7 +2599,7 @@ internal sealed class FtpSession(
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
             FailsOnHttpErrorStatus = FtpProtocolHandler.FailsOnProxyStatus(context),
         };
-        if (await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false) is not { } connected)
+        if (await ConnectDataTunnelAsync(target).ConfigureAwait(false) is not { } connected)
         {
             return DataConnectTimedOut(failure, host, port);
         }
@@ -2607,7 +2607,7 @@ internal sealed class FtpSession(
         dataConnection = connected.Connection;
         if (dataConnection is null)
         {
-            return FtpProtocolHandler.FailedConnectResult(context, connected, failure.Rewrite(connected.ErrorMessage!));
+            return FtpProtocolHandler.FailedConnectResult(connected, failure.Rewrite(connected.ErrorMessage!));
         }
 
         log.PassiveDataConnected(host, port);
@@ -2620,6 +2620,43 @@ internal sealed class FtpSession(
 
         return null;
     }
+
+    // Dials the passive data connection, then forgets what curl forgets once its proxy answered.
+    private async ValueTask<ConnectResult?> ConnectDataTunnelAsync(ConnectTarget target)
+    {
+        ConnectResult? dialled = await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false);
+        ForgetWhatTheDataTunnelForgets(dialled);
+        return dialled;
+    }
+
+    // What curl 8.24.0's CONNECT through an HTTP proxy forgets (measured, BL-7599): %{http_code} stays 000 when the data
+    // tunnel does not open, and a CONNECT reply that ended, opening or refusing the tunnel, drops the control connection's
+    // lines with a colon from %{num_headers}. A SOCKS proxy sends no CONNECT and forgets neither.
+    private void ForgetWhatTheDataTunnelForgets(ConnectResult? dialled)
+    {
+        if (!AsksWithConnect(context.Proxy))
+        {
+            return;
+        }
+
+        if (dialled?.Connection is null)
+        {
+            lastReplyCode = 0;
+        }
+
+        if (dialled is not null && HasEndedConnectReply(dialled))
+        {
+            control.ColonReplyLines.Clear();
+        }
+    }
+
+    private static bool AsksWithConnect(ProxyEndpoint? proxy) =>
+        proxy?.Kind is ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https;
+
+    // True when the tunnel opened, or the proxy's whole reply refused it.
+    private static bool HasEndedConnectReply(ConnectResult dialled) =>
+        dialled.Connection is not null
+        || (dialled.ProxyConnectResponseCode != 0 && dialled.ExitCode is CurlExitCode.CouldntConnect or CurlExitCode.HttpReturnedError);
 
     // Dials the passive data connection under --connect-timeout, counted from this dial, as curl 8.24.0 does (BL-7017);
     // null when the limit ended it. -m cancels the transfer's own token, so that cancellation escapes. Keeps the

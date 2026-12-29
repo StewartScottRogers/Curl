@@ -21,9 +21,8 @@ connection; when it cannot be opened the transfer writes the lines before the bi
 38 (`Server Down` over `ldaps`, else `Unavailable` for an unresolved host and `Timeout`
 otherwise; BL-6091, ADR-1471). A connect
 of curl's own that fails writes `closing connection #N`; under `-f` (not
-`--fail-with-body`) a proxy that refuses the CONNECT with 400 or above makes it exit 22
-(`The requested URL returned error: N`, or `HTTP response code said error` after a `407`
-authentication problem).
+`--fail-with-body`) the connect target sets `ConnectTarget.FailsOnHttpErrorStatus`, and the
+connector ends a CONNECT refused with 400 or above with exit 22 (BL-7588, ADR-2035).
 
 Diagnostic log (`--log-level`, ADR-0222, BL-929): `LdapTransferLog` writes under the
 `ldap` component - the bind by DN, the search's base, scope and filter and how many entries

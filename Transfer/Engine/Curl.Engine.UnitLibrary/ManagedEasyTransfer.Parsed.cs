@@ -169,7 +169,7 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns>The state for the next perform.</returns>
     internal static KeptHttpAuthentication AuthenticationKeptAfter(TransferResult? result, KeptHttpAuthentication kept)
     {
-        IReadOnlyList<string> challenges = ChallengesOfLast401(result);
+        IReadOnlyList<string> challenges = ChallengesKeptAfter(result, kept);
         KeptHttpAuthentication sent = result?.Report is { } report ? AuthenticationStateOf(report) : kept;
         return sent with
         {
@@ -179,6 +179,16 @@ internal sealed partial class ManagedEasyTransfer
             DigestAuthorization = challenges.Any(OffersDigest) ? null : sent.DigestAuthorization,
         };
     }
+
+    // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591). curl 8.24.0's
+    // SSPI build does not take the nonce of a challenge that refuses its answer without stale=true, so the next perform sends
+    // that answer again with its count one on, whatever nonce the challenge names (BL-7596).
+    private static IReadOnlyList<string> ChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) => result?.Report switch
+    {
+        { FailedBeforeRequest: true } => kept.DigestChallenges,
+        { KeepsSentDigestAnswer: true, DigestAuthorizationSent: not null } => [],
+        _ => ChallengesOfLast401(result),
+    };
 
     private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
     {

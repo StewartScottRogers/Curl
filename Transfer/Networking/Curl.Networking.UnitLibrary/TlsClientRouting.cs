@@ -72,6 +72,7 @@ public static class TlsClientRouting
         return HandBuiltRows.FirstOrDefault(row => row.Holds(options)).Reason
             ?? (ChecksCaCertificateFileRevocationOnSchannel(options, matchesSchannelBuild) ? StapledRevocationReason : null)
             ?? OpenSslBuildRow(options, matchesSchannelBuild)
+            ?? SchannelClientCertificateRow(options, matchesSchannelBuild)
             ?? SchannelAlgorithmListRow(options, matchesSchannelBuild);
     }
 
@@ -105,6 +106,14 @@ public static class TlsClientRouting
     // and how small a DHE prime is accepted, where SslStream keeps the operating system's level.
     private static bool SetsSecurityLevelInOpenSslBuild(TlsClientOptions options, bool matchesSchannelBuild) =>
         !matchesSchannelBuild && OpenSslSecurityLevel.Of(options) != OpenSslSecurityLevel.Default;
+
+    // ADR-2034 (BL-7586): Schannel signs for a client certificate only with a key Windows keeps in a file or a store, so one from a
+    // file or from memory is presented by the hand-built client, whose key is in memory alone, as curl's is.
+    private static string? SchannelClientCertificateRow(TlsClientOptions options, bool matchesSchannelBuild) =>
+        matchesSchannelBuild && ClientCertificateLoader.LoadsKeyFromFileOrMemory(options, matchesSchannelBuild) ? SchannelClientCertificateReason : null;
+
+    private const string SchannelClientCertificateReason =
+        "the client certificate's private key is kept in memory alone, and SslStream signs on Windows only with a key Windows stores";
 
     private static string? SchannelAlgorithmListRow(TlsClientOptions options, bool matchesSchannelBuild) =>
         matchesSchannelBuild && options.Ciphers is not null ? SchannelAlgorithmListReason : null;

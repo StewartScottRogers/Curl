@@ -606,7 +606,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await Task.WhenAny(read, connectionShutDown.Task).ConfigureAwait(false);
         if (connectionFailure is null)
         {
-            await ReportingResetOfASilentServerAsync(read).ConfigureAwait(false);
+            await ReportingSocketFailureAsync(read).ConfigureAwait(false);
         }
 
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -624,24 +624,35 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    // A plain socket reset by a server that never sent a byte ends as curl 8.24.0 ends it: its -v lines, and the
-    // connection said to be left intact (measured, BL-7582).
-    private async ValueTask ReportingResetOfASilentServerAsync(Task read)
+    // A reset of a socket, under TLS or not, and a TLS connection closed without close_notify end as curl 8.24.0 ends
+    // them, whether the server said nothing or sent SETTINGS, HEADERS or DATA first: its -v lines, and the connection
+    // said to be left intact (measured, BL-7582, BL-7593, BL-7595). Only a reset refuses the write that follows.
+    private async ValueTask ReportingSocketFailureAsync(Task read)
     {
         try
         {
             await read.ConfigureAwait(false);
         }
-        catch (IOException failed) when (IsPlainSocket && incoming.HasReceivedNothing && CurlSocketErrorText.ReceiveFailure(failed) is { } reset)
+        catch (IOException failed) when (Connection.SocketHandle is not null && IsResetOrEndWithoutCloseNotify(failed))
         {
-            string refusedWrite = HttpTransferMessages.SendFailureAfter(reset);
-            throw new HttpTransferException(CurlExitCode.RecvError, reset)
+            HttpTransferException failure = HttpTransferException.OfReceiveFailure(failed);
+            throw new HttpTransferException(failure.ExitCode, failure.Message)
             {
-                InfoLines = [HttpTransferMessages.Http2SocketReceiveFailed, refusedWrite],
+                OsErrno = failure.OsErrno,
+                InfoLines = HttpTransferMessages.ResetReadFailure(failed) is { } reset
+                    ? [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset), .. RefusedSendLines(failed)]
+                    : [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, .. RefusedSendLines(failed)],
                 LeavesConnectionIntact = true,
             };
         }
     }
+
+    // The TLS backend's lines for the write curl's HTTP/2 makes on its way out, which the ended connection refuses.
+    private static IReadOnlyList<string> RefusedSendLines(IOException failed) =>
+        failed is IReceiveFailureVerboseLines lines ? lines.RefusedSendVerboseLines : [];
+
+    private static bool IsResetOrEndWithoutCloseNotify(IOException failed) =>
+        failed is MissingCloseNotifyException { IsEndWithoutCloseNotify: true } || HttpTransferMessages.ResetReadFailure(failed) is not null;
 
     private bool IsPlainSocket => !Connection.IsSecure && Connection.SocketHandle is not null;
 

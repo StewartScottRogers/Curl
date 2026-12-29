@@ -33,4 +33,38 @@ public sealed class HttpRequestAfterAChallengeDiesTests
         Assert.AreEqual("a/b", result.Report.ContentType);
         Assert.AreEqual(4, result.Report.HeaderCount);
     }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ConnectRefused_ReportsTheAuthenticationItStartedWith()
+    {
+        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            Http = new HttpRequestOptions
+            {
+                AuthSchemes = HttpAuthSchemes.Any,
+                AuthSchemePicked = HttpAuthSchemes.Digest,
+                ProxyAuthSchemePicked = HttpAuthSchemes.Basic,
+                KeptDigestAuthorization = "Digest kept",
+                KeptProxyDigestAuthorization = "Digest proxy",
+                HoldsDigestNonce = true,
+                HoldsProxyDigestNonce = true,
+                DigestStaysAvailable = true,
+            },
+        };
+
+        TransferResult result = await new HttpProtocolHandler(connector, new ScriptedAuthenticator(null, "Basic dTpw"), null, HttpAuthSchemes.Any).ExecuteAsync(context);
+
+        TransferReport report = result.Report!;
+        Assert.IsTrue(report.FailedBeforeRequest);
+        Assert.AreEqual(HttpAuthSchemes.Digest, report.AuthSchemePicked);
+        Assert.AreEqual(HttpAuthSchemes.Basic, report.ProxyAuthSchemePicked);
+        Assert.AreEqual("Digest kept", report.DigestAuthorizationSent);
+        Assert.AreEqual("Digest proxy", report.ProxyDigestAuthorizationSent);
+        Assert.IsTrue(report.HoldsDigestNonce);
+        Assert.IsTrue(report.HoldsProxyDigestNonce);
+        Assert.IsTrue(report.DigestStaysAvailable);
+    }
 }

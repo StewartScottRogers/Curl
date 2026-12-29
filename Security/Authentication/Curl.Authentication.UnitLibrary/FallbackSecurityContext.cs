@@ -3,17 +3,18 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Authentication;
 
 /// <summary>
-/// Runs the first step on the primary context, and only when that answers
-/// <paramref name="fallBackOn" /> disposes it and runs the whole exchange on the fallback
+/// Runs the first step on the primary context, and only when <paramref name="handsOver" /> says so of that
+/// step's answer disposes it and runs the whole exchange on the fallback
 /// instead. Every later step stays on whichever answered the first. ADR-0142's "G, else S+K"
 /// is the system GSS-API context falling back to the hand-built one on
 /// <see cref="SecurityContextStatus.NoMechanism" />; ADR-1554's <c>--delegation policy</c> is the
-/// hand-built context falling back to the system one on <see cref="SecurityContextStatus.NoCredentials" />.
+/// hand-built context falling back to the system one when the credential cache gives it no ticket
+/// (<see cref="HandBuiltKerberosSecurityContext.FoundNoUsableTicket" />).
 /// </summary>
 /// <param name="primary">The context that answers the first step.</param>
-/// <param name="createFallback">Makes the context that takes over when the first step answers <paramref name="fallBackOn" />.</param>
-/// <param name="fallBackOn">The first step's status that hands the exchange to the fallback.</param>
-internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISecurityContext> createFallback, SecurityContextStatus fallBackOn) : ISecurityContext
+/// <param name="createFallback">Makes the context that takes over when <paramref name="handsOver" /> says so.</param>
+/// <param name="handsOver">Whether the first step's answer hands the exchange to the fallback.</param>
+internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISecurityContext> createFallback, Func<SecurityContextStep, bool> handsOver) : ISecurityContext
 {
     private ISecurityContext current = primary;
     private bool firstStepTaken;
@@ -27,7 +28,7 @@ internal sealed class FallbackSecurityContext(ISecurityContext primary, Func<ISe
         bool mayFallBack = !firstStepTaken;
         firstStepTaken = true;
         SecurityContextStep step = await current.NextTokenAsync(incomingToken, cancellationToken).ConfigureAwait(false);
-        if (!mayFallBack || step.Status != fallBackOn)
+        if (!mayFallBack || !handsOver(step))
         {
             return step;
         }

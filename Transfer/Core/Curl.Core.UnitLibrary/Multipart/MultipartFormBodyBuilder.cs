@@ -298,7 +298,7 @@ public sealed class MultipartFormBodyBuilder(
         // A mail message of unknown size, as a quoted-printable part makes it, cannot seek, so
         // SMTP sends no SIZE= and IMAP refuses to APPEND it, as curl 8.21.0 does (BL-2025).
         Stream content = segments.ToStream(allowsSeeking: !forMail || segments.Length is not null);
-        StreamBody body = new(content, segments.Length, labelledContentType);
+        StreamBody body = new(content, segments.Length, labelledContentType) { IsContentAtHand = segments.IsAtHand };
         return new MultipartFormBuildResult(body, null) { StandardInputDataOffset = segments.StandardInputDataOffset };
     }
 
@@ -524,6 +524,7 @@ public sealed class MultipartFormBodyBuilder(
         }
 
         segments.AddText(MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _));
+        segments.MarkNotAtHand();
         return await AddFileDataAsync(segments, new FillingPipeReadStream(read.Content!), null, encoder, forMail, cancellationToken)
             .ConfigureAwait(false);
     }
@@ -742,6 +743,7 @@ public sealed class MultipartFormBodyBuilder(
         Stream input,
         CancellationToken cancellationToken)
     {
+        segments.MarkNotAtHand();
         string head = MultipartPartHeaders.Format(part, disposition, null, encoder?.Name, nameEscaping, forMail, out _);
         if (input is ClosedStandardInputStream)
         {

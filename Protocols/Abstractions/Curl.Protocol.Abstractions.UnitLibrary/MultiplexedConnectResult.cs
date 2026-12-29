@@ -79,7 +79,71 @@ public sealed class MultiplexedConnectResult
     public MultiplexedConnectResult WithPeerCertificates(IReadOnlyList<ReadOnlyMemory<byte>> peerCertificates)
     {
         ArgumentNullException.ThrowIfNull(peerCertificates);
-        return new MultiplexedConnectResult(Connection, ExitCode, ErrorMessage, Timings, peerCertificates) { IsRefusedBeforeOpening = IsRefusedBeforeOpening };
+        return new MultiplexedConnectResult(Connection, ExitCode, ErrorMessage, Timings, peerCertificates)
+        {
+            IsRefusedBeforeOpening = IsRefusedBeforeOpening,
+            IsTcpConnectedBeforeFailure = IsTcpConnectedBeforeFailure,
+            ProxyConnectResponseCode = ProxyConnectResponseCode,
+            ConnectReplyHeadersStored = ConnectReplyHeadersStored,
+            ProxyConnectHeaderBytes = ProxyConnectHeaderBytes,
+        };
+    }
+
+    /// <summary>
+    /// Gets the status of the proxy's last reply to a CONNECT-UDP, as <see cref="ConnectResult.ProxyConnectResponseCode" />
+    /// gives a CONNECT's; <c>0</c> when there was none.
+    /// </summary>
+    public int ProxyConnectResponseCode { get; private init; }
+
+    /// <summary>
+    /// Gets how many header lines the proxy's last reply to a CONNECT-UDP held, as
+    /// <see cref="ConnectResult.ConnectReplyHeadersStored" /> gives a CONNECT's.
+    /// </summary>
+    public int ConnectReplyHeadersStored { get; private init; }
+
+    /// <summary>
+    /// Gets how many bytes the heads of all the proxy's replies to a CONNECT-UDP held, as
+    /// <see cref="ConnectResult.ProxyConnectHeaderBytes" /> gives a CONNECT's.
+    /// </summary>
+    public long ProxyConnectHeaderBytes { get; private init; }
+
+    /// <summary>
+    /// Returns a copy of this result, a success or a failure, that carries what the proxy replied to the CONNECT-UDPs of
+    /// the connect, which curl 8.24.0 gives as <c>%{http_connect}</c>, <c>%{num_headers}</c> and <c>%{size_header}</c>
+    /// (measured, BL-7587).
+    /// </summary>
+    /// <param name="statusCode">The last reply's status, or <c>0</c>.</param>
+    /// <param name="headersStored">How many header lines the last reply held.</param>
+    /// <param name="headerBytes">How many bytes every reply head held.</param>
+    /// <returns>The copy.</returns>
+    public MultiplexedConnectResult WithConnectReply(int statusCode, int headersStored, long headerBytes) =>
+        new(Connection, ExitCode, ErrorMessage, Timings, PeerCertificates)
+        {
+            IsRefusedBeforeOpening = IsRefusedBeforeOpening,
+            IsTcpConnectedBeforeFailure = IsTcpConnectedBeforeFailure,
+            ProxyConnectResponseCode = statusCode,
+            ConnectReplyHeadersStored = headersStored,
+            ProxyConnectHeaderBytes = headerBytes,
+        };
+
+    /// <summary>
+    /// Gets whether a failed connect had its TCP connection to a proxy open when it failed, which curl 8.24.0 counts in
+    /// <c>%{num_connects}</c> whatever the proxy replied (measured, BL-7598), as
+    /// <see cref="ConnectResult.IsTcpConnectedBeforeFailure" /> says of a TCP connect.
+    /// </summary>
+    public bool IsTcpConnectedBeforeFailure { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="IsTcpConnectedBeforeFailure" /> set to
+    /// <paramref name="isTcpConnectedBeforeFailure" />, every other property as it is.
+    /// </summary>
+    /// <param name="isTcpConnectedBeforeFailure">Whether the TCP connection to the proxy was open when the connect failed.</param>
+    /// <returns>The copy.</returns>
+    public MultiplexedConnectResult WithTcpConnectedBeforeFailure(bool isTcpConnectedBeforeFailure)
+    {
+        var copy = (MultiplexedConnectResult)MemberwiseClone();
+        copy.IsTcpConnectedBeforeFailure = isTcpConnectedBeforeFailure;
+        return copy;
     }
 
     /// <summary>
@@ -147,7 +211,8 @@ public sealed class MultiplexedConnectResult
     /// <paramref name="openSession" /> builds over <see cref="Connection" />, with
     /// <see cref="Timings" />, the connection's local endpoint, <see cref="PeerCertificates" /> and its ALPN protocol; a failure
     /// carries <see cref="ExitCode" />, <see cref="ErrorMessage" /> and <see cref="PeerCertificates" />, with <see cref="ConnectResult.ConnectionNumber" /> -1
-    /// when <see cref="IsRefusedBeforeOpening" /> is set.
+    /// when <see cref="IsRefusedBeforeOpening" /> is set, and <see cref="IsTcpConnectedBeforeFailure" />. Both carry what the proxy replied to a CONNECT-UDP
+    /// (<see cref="WithConnectReply" />).
     /// </summary>
     /// <param name="openSession">Builds the session over the connection, which it then owns.</param>
     /// <returns>The connect result.</returns>
@@ -160,8 +225,18 @@ public sealed class MultiplexedConnectResult
                 openSession(connection),
                 Timings,
                 connection.LocalEndPoint as System.Net.IPEndPoint,
-                peerCertificates: PeerCertificates,
-                applicationProtocol: connection.ApplicationProtocol)
-            : ConnectResult.Failed(ExitCode, ErrorMessage!, timings: null, connectionNumber: IsRefusedBeforeOpening ? -1 : 0).WithPeerCertificates(PeerCertificates);
+                ProxyConnectResponseCode,
+                PeerCertificates,
+                applicationProtocol: connection.ApplicationProtocol,
+                connectReplyHeadersStored: ConnectReplyHeadersStored,
+                proxyConnectHeaderBytes: ProxyConnectHeaderBytes)
+            : ConnectResult.Failed(
+                ExitCode,
+                ErrorMessage!,
+                timings: null,
+                connectionNumber: IsRefusedBeforeOpening ? -1 : 0,
+                ProxyConnectResponseCode,
+                connectReplyHeadersStored: ConnectReplyHeadersStored,
+                proxyConnectHeaderBytes: ProxyConnectHeaderBytes).WithPeerCertificates(PeerCertificates).WithTcpConnectedBeforeFailure(IsTcpConnectedBeforeFailure);
     }
 }

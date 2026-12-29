@@ -62,3 +62,5 @@ delegate an ok-as-delegate ticket. The hand-built route reads `FILE:`, `DIR:` an
 (`CredentialCacheStore`), so the undelegated fallback is limited to the remaining cache types.
 
 **Amended by ADR-1578 (2026-12-09, BL-6550):** the claim above was not true of the shipped binary, which gave the store no KCM connector and had no `KEYRING:` reader. ADR-1578 makes the hand-built route read `KCM:` and `KEYRING:` caches and `krb5.conf`s `default_ccache_name`, so the undelegated fallback is left for `API:` and `MEMORY:` caches.
+
+**Amended by ADR-2038 (2026-12-29, BL-7594):** the fallback also runs for an expired ticket and for a cache without a matching one.

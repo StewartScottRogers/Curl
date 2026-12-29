@@ -21,6 +21,8 @@
     It then writes five files to OutDirectory:
 
       request.bin   the raw request bytes, every connection's in the order accepted
+      reads.txt     HTTP mode only: one line per read the server made, "<connection> <bytes>",
+                    which shows how curl split its writes (one TLS record a read with -Tls)
       stdout.bin    curl's standard output, byte for byte
       stderr.txt    curl's standard error, byte for byte
       exitcode.txt  curl's exit code, as decimal digits with no line ending
@@ -84,6 +86,15 @@
     curl's next write fails with a connection reset at once. Use it to measure what curl
     prints when a write fails after the server has spoken, as for a telnet negotiation
     reply (BL-1312). Default off: close with a FIN.
+
+.PARAMETER RefuseAfterConnection
+    After serving this many connections, stop listening for RefuseMilliseconds and then
+    listen again, so a connect curl makes meanwhile is refused, as for a --retry attempt
+    that cannot connect (BL-7591). HTTP mode only; give Port, and have curl connect again
+    afterwards, or the script waits for a connection that never comes.
+
+.PARAMETER RefuseMilliseconds
+    How long RefuseAfterConnection stops listening. Default 6000.
 
 .PARAMETER HalfCloseAfterResponse
     After sending each response, shut down the send side (a FIN) and go on reading, so
@@ -425,6 +436,9 @@
                   the session. The read before it must be a counted one (read <N>):
                   a bare read leaves a read waiting on the plain connection, which would
                   take the first TLS bytes, so the step refuses to run after one
+      tls h2      as tls, offering h2 by ALPN, so curl speaks HTTP/2 over it (BL-7595). Each send
+                  is then one TLS record
+      shutdown    send TLS close_notify after a tls step, then close and end the session
       close       close the connection and end the session
       reset       reset the connection (RST, not FIN) and end the session, so curl's
                   next receive or send fails with an I/O error (BL-845)
@@ -801,6 +815,8 @@ param(
     [switch] $Reset,
     [switch] $ResetAfterResponse,
     [switch] $HalfCloseAfterResponse,
+    [ValidateRange(0, 1000)] [int] $RefuseAfterConnection = 0,
+    [ValidateRange(1, 600000)] [int] $RefuseMilliseconds = 6000,
     [ValidateRange(0, 600000)] [int] $HoldOpenMilliseconds = 0,
     [ValidateRange(0, 1000)] [int] $AnswerHeldRequests = 0,
     [ValidateRange(-1, [int]::MaxValue)] [int] $RespondAfterBodyBytes = -1,
@@ -973,10 +989,13 @@ function ConvertTo-CommandLineArgument {
     return $builder.ToString()
 }
 
+# The size of every read the HTTP server makes, "<connection> <bytes>", written to reads.txt.
+$readSizes = [System.Collections.Generic.List[string]]::new()
+
 # The server runs in its own runspace so curl can run in this one. It returns one
 # byte array per connection served.
 $serveConnections = {
-    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead)
+    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1004,6 +1023,11 @@ $serveConnections = {
 
     $requests = New-Object System.Collections.Generic.List[object]
     for ($served = 0; $served -lt $ConnectionCount; $served++) {
+        if ($RefuseAfter -gt 0 -and $served -eq $RefuseAfter) {
+            $Listener.Stop()
+            [System.Threading.Thread]::Sleep($RefuseFor)
+            $Listener.Start()
+        }
         try {
             $client = $Listener.AcceptTcpClient()
         } catch {
@@ -1039,6 +1063,7 @@ $serveConnections = {
                     break  # The read wait passed without a byte: take what arrived.
                 }
                 if ($count -le 0) { break }
+                $ReadSizes.Add("$served $count")
                 $received.Write($buffer, 0, $count)
             }
             if ($DelayMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DelayMilliseconds) }
@@ -1076,6 +1101,7 @@ $serveConnections = {
                         break
                     }
                     if ($count -le 0) { break }
+                    $ReadSizes.Add("$served $count")
                     $received.Write($buffer, 0, $count)
                     [byte[]] $pending = $received.ToArray()[$nextRequestStart..([int] $received.Length - 1)]
                     if ($answered -lt $AnswerHeld -and (Test-RequestComplete -Received $pending -Length $pending.Length)) {
@@ -1107,9 +1133,18 @@ $serveConnections = {
 $sessionHelpers = {
     # Serves TLS 1.2 over $Stream with the throwaway certificate, as the server side.
     function Wrap-Tls {
-        param($Stream)
+        param($Stream, [switch] $OfferHttp2)
         $secure = New-Object System.Net.Security.SslStream($Stream, $false)
-        $secure.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+        if ($OfferHttp2) {
+            $options = [System.Net.Security.SslServerAuthenticationOptions]::new()
+            $options.ServerCertificate = $TlsCertificate
+            $options.EnabledSslProtocols = [System.Security.Authentication.SslProtocols]::Tls12
+            $options.ApplicationProtocols = [System.Collections.Generic.List[System.Net.Security.SslApplicationProtocol]]::new()
+            $options.ApplicationProtocols.Add([System.Net.Security.SslApplicationProtocol]::Http2)
+            $null = $secure.AuthenticateAsServerAsync($options, [System.Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        } else {
+            $secure.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+        }
         return $secure
     }
 
@@ -2150,13 +2185,18 @@ $serveScriptedSession = {
                     break
                 }
                 try {
-                    $stream = Wrap-Tls -Stream $stream
+                    $stream = Wrap-Tls -Stream $stream -OfferHttp2:$step.OfferHttp2
                     [void] $Transcript.Append("= TLS handshake completed`r`n")
                 } catch {
                     [void] $Transcript.Append("= TLS handshake failed: $($_.Exception.GetBaseException().Message)`r`n")
                     $ended = $true
                     break
                 }
+            } elseif ($step.Kind -eq 'shutdown') {
+                $null = $stream.ShutdownAsync().GetAwaiter().GetResult()
+                [void] $Transcript.Append("= server sent TLS close_notify and closed the connection`r`n")
+                $ended = $true
+                break
             } elseif ($step.Kind -eq 'reset') {
                 # Close(0) on the socket sends RST alone; TcpClient.Close shuts down first, sending FIN.
                 $client.Client.Close(0)
@@ -2197,8 +2237,10 @@ function ConvertFrom-ExchangeScript {
             $steps.Add(@{ Kind = 'send'; Bytes = [byte[]] (ConvertFrom-EscapedResponse -Text $argument); Text = $text })
         } elseif ($verb -ceq 'pause' -and $argument -match '^\d+$') {
             $steps.Add(@{ Kind = 'pause'; Milliseconds = [int] $argument; Text = $text })
-        } elseif ($verb -ceq 'tls' -and $argument -eq '') {
-            $steps.Add(@{ Kind = 'tls'; Text = $text })
+        } elseif ($verb -ceq 'tls' -and ($argument -eq '' -or $argument -ceq 'h2')) {
+            $steps.Add(@{ Kind = 'tls'; OfferHttp2 = ($argument -ceq 'h2'); Text = $text })
+        } elseif ($verb -ceq 'shutdown' -and $argument -eq '') {
+            $steps.Add(@{ Kind = 'shutdown'; Text = $text })
         } elseif ($verb -ceq 'close' -and $argument -eq '') {
             $steps.Add(@{ Kind = 'close'; Text = $text })
         } elseif ($verb -ceq 'reset' -and $argument -eq '') {
@@ -3932,7 +3974,7 @@ try {
     } else {
         # One connection per Response entry unless -Connections says otherwise, so a --retry attempt after a 503 is answered with the next entry (BL-3825).
         $serveConnectionCount = if ($PSBoundParameters.ContainsKey('Connections') -or $AnswerHeldRequests -gt 0) { $Connections } else { [Math]::Max(1, $Response.Count) }
-        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds)
+        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes)
     }
     if ($null -ne $server) { $serverRun = $server.BeginInvoke() }
 
@@ -4034,6 +4076,7 @@ foreach ($request in $requests) {
 }
 
 if (-not $NoServer -and -not $Tftp) { [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'request.bin'), $requestBytes.ToArray()) }
+if ($readSizes.Count -gt 0) { [System.IO.File]::WriteAllLines((Join-Path $OutDirectory 'reads.txt'), $readSizes) }
 [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'stdout.bin'), $stdout.ToArray())
 [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'stderr.txt'), $stderr.ToArray())
 [System.IO.File]::WriteAllText((Join-Path $OutDirectory 'exitcode.txt'), [string] $exitCode, [System.Text.Encoding]::ASCII)

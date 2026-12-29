@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.ExceptionServices;
 using Curl.Http2;
 using Curl.Protocol.Abstractions;
 
@@ -38,6 +39,9 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     private int end;
 
     private bool isEnded;
+
+    // The failure of a read that cut a DATA frame short, thrown by the read after the one that ends the cut frame.
+    private ExceptionDispatchInfo? cutFailure;
 
     private TaskCompletionSource? filling;
 
@@ -170,6 +174,12 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
             int count = Math.Min(end - start, destination.Length);
             buffer.AsSpan(start, count).CopyTo(destination.Span);
             start += count;
+            if (count == 0 && !destination.IsEmpty && cutFailure is not null)
+            {
+                // The cut frame has been told of its end; the next read gets the failure.
+                isEnded = false;
+            }
+
             return count;
         }
     }
@@ -216,18 +226,6 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
             // An end of the stream found this early is not kept: a write to a peer that has closed can turn it into
             // the reset curl reports, which the next read gets.
             _ = FillAsync(started, keepsEnd: false);
-        }
-    }
-
-    /// <summary>Gets a value indicating whether the peer has sent nothing, as far as any read has found.</summary>
-    public bool HasReceivedNothing
-    {
-        get
-        {
-            lock (gate)
-            {
-                return end == 0;
-            }
         }
     }
 
@@ -403,6 +401,7 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
     {
         try
         {
+            cutFailure?.Throw();
             int read = await connection.ReadAsync(buffer.AsMemory(end), CancellationToken.None).ConfigureAwait(false);
             lock (gate)
             {
@@ -413,9 +412,36 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
 
             started.SetResult();
         }
+        catch (IOException exception) when (KeepsForAfterACutDataFrame(exception))
+        {
+            started.SetResult();
+        }
         catch (Exception exception)
         {
             started.SetException(exception);
         }
     }
+
+    // curl 8.24.0 writes what arrived of a DATA frame that a failed read cuts short, a reset of the socket or a TLS
+    // close without close_notify, then reports the failure (measured, BL-7593, BL-7595): the buffered part is ended
+    // first, as a close ends it.
+    private bool KeepsForAfterACutDataFrame(IOException exception)
+    {
+        lock (gate)
+        {
+            if (cutFailure is not null || connection.SocketHandle is null || !HoldsPartOfADataFrame())
+            {
+                return false;
+            }
+
+            cutFailure = ExceptionDispatchInfo.Capture(exception);
+            isEnded = true;
+            filling = null;
+            return true;
+        }
+    }
+
+    // Called holding the gate: whether the buffer holds a DATA frame's header and some, not all, of its payload.
+    private bool HoldsPartOfADataFrame() =>
+        end - start > Http2FrameCodec.HeaderLength && buffer[start + 3] == (byte)Http2FrameType.Data;
 }

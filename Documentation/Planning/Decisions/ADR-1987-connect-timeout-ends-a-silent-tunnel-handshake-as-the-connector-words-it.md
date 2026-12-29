@@ -1,6 +1,6 @@
 # ADR-1987: `--connect-timeout` ends a silent tunnel handshake as the connector words it
 
-Decided by Claude under Stewart's delegation, 2026-12-26 (BL-7422).
+Decided by Claude under Stewart's delegation, 2026-12-26 (BL-7422). Superseded by ADR-2039.
 
 ## Context
 

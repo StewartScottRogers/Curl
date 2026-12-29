@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7582 — End three rare HTTP/2 failures at an HTTP/1.1 server as curl does
 
@@ -57,3 +57,4 @@ Case 3: the two misses end `Send failure`, exit 55, nothing sent: the reset had 
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 56c73342 920ad952 6ec9422f c8084f6f c271975f efc6e1b7.
 - 2026-12-28: Doing -> Backlog. Criterion 1 reworded after 20 runs; claimed again with it
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 5a8928d7 920ad952 6ec9422f c8084f6f c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52467433815 passed

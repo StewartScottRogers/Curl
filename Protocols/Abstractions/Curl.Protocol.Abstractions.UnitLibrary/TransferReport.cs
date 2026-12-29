@@ -78,7 +78,8 @@ public sealed record TransferReport
     /// <summary>
     /// Gets how many header lines of the proxy's reply to a CONNECT count towards <c>%{num_headers}</c>,
     /// as curl counts them for a refused CONNECT (STD-144) and for a tunnel under a protocol other than
-    /// HTTP (ADR-1434); they are never found by <c>%header{}</c>. Zero when none counts.
+    /// HTTP (ADR-1434) until the transfer's own server is heard (ADR-2037); they are never found by <c>%header{}</c>.
+    /// Zero when none counts, as under <c>--suppress-connect-headers</c>.
     /// </summary>
     public int ConnectReplyHeaderCount { get; init; }
 
@@ -420,6 +421,18 @@ public sealed record TransferReport
     /// </summary>
     public bool DigestStaysAvailable { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether the next transfer on the handle sends <see cref="DigestAuthorizationSent" /> again rather than
+    /// answering the last 401: <see cref="DigestStaysAvailable" /> with an authenticator that keeps a refused answer's nonce
+    /// (<see cref="IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer" />, BL-7596).
+    /// </summary>
+    public bool KeepsSentDigestAnswer { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the HTTP transfer failed to connect, so it sent no request: its authentication members then
+    /// repeat what <see cref="HttpRequestOptions" /> gave it, and the handle keeps its last 401's challenges too (BL-7591).
+    /// </summary>
+    public bool FailedBeforeRequest { get; init; }
     /// <summary>
     /// Gets the write-out values an extension's transfer hook gave this transfer, by variable name
     /// (ADR-1130): <c>-w</c> prints the value given under <c>name</c> for <c>%{name}</c> only when

@@ -69,6 +69,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // each connection, whose session an FTP data connection resumes.
     private readonly TlsSessionSources _sessionSources = new();
 
+    // What is offered under Windows' own TLS settings (BL-7590, ADR-2042); the OpenSSL build has none.
+    private readonly WindowsTlsOffer _windowsOffer;
+
+    private readonly WindowsTlsPolicy? _windowsPolicy;
+
     private readonly bool _matchesSchannelBuild;
 
     private readonly TimeProvider _timeProvider;
@@ -78,6 +83,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     private readonly ITlsRandomSource _random;
 
     private readonly ServerCertificateVerification _verification;
+
+    private readonly SchannelCredentialHandlePeers _credentialHandlePeers = new();
 
     private readonly TlsSessionCache? _sessions;
 
@@ -107,7 +114,21 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
     /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
     public HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs)
+        : this(options, timeProvider, sessions, echConfigs, WindowsTlsPolicy.ForBuild(OperatingSystem.IsWindows()))
+    {
+    }
+
+    /// <summary>
+    /// Creates the provider for the curl build this platform usually runs, under another policy than this computer's: the
+    /// engine that dials servers in memory has none, so what it offers them does not depend on the computer (ADR-2042).
+    /// </summary>
+    /// <param name="options">The settings applied to every handshake.</param>
+    /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>
+    /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
+    /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
+    /// <param name="windowsPolicy">What Windows allows the Schannel build to use; everything when it is <see langword="null" />.</param>
+    internal HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs, WindowsTlsPolicy? windowsPolicy)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs, windowsPolicy)
     {
     }
 
@@ -125,6 +146,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="random">The source of the client's randoms and key shares.</param>
     /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
     /// <param name="echConfigs">Finds a host's ECHConfigList for <c>--ech</c>, or <see langword="null" /> when no DoH server is used.</param>
+    /// <param name="windowsPolicy">What Windows allows the Schannel build to use; everything when it is <see langword="null" />.</param>
     /// <exception cref="ArgumentException">
     /// <see cref="TlsClientOptions.MinimumVersion" /> is above <see cref="TlsClientOptions.MaximumVersion" />.
     /// </exception>
@@ -135,15 +157,16 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         IClientCertificateStore certificateStore,
         ITlsRandomSource random,
         TlsSessionCache? sessions = null,
-        IEchConfigListLookup? echConfigs = null)
+        IEchConfigListLookup? echConfigs = null,
+        WindowsTlsPolicy? windowsPolicy = null)
     {
         _sessions = sessions;
         _echConfigs = echConfigs;
         ArgumentNullException.ThrowIfNull(options);
         _givesUpTls13ForCipherList = SslStreamTlsProvider.GivesUpTls13ForCipherList(options);
-        _options = WithSecurityLevelMinimum(
-            SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild),
-            matchesSchannelBuild);
+        _windowsPolicy = windowsPolicy;
+        _windowsOffer = WindowsTlsOffer.ForBuild(matchesSchannelBuild, options, windowsPolicy);
+        _options = WithSecurityLevelMinimum(_windowsOffer.Options, matchesSchannelBuild);
         _ = TlsVersionRange.ToSslProtocols(options.MinimumVersion, options.MaximumVersion);
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _certificateStore = certificateStore ?? throw new ArgumentNullException(nameof(certificateStore));
@@ -164,6 +187,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// have adjusted them; adjusting them again changes nothing.
     /// </summary>
     internal TlsClientOptions Options => _options;
+
+    /// <summary>Gets what Windows allows the Schannel build to use, as this provider was given it.</summary>
+    internal WindowsTlsPolicy? WindowsPolicy => _windowsPolicy;
 
     /// <inheritdoc />
     public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) =>
@@ -187,7 +213,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             _certificateStore,
             _random,
             _sessions,
-            _echConfigs);
+            _echConfigs,
+            _windowsPolicy);
 
     // A range that reaches TLS 1.3 offers it, and one whose minimum is below TLS 1.3 offers
     // TLS 1.2 and below; a range doing both offers them in one ClientHello (ADR-0162, ADR-0205).
@@ -195,8 +222,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private bool OffersBelowTls13 => _options.MinimumVersion is not TlsVersion.Tls13;
 
-    // The platform curl's measured ClientHello (ADR-0140, "Default ClientHello"; BL-820).
-    private ClientHelloProfile Profile => _matchesSchannelBuild ? ClientHelloProfile.Schannel : ClientHelloProfile.OpenSsl;
+    // The platform curl's measured ClientHello (ADR-0140, "Default ClientHello"; BL-820), without what Windows' settings turn off.
+    private ClientHelloProfile Profile => _windowsOffer.Profile;
 
     private bool OffersOnlyVersionsBelowTls12 => _options.MaximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11;
 
@@ -341,7 +368,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], sessionSource.TlsSessionPeer, cancellationToken, sessionSource);
     }
 
-    private async ValueTask<ConnectResult> AuthenticateWithAsync(
+    // Also run by SslStreamTlsProvider for a client certificate from a file or from memory (ADR-2034).
+    internal async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
         IConnection plaintext,
         string targetHost,
@@ -359,7 +387,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var messageTrace = NewMessageTrace(events, offeredApplicationProtocols);
-        var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, cancellationToken).ConfigureAwait(false);
+        var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, isProxy, cancellationToken).ConfigureAwait(false);
         if (prepared is null)
         {
             return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
@@ -688,6 +716,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure),
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
             ResetAfterAlertTransport = !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
+            ReadAheadTransport = handshake.Transport,
             Clock = _timeProvider,
         };
 
@@ -935,9 +964,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols,
         EndPoint? remoteEndPoint,
+        bool isProxy,
         CancellationToken cancellationToken)
     {
-        var preparation = Prepare(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+        var preparation = Prepare(verification, events, messageTrace, targetHost, offeredApplicationProtocols, remoteEndPoint, isProxy);
         if (preparation.Prepared is not { } prepared)
         {
             return preparation;
@@ -1257,10 +1287,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
-        IReadOnlyList<string> offeredApplicationProtocols) =>
+        IReadOnlyList<string> offeredApplicationProtocols,
+        EndPoint? remoteEndPoint,
+        bool isProxy) =>
         OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage)
             ? (null, ConnectResult.Failed(engineExitCode, engineMessage), null)
-            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols, remoteEndPoint, isProxy);
 
     // What Prepare does once no --engine stands in the way: the cipher and curve lists, the --cert files and the trust.
     private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) PrepareWithLists(
@@ -1268,7 +1300,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
-        IReadOnlyList<string> offeredApplicationProtocols)
+        IReadOnlyList<string> offeredApplicationProtocols,
+        EndPoint? remoteEndPoint,
+        bool isProxy)
     {
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
@@ -1295,9 +1329,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, clientCertificateFailure, null);
         }
 
-        ReportTrust(events, messageTrace, DescribeTrust(targetHost));
+        ReportTrust(events, messageTrace, DescribeTrust(targetHost) with { ReusesCredentialHandle = ReusesCredentialHandle(targetHost, remoteEndPoint, isProxy) });
         return PrepareTrust(verification, targetHost, offeredApplicationProtocols, signable, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
     }
+
+    // curl keeps no credential handle under --no-sessionid; the OpenSSL build has none.
+    private bool ReusesCredentialHandle(string targetHost, EndPoint? remoteEndPoint, bool isProxy) =>
+        _matchesSchannelBuild && !_options.NoSessionId && _credentialHandlePeers.HoldsOrAdds(targetHost, remoteEndPoint, isProxy);
 
     private bool SharesUnlistedGroups => !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null;
 
@@ -1414,6 +1452,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
+            MinimumRsaKeyExchangeBits = _windowsOffer.MinimumRsaKeyExchangeBits,
         };
         try
         {
@@ -1470,6 +1509,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             transport.PostsReadBeforeFlush = false;
+            ReadAheadUnderInsecure(transport, plaintext.IsSecure, handshake);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
         catch (Exception exception)
@@ -1477,6 +1517,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, HandshakeWriteFailedException.Of(exception, transport));
         }
     }
+
+    // Under -k curl's Schannel build is reading by the time a TLS 1.3 server that refuses the client certificate sends its
+    // alert and resets the socket, as SslStreamTlsProvider.ReadAheadUnderInsecure says. After TLS 1.2 it is the aborted
+    // receive that curl prints (measured with curl 8.24.0 and a .NET server, 15 of 15, BL-7586).
+    private void ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, HandBuiltHandshake handshake)
+    {
+        if (_matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && Completed(handshake) && IsTls13(handshake))
+        {
+            transport.StartReadAhead();
+        }
+    }
+
+    private static bool IsTls13(HandBuiltHandshake handshake) => handshake.ProtocolVersion == SslProtocols.Tls13;
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
@@ -1585,9 +1638,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // --ciphers as ALG_IDs and ignores --tls13-ciphers; the OpenSSL build offers what they
     // name that the client can run, and a list naming none of those is exit 59.
     private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectCipherSuites() =>
-        _matchesSchannelBuild
-            ? SchannelAlgorithmList.OfferedSuites(_options.Ciphers, Profile.CipherSuites, _options.MinimumVersion)
-            : SelectOpenSslCipherSuites();
+        _matchesSchannelBuild ? SelectSchannelCipherSuites() : SelectOpenSslCipherSuites();
+
+    // A list curl itself refuses comes first, before it asks Schannel for a credential.
+    private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectSchannelCipherSuites() =>
+        SchannelAlgorithmList.Refusal(_options.Ciphers, _options.MinimumVersion) is null && _windowsOffer.Failure is { } nothingLeft
+            ? (null, nothingLeft)
+            : SchannelAlgorithmList.OfferedSuites(_options.Ciphers, Profile.CipherSuites, _options.MinimumVersion);
 
     private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectOpenSslCipherSuites()
     {
@@ -1685,6 +1742,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
+        // The shortest RSA key Windows' settings let a server have for an RSA key exchange (BL-7590).
+        internal int MinimumRsaKeyExchangeBits { get; init; }
+
         // --ssl-auto-client-cert in the Schannel build: chooses the certificate at the server's request (BL-6614).
         internal TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
 
@@ -1776,6 +1836,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             HoldsCurvesToSuiteB = HoldsCurvesToSuiteB,
             ServerName = ServerName,
             MinimumDhPrimeBits = MinimumDhPrimeBits,
+            MinimumRsaKeyExchangeBits = MinimumRsaKeyExchangeBits,
             MinimumVersion = Tls12Minimum(options),
             MaximumVersion = Tls12Maximum(options),
             ClientHelloRecordVersion = Tls12RecordVersion(options),

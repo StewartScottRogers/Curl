@@ -30,7 +30,7 @@ else, name both and ask which is right rather than pushing to whichever answers.
 Stewart has authorized commits and pushes to a feature branch as a standing rule: do not
 ask before committing or before `git push -u origin HEAD`. Verify the work is green first,
 then commit, push, and report. That authorization covers those two things and nothing else:
-`CLAUDE.md`'s other standing exceptions (merges, the `preview` tag, numbered pre-releases) are
+`CLAUDE.md`'s other standing exceptions (merges, the `preview` tag, patch releases for Surly) are
 for the session itself to run, never through you.
 
 ## Never without Stewart's confirmation
@@ -114,7 +114,7 @@ cause. Do not rerun a workflow without being asked.
 
 Work the next version out of the commits since the last tag — `feat` means a minor bump,
 `fix` a patch, a `!` or `BREAKING CHANGE` a major. The whole solution shares one version, tagged
-`vX.Y.Z`, or `vX.Y.Z-preview.N` for a pre-release. Group the notes by type under `Features`,
+`vX.Y.Z`, a full release; a pre-release (`vX.Y.Z-preview.N`) only when Stewart asks (ADR-2041). Group the notes by type under `Features`,
 `Fixes`, `Other`. You only propose: pushing a `v*` tag makes `.github/workflows/release.yml`
 publish the release and its nuget.org packages at once, so the session pushes it, after Stewart
 confirms the version (`CLAUDE.md` names the one exception).

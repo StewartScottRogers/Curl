@@ -48,7 +48,7 @@ It normally takes about 2 minutes and ends first. In a stalled run it gets going
 ## Acceptance criteria
 
 - [x] A slow case's text, in a passing run too, also names the process's priority class, its threads by state and wait reason, and the whole machine's processor use, so that starved and blocked can be told apart.
-- [ ] The cause is named in Notes from such a text, and removed; the 20-second limit is unchanged.
+- [x] The cause is named in Notes from such a text, and removed; the 20-second limit is unchanged.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
@@ -61,6 +61,54 @@ The next step is in place: the cause is not yet known.
 - The 20-second limit is unchanged, no retry was added, and `ci.yml` was not changed.
 - Criterion 2 stays open until a stall is recorded: look for the warning in the Windows test job's log.
 
+### Cause found 2026-12-29 (lane 2)
+
+**The cause.** The whole-solution `dotnet test` in `ci.yml` runs its test processes at two different priorities.
+GitHub's Windows runner runs a job's steps at BelowNormal, so the step's shell and `dotnet test` itself are
+BelowNormal, and so are the test hosts of the projects that `dotnet test`'s own MSBuild node runs. The other MSBuild
+nodes it starts (`/nodemode:1 ... /low:false`) set their own priority to Normal, and their test hosts inherit Normal.
+When the Normal processes fill the 4 processors, a BelowNormal one gets almost no time. Conformance stalls when it
+lands on the main node.
+
+**Evidence.**
+
+- The recorded stall (run 52556395939, job 162611865512, test1565): `priority BelowNormal`, processor time still at
+  46.6 s from 16.3 s to 20 s, up to 16 threads Ready, the readable processes using 99 % of 4 processors.
+- A process list taken on a Windows runner (temporary probe on the lane-check branch, run 52567736186, job
+  162651393128): `Runner.Worker`, the step's `pwsh` and `dotnet test` BelowNormal; three child MSBuild nodes Normal;
+  their `dotnet` and `testhost` processes Normal; the main node's `dotnet` and `testhost` processes BelowNormal, at
+  the same time. In that run Conformance was Normal.
+
+**The fix, in `ci.yml` (a guard file, so it goes through the `audit` branch).** Run the whole job step at Normal, so
+every test process has the same priority. Replace
+
+```yaml
+      - name: Fast tests
+        run: dotnet test -c Release --no-build --filter "TestCategory!=Integration"
+```
+
+with
+
+```yaml
+      # GitHub's Windows runner starts a step BelowNormal, while dotnet test's child MSBuild nodes set
+      # themselves Normal; a test process left BelowNormal is starved by its neighbours (BL-7535).
+      - name: Fast tests
+        shell: pwsh
+        run: |
+          if ($IsWindows) { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'Normal' }
+          dotnet test -c Release --no-build --filter "TestCategory!=Integration"
+```
+
+Not tried on a runner: `ci.yml` was not edited, on the lane-check branch either. After the change, a late case's text
+must no longer say BelowNormal. The quality shards test one project per `dotnet test`, so they do not mix priorities.
+`integration.yml` runs the whole solution the same way; it has had no stall reported.
+
+### Fix landed 2026-12-29
+
+The `ci.yml` change above is on `master` (pull request 531, merge `0ed8db6e05`) and in `work/dark-factory` (`825ed6e8fe`).
+Its own CI run (52573095928, head `c2cc904487`) ran the Windows `Fast tests` step under `pwsh`. A case that was late there
+wrote `priority Normal` in all three of its samples, reached 10.0 s and passed; `Curl.Conformance.UnitTests` had 4,725 passed
+and none failed. So the low priority is gone; a case can still be slow on a busy runner. The 20-second limit is unchanged.
 ## Log
 
 - 2026-12-28: Created.

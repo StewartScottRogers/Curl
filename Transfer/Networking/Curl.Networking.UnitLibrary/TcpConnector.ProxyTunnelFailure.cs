@@ -4,8 +4,15 @@ namespace Curl.Networking;
 
 public sealed partial class TcpConnector
 {
-    // The failure of a CONNECT the proxy did not open: the reply's own failure, or the refusal,
-    // marked IsProxyAuthenticationProblem when the 407 drew curl's authproblem (STD-227).
+    /// <summary>The lowest status <c>-f</c> fails a transfer for.</summary>
+    private const int LowestHttpErrorStatus = 400;
+
+    /// <summary>curl's own text of exit 22, which a failure without a message of its own ends with.</summary>
+    private const string HttpResponseCodeSaidError = "HTTP response code said error";
+
+    // The failure of a CONNECT the proxy did not open: the reply's own failure, which keeps its exit code whatever its
+    // status, or the refusal of a reply read whole. This is the one place that decides whether -f ends the transfer with
+    // exit 22 for the status; a protocol handler passes the result on (measured with curl 8.24.0, BL-7588, ADR-2035).
     private static ConnectResult TunnelFailure(HttpProxyTunnelReply reply, string? firstSspiFailure, ConnectTarget target, long headBytes, (int StatusCode, int HeaderCount) lastWrittenReply, bool negotiateFailed)
     {
         if (reply.FailureMessage is { } failureMessage)
@@ -13,25 +20,26 @@ public sealed partial class TcpConnector
             return ConnectResult.Failed(reply.FailureExitCode, firstSspiFailure ?? failureMessage, null, 0, lastWrittenReply.StatusCode, connectReplyHeadersStored: lastWrittenReply.HeaderCount, proxyConnectHeaderBytes: headBytes);
         }
 
-        var refused = $"CONNECT tunnel failed, response {reply.StatusCode}";
         var authenticationProblem = negotiateFailed || reply.DrewAuthenticationProblem;
-        ReportRefusal(target, reply.StatusCode, refused, authenticationProblem);
-        return ConnectResult.Failed(CurlExitCode.CouldntConnect, firstSspiFailure ?? refused, null, 0, reply.StatusCode, connectReplyHeadersStored: reply.HeaderCount, proxyConnectHeaderBytes: headBytes)
-            .WithProxyAuthenticationProblem(authenticationProblem);
+        var (exitCode, message) = RefusalOf(target, "CONNECT", reply.StatusCode, authenticationProblem);
+        if (message != HttpResponseCodeSaidError)
+        {
+            target.Events.ReportInfo(message);
+        }
+
+        return ConnectResult.Failed(exitCode, firstSspiFailure ?? message, null, 0, reply.StatusCode, connectReplyHeadersStored: reply.HeaderCount, proxyConnectHeaderBytes: headBytes);
     }
 
-    // curl 8.22.0's -v line after a refused CONNECT's reply head: the refusal, unless -f fails the
-    // transfer on the status first, which names the status, or says nothing after an authentication
-    // problem (measured, BL-6049 Notes, ADR-1467).
-    private static void ReportRefusal(ConnectTarget target, int statusCode, string refused, bool authenticationProblem)
+    // How curl ends a CONNECT or CONNECT-UDP, the method, whose reply it read whole: exit 7, unless -f fails the transfer on
+    // the status first, which names the status, or gives exit 22's own text, and no -v line, after an authentication problem
+    // (STD-227, BL-6049; CONNECT-UDP measured with curl 8.24.0, BL-7587).
+    private static (CurlExitCode ExitCode, string Message) RefusalOf(ConnectTarget target, string method, int statusCode, bool authenticationProblem)
     {
-        if (!target.FailsOnHttpErrorStatus || statusCode < 400)
+        if (!target.FailsOnHttpErrorStatus || statusCode < LowestHttpErrorStatus)
         {
-            target.Events.ReportInfo(refused);
+            return (CurlExitCode.CouldntConnect, $"{method} tunnel failed, response {statusCode}");
         }
-        else if (!authenticationProblem)
-        {
-            target.Events.ReportInfo($"The requested URL returned error: {statusCode}");
-        }
+
+        return (CurlExitCode.HttpReturnedError, authenticationProblem ? HttpResponseCodeSaidError : $"The requested URL returned error: {statusCode}");
     }
 }

@@ -189,6 +189,34 @@ public sealed partial class EngineCompositionTests
         Assert.AreSame(options, CapturedDependency<TlsClientOptions>(provider));
     }
 
+    // An administrator's TLS settings hold for every transfer but those a harness dials in memory (BL-7590, ADR-2042).
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void CreateTlsProvider_OnWindows_FollowsItsTlsSettingsUnlessItDialsInMemory(bool dialsInMemory, bool follows)
+    {
+        var options = new TlsClientOptions(MaximumVersion: TlsVersion.Tls11);
+
+        var provider = (HandBuiltTlsProvider)EngineComposition.CreateTlsProvider(options, TimeProvider.System, dialsInMemory: dialsInMemory);
+
+        Assert.AreEqual(follows, provider.WindowsPolicy is not null);
+    }
+
+    // Every engine but a harness's has no dialing, which is what turns the settings off.
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CreateTransports_OnWindows_FollowsItsTlsSettingsWithoutADialing(bool dialing)
+    {
+        string[] arguments = ["--tls-max", "1.1", "https://example.com/"];
+
+        CurlTransports transports = TransportsOf(arguments, null, dialing ? new EngineDialing(new TcpDialer(), new LoopbackDnsResolver(), new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "no udp")) : null);
+
+        Assert.AreEqual(dialing, ((HandBuiltTlsProvider)transports.TlsProvider).WindowsPolicy is null);
+    }
+
     [TestMethod]
     public void CreateTransports_WithTlsMax10_UpgradesTheOriginWithTheHandBuiltClientAndTheProxyWithThePlatformsClient()
     {

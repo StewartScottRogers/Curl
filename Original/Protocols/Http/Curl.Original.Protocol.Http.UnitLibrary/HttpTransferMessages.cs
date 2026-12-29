@@ -175,10 +175,23 @@ internal static class HttpTransferMessages
     /// </summary>
     internal const string Http2SocketReceiveFailed = "Failed receiving HTTP2 data: 56(Failure when receiving data from the peer)";
 
-    /// <summary>Gives curl's <c>-v</c> line for the write a connection refuses after the read it failed with.</summary>
+    /// <summary>Gives curl's words for a read the socket failed, under TLS or not.</summary>
+    /// <param name="exception">The read's failure.</param>
+    /// <returns>Its <c>Recv failure: &lt;words&gt;</c>, or <see langword="null" /> for a failure the socket did not report.</returns>
+    internal static string? ResetReadFailure(IOException exception) =>
+        CurlSocketErrorText.ReceiveFailure(exception) is { } words && words.StartsWith(ReceiveFailurePrefix, StringComparison.Ordinal) ? words : null;
+
+    /// <summary>
+    /// Gives curl's <c>-v</c> line for the write a connection refuses after the read it failed with: the read's words,
+    /// except that off Windows a connection reset by the peer refuses the write as <c>Broken pipe</c> (measured, BL-7595).
+    /// </summary>
     /// <param name="receiveFailure">The read's <c>Recv failure: &lt;words&gt;</c>.</param>
     /// <returns>The line, such as <c>Send failure: Connection was reset</c>.</returns>
-    internal static string SendFailureAfter(string receiveFailure) => "Send failure: " + receiveFailure[ReceiveFailurePrefix.Length..];
+    internal static string SendFailureAfter(string receiveFailure)
+    {
+        string words = receiveFailure[ReceiveFailurePrefix.Length..];
+        return "Send failure: " + (words == "Connection reset by peer" ? "Broken pipe" : words);
+    }
 
     /// <summary>
     /// The exit 18 message for an HTTP/2 connection the peer closed part way through a

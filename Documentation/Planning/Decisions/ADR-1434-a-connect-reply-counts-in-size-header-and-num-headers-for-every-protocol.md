@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-11-26
 - Decided by Claude under Stewart's delegation
+- Superseded in part by: ADR-2037 (which replies' lines `%{num_headers}` counts)
 
 ## Context
 

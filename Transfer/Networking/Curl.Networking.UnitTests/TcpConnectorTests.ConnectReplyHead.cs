@@ -197,4 +197,34 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
         Assert.HasCount(1, events.Heads);
     }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\nB", 23, 1)]
+    [DataRow("HTTP/1.1 2", 0, 0)]
+    public async Task ConnectAsync_WhenCancelledWhileTheReplyArrives_WritesShowsAndCarriesTheLinesThatEnded(string reply, int bytes, int headers)
+    {
+        // curl 8.24.0 -m 2 -p -x ... -i: the ended lines, %{http_connect} 200, %{size_header} 23, %{num_headers} 1 (measured, BL-7587).
+        var events = new HeadRecordingTransferEvents();
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply)) { ExceptionAfterScript = new OperationCanceledException() };
+        var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
+
+        var canceled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await ConnectLoggedAsync(connector, PlainTarget with { Events = events }));
+
+        var carried = ConnectResult.CarriedBy(canceled)!;
+        Assert.AreEqual(reply[..bytes], string.Concat(events.Heads));
+        Assert.AreEqual(bytes > 0 ? 200 : 0, carried.ProxyConnectResponseCode);
+        Assert.AreEqual(headers, carried.ConnectReplyHeadersStored);
+        Assert.AreEqual((long)bytes, carried.ProxyConnectHeaderBytes);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenCancelledWhileTheReplyArrives_ShowsTheLinesThatEnded()
+    {
+        var events = new RecordingTransferEvents();
+        var proxyConnection = new ScriptedConnection("HTTP/1.1 200 OK\r\nA: 1\r\nB"u8.ToArray()) { ExceptionAfterScript = new OperationCanceledException() };
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await CreateProxyConnector(proxyConnection, new FakeTlsProvider()).ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None));
+
+        CollectionAssert.AreEqual(new[] { "< HTTP/1.1 200 OK", "< A: 1" }, events.Transcript.Where(line => line.StartsWith("< ", StringComparison.Ordinal)).ToArray());
+    }
 }

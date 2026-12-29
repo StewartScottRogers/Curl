@@ -142,8 +142,22 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// certificate sends its alert, so it reads the alert even when the server resets the socket at once;
     /// without a read waiting, the reset discards the alert and only the socket error is left (STD-253, BL-6440).
     /// It reads just as early where no certificate was asked for, so a reset at once is its failed receive (BL-7416).
+    /// A read already posted (<see cref="PostsReadBeforeFlush" />) is kept, and the reading goes on after it.
     /// </summary>
-    public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
+    public void StartReadAhead()
+    {
+        ReadsAhead = true;
+        _readAhead = _readAhead is { } posted ? ReadOnAfterAsync(posted) : ReadAheadAsync(ReadAheadLimit);
+    }
+
+    /// <summary>Gets whether <see cref="StartReadAhead" /> was called.</summary>
+    public bool ReadsAhead { get; private set; }
+
+    private async Task<ReadAheadChunk> ReadOnAfterAsync(Task<ReadAheadChunk> posted)
+    {
+        var chunk = await posted.ConfigureAwait(false);
+        return chunk.Bytes.IsEmpty ? chunk : chunk with { Next = ReadAheadAsync(ReadAheadLimit - chunk.Bytes.Length) };
+    }
 
     /// <summary>Gets whether a read-ahead was started and still holds, or is still reading, bytes no read has taken.</summary>
     public bool HasReadAheadBytes => _readAhead is not null || !_readAheadBytes.IsEmpty;
@@ -275,7 +289,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
             await ReadConnectionAsync(new byte[ReadAheadSize], readCancellation.Token).ConfigureAwait(false);
             return false;
         }
-        catch (IOException failure) when (failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted })
+        catch (IOException failure) when (IsReset(failure))
         {
             return true;
         }
@@ -284,6 +298,38 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
             return false;
         }
     }
+
+    /// <summary>
+    /// Tells whether the read-ahead has already met the server's reset, waiting for nothing: its next read failed with it, or
+    /// found the server's end, after which the reset that answers a request sent too late fails the read behind it (BL-7601).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read behind the server's end.</param>
+    /// <returns><see langword="true" /> when the connection has been reset or aborted.</returns>
+    public async ValueTask<bool> HasReadAheadMetResetAsync(CancellationToken cancellationToken)
+    {
+        if (_readAhead is not { IsCompleted: true } ended)
+        {
+            return false;
+        }
+
+        try
+        {
+            var chunk = await ended.ConfigureAwait(false);
+            if (chunk.Bytes.IsEmpty)
+            {
+                await connection.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false);
+            }
+
+            return false;
+        }
+        catch (IOException failure)
+        {
+            return IsReset(failure);
+        }
+    }
+
+    private static bool IsReset(IOException failure) =>
+        failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted };
 
     /// <summary>
     /// Gets a value indicating whether every read fails with an <see cref="IOException" />: the OpenSSL build sends its

@@ -88,7 +88,7 @@ internal static class HttpConnectionSend
             }
             catch (MissingCloseNotifyException alert)
             {
-                return new(alert.ExitCode, alert.Message);
+                return new(alert.ExitCode, alert.Message) { InfoLines = alert.VerboseLines };
             }
             catch (IOException)
             {

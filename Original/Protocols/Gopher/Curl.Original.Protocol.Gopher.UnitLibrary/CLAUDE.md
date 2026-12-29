@@ -30,10 +30,9 @@ as `error` with its `CurlExitCode`, and the selector sent and the transfer's end
 and milliseconds) as `info`; the connect target carries the log on.
 
 A failed connect (BL-6089) reports `closing connection #N`. Under `-f` (not
-`--fail-with-body`) the connect target sets `ConnectTarget.FailsOnHttpErrorStatus`, and a
-proxy that refuses the CONNECT with 400 or above makes it exit 22 (`The requested URL
-returned error: N`, or `HTTP response code said error` after a `407` authentication
-problem), as curl 8.22.0 does.
+`--fail-with-body`) the connect target sets `ConnectTarget.FailsOnHttpErrorStatus`, and the
+connector ends a CONNECT refused with 400 or above with exit 22; the handler only passes the
+connector's failure on (BL-7588, ADR-2035).
 
 `-v` and `--trace` (BL-934): after connecting, the handler reports each read to
 `ITransferContext.Events` as data received, the server's close as a zero-byte block, and

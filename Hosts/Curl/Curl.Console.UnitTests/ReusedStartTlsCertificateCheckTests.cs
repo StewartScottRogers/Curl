@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Security.Cryptography;
@@ -44,7 +45,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", tlsOption, UrlOf(scheme), "--next", "-sS", "-k", "-m", "60", tlsOption, "--mldsa-verify", UrlOf(scheme)]);
 
-        Assert.AreEqual(60, exitCode, StandardErrorText);
+        Assert.AreEqual(60, exitCode, StandardErrorText + server.Failures);
         StringAssert.Contains(StandardErrorText, MldsaRefusal);
         CollectionAssert.AreEqual(new[] { 1, 0 }, server.CountOverTls(transferCommand), "only the group without the check ran its transfer");
         Assert.IsEmpty(server.CommandsOverTls[1], "the refused server was sent nothing");
@@ -62,7 +63,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", "--ssl-reqd", UrlOf(scheme), UrlOf(scheme)]);
 
-        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreEqual(0, exitCode, StandardErrorText + server.Failures);
         Assert.HasCount(connections, server.CommandsOverTls);
     }
 
@@ -75,7 +76,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         int exitCode = await RunWithCheckAsync(server, check, ["-sS", "-k", "-m", "60", "--ssl-reqd", UrlOf("ftp"), "--next", "-sS", "-k", "-m", "60", "--ssl-reqd", "--test-check", UrlOf("ftp")]);
 
-        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreEqual(0, exitCode, StandardErrorText + server.Failures);
         Assert.AreEqual("hellohello", Encoding.UTF8.GetString(standardOutput.ToArray()));
         CollectionAssert.AreEqual(new[] { 2 }, server.CountOverTls("RETR"));
         CollectionAssert.AreEqual(new[] { "localhost:18431 CN=starttls", "localhost:18431 CN=starttls" }, check.Checked, "the kept control connection, then the data connection");
@@ -90,7 +91,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         int exitCode = await RunWithCheckAsync(server, check, ["-sS", "-k", "-m", "60", "--ftp-ssl-control", "--test-check", UrlOf("ftp"), UrlOf("ftp")]);
 
-        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreEqual(0, exitCode, StandardErrorText + server.Failures);
         CollectionAssert.AreEqual(new[] { 2 }, server.CountOverTls("RETR"));
         Assert.HasCount(1, check.Checked);
     }
@@ -112,7 +113,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", tlsOption, UrlOf("ftp"), "--next", "-sS", "-m", "60", tlsOption, .. secondGroupOptions, UrlOf("ftp")]);
 
-        Assert.AreEqual(expectedExitCode, exitCode, StandardErrorText);
+        Assert.AreEqual(expectedExitCode, exitCode, StandardErrorText + server.Failures);
         CollectionAssert.AreEqual(new[] { 1, 0 }, server.CountOverTls("RETR"), "only the insecure group ran its transfer");
         Assert.IsEmpty(server.CommandsOverTls[1], "the unverified server was sent nothing");
     }
@@ -129,7 +130,7 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
             int exitCode = await RunAsync(server, ["-sS", "-k", "-m", "60", "--ssl-reqd", UrlOf("ftp"), "--next", "-sS", "-k", "-m", "60", "--ssl-reqd", "--cacert", caFile, UrlOf("ftp")]);
 
-            Assert.AreEqual(0, exitCode, StandardErrorText);
+            Assert.AreEqual(0, exitCode, StandardErrorText + server.Failures);
             CollectionAssert.AreEqual(new[] { 1, 1 }, server.CountOverTls("RETR"));
         }
         finally
@@ -142,18 +143,18 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
     /// <summary>Runs curl over the production connectors, connection cache, TLS providers and checks, with only the TCP dial and the name lookup replaced.</summary>
     private Task<int> RunAsync(StartTlsServer server, string[] arguments) =>
-        CurlComposition.CreateRunner(
+        AfterServerFinishedAsync(server, CurlComposition.CreateRunner(
                 standardOutput,
                 standardError,
                 new MemoryStream(),
                 server,
                 new LoopbackDnsResolver(),
                 new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "unused"))
-            .RunAsync(arguments);
+            .RunAsync(arguments));
 
     /// <summary>Runs curl with <paramref name="check" /> behind <c>--test-check</c>, over the production connection cache and TLS providers.</summary>
     private Task<int> RunWithCheckAsync(StartTlsServer server, ICertificateCheckHook check, string[] arguments) =>
-        CurlComposition.CreateRunner(
+        AfterServerFinishedAsync(server, CurlComposition.CreateRunner(
                 standardOutput,
                 standardError,
                 new MemoryStream(),
@@ -162,7 +163,15 @@ public sealed class ReusedStartTlsCertificateCheckTests
                 runConnections: new ConnectionCache(TimeProvider.System),
                 extensionOptions: [CheckOption],
                 extensionCertificateCheckHookActivators: [values => values.IsGiven(CheckOption) ? check : null])
-            .RunAsync(arguments);
+            .RunAsync(arguments));
+    // Waiting for the server sides means what the server saw is complete before a test reads it.
+    private static async Task<int> AfterServerFinishedAsync(StartTlsServer server, Task<int> run)
+    {
+        int exitCode = await run;
+        await server.FinishedAsync();
+        return exitCode;
+    }
+
     private static X509Certificate2 TestCertificate()
     {
         using RSA key = RSA.Create(2048);
@@ -205,6 +214,28 @@ public sealed class ReusedStartTlsCertificateCheckTests
 
         public List<List<string>> CommandsOverTls { get; } = [];
 
+        private readonly List<Task> serving = [];
+
+        private readonly ConcurrentQueue<Exception> failures = new();
+
+        /// <summary>What ended any server side early, for a failed assertion's message.</summary>
+        public string Failures => string.Join(Environment.NewLine, failures);
+
+        // The run is over, so every connection is closed and every server side ends: what it saw is then complete.
+        public Task FinishedAsync() => Task.WhenAll(serving).WaitAsync(TimeSpan.FromSeconds(30));
+
+        private async Task RecordingFailureAsync(Task side)
+        {
+            try
+            {
+                await side;
+            }
+            catch (Exception failure)
+            {
+                failures.Enqueue(failure);
+            }
+        }
+
         public int[] CountOverTls(string command) =>
             [.. CommandsOverTls.Select(commands => commands.Count(given => given.Split(' ').Contains(command)))];
 
@@ -213,13 +244,13 @@ public sealed class ReusedStartTlsCertificateCheckTests
             (InMemoryDuplexStream client, InMemoryDuplexStream server) = InMemoryDuplexStream.CreatePair();
             if (endPoint.Port == DataPort)
             {
-                _ = Task.Run(() => ServeDataAsync(server), CancellationToken.None);
+                serving.Add(Task.Run(() => RecordingFailureAsync(ServeDataAsync(server)), CancellationToken.None));
             }
             else
             {
                 List<string> commands = [];
                 CommandsOverTls.Add(commands);
-                _ = Task.Run(() => ServeControlAsync(server, commands), CancellationToken.None);
+                serving.Add(Task.Run(() => RecordingFailureAsync(ServeControlAsync(server, commands)), CancellationToken.None));
             }
 
             IPEndPoint localEndPoint = new(IPAddress.Loopback, 50000 + CommandsOverTls.Count);

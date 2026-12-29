@@ -116,6 +116,9 @@ public sealed partial class HttpProtocolHandler
         /// </summary>
         internal bool HeldDigestNonce { get; init; }
 
+        /// <summary>Gets a value indicating whether the authenticator keeps a refused Digest answer's nonce (<see cref="IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer" />, BL-7596).</summary>
+        internal bool KeepsRefusedDigestNonce { get; init; }
+
         /// <summary>Gets a value indicating whether the transfer held a forward proxy's Digest nonce before the exchange's response (<see cref="HttpRequestPlan.HoldsProxyDigestNonce" />, BL-7542).</summary>
         internal bool HeldProxyDigestNonce { get; init; }
 
@@ -198,16 +201,23 @@ public sealed partial class HttpProtocolHandler
                 RemoteEndPoint = connection.RemoteEndPoint as IPEndPoint,
                 Timings = TimingsNow(),
             };
-            return Head is null ? report : WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl, DigestStaysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, Head) };
+            return Head is null ? report : WithAuthenticationLeftBy(Head, WithHead(report, Head, body.StreamTrailers) with { TrailerCount = body.StreamTrailers.Count + body.ChunkedTrailerCount, HeaderSize = report.HeaderSize + Head.HeadBytes.Length + body.TrailerBytes.Length + body.StreamTrailerByteCount, RedirectUrl = RedirectUrl });
+        }
+
+        // What the response head leaves of Digest for the handle's next transfer.
+        private TransferReport WithAuthenticationLeftBy(HttpResponseHead head, TransferReport report)
+        {
+            bool staysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, head);
+            return report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce };
         }
 
         /// <summary>
         /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
-        /// failed before a whole status line arrived, as curl 8.24.0 does: its header API then still holds the
-        /// CONNECT reply as the last response (measured, BL-7519).
+        /// failed or timed out before a whole status line arrived in <paramref name="headBytes" />, as curl 8.24.0 does:
+        /// its header API then still holds the CONNECT reply as the last response (measured, BL-7519, BL-7587).
         /// </summary>
-        internal TransferReport WithTunnelHeadersCounted(TransferReport report, HttpTransferException failure) =>
-            Head is null && newConnection && !connect.IsReused && !failure.HeadBytesBeforeFailure.Contains((byte)'\n')
+        internal TransferReport WithTunnelHeadersCounted(TransferReport report, ReadOnlySpan<byte> headBytes) =>
+            Head is null && newConnection && !connect.IsReused && !headBytes.Contains((byte)'\n')
                 ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
                 : report;
 
