@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/ThreadPoolSample.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/CaseThreadPoolSampler.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7535 — Find what keeps the Conformance tests off the processor on Windows CI
 
@@ -113,3 +113,4 @@ and none failed. So the low priority is gone; a case can still be slow on a busy
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: d9589109 2d5ad08c c271975f.
+- 2026-12-29: Doing -> Done. CI run 52584910887 passed

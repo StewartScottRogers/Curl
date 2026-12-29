@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7602 — Send a request head and the body that fits after it in one write as curl does
 
@@ -59,3 +59,4 @@ alone if the read does not finish at once.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: d5f208c4 136f1e60 c6d1ade5 5a941175 34b565b3 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 4 reworded, the rest is BL-7608; claimed again with it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: d5f208c4 136f1e60 c6d1ade5 7955601d 34b565b3 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52584910887 passed

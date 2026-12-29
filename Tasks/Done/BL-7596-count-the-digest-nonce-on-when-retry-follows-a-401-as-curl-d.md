@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7596 — Count the Digest nonce on when --retry follows a 401 as curl does
 
@@ -45,3 +45,4 @@ Session lane 1, 2026-12-29. Curl differed on Windows only, for the server's logi
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 1b186b3a adde70b2 67039723 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52584910887 passed
