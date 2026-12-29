@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests, Security/Tls]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7565 — Close the TLS and PKCS#12 test gaps and compare renegotiation data in constant time
 
@@ -55,3 +55,4 @@ No product fault was found besides the comparison. GitHub's whole CI run 5242767
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52431217385 passed
