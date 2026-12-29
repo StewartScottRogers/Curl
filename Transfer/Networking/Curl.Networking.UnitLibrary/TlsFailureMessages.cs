@@ -1466,6 +1466,15 @@ internal static class TlsFailureMessages
         "could not parse PKCS12 file, check password, OpenSSL error error:1C800064:Provider routines::bad decrypt";
 
     /// <summary>
+    /// The message for exit 58 when a <c>--cert-type P12</c> file is decrypted but the system refuses to import its private key.
+    /// curl's OpenSSL build imports no key into the system, so it has no such message (BL-7573).
+    /// </summary>
+    /// <param name="errorCode">The system's error code.</param>
+    /// <returns>The message, naming the error.</returns>
+    public static string Pkcs12PrivateKeyNotImported(int errorCode) =>
+        $"could not load PKCS12 client certificate, system error 0x{errorCode:X8} importing the private key";
+
+    /// <summary>
     /// The OpenSSL build's message for exit 58 when a <c>--cert-type P12</c> file without a MAC is under a cipher without padding, which
     /// the wrong passphrase decrypts to no ASN.1 (BL-7315, measured with curl 8.24.0).
     /// </summary>
