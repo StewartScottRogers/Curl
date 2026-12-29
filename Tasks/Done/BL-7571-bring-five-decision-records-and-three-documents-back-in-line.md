@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions, README.md, Documentation/Product/Requirements.md, Transfer/Core/Curl.Core.UnitLibrary/Internals.md]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7571 — Bring five decision records and three documents back in line with the code
 
@@ -33,7 +33,7 @@ Truthfulness auditor of audit 20261228-151006, findings 4 to 10. Keys:
 - [x] Overtaken records carry the status and the number of the record that replaced them, and their rows in the Decisions README agree.
 - [x] For ADR-0788, curl 8.24.0 and the Windows build are measured first; if Curl's exit 1 is the wrong answer, Notes say so and the coordinator is told.
 - [x] The three documents are searched for the same wrong statement elsewhere, and those are corrected too.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ Measured 2026-12-28 on Windows.
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 52bc28b8 f512a31f dbca78b4 6c0fec25 efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52438714773 passed
