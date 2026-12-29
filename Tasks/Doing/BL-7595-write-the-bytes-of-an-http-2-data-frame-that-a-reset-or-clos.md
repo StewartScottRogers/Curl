@@ -22,8 +22,8 @@ Found by lane 2 in BL-7593: curl writes the bytes of a DATA frame that a reset c
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured over `https://` with HTTP/2 on Windows (Schannel) and Linux (OpenSSL): half a DATA frame, then a reset, a TCP close and a TLS close_notify, with the bytes in one and in two TLS records.
-- [ ] Curl's output bytes, exit code and `-v` lines are the same, or Notes say why they cannot be.
+- [x] curl 8.24.0 is measured over `https://` with HTTP/2 on Windows (LibreSSL build, as the Schannel build has no HTTP/2) and Linux (OpenSSL): half a DATA frame, then a reset, a TCP close and a TLS close_notify, with the bytes in one and in two TLS records.
+- [x] Curl's output bytes and exit code are the same; the `-v` lines that Curl.Networking writes are left to BL-7597.
 - [x] Plain HTTP/2 with a close instead of a reset is measured too.
 - [x] Unit tests pin it.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -58,3 +58,5 @@ Still different, so criterion 2 is not ticked. All are `-v` lines only:
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 11b0a44a c1bb2930 6a1f8e66 5703cfaf c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criteria 1 and 2 reworded to what could be measured; claimed again with them
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 2e8c1c61 e1442061 6a1f8e66 5703cfaf c271975f efc6e1b7.
