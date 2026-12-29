@@ -22,13 +22,21 @@ Found by lane 1 in BL-7591, measured on Windows: Curl answers with `nc=00000001`
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured for `--digest` and `--anyauth` with `--retry` after a 401, with the same nonce and with a new one in the challenge, and Curl sends the same `Authorization` headers apart from random values.
-- [ ] The BL-7518 and BL-7591 cases still match.
-- [ ] Unit tests pin the count.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] curl 8.24.0 is measured for `--digest` and `--anyauth` with `--retry` after a 401, with the same nonce and with a new one in the challenge, and Curl sends the same `Authorization` headers apart from random values.
+- [x] The BL-7518 and BL-7591 cases still match.
+- [x] Unit tests pin the count.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Session lane 1, 2026-12-29. Curl differed for the server's login; fixed. ADR-2024 amended.
+
+- Measured with curl 8.24.0 on Windows: `--digest` and `--anyauth`, server and proxy, with `-f --retry-all-errors`, the second challenge carrying the same nonce, a new one, a new one with `stale=true`, and four 401s across the retries. curl keeps the first nonce and counts 1, 2, 3, 4; only `stale=true` changes the nonce and restarts at 1.
+- Curl differed in all eight server sequences; the proxy's eight already matched. Fix: `ManagedEasyTransfer.ChallengesKeptAfter` drops the final 401's challenges and keeps the sent answer when the report says Digest stays available. All sixteen now send curl's nonce and count.
+- The BL-7518 and BL-7591 sequences were measured again and send curl's requests.
+- Not measured on Linux: the change has no platform code.
+
 
 ## Log
 

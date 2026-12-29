@@ -180,9 +180,15 @@ internal sealed partial class ManagedEasyTransfer
         };
     }
 
-    // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591).
-    private static IReadOnlyList<string> ChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) =>
-        result?.Report?.FailedBeforeRequest == true ? kept.DigestChallenges : ChallengesOfLast401(result);
+    // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591). A Digest
+    // challenge without stale=true to an answer that holds its nonce is not decoded by curl 8.24.0, so the next perform sends
+    // that answer again with its count one on, whatever nonce the challenge names (BL-7596).
+    private static IReadOnlyList<string> ChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) => result?.Report switch
+    {
+        { FailedBeforeRequest: true } => kept.DigestChallenges,
+        { DigestStaysAvailable: true, DigestAuthorizationSent: not null } => [],
+        _ => ChallengesOfLast401(result),
+    };
 
     private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
     {

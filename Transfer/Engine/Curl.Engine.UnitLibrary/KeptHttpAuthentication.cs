@@ -13,7 +13,10 @@ internal sealed record KeptHttpAuthentication
     /// <summary>Gets the state of a handle that has performed nothing.</summary>
     internal static KeptHttpAuthentication None { get; } = new();
 
-    /// <summary>Gets the <c>WWW-Authenticate</c> values of the 401 that ended the last perform; empty after any other outcome.</summary>
+    /// <summary>
+    /// Gets the <c>WWW-Authenticate</c> values of the 401 that ended the last perform, for the next one to answer; empty after any other
+    /// outcome, and after a Digest challenge that left the sent answer's nonce standing (BL-7596).
+    /// </summary>
     internal IReadOnlyList<string> DigestChallenges { get; init; } = [];
 
     /// <summary>Gets a value indicating whether the last perform ended with Digest still marked available (<see cref="TransferReport.DigestStaysAvailable" />).</summary>
@@ -24,7 +27,7 @@ internal sealed record KeptHttpAuthentication
 
     /// <summary>
     /// Gets the Digest <c>Authorization</c> value the last perform sent, whose nonce the next one counts on; <see langword="null" />
-    /// for none and after a final 401, whose <see cref="DigestChallenges" /> are answered instead.
+    /// for none and after a final 401 whose <see cref="DigestChallenges" /> are answered instead: one that did not leave the sent nonce standing (BL-7596).
     /// </summary>
     internal string? DigestAuthorization { get; init; }
 
