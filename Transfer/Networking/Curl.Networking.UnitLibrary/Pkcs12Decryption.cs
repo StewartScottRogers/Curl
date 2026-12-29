@@ -203,7 +203,8 @@ internal static class Pkcs12Decryption
             var read = ReadPrivateKeyInfo(bagType, value, passphrase, withLegacySchemes);
             var (consistent, signsWrongly) = Pkcs12RsaKeyParts.MadeConsistent(read);
             SignsWrongly = signsWrongly && !withLegacySchemes;
-            return Pkcs12EcKeyCurve.Named(signsWrongly && withLegacySchemes ? read : consistent);
+            var named = Pkcs12EcKeyCurve.Named(signsWrongly && withLegacySchemes ? read : consistent);
+            return Pkcs12DsaPrivateValue.Widened(named, OperatingSystem.IsWindows());
         }
     }
 
