@@ -107,6 +107,26 @@ public sealed class KeptHttpAuthenticationTests
     }
 
     [TestMethod]
+    [DataRow(true, "Digest sent", "Digest sent")]
+    [DataRow(false, "Digest sent", null)]
+    [DataRow(true, null, null)]
+    public void AuthenticationKeptAfter_FinalDigest401_KeepsTheSentAnswerOnlyWhenItsNonceStays(bool digestStaysAvailable, string? sent, string? keptAnswer)
+    {
+        TransferReport report = new()
+        {
+            ResponseCode = 401,
+            ResponseHeaders = [new("WWW-Authenticate", "Digest b")],
+            DigestAuthorizationSent = sent,
+            DigestStaysAvailable = digestStaysAvailable,
+        };
+
+        KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = report }, Kept);
+
+        Assert.AreEqual(keptAnswer, after.DigestAuthorization);
+        CollectionAssert.AreEqual(keptAnswer is null ? ["Digest b"] : Array.Empty<string>(), after.DigestChallenges.ToArray());
+    }
+
+    [TestMethod]
     public void AuthenticationKeptAfter_AnswersSent_KeepsThem()
     {
         TransferReport report = new() { DigestAuthorizationSent = "Digest sent", ProxyDigestAuthorizationSent = "Digest proxy sent", ProxyAuthSchemePicked = HttpAuthSchemes.Digest, HoldsDigestNonce = true, HoldsProxyDigestNonce = true };
