@@ -9,7 +9,7 @@ touches: [RunDarkFactory.ps1]
 lane: no
 requirement: none
 created: 2026-12-19
-completed:
+completed: 2026-12-29
 ---
 # BL-6928 — Re-fix AF-1023: CI run 47249371877 (96e8b989) was not filed or green within 30 minutes; red for 60.07 minutes
 
@@ -46,11 +46,15 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] This task is obsolete, and closes without a change: Stewart closed AF-1023.
 
 ## Notes
+
+- 2026-12-29: Stewart closed AF-1023 as a past event that no change can repair. No code was changed for this task; its criteria were replaced by the one above while it was in the Backlog.
+
 
 ## Log
 
 - 2026-12-19: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 02137b9d.
+- 2026-12-29: Doing -> Done. Obsolete: Stewart closed its finding as a past event
