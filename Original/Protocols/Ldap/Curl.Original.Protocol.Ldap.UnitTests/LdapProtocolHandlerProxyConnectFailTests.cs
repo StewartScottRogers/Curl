@@ -10,7 +10,8 @@ namespace Curl.Original.Protocol.Ldap;
 /// proxy for a CONNECT tunnel, and when it is refused <c>-f</c> ends exit 22 while without it the
 /// connector's exit 7 stands. Recorded with
 /// <c>Record-CurlExchange.ps1 -CurlArgs -sS,-v,-p,-f,-x,http://127.0.0.1:P,ldap://example.test/</c>
-/// and a <c>403</c> or <c>407</c> reply.
+/// and a <c>403</c> or <c>407</c> reply. The connector decides
+/// between exit 22 and a broken reply's own code; the handler passes it on (BL-7588, ADR-2035).
 /// </summary>
 [TestClass]
 public sealed class LdapProtocolHandlerProxyConnectFailTests
@@ -20,20 +21,20 @@ public sealed class LdapProtocolHandlerProxyConnectFailTests
     private static readonly ProxyEndpoint Proxy = new(ProxyKind.Http, "127.0.0.1", 3128, null);
 
     [TestMethod]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 403, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
-    [DataRow(LdapDialect.OpenLdap, HttpFailMode.Fail, 403, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 400, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 400")]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 407, true, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 302, false, CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 302")]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.FailWithBody, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    [DataRow(LdapDialect.WinLdap, HttpFailMode.None, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    [DataRow(LdapDialect.OpenLdap, HttpFailMode.None, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    public async Task ExecuteAsync_ProxyRefusesTheConnect_EndsAsCurlDoesAndClosesTheConnection(
-        LdapDialect dialect, HttpFailMode fail, int status, bool authenticationProblem, CurlExitCode expectedExitCode, string expectedMessage)
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 403, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 407, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 403, CurlExitCode.RecvError, "Proxy CONNECT aborted")]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 407, CurlExitCode.WeirdServerReply, "NUL byte in header")]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.Fail, 302, CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 302")]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.FailWithBody, 403, CurlExitCode.CouldntConnect, Refused)]
+    [DataRow(LdapDialect.WinLdap, HttpFailMode.None, 403, CurlExitCode.CouldntConnect, Refused)]
+    [DataRow(LdapDialect.OpenLdap, HttpFailMode.Fail, 403, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
+    [DataRow(LdapDialect.OpenLdap, HttpFailMode.Fail, 403, CurlExitCode.RecvError, "Proxy CONNECT aborted")]
+    public async Task ExecuteAsync_ConnectorFailsTheConnect_PassesItsFailureOnAndClosesTheConnection(
+        LdapDialect dialect, HttpFailMode fail, int status, CurlExitCode expectedExitCode, string expectedMessage)
     {
         var events = new RecordingTransferEvents();
-        var connector = new RecordingConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, $"CONNECT tunnel failed, response {status}", null, 0, status)
-            .WithProxyAuthenticationProblem(authenticationProblem));
+        var connector = new RecordingConnector(ConnectResult.Failed(expectedExitCode, expectedMessage, null, 0, status));
 
         TransferResult result = await new LdapProtocolHandler(connector, dialect).ExecuteAsync(ContextOf(new HttpRequestOptions { Fail = fail }, events));
 

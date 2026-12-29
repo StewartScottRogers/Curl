@@ -7,34 +7,35 @@ namespace Curl.Networking;
 
 /// <summary>
 /// STD-227: a refused CONNECT whose <c>407</c> draws curl's <c>authproblem</c> (the challenge
-/// offers the Basic or Digest scheme the CONNECT already sent) is marked
-/// <see cref="ConnectResult.IsProxyAuthenticationProblem" />, so <c>-f</c> prints the generic
-/// exit 22 text (measured with curl 8.22.0, BL-6024 Notes, ADR-1465).
+/// offers the Basic or Digest scheme the CONNECT already sent) ends under <c>-f</c> with the
+/// generic exit 22 text (measured with curl 8.22.0, BL-6024 Notes, ADR-1465).
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
     [TestMethod]
-    public async Task ConnectAsync_BasicRefusedByABasicChallenge_IsMarkedAProxyAuthenticationProblem()
+    public async Task ConnectAsync_BasicRefusedByABasicChallenge_EndsWithTheGenericExit22Text()
     {
         var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Basic, new ScriptedConnection(Encoding.Latin1.GetBytes(BasicChallengeClosing)));
 
-        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
+        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { FailsOnHttpErrorStatus = true });
 
         Assert.AreEqual(407, result.ProxyConnectResponseCode);
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("HTTP response code said error", result.ErrorMessage);
     }
 
     [TestMethod]
-    public async Task ConnectAsync_RefusedWith403_IsNotMarkedAProxyAuthenticationProblem()
+    public async Task ConnectAsync_RefusedWith403_EndsWithExit22NamingTheStatus()
     {
         var (connector, _) = CreateAuthenticatingConnector(
             HttpAuthSchemes.Basic,
             new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")));
 
-        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
+        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { FailsOnHttpErrorStatus = true });
 
         Assert.AreEqual(403, result.ProxyConnectResponseCode);
-        Assert.IsFalse(result.IsProxyAuthenticationProblem);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("The requested URL returned error: 403", result.ErrorMessage);
     }
 
     [TestMethod]
@@ -53,7 +54,8 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { Events = events, FailsOnHttpErrorStatus = failsOnHttpErrorStatus });
 
-        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(expected.StartsWith("CONNECT", StringComparison.Ordinal) ? CurlExitCode.CouldntConnect : CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual(expected, result.ErrorMessage);
         Assert.AreEqual("* " + expected, events.Transcript[^1]);
     }
 
@@ -65,7 +67,7 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget with { Events = events, FailsOnHttpErrorStatus = true });
 
-        Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
+        Assert.AreEqual("HTTP response code said error", result.ErrorMessage);
         CollectionAssert.Contains(events.Info, "Basic authentication problem, ignoring.");
         Assert.IsFalse(events.Info.Any(line => line.StartsWith("CONNECT tunnel failed", StringComparison.Ordinal) || line.StartsWith("The requested URL", StringComparison.Ordinal)));
         Assert.IsFalse(events.Transcript[^1].StartsWith('*'));

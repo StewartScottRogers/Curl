@@ -298,23 +298,13 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
 
     /// <summary>
     /// Writes the <c>closing connection #N</c> line curl 8.22.0's <c>-v</c> ends every failed
-    /// connect with, and gives the transfer's result: under <c>-f</c>, exit 22 when a proxy
-    /// refused the CONNECT with 400 or above, naming the status, or curl's generic text when the
-    /// <c>407</c> drew its authentication problem; otherwise the connector's exit code and
-    /// message (measured, BL-6085).
+    /// connect with, and gives the transfer the connector's own failure. The connector has already
+    /// decided what a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own
+    /// code (measured, BL-6085, BL-7588, ADR-2035).
     /// </summary>
     private static TransferResult EndFailedConnect(ITransferContext context, ConnectResult connected)
     {
         context.Events.ReportInfo(SmtpConnectionInfoLines.Closing(connected.ConnectionNumber));
-        int status = connected.ProxyConnectResponseCode;
-        if (FailsOnProxyStatus(context) && status >= 400)
-        {
-            string message = connected.IsProxyAuthenticationProblem
-                ? "HTTP response code said error"
-                : string.Create(CultureInfo.InvariantCulture, $"The requested URL returned error: {status}");
-            return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
-        }
-
         return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage)
         {
             IsConnectionRefused = connected.IsConnectionRefused,
