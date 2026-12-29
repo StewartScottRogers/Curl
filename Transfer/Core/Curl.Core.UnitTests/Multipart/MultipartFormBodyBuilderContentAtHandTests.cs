@@ -36,4 +36,22 @@ public sealed class MultipartFormBodyBuilderContentAtHandTests
         diagnostics.Act("isBuilt", result.IsBuilt);
         Assert.AreEqual(atHand, result.Body!.IsContentAtHand);
     }
+
+    [TestMethod]
+    [DataRow("f.txt", true)]
+    [DataRow(MultipartFormPart.StandardInputPath, false)]
+    public async Task BuildAsync_EncodedSubparts_SayWhetherTheBodyIsAtHand(string path, bool atHand)
+    {
+        using MemoryStream standardInput = new("in"u8.ToArray(), writable: false);
+        MultipartFormBodyBuilder builder = new(new FormFileSystem().WithFile("f.txt", "file"), Encoding.UTF8, () => "B", standardInput);
+        MultipartFormPart file = new("f", MultipartFormPartKind.FileUpload, path, null, null, NoHeaders, NoParts);
+        MultipartFormPart mixed = new("m", MultipartFormPartKind.Multipart, string.Empty, null, null, NoHeaders, [file]) { Encoder = "base64" };
+
+        MultipartFormBuildResult result = await builder.BuildAsync([mixed], TestContext.CancellationToken);
+
+        TestDiagnostics diagnostics = TestDiagnostics.For(TestContext);
+        diagnostics.Arrange("sub-part", path);
+        diagnostics.Act("isBuilt", result.IsBuilt);
+        Assert.AreEqual(atHand, result.Body!.IsContentAtHand);
+    }
 }

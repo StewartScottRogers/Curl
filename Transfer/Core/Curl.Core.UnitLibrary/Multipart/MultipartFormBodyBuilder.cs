@@ -410,6 +410,11 @@ public sealed class MultipartFormBodyBuilder(
             segments.AddRefusedData();
         }
 
+        if (!nested.IsAtHand)
+        {
+            segments.MarkNotAtHand();
+        }
+
         ConcatenatedReadStream block = nested.ToStream();
         segments.AddStream(encoder.EncodeWhileReading(block, nested.Length), encoder.EncodedLength(nested.Length));
         return null;
