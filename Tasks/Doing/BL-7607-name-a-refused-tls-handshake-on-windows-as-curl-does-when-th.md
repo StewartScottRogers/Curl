@@ -39,3 +39,4 @@ Left over from BL-7601; the measurements are in its Notes and in ADR-1558. All o
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 27af20a2 b6429b12 540d15f0 b709743e c271975f efc6e1b7.

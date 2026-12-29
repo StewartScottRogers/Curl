@@ -33,3 +33,4 @@ Left over from BL-7596, which settled the server login: the Windows (SSPI) build
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: c7ee7078 84fa382a 944dd7db c271975f efc6e1b7.

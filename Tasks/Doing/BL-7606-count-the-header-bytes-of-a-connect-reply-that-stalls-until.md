@@ -32,3 +32,4 @@ Left over from BL-7599, whose Notes hold the measurements. For an FTP data conne
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 47022065 72a959b2 a14c359b c271975f efc6e1b7.

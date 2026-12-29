@@ -32,3 +32,4 @@ Left over from BL-7598, whose Notes hold the measurements. With `--http3` (not `
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 36210775 6fa3df15 8970c151 c271975f efc6e1b7.

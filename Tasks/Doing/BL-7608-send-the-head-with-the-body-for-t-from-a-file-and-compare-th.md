@@ -32,3 +32,4 @@ Left over from BL-7602, whose Notes and ADR-2043 hold the measurements. The head
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 24f1f6b1 1ee09c8c 384f324f c271975f efc6e1b7.

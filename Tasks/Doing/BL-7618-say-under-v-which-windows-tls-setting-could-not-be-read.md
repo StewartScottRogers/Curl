@@ -32,3 +32,4 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: e17a62e5 2c7da3dc c271975f efc6e1b7.

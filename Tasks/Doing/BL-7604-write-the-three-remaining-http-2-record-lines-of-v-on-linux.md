@@ -36,3 +36,4 @@ Left over from BL-7597, whose Notes hold the measurements; exit codes, output by
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 173fdd23 cdd11225 011db2b0 c271975f efc6e1b7.

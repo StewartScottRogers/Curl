@@ -33,3 +33,4 @@ Seen once by lane 1 on 2026-12-29 during a full local run beside other work: `Dn
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 98ef8790 ed0e0805 a45b8440 c271975f efc6e1b7.

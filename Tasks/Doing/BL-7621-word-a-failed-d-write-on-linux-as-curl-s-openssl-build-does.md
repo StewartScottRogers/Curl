@@ -34,3 +34,4 @@ Found by lane 4 during BL-7619; the measurements are in its Notes. The exit code
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 1251311e 81c1a307 c271975f efc6e1b7.
