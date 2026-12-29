@@ -15,7 +15,7 @@ namespace Curl.Protocol.Abstractions;
 /// The message curl prints, such as
 /// <c>schannel: server closed abruptly (missing close_notify)</c>.
 /// </param>
-public sealed class MissingCloseNotifyException(string message) : IOException(message)
+public sealed class MissingCloseNotifyException(string message) : IOException(message), IReceiveFailureVerboseLines
 {
     /// <summary>
     /// Gets the exit code curl gives the read: <see cref="CurlExitCode.RecvError" />, or <see cref="CurlExitCode.SslConnectError" />
@@ -28,4 +28,7 @@ public sealed class MissingCloseNotifyException(string message) : IOException(me
     /// failed read. A protocol that only waits for the peer to close takes such an end as the close (ADR-2006).
     /// </summary>
     public bool IsEndWithoutCloseNotify { get; init; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> VerboseLines { get; init; } = [];
 }

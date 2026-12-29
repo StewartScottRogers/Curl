@@ -164,7 +164,7 @@ internal sealed class SslStreamConnection(
         }
         catch (IOException) when (transport.TransportEnded)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
+            throw EndedWithoutCloseNotify();
         }
         catch (IOException failure) when (HandshakeMessageReadFailure(failure) is { } text)
         {
@@ -179,7 +179,11 @@ internal sealed class SslStreamConnection(
         }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
-            throw new MissingCloseNotifyException(received);
+            throw new MissingCloseNotifyException(received) { VerboseLines = SchannelReceiveErrorLines };
+        }
+        catch (IOException failure) when (MatchesSchannelBuild && CurlSocketErrorText.ReceiveFailure(failure, isWindows: true) is not null)
+        {
+            throw new TlsReceiveResetException(failure, SchannelReceiveErrorLines);
         }
 
         ThrowIfEndedWithoutCloseNotify(read, buffer.IsEmpty);
@@ -195,9 +199,20 @@ internal sealed class SslStreamConnection(
     {
         if (read == 0 && !bufferIsEmpty && transport.TransportEnded)
         {
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
+            throw EndedWithoutCloseNotify();
         }
     }
+
+    // What curl 8.24.0's Schannel build writes under -v after a receive the socket failed (measured, BL-7597).
+    private static readonly string[] SchannelReceiveErrorLines = ["schannel: recv returned error 56"];
+
+    // curl's Schannel build writes this failure under -v too, when the transfer fails with it (measured, BL-7597).
+    private MissingCloseNotifyException EndedWithoutCloseNotify() =>
+        new(missingCloseNotifyMessage)
+        {
+            IsEndWithoutCloseNotify = true,
+            VerboseLines = MatchesSchannelBuild ? [missingCloseNotifyMessage] : [],
+        };
 
     // What a record after the last plaintext returned failed with; every later read fails with it.
     private ExceptionDispatchInfo? _failureAfterPlaintext;
