@@ -24,13 +24,13 @@ Found by the shift-end review of 2026-12-29 by reading the code; not reproduced 
 
 ## Acceptance criteria
 
-- [ ] The fault is reproduced first with a failing test through the engine: a paused read callback with a declared length, a server that must see the head before the unpause.
-- [ ] curl 8.24.0's libcurl is measured for the same case, with and without `CURLOPT_INFILESIZE`, and Curl sends the head at the same point.
-- [ ] A stream counts as at hand only when it says so or is a file on disk; every production stream that reaches `OfUpload` and `StreamBody` is listed in Notes with its answer, mime callback parts included.
-- [ ] An early answer (401, 413) that arrives while the callback is paused is seen, as before BL-7602.
-- [ ] The BL-7602 cases still match, and unit tests pin both.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The fault is reproduced first with a failing test through the engine: a paused read callback with a declared length, a server that must see the head before the unpause.
+- [x] curl 8.24.0's libcurl is measured for the same case, with and without `CURLOPT_INFILESIZE`, and Curl sends the head at the same point.
+- [x] A stream counts as at hand only when it says so or is a file on disk; every production stream that reaches `OfUpload` and `StreamBody` is listed in Notes with its answer, mime callback parts included.
+- [x] An early answer (401, 413) that arrives while the callback is paused is seen, as before BL-7602.
+- [x] The BL-7602 cases still match, and unit tests pin both.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Reproduced (2026-12-29) by `PerformAsync_UploadPausedBeforeItsFirstByte_SendsTheHeadAndSeesTheEarlyAnswer`: with
