@@ -2599,7 +2599,9 @@ internal sealed class FtpSession(
             TcpIoTrace = protectData ? null : FtpTcpIoTraces.Data,
             FailsOnHttpErrorStatus = FtpProtocolHandler.FailsOnProxyStatus(context),
         };
-        if (await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false) is not { } connected)
+        ConnectResult? dialled = await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false);
+        ForgetWhatTheDataTunnelForgets(dialled);
+        if (dialled is not { } connected)
         {
             return DataConnectTimedOut(failure, host, port);
         }
@@ -2619,6 +2621,27 @@ internal sealed class FtpSession(
         }
 
         return null;
+    }
+
+    // What curl 8.24.0's CONNECT through an HTTP proxy forgets (measured, BL-7599): %{http_code} stays 000 when the data
+    // tunnel does not open, and a CONNECT reply that ended, opening or refusing the tunnel, drops the control connection's
+    // lines with a colon from %{num_headers}. A SOCKS proxy sends no CONNECT and forgets neither.
+    private void ForgetWhatTheDataTunnelForgets(ConnectResult? dialled)
+    {
+        if (context.Proxy is not { Kind: ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https })
+        {
+            return;
+        }
+
+        if (dialled?.Connection is null)
+        {
+            lastReplyCode = 0;
+        }
+
+        if (dialled is { Connection: not null } or { ProxyConnectResponseCode: not 0, ExitCode: CurlExitCode.CouldntConnect or CurlExitCode.HttpReturnedError })
+        {
+            control.ColonReplyLines.Clear();
+        }
     }
 
     // Dials the passive data connection under --connect-timeout, counted from this dial, as curl 8.24.0 does (BL-7017);
