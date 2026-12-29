@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | Ran the reproduction: the old window still gives a 55.35 minute spell for 50449939945, and only fix tasks name it. This window: 51224074808 was not filed or green within 30 minutes.
+
 ## Log
 
 - 2026-12-19: filed proposed.

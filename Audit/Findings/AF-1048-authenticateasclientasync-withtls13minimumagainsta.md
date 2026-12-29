@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.cs:AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheSchannelBuildOnWindows_ReportsTheSecurityStatus:ignored-test
 reproduction: none
-task: BL-6952
-tasks: BL-6952
+task: BL-7565
+tasks: BL-6952, BL-7565
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
@@ -41,6 +41,8 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsPr
 - Actual: Assert.Inconclusive at line 359.
 
 ## Re-audits
+
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | The reproduction still matches, in the helper AssertTls13IsAvailableAsync (SslStreamTlsProviderTests.cs:1328). The named test calls it at line 355, so it can still end as inconclusive.
 
 ## Log
 

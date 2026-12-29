@@ -3,8 +3,8 @@ id: AF-1011
 title: TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce asserts nothing
 auditor: quality
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces.
 key: quality:Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFinishedTests.cs:TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce:no-assertion
 reproduction: none
 task: BL-6361
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-28
+closed-how: reliable-reaudit
+closed-by: 2026-12-28_1510.md
 ---
 # AF-1011 - TransferChainFinishedAsync_HandlerWithoutTheMember_CompletesAtOnce asserts nothing
 
@@ -43,7 +43,9 @@ Select-String -Path Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFin
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction on the nested path Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ProtocolHandlerChainFinishedTests.cs: line 13 asserts Assert.IsTrue(finished.IsCompletedSuccessfully);.
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | Ran the reproduction at the file's present path: the test now asserts Assert.IsTrue(...IsCompletedSuccessfully).
 
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-28: accepted -> closed. Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces.

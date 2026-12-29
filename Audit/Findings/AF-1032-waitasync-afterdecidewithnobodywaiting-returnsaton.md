@@ -3,8 +3,8 @@ id: AF-1032
 title: WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names
 auditor: quality
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces.
 key: quality:Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNegotiationTests.cs:WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce:no-assertion
 reproduction: none
 task: BL-6936
@@ -13,9 +13,9 @@ found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-28
+closed-how: reliable-reaudit
+closed-by: 2026-12-28_1510.md
 ---
 # AF-1032 - WaitAsync_AfterDecideWithNobodyWaiting_ReturnsAtOnce never checks the "at once" it names
 
@@ -42,7 +42,10 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/MultiplexingNe
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | The pattern still matches lines 23 and 41, in other tests; the named test now asserts wait.IsCompletedSuccessfully.
+
 ## Log
 
 - 2026-12-19: filed proposed.
 - 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-28: accepted -> closed. Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces.
