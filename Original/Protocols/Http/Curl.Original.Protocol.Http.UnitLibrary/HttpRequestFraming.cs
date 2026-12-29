@@ -321,10 +321,16 @@ internal sealed class HttpRequestFraming
     /// </summary>
     private static HttpRequestFraming OfUpload(HttpRequestOptions options, HttpUploadResume resume, Stream upload, HttpCustomHeader[] customHeaders, string? rangeText, bool convertLineEndings)
     {
-        // A file named by -T is read from disk; standard input, which may be silent, is an IRewindableUpload or cannot seek.
-        StreamBody body = new(upload, resume.Length, string.Empty) { IsContentAtHand = upload.CanSeek && upload is not IRewindableUpload };
+        StreamBody body = new(upload, resume.Length, string.Empty) { IsContentAtHand = IsAtHand(upload) };
         return OfBody(options.CustomMethod ?? "PUT", body, customHeaders, IsHttp10(options), resume, rangeText, convertLineEndings);
     }
+
+    /// <summary>
+    /// Tells whether <paramref name="upload" /> is read without waiting on anyone: a file on disk, as <c>-T</c> names, or a
+    /// stream that says so. Any other may be silent, as a libcurl read callback that pauses is, so the head does not wait for it
+    /// (BL-7611).
+    /// </summary>
+    private static bool IsAtHand(Stream upload) => upload is FileStream { CanSeek: true } or IContentAtHandSource { IsContentAtHand: true };
 
     /// <summary>
     /// Decides the framing for a request that sends <paramref name="body" />.

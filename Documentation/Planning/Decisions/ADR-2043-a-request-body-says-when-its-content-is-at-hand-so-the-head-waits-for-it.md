@@ -18,7 +18,8 @@ A `Stream` cannot say whether a pending read waits on a disk or on someone who m
 `StreamBody.IsContentAtHand` says that reading the content waits on nothing but this computer's memory and files. The
 HTTP/1.x writer then waits for the first piece and sends the head with it. It is set for a form of fields, bytes and
 files (`MultipartFormBodyBuilder`; not for standard input, a pipe or a callback part) and for a `-T` upload from a
-seekable stream that is not standard input. The default is false, which keeps the head-first behaviour for every
+file on disk (a seekable `FileStream`, or a wrapper that says so through `IContentAtHandSource`; BL-7611: being
+seekable is not enough, as a libcurl read callback of declared length seeks and may pause). The default is false, which keeps the head-first behaviour for every
 source that may be silent.
 
 ## Consequences
