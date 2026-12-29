@@ -12,7 +12,7 @@ Every published version was a pre-release: the numbered `v0.4.0-preview.N` tags 
 
 ## Decision
 
-- A numbered version has no hyphen. Stewart chooses the number of the first one and approves it. After it, a fix release is the next
+- A numbered version has no hyphen. Stewart chose `v1.0.0` for the first one and approved it on 2026-12-29. After it, a fix release is the next
   patch version, under the rule in the root `CLAUDE.md`.
 - `release.yml` makes a tag without a hyphen a release marked latest, and a tag with a hyphen a pre-release that is
   never latest.

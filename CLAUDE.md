@@ -97,7 +97,7 @@ and releases still do, with one exception below.
 Another standing exception (Stewart, 2026-11-26: "make sure we use a version number to publish"):
 the Surly book pins Curl to a numbered release, because `preview` changes under a pin. Numbered versions are full
 releases, not pre-releases (Stewart, 2026-12-29: "Change publishing from preview to released"; ADR-2041): the first
-is `v0.4.0`, which Stewart approves himself. After it, when fixes the Surly book reported reach `master` and CI passed
+is `v1.0.0`, which Stewart approved that day. After it, when fixes the Surly book reported reach `master` and CI passed
 there, an interactive session tags the next patch version, `v<major>.<minor>.<patch>` with the patch one past the last,
 at that `master` commit. It pushes the tag, and `release.yml` builds the release and marks it the latest.
 It also pushes the tag's 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl) to nuget.org through Trusted Publishing, as Surl does
