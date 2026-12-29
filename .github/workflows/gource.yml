@@ -4,7 +4,7 @@
 # code coverage report (coverage/index.html, and coverage/badge.svg for the README), and
 # llms.txt with the download, MCP setup and --ai-help pages (llms.txt and mcp/ are published
 # from work/dark-factory only; download/ and ai-help/ also from master's hourly run, because
-# they come from the preview release), and
+# they come from a release), and
 # the live task board page (board/index.html, served at .../Curl/board/), and the gap
 # dashboard (gaps/index.html and gaps/data.json, served at .../Curl/gaps/).
 #
@@ -38,8 +38,9 @@
 #   * site-pages - the pages an AI agent starts from (ADR-0763), beside board-page and never
 #                  gated on decide either. On work/dark-factory and master it commits the
 #                  repository-root llms.txt as llms.txt, .github/site/mcp/index.html as
-#                  mcp/index.html, download/index.html rendered from the preview release's
-#                  resources.json, and ai-help/ from its ai-help.md, each when it differs.
+#                  mcp/index.html, download/index.html rendered from the latest release's
+#                  resources.json, and ai-help/ from its ai-help.md (from `preview` while there
+#                  is no full release), each when it differs.
 #                  Without force, three tries, then a Pages build.
 #
 # The push trigger already covers gap (it ignores only gource and board), so gaps-page needs
@@ -494,13 +495,14 @@ jobs:
 
   # The pages an AI agent starts from (ADR-0763, BL-3148), served at .../Curl/llms.txt,
   # .../Curl/download/, .../Curl/mcp/ and .../Curl/ai-help/. The sources are the repository-root
-  # llms.txt and .github/site/; resources.json and ai-help.md are fetched from the rolling
-  # `preview` release (BL-3147) and turned into download/index.html (the same table as
+  # llms.txt and .github/site/; resources.json and ai-help.md are fetched from the latest
+  # full release, or from the rolling `preview` test build while there is none (BL-3147,
+  # ADR-2041), and turned into download/index.html (the same table as
   # resources.json) and ai-help/ (index.html, index.md and ai-help.md). Each file is committed
   # onto the gource branch without force and only when it changed. Never gated on `decide`.
   # Which branch publishes which page: llms.txt and mcp/index.html come from the checkout, so
   # only work/dark-factory publishes them (master trails it by up to a shift and its hourly run
-  # would put older copies back); download/ and ai-help/ come from the preview release, so both
+  # would put older copies back); download/ and ai-help/ come from a release, so both
   # work/dark-factory and master publish them, and master's hourly run picks up a new release.
   site-pages:
     # Pushes to other branches carry older copies of the sources and would put them back.
@@ -534,19 +536,23 @@ jobs:
           else
             rmdir "$out/mcp"
           fi
-          release="https://github.com/${GITHUB_REPOSITORY}/releases/download/preview"
-          # Only an HTTP 404 means "not in the preview release yet"; any other failure fails the step.
+          releases="https://github.com/${GITHUB_REPOSITORY}/releases"
+          # Fetches a file of the latest full release, or of the `preview` test build while there is
+          # no full release. Only an HTTP 404 means "not there"; any other failure fails the step.
           fetch_release_file() {
-            code=$(curl -sSL --retry 3 -w '%{http_code}' -o "$2" "$release/$1") || code=000
-            [ "$code" = 200 ] && return 0
-            [ "$code" = 404 ] && return 1
-            echo "::error::could not fetch $1 from the preview release (HTTP $code)"
-            exit 1
+            for release in "$releases/latest/download" "$releases/download/preview"; do
+              code=$(curl -sSL --retry 3 -w '%{http_code}' -o "$2" "$release/$1") || code=000
+              [ "$code" = 200 ] && return 0
+              [ "$code" = 404 ] && continue
+              echo "::error::could not fetch $release/$1 (HTTP $code)"
+              exit 1
+            done
+            return 1
           }
           if fetch_release_file resources.json "$RUNNER_TEMP/resources.json"; then
             pwsh -NoProfile -File "$GITHUB_WORKSPACE/.github/site/New-DownloadPage.ps1" -ResourcesJson "$RUNNER_TEMP/resources.json" -OutFile "$out/download/index.html"
           else
-            echo 'no resources.json in the preview release yet; download/ not published'
+            echo 'no resources.json in the latest release or in preview; download/ not published'
             rmdir "$out/download"
           fi
           if fetch_release_file ai-help.md "$out/ai-help/ai-help.md"; then
@@ -555,7 +561,7 @@ jobs:
               sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' "$out/ai-help/ai-help.md"
               echo '</pre></body></html>'; } > "$out/ai-help/index.html"
           else
-            echo 'no ai-help.md in the preview release yet; ai-help/ not published'
+            echo 'no ai-help.md in the latest release or in preview; ai-help/ not published'
             rm -rf "$out/ai-help"
           fi
           url="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"

@@ -4,7 +4,7 @@
 <style>body{font-family:sans-serif;max-width:70rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:.3rem .5rem;text-align:left;vertical-align:top}code{word-break:break-all}</style></head>
 <body>
 <h1>Download Curl</h1>
-<p>Curl is a drop-in replacement for the <code>curl</code> command-line tool, written in C# on .NET 10. Every file is in the rolling <code>preview</code> pre-release. The table below is <a href="https://github.com/StewartScottRogers/Curl/releases/download/preview/resources.json">resources.json</a> (version {{VERSION}}, commit {{COMMIT}}); verify a download against its SHA-256 or with <a href="https://github.com/StewartScottRogers/Curl/releases/download/preview/SHA256SUMS">SHA256SUMS</a>.</p>
+<p>Curl is a drop-in replacement for the <code>curl</code> command-line tool, written in C# on .NET 10. Every file is in {{SOURCE}}. The table below is <a href="{{FILES}}/resources.json">resources.json</a> (version {{VERSION}}, commit {{COMMIT}}); verify a download against its SHA-256 or with <a href="{{FILES}}/SHA256SUMS">SHA256SUMS</a>.</p>
 <h2>Which .NET library</h2>
 <p>Curl.Api is for new .NET work: an async, HttpClient-shaped client. Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call.</p>
 <h2>Files</h2>

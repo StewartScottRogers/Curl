@@ -17,7 +17,7 @@ then reads curl's options as its own.
 To install it as the command `curl`:
 
 ```sh
-dotnet tool install -g Surly.Curl --prerelease
+dotnet tool install -g Surly.Curl
 curl --version
 ```
 

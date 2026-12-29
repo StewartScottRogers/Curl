@@ -45,7 +45,8 @@ A new rule goes here, not only into the notes of the computer it was given on.
 - Match curl's behaviour, never its speed, memory use or size.
 - Where curl itself is plainly defective and Curl is right, do not copy the defect: add it to
   `Documentation/Known-Upstream-Curl-Defects.md`. In doubt, match curl.
-- NuGet package names start with `Surly.`. Leave old published versions alone; the next preview replaces them.
+- NuGet package names start with `Surly.`. Leave old published versions alone; the next release replaces them.
+- Publish full releases, not previews: a numbered version has no hyphen (ADR-2041). `preview` is only the test build of `master`.
 - The Gource video is 4K at most.
 
 ## In force for now

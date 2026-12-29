@@ -13,11 +13,11 @@
 .EXAMPLE
     irm https://raw.githubusercontent.com/StewartScottRogers/Curl/master/install.ps1 | iex
 .EXAMPLE
-    .\install.ps1 -Version v0.1.0 -AddToPath
+    .\install.ps1 -Version vX.Y.Z -AddToPath
 #>
 [CmdletBinding()]
 param(
-    # Release tag to install, e.g. v0.1.0. Default: the newest release, pre-releases included.
+    # Release tag to install, e.g. vX.Y.Z. Default: the latest release. 'preview' is the test build of master.
     [string]$Version = 'latest',
     # Where curl.exe goes.
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\curl-dotnet\bin'),
@@ -37,21 +37,15 @@ switch ($arch) {
     default { throw "install.ps1: unsupported processor $arch; see DOWNLOAD.md" }
 }
 $package = "curl-$rid.zip"
-# releases/latest skips pre-releases, so ask the API for the newest release of any kind.
-if ($Version -eq 'latest') {
-    # Windows PowerShell returns a JSON array as one object; the pipeline unrolls it.
-    $newest = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/$repo/releases?per_page=1" |
-        ForEach-Object { $_ } | Select-Object -First 1
-    if (-not $newest) { throw "install.ps1: no release found at https://github.com/$repo/releases" }
-    $Version = $newest.tag_name
-}
-$base = "https://github.com/$repo/releases/download/$Version"
-
+# releases/latest is the newest full release; pre-releases and the preview test build are skipped.
+$base = if ($Version -eq 'latest') { "https://github.com/$repo/releases/latest/download" }
+else { "https://github.com/$repo/releases/download/$Version" }
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
 New-Item -ItemType Directory -Path $tmp | Out-Null
 try {
     Write-Host "Downloading $package ($Version)"
-    Invoke-WebRequest -UseBasicParsing -Uri "$base/$package" -OutFile (Join-Path $tmp $package)
+    try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$package" -OutFile (Join-Path $tmp $package) }
+    catch { throw "install.ps1: could not download $package ($Version). The releases are at https://github.com/$repo/releases; pass -Version with a tag there, or preview for the test build of master. $_" }
     Invoke-WebRequest -UseBasicParsing -Uri "$base/SHA256SUMS" -OutFile (Join-Path $tmp 'SHA256SUMS')
 
     $line = Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match "\s$([regex]::Escape($package))$" }

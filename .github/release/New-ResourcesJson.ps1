@@ -45,6 +45,8 @@ $ErrorActionPreference = 'Stop'
 $site = "https://github.com/$Repository"
 $releasePage = "$site/releases/tag/$Tag"
 $blob = "$site/blob/master"
+# nuget installs skip a version with a hyphen unless they are told to take a pre-release.
+$prereleaseFlag = if ($Version.Contains('-')) { ' --prerelease' } else { '' }
 
 function Get-ResourceDescription([string]$File) {
     switch -Regex ($File) {
@@ -77,7 +79,7 @@ function Get-ResourceDescription([string]$File) {
         }
         '^Surly\.Curl\.Mcp\.\d' {
             return @{ name = 'Curl.Mcp'; kind = 'mcp-server'; platform = 'any'
-                use = 'Put every Curl.Mcp nupkg file in one folder and run the server over stdio with: dnx Surly.Curl.Mcp --yes --prerelease --add-source <folder>.'
+                use = "Put every Curl.Mcp nupkg file in one folder and run the server over stdio with: dnx Surly.Curl.Mcp --yes$prereleaseFlag --add-source <folder>."
                 docs = "$blob/Curl.Mcp/README.md" }
         }
         '^Surly\.Curl\.(?<rid>(win|linux|osx)-(x64|arm64))\.\d' {
@@ -93,12 +95,12 @@ function Get-ResourceDescription([string]$File) {
         }
         '^Surly\.Curl\.Api\.\d' {
             return @{ name = 'Curl.Api'; kind = 'dotnet-library'; platform = 'any'
-                use = 'Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Curl.Api --prerelease. For new .NET code.'
+                use = "Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Curl.Api$prereleaseFlag. For new .NET code."
                 docs = "$blob/Curl.Api/README.md" }
         }
         '^Surly\.Libcurl\.\d' {
             return @{ name = 'Libcurl'; kind = 'dotnet-library'; platform = 'any'
-                use = 'Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Libcurl --prerelease. For porting C code that uses libcurl.'
+                use = "Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Libcurl$prereleaseFlag. For porting C code that uses libcurl."
                 docs = "$blob/Libcurl/README.md" }
         }
         '^SHA256SUMS$' {

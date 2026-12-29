@@ -119,7 +119,8 @@ public sealed class SurlyPackageMetadataTests
         string readme = File.ReadAllText(PackagingPath("Curl.Console.README.md"));
 
         StringAssert.Contains(readme, "dnx Surly.Curl@<version> --yes -- <curl arguments>");
-        StringAssert.Contains(readme, "dotnet tool install -g Surly.Curl --prerelease");
+        StringAssert.Contains(readme, "dotnet tool install -g Surly.Curl");
+        Assert.IsFalse(readme.Contains("--prerelease", StringComparison.Ordinal), "a release installs without --prerelease (ADR-2041)");
         StringAssert.Contains(readme, "shadow the system curl on PATH");
     }
 
