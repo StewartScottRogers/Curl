@@ -266,6 +266,21 @@ public sealed class Tls12ClientHandshakeTests
         AssertCompletesWithServerKeys(client, server, Run(client, server));
     }
 
+    // Windows' ClientMinKeyBitLength sets the length, for an RSA key exchange alone (BL-7590).
+    [TestMethod]
+    [DataRow((ushort)0x009c, 1024, true)]
+    [DataRow((ushort)0x009c, 16385, false)]
+    [DataRow((ushort)0xc02f, 16385, true)]
+    public void AnRsaKeyExchangeWithAKeyShorterThanTheMinimumIsRefused(int cipherSuite, int minimumBits, bool completes)
+    {
+        Tls12TestServer server = new(Credential("rsa")) { CipherSuite = (ushort)cipherSuite };
+
+        Tls12HandshakeOutput output = Run(Client(EverySuite with { MinimumRsaKeyExchangeBits = minimumBits }), server);
+
+        Assert.AreEqual(completes, output.IsComplete);
+        Assert.AreEqual(completes ? null : TlsAlertDescription.BadCertificate, output.Failure?.Alert);
+    }
+
     // An id-RSASSA-PSS key signs only, so a server that picks an RSA key exchange with one is refused.
     [TestMethod]
     public void AnRsaPssCertificateOnAnRsaKeyExchangeSuiteIsRefused()

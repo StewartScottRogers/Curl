@@ -1340,8 +1340,8 @@ public sealed partial class HandBuiltTlsProviderTests
 
     private static TlsClientOptions Tls12Only(TlsClientOptions options) => options with { MaximumVersion = TlsVersion.Tls12 };
 
-    private static HandBuiltTlsProvider Provider(TlsClientOptions options, bool matchesSchannelBuild, IEchConfigListLookup? echConfigs = null) =>
-        new(options, matchesSchannelBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance, echConfigs: echConfigs);
+    private static HandBuiltTlsProvider Provider(TlsClientOptions options, bool matchesSchannelBuild, IEchConfigListLookup? echConfigs = null, WindowsTlsPolicy? windowsPolicy = null) =>
+        new(options, matchesSchannelBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance, echConfigs: echConfigs, windowsPolicy: windowsPolicy);
 
     // A plaintext connection the test watches for disposal; nothing answers on it.
     private static (StreamConnection Plaintext, InMemoryDuplexStream Stream) Unanswered()

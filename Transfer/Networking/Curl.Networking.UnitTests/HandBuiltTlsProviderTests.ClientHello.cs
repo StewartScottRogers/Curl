@@ -357,7 +357,8 @@ public sealed partial class HandBuiltTlsProviderTests
         bool matchesSchannelBuild,
         string targetHost,
         IReadOnlyList<string> applicationProtocols,
-        IEchConfigListLookup? echConfigs = null)
+        IEchConfigListLookup? echConfigs = null,
+        WindowsTlsPolicy? windowsPolicy = null)
     {
         var (client, server) = InMemoryDuplexStream.CreatePair();
         var serverTask = Task.Run(async () =>
@@ -370,7 +371,7 @@ public sealed partial class HandBuiltTlsProviderTests
             return (byte[])[.. header, .. body];
         });
 
-        var result = await Provider(options with { Insecure = true }, matchesSchannelBuild, echConfigs).AuthenticateAsClientAsync(
+        var result = await Provider(options with { Insecure = true }, matchesSchannelBuild, echConfigs, windowsPolicy).AuthenticateAsClientAsync(
             new StreamConnection(client, ServerEndPoint), targetHost, new RecordingTransferEvents(), false, applicationProtocols, CancellationToken.None);
 
         Assert.AreNotEqual(Protocol.Abstractions.CurlExitCode.Ok, result.ExitCode);
