@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/SshJump, Documentation/Planning/Decisions, Transfer/Networking]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7570 — Refuse HTTP/3 through a proxy under --ssh-jump with the exit code its help promises
 
@@ -40,3 +40,4 @@ ADR-2027 and the `--ssh-jump` description say exit 4. SshJumpConnector does not 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 7fc53b54 fd0842ce 23eb0ad3 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52442312212 passed
