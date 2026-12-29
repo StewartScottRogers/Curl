@@ -6,11 +6,13 @@ namespace Curl.Conformance;
 
 /// <summary>
 /// Reloads a stand-in's server certificate through PKCS#12 so Windows Schannel can use its private key, and deletes
-/// the key file that reload saves in <c>%APPDATA%\Microsoft\Crypto\Keys</c> when the process exits (BL-6295).
+/// the key file that reload saves in <c>%APPDATA%\Microsoft\Crypto\Keys</c>: at the latest when the process exits (BL-6295), and
+/// for a test project that calls <see cref="DeleteSharedKeyFiles" /> after its last test, then (BL-7586).
 /// </summary>
 /// <remarks>
 /// Windows saves a PKCS#12 key as a file and nothing removes it, so every certificate a test loaded left one behind.
-/// Off Windows the reload makes no key file and nothing is deleted.
+/// Off Windows the reload makes no key file and nothing is deleted. A test runner may end its test process soon after the last
+/// test, before the deleting at process exit is done, which left some of the files of certificates no test disposes.
 /// </remarks>
 public sealed class TlsServerCertificateKeys
 {
@@ -29,6 +31,9 @@ public sealed class TlsServerCertificateKeys
     /// <param name="withKey">The certificate with its private key, usually an ephemeral one; it stays the caller's to dispose.</param>
     /// <returns>A copy whose key Schannel can use; the caller disposes it.</returns>
     public static X509Certificate2 Load(X509Certificate2 withKey) => SharedInstance.Reload(withKey);
+
+    /// <summary>Deletes every key file <see cref="Load" /> saved in this process; a key already gone is skipped.</summary>
+    public static void DeleteSharedKeyFiles() => SharedInstance.DeleteKeyFiles();
 
     /// <summary>Reloads a certificate through PKCS#12 and remembers its key file for <see cref="DeleteKeyFiles" />.</summary>
     /// <param name="withKey">The certificate with its private key; it stays the caller's to dispose.</param>
