@@ -28,10 +28,15 @@ internal static class ClientCertificateLoader
 
     private const string EncryptedPrivateKeyLabel = "ENCRYPTED PRIVATE KEY";
 
-    // A PKCS#12 key is loaded exportable: on Windows the default refuses to export its private
+    // How a PKCS#12 key is stored. It is loaded exportable: on Windows the default refuses to export its private
     // parameters, and TLS 1.0 and 1.1 sign their MD5 and SHA-1 block with them (BL-946). The key goes in the user's key set even
     // when the file asks for the local machine's, which a user without administrator rights cannot write (BL-7375).
-    private const X509KeyStorageFlags Pkcs12KeyStorage = X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet;
+    // Without EphemeralKeySet Windows keeps the key as a file in the user's key folder until the certificate is disposed, and for good
+    // when the process is stopped first; curl imports with PKCS12_NO_PERSIST_KEY (ADR-2034). macOS refuses the flag.
+    private static readonly X509KeyStorageFlags Pkcs12KeyStorage = Pkcs12KeyStorageOn(OperatingSystem.IsWindows());
+
+    internal static X509KeyStorageFlags Pkcs12KeyStorageOn(bool isWindows) =>
+        X509KeyStorageFlags.Exportable | X509KeyStorageFlags.UserKeySet | (isWindows ? X509KeyStorageFlags.EphemeralKeySet : X509KeyStorageFlags.DefaultKeySet);
 
     private static readonly Pkcs12LoaderLimits CertificatesAlone = new() { IgnorePrivateKeys = true };
 
@@ -42,6 +47,17 @@ internal static class ClientCertificateLoader
     private static readonly Pkcs12LoaderLimits MacAlone = new() { IgnorePrivateKeys = true, IgnoreEncryptedAuthSafes = true, MacIterationLimit = null };
 
     private static readonly string[] DerPrivateKeyLabels = ["PRIVATE KEY", "RSA PRIVATE KEY", "EC PRIVATE KEY"];
+
+    /// <summary>
+    /// Tells a client certificate whose key comes from a file or from memory from one the Windows certificate store holds. Windows'
+    /// TLS signs only with a key it keeps itself, so the first kind is presented by the hand-built client (ADR-2034).
+    /// </summary>
+    /// <param name="options">The handshake's settings.</param>
+    /// <param name="matchesSchannelBuild">Whether to load as curl's Schannel build does, which alone reads store paths.</param>
+    /// <returns>Whether the options name a certificate, and it is not one of a store.</returns>
+    internal static bool LoadsKeyFromFileOrMemory(TlsClientOptions options, bool matchesSchannelBuild) =>
+        options.ClientCertificateBlob is not null
+        || (options.ClientCertificate is { } path && !(matchesSchannelBuild && ClientCertificateStorePath.Parse(path) is not null));
 
     /// <summary>
     /// Loads the <see cref="TlsClientOptions.ClientCertificate" /> the options name, as the
@@ -909,8 +925,7 @@ internal static class ClientCertificateLoader
         : keyPem.Contains(LegacyEncryptedPemHeader, StringComparison.Ordinal) ? X509Certificate2.CreateFromPem(certificatePem, TraditionalPemKeyDecryptor.Decrypt(keyPem, passphrase))
         : X509Certificate2.CreateFromPem(certificatePem, keyPem);
 
-    // A key loaded from PEM is ephemeral, and Schannel will not sign with one on Windows;
-    // a round trip through PKCS#12 gives it one every platform can use.
+    // A round trip through PKCS#12 holds a key from PEM as one from a PKCS#12 file is held.
     private static X509Certificate2 Reimport(X509Certificate2 certificate) =>
         X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), null, Pkcs12KeyStorage);
 
