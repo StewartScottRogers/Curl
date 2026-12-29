@@ -11,16 +11,6 @@ internal sealed partial class ConnectionEndPointRecorder
     // path starts with a NUL byte.
     private const int UnixSocketPathOffset = 2;
 
-    /// <summary>
-    /// The connection counts of the transfer running in the current asynchronous flow. <see cref="Clear" /> gives
-    /// each transfer its own, so under <c>-Z</c> the transfers that share this recorder count their own connections
-    /// and not the whole batch's (BL-6227); the connections a transfer opens are reported from its own flow.
-    /// </summary>
-    private readonly AsyncLocal<ConnectionCounts> transferCounts = new();
-
-    /// <summary>Creates a recorder whose flows share one set of counts until a transfer clears it for its own.</summary>
-    internal ConnectionEndPointRecorder() => transferCounts.Value = new ConnectionCounts();
-
     /// <summary>The connection counts of one transfer.</summary>
     private sealed class ConnectionCounts
     {
@@ -41,7 +31,7 @@ internal sealed partial class ConnectionEndPointRecorder
     }
 
     /// <summary>The counts of the transfer running in this flow, one shared by the flows that never cleared the recorder.</summary>
-    private ConnectionCounts Counts => transferCounts.Value!;
+    private ConnectionCounts Counts => Current.Counts;
 
     /// <summary>
     /// Records a connect that failed after its TCP connection opened, which a failed transfer counts in
@@ -52,27 +42,21 @@ internal sealed partial class ConnectionEndPointRecorder
     internal void RecordFailedAfterOpening(IPEndPoint? local = null, IPEndPoint? remote = null)
     {
         Interlocked.Increment(ref Counts.FailedAfterOpening);
-        if (failedRemoteEndPoint is null)
+        if (Current.FailedRemoteEndPoint is null)
         {
-            failedLocalEndPoint = local;
-            failedRemoteEndPoint = remote;
+            Current.FailedLocalEndPoint = local;
+            Current.FailedRemoteEndPoint = remote;
         }
     }
 
-    /// <summary>The local end point of the first connect that failed with its TCP connection open (EXT-097).</summary>
-    private IPEndPoint? failedLocalEndPoint;
-
-    /// <summary>The peer of the first connect that failed with its TCP connection open (EXT-097).</summary>
-    private IPEndPoint? failedRemoteEndPoint;
-
     /// <summary>Gets the connect timings of the transfer's first connection, or <see langword="null" /> when none was given.</summary>
-    internal ConnectTimings? FirstConnectTimings { get; private set; }
+    internal ConnectTimings? FirstConnectTimings => Current.FirstConnectTimings;
 
     /// <summary>Gets the local end of the first datagram channel the transfer opened, or <see langword="null" /> when none was opened or it has none to report.</summary>
-    internal IPEndPoint? DatagramLocalEndPoint { get; private set; }
+    internal IPEndPoint? DatagramLocalEndPoint => Current.DatagramLocalEndPoint;
 
     /// <summary>Gets the timestamp at which the first datagram channel opened, or <see langword="null" /> when none was opened.</summary>
-    internal long? DatagramOpenedAt { get; private set; }
+    internal long? DatagramOpenedAt => Current.DatagramOpenedAt;
 
     /// <summary>
     /// Remembers the local end and the open time of the first datagram channel, which only the
@@ -83,13 +67,13 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <returns><see langword="true" /> when this channel is the transfer's first datagram channel and was recorded; <see langword="false" /> when an earlier one was.</returns>
     internal bool RecordDatagramChannel(IPEndPoint? local, long openedAt)
     {
-        if (DatagramOpenedAt is not null)
+        if (Current.DatagramOpenedAt is not null)
         {
             return false;
         }
 
-        DatagramLocalEndPoint = local;
-        DatagramOpenedAt = openedAt;
+        Current.DatagramLocalEndPoint = local;
+        Current.DatagramOpenedAt = openedAt;
         return true;
     }
 
@@ -104,29 +88,14 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <param name="local">The channel's local end point now, or <see langword="null" />.</param>
     internal void ReRecordDatagramChannel(IPEndPoint? remote, IPEndPoint? local)
     {
-        if (DatagramOpenedAt is null || remote is null)
+        if (Current.DatagramOpenedAt is null || remote is null)
         {
             return;
         }
 
-        DatagramLocalEndPoint = local;
-        remoteEndPoint = remote;
+        Current.DatagramLocalEndPoint = local;
+        Current.RemoteEndPoint = remote;
     }
-
-    /// <summary>Whether the transfer''s first connection has been recorded.</summary>
-    private bool connectionRecorded;
-
-    /// <summary>The local end of the first connection, or <see langword="null" /> when unknown.</summary>
-    private IPEndPoint? localEndPoint;
-
-    /// <summary>The remote end of the first connection, or <see langword="null" /> when it is not an IP end point.</summary>
-    private IPEndPoint? remoteEndPoint;
-
-    /// <summary>
-    /// The <c>%{remote_ip}</c> text of the first connection when it went through a Unix domain
-    /// socket, or <see langword="null" />.
-    /// </summary>
-    private string? unixSocketRemoteIp;
 
     /// <summary>
     /// Records a connection the transfer opened, unless it already opened one.
@@ -154,13 +123,13 @@ internal sealed partial class ConnectionEndPointRecorder
         }
 
         Interlocked.Add(ref Counts.Opened, reused ? 0 : 1);
-        if (connectionRecorded)
+        if (Current.ConnectionRecorded)
         {
             return false;
         }
 
         RecordFirstConnection(local, remote);
-        FirstConnectTimings = timings;
+        Current.FirstConnectTimings = timings;
         return true;
     }
 
@@ -169,25 +138,10 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <param name="remote">The connection's peer: an IP end point or a Unix domain socket.</param>
     private void RecordFirstConnection(IPEndPoint? local, EndPoint remote)
     {
-        remoteEndPoint = remote as IPEndPoint;
-        unixSocketRemoteIp = remote is UnixDomainSocketEndPoint unixSocket ? RemoteIpOf(unixSocket) : null;
-        localEndPoint = local;
-        connectionRecorded = true;
-    }
-
-    /// <summary>Forgets the transfer's connections and its datagram channel.</summary>
-    private void ClearEndPoints()
-    {
-        DatagramLocalEndPoint = null;
-        DatagramOpenedAt = null;
-        transferCounts.Value = new ConnectionCounts();
-        failedLocalEndPoint = null;
-        failedRemoteEndPoint = null;
-        connectionRecorded = false;
-        FirstConnectTimings = null;
-        localEndPoint = null;
-        remoteEndPoint = null;
-        unixSocketRemoteIp = null;
+        Current.RemoteEndPoint = remote as IPEndPoint;
+        Current.UnixSocketRemoteIp = remote is UnixDomainSocketEndPoint unixSocket ? RemoteIpOf(unixSocket) : null;
+        Current.LocalEndPoint = local;
+        Current.ConnectionRecorded = true;
     }
 
     /// <summary>
@@ -196,7 +150,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// </summary>
     private TransferResult WithEndPointsOfFailedConnect(TransferResult result)
     {
-        if (result.IsSuccess || failedRemoteEndPoint is null)
+        if (result.IsSuccess || Current.FailedRemoteEndPoint is null)
         {
             return result;
         }
@@ -204,13 +158,13 @@ internal sealed partial class ConnectionEndPointRecorder
         TransferReport report = result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred };
         return report.RemoteEndPoint is not null
             ? result
-            : result with { Report = report with { LocalEndPoint = failedLocalEndPoint, RemoteEndPoint = failedRemoteEndPoint } };
+            : result with { Report = report with { LocalEndPoint = Current.FailedLocalEndPoint, RemoteEndPoint = Current.FailedRemoteEndPoint } };
     }
 
     /// <summary>The end points half of <see cref="ReportOn" />.</summary>
     private TransferResult WithEndPoints(TransferResult result)
     {
-        if (!connectionRecorded)
+        if (!Current.ConnectionRecorded)
         {
             return WithEndPointsOfFailedConnect(result);
         }
@@ -223,7 +177,7 @@ internal sealed partial class ConnectionEndPointRecorder
 
         return result with
         {
-            Report = report with { LocalEndPoint = localEndPoint, RemoteEndPoint = remoteEndPoint, UnixSocketRemoteIp = unixSocketRemoteIp },
+            Report = report with { LocalEndPoint = Current.LocalEndPoint, RemoteEndPoint = Current.RemoteEndPoint, UnixSocketRemoteIp = Current.UnixSocketRemoteIp },
         };
     }
 

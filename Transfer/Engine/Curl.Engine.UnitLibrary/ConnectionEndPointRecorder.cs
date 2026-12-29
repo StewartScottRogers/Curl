@@ -13,10 +13,10 @@ namespace Curl.Engine;
 /// the data connection opened after it (measured, BL-515 Notes). A connection through a Unix
 /// domain socket has no address or ports, so it is reported as
 /// <see cref="TransferReport.UnixSocketRemoteIp" /> alone (measured, BL-793 Notes). One
-/// recorder serves the run's transfers one at a time; <see cref="EndPointReportingProtocolHandler" />
+/// recorder serves all the run's transfers, the parallel ones of <c>-Z</c> too; <see cref="EndPointReportingProtocolHandler" />
 /// clears it before each. Its units live in one file each: the first connection's end points
 /// (<c>ConnectionEndPointRecorder.EndPoints.cs</c>), the failed connect's error numbers
-/// (<c>.OsErrno.cs</c>), the CONNECT replies (<c>.ProxyConnect.cs</c>), the failed TLS handshake (<c>.FailedHandshake.cs</c>) and the earlier redirect hop (<c>.EarlierHop.cs</c>).
+/// (<c>.OsErrno.cs</c>), what each transfer has recorded of its own (<c>.PerTransfer.cs</c>), the CONNECT replies (<c>.ProxyConnect.cs</c>), the failed TLS handshake (<c>.FailedHandshake.cs</c>) and the earlier redirect hop (<c>.EarlierHop.cs</c>).
 /// </remarks>
 internal sealed partial class ConnectionEndPointRecorder
 {
@@ -24,7 +24,11 @@ internal sealed partial class ConnectionEndPointRecorder
     /// Gets the clock of the transfer now running, which stamps when a datagram channel opened so the stamp is on the
     /// same clock as the transfer's start and end (BL-5535); <see cref="EndPointReportingProtocolHandler" /> sets it from the transfer's context.
     /// </summary>
-    internal TimeProvider TransferClock { get; set; } = TimeProvider.System;
+    internal TimeProvider TransferClock
+    {
+        get => Current.TransferClock;
+        set => Current.TransferClock = value;
+    }
 
     /// <summary>
     /// Forgets what the previous transfer recorded, or - for a redirect's next hop - sets it aside as the earlier hop's,
@@ -34,11 +38,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <param name="followingRedirect">Whether the transfer about to run is a redirect's next hop.</param>
     internal void Clear(bool followingRedirect = false)
     {
-        SetAsideEarlierHop(followingRedirect);
-        ClearEndPoints();
-        ClearConnectFailure();
-        ClearProxyConnect(followingRedirect);
-        FailedHandshakeTimings = null;
+        recordings.Value = followingRedirect ? Current.ForNextHop() : new TransferRecording();
     }
 
     /// <summary>
