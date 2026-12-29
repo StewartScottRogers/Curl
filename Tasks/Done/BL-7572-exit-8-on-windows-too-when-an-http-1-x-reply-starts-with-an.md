@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpStatusLine.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Documentation/Planning/Decisions]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7572 — Exit 8 on Windows too when an HTTP/1.x reply starts with an HTTP/2 status line
 
@@ -48,3 +48,4 @@ Fixed by session lane 3 on 2026-12-28 in 8503d65d0c (ADR-2030; ADR-0788 points t
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: ef690334 aea15148 5fef9d39 376c4aa8 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52445629545 passed
