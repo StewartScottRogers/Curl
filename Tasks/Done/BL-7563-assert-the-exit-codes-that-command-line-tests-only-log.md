@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitTests, Hosts/Curl/Curl.Console.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7563 — Assert the exit codes that command-line tests only log
 
@@ -41,3 +41,4 @@ Added the missing exit code assertions to the Cli and Console tests (and to thre
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52425678662 passed
