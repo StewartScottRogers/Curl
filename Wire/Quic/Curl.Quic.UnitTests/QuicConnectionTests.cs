@@ -543,6 +543,28 @@ public sealed class QuicConnectionTests
         Assert.AreEqual(0UL, errorCode);
     }
 
+    /// <summary>
+    /// A proxy's UDP tunnel that ends as the client closes fails the CONNECTION_CLOSE write: a socket error over an HTTP/2
+    /// proxy, an <see cref="IOException" /> over an HTTP/1.1 one. Nobody is left to tell, and the channel is still disposed (BL-7612).
+    /// </summary>
+    [TestMethod]
+    [DataRow(true, DisplayName = "a socket error")]
+    [DataRow(false, DisplayName = "an IOException")]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task DisposeAsync_TheCloseCannotBeSent_DisposesTheChannelAndDoesNotThrow(bool isSocketError)
+    {
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        channel.Silence();
+        await channel.WaitUntilReceiveWaitsAsync();
+        channel.SendFailure = isSocketError
+            ? new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset)
+            : new IOException("gone");
+
+        await connection.DisposeAsync();
+
+        Assert.IsTrue(channel.IsDisposed);
+    }
+
     [TestMethod]
     public void Constructor_IncompleteHandshakeOrMissingArguments_Throws()
     {

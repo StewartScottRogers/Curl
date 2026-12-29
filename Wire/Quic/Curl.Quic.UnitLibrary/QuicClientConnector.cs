@@ -55,7 +55,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
             var close = connectTimeout is null
                 ? handshake.Abandon(QuicTransportErrorCode.InternalError, new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT"))
                 : handshake.Abandon(QuicTransportErrorCode.NoError, new QuicHandshakeFailure(CurlExitCode.OperationTimedOut, $"Connection timed out after {milliseconds} milliseconds"));
-            await SendAsync(channel, close, cancellationToken).ConfigureAwait(false);
+            await QuicConnection.SendClosingAsync(channel, close, cancellationToken).ConfigureAwait(false);
         }
 
         return handshake.Failure;
