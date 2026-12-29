@@ -104,8 +104,10 @@ public sealed record TlsCertificatePublicKey(string AlgorithmOid, string? CurveO
     /// Encrypts a TLS 1.2 and below RSA pre-master secret to this key with PKCS #1 v1.5
     /// (RFC 5246 section 7.4.7.1).
     /// </summary>
-    /// <returns>The encrypted pre-master secret, or <see langword="null" /> when this is not an <c>rsaEncryption</c> key or it does not import.</returns>
-    internal byte[]? EncryptPkcs1(byte[] preMasterSecret)
+    /// <param name="preMasterSecret">The secret.</param>
+    /// <param name="minimumKeyBits">The length in bits of the shortest key to encrypt to.</param>
+    /// <returns>The encrypted pre-master secret, or <see langword="null" /> when this is not an <c>rsaEncryption</c> key, it does not import or it is too short.</returns>
+    internal byte[]? EncryptPkcs1(byte[] preMasterSecret, int minimumKeyBits)
     {
         if (AlgorithmOid != TlsSignatureScheme.RsaEncryptionOid)
         {
@@ -116,7 +118,7 @@ public sealed record TlsCertificatePublicKey(string AlgorithmOid, string? CurveO
         {
             using RSA rsa = RSA.Create();
             rsa.ImportRSAPublicKey(KeyBits, out _);
-            return rsa.Encrypt(preMasterSecret, RSAEncryptionPadding.Pkcs1);
+            return rsa.KeySize < minimumKeyBits ? null : rsa.Encrypt(preMasterSecret, RSAEncryptionPadding.Pkcs1);
         }
         catch (CryptographicException)
         {

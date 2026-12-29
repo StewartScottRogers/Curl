@@ -49,10 +49,8 @@ over TLS 1.2, gets it. ADR-1240 decided that Curl presents the certificate all t
   `--pinnedpubkey` and `-k`. An untrusted server, a wrong name and a wrong pin end with the same exit code and text as before
   and, where curl gets that far, as curl 8.24.0. A revoked certificate of a publicly trusted server was not measured,
   because tests use this computer only; unit tests hold that part.
-- The hand-built client offers the TLS versions and cipher suites of its Schannel profile. It does not read the computer's own TLS
-  settings, so where an administrator has turned off a version or a suite in Windows, a transfer with a client certificate from a
-  file no longer follows that. The options the hand-built client ran for before already had this. BL-7586
-  is therefore held back until the client follows those settings.
+- The hand-built client did not follow the TLS versions, cipher suites and curves an administrator turned off in Windows, as
+  `SslStream` does. ADR-2037 makes it follow them, and this decision takes effect together with that one.
 - To give the same `-v` lines and texts as before, the hand-built client in the Schannel build now also reports a credential
   handle used again, reports a certificate request after a TLS 1.3 handshake as a renegotiation, names the status Schannel has
   for each alert that ends a read (28 alerts measured with curl 8.24.0), and reads ahead under `-k` over TLS 1.3.
