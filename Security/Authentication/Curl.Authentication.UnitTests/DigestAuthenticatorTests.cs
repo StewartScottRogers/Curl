@@ -382,6 +382,7 @@ public sealed class DigestAuthenticatorTests
     [DataRow("Basic dTpw", DisplayName = "Not Digest")]
     [DataRow("", DisplayName = "Sent without a header")]
     [DataRow("Digest username=\"u\", realm=\"r\", uri=\"/\", cnonce=\"c\", nc=00000001, qop=auth, response=\"x\"", DisplayName = "No nonce")]
+    [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", algorithm=MD5-sess, response=\"x\"", DisplayName = "No qop with a session algorithm")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", nc=00000001, qop=auth, response=\"x\"", DisplayName = "No cnonce")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", cnonce=\"c\", qop=auth, response=\"x\"", DisplayName = "No nc")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", cnonce=\"c\", nc=zz, qop=auth, response=\"x\"", DisplayName = "An nc that is not hexadecimal")]

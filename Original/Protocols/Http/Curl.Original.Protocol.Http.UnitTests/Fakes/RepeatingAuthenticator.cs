@@ -16,6 +16,9 @@ public sealed class RepeatingAuthenticator(string? answer) : IHttpAuthenticator
         challenges.Count == 0 ? null : answer;
 
     /// <inheritdoc />
+    public bool KeepsNonceOfRefusedDigestAnswer { get; init; }
+
+    /// <inheritdoc />
     public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization) =>
         $"{sentAuthorization} again for {request.Method} {request.RequestTarget}";
 }
