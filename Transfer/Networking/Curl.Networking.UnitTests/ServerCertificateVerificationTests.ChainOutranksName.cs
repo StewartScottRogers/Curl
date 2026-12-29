@@ -38,6 +38,7 @@ public sealed class ServerCertificateVerificationChainOutranksNameTests
         var (observed, failure) = Judge(
             new TlsClientOptions(), matchesSchannelBuild: false, SslPolicyErrors.RemoteCertificateNameMismatch);
 
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
         Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'mismatch.example'", failure?.Message);
         Assert.IsFalse(ServerCertificateVerification.IsRefusedInHandshake(failure!.Value.Message));
         Assert.IsTrue(observed.HostNameMismatched);
@@ -50,6 +51,7 @@ public sealed class ServerCertificateVerificationChainOutranksNameTests
         var (_, failure) = Judge(
             new TlsClientOptions(Insecure: true, ChecksHostNameWhenInsecure: true), matchesSchannelBuild: false, ChainAndName);
 
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, failure?.ExitCode);
         Assert.AreEqual("SSL: no alternative certificate subject name matches target hostname 'mismatch.example'", failure?.Message);
     }
 

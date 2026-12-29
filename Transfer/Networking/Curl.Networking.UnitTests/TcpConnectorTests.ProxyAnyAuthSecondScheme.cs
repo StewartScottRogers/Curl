@@ -47,6 +47,8 @@ public sealed partial class TcpConnectorTests
 
         var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
 
+        Diagnostics.Assert("exit code", CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Diagnostics.Assert("error message", "CONNECT tunnel failed, response 407", result.ErrorMessage);
         Assert.AreEqual("CONNECT tunnel failed, response 407", result.ErrorMessage);
         Assert.AreEqual(UnauthenticatedConnect + DigestConnect, Encoding.Latin1.GetString([.. connection.Written]));
