@@ -3,8 +3,8 @@ id: AF-1066
 title: CI run 50461287509 (5505c43a) was filed only after 65.5 minutes; red for 91.23 minutes
 auditor: process
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.
 key: process:logs:50461287509:ci-red
 reproduction: none
 task: BL-6970
@@ -13,9 +13,9 @@ found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-29
+closed-how: stewart
+closed-by: stewart
 ---
 # AF-1066 - CI run 50461287509 (5505c43a) was filed only after 65.5 minutes; red for 91.23 minutes
 
@@ -48,3 +48,4 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 - 2026-12-19: filed proposed.
 - 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-29: accepted -> closed. Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.

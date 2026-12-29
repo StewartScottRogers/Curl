@@ -3,8 +3,8 @@ id: AF-1103
 title: CI run 51450642650 (80177280) has no task or commit naming it; red for 65.7 minutes
 auditor: process
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.
 key: process:logs:run-51450642650:ci-red
 reproduction: none
 task: BL-7577
@@ -13,9 +13,9 @@ found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-29
+closed-how: stewart
+closed-by: stewart
 ---
 # AF-1103 - CI run 51450642650 (80177280) has no task or commit naming it; red for 65.7 minutes
 
@@ -46,3 +46,4 @@ git log --all --oneline --grep=51450642650; git log --all --oneline --grep=80177
 
 - 2026-12-28: filed proposed.
 - 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-29: accepted -> closed. Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.
