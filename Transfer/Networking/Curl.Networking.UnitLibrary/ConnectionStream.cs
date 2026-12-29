@@ -142,8 +142,22 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
     /// certificate sends its alert, so it reads the alert even when the server resets the socket at once;
     /// without a read waiting, the reset discards the alert and only the socket error is left (STD-253, BL-6440).
     /// It reads just as early where no certificate was asked for, so a reset at once is its failed receive (BL-7416).
+    /// A read already posted (<see cref="PostsReadBeforeFlush" />) is kept, and the reading goes on after it.
     /// </summary>
-    public void StartReadAhead() => _readAhead = ReadAheadAsync(ReadAheadLimit);
+    public void StartReadAhead()
+    {
+        ReadsAhead = true;
+        _readAhead = _readAhead is { } posted ? ReadOnAfterAsync(posted) : ReadAheadAsync(ReadAheadLimit);
+    }
+
+    /// <summary>Gets whether <see cref="StartReadAhead" /> was called.</summary>
+    public bool ReadsAhead { get; private set; }
+
+    private async Task<ReadAheadChunk> ReadOnAfterAsync(Task<ReadAheadChunk> posted)
+    {
+        var chunk = await posted.ConfigureAwait(false);
+        return chunk.Bytes.IsEmpty ? chunk : chunk with { Next = ReadAheadAsync(ReadAheadLimit - chunk.Bytes.Length) };
+    }
 
     /// <summary>Gets whether a read-ahead was started and still holds, or is still reading, bytes no read has taken.</summary>
     public bool HasReadAheadBytes => _readAhead is not null || !_readAheadBytes.IsEmpty;
