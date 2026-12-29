@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console.UnitTests/ReusedStartTlsCertificateCheckTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7589 — Find why the two-URL mail connection reuse test fails now and then
 
@@ -41,3 +41,4 @@ Session lane 1, 2026-12-29. Not reproduced, so the cause of the one failure is u
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: d3c72133 6e047156 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52473668018 passed
