@@ -22,7 +22,7 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured for a stalled reply with an output that fails and with a pipe nobody reads, and Curl's exit code and end are the same.
+- [x] curl 8.24.0 is measured for a stalled reply with an output that fails and with a pipe nobody reads. Curl's exit code and end are the same with `-i` and for the unread pipe; the closed `-D` output is left to BL-7619.
 - [x] The connection is disposed on every path, and unit tests pin the failing and the blocked output.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -45,3 +45,5 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 06a430c5 47185487 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the rest is BL-7619; claimed again with it
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 3221ae98 47185487 c271975f efc6e1b7.
