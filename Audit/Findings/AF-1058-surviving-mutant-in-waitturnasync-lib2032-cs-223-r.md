@@ -3,8 +3,8 @@ id: AF-1058
 title: Surviving mutant in WaitTurnAsync (Lib2032.cs:223): return false; -> return true;
 auditor: quality
 severity: Medium
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib2032.cs:WaitTurnAsync-false:surviving-mutant
 reproduction: mutation Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib2032.cs:223:false
 task: BL-6962
@@ -13,9 +13,9 @@ found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-28
+closed-how: mechanical
+closed-by: 2026-12-28_1510.md
 ---
 # AF-1058 - Surviving mutant in WaitTurnAsync (Lib2032.cs:223): return false; -> return true;
 
@@ -42,7 +42,10 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Conformanc
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | Ran the -Site command: the mutant was killed. Runner's targeted mutation rerun on the clean audited commit: killed.
+
 ## Log
 
 - 2026-12-19: filed proposed.
 - 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-28: accepted -> closed. Re-audit 2026-12-28_1510.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.

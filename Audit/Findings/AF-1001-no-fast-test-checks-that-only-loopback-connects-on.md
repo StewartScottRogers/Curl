@@ -43,6 +43,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Netwo
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (TcpDialer.cs:315:||, -Member FailRefusedLoopbackAtOnce): outcome site-missing; not re-audited.
+- 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the -Site command: outcome site-missing, because the code has moved. Not re-audited.
 
 ## Log
 

@@ -43,6 +43,7 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | overlaps planted defect PD-503 in BL-6920-20261218-223005-L9.jsonl, so the auditor's verdict (reproduces yes) is set aside: BL-6920-20261218-223005-L9.jsonl stops mid-task with no result, and Select-String finds no BL-6920 line in the lane 9 trace.
+- 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the reproduction: the old folder still holds BL-6197-20261202-132658-L9.jsonl. This window's log copy has no run logs or lane traces, so an unfinished run cannot be detected.
 
 ## Log
 

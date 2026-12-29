@@ -3,8 +3,8 @@ id: AF-1015
 title: CLAUDE.md says a numbered preview tag pushes nine packages to nuget.org; release.yml pushes and requires 16
 auditor: truthfulness
 severity: Medium
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-28_1510.md: a second consecutive re-audit by its own auditor found the reproduction no longer reproduces (2026-12-19_0307.md, 2026-12-28_1510.md).
 key: truthfulness:CLAUDE.md:nuget-package-count:false-statement
 reproduction: none
 task: BL-6365
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-28
+closed-how: consecutive
+closed-by: 2026-12-19_0307.md, 2026-12-28_1510.md
 ---
 # AF-1015 - CLAUDE.md says a numbered preview tag pushes nine packages to nuget.org; release.yml pushes and requires 16
 
@@ -43,7 +43,9 @@ Select-String -Path CLAUDE.md -Pattern 'nine packages'; Select-String -Path .git
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | reproduces: no | Ran the reproduction: Select-String -Path CLAUDE.md -Pattern 'nine packages' finds nothing. CLAUDE.md now says 'the tag's 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl)'. release.yml:654 still requires '-ne 16', so the two agree.
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | CLAUDE.md no longer contains 'nine packages'. It says 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl), and release.yml:654 checks for 16.
 
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-28: accepted -> closed. Re-audit 2026-12-28_1510.md: a second consecutive re-audit by its own auditor found the reproduction no longer reproduces (2026-12-19_0307.md, 2026-12-28_1510.md).

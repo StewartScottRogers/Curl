@@ -51,6 +51,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Exten
 - 2026-11-25 | 2026-11-25_1306.md | not re-audited | Ran the -Site command: outcome site-missing, no mutant ran. Start now calls BuildStartInfo; UseShellExecute = false sits at McpServerProcessStarter.cs:35 in BuildStartInfo, outside member Start. Not re-audited.
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Extended.Protocol.McpClient.UnitLibrary/Stdio/McpServerProcessStarter.cs:26:false -Member Start gave outcome site-missing: Start still exists but holds no 'false' site. Not re-audited.
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (McpServerProcessStarter.cs:26:false, -Member Start): outcome site-missing. The code moved to BuildStartInfo, so this site was not re-audited.
+- 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the -Site command: outcome site-missing, because the code has moved. Not re-audited.
 
 ## Log
 

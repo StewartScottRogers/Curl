@@ -42,6 +42,8 @@ git log --all --grep=50418392123 --oneline; Select-String -Path Tasks\*\*.md,Tas
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | git log --grep=50418392123 gives nothing; only the finding's own fix task BL-6968 (Backlog) names it. This window: 51450642650 is never named by a task, red 65.7 minutes.
+
 ## Log
 
 - 2026-12-19: filed proposed.
