@@ -5,7 +5,11 @@ using Curl.Testing;
 
 namespace Curl.Original.Protocol.Http;
 
-/// <summary>CGR-201: an <c>HTTP/2 200 OK</c> status line over HTTP/1.1 where curl is built without HTTP/2.</summary>
+/// <summary>
+/// CGR-201 gave Windows the exit 1 of a curl built without HTTP/2 for an <c>HTTP/2 200 OK</c> status line over HTTP/1.1.
+/// Curl has HTTP/2 and HTTP/3 on Windows and curl 8.24.0's official build there has both, so the answer is now exit 8 on every
+/// platform (measured, BL-7572, ADR-2030).
+/// </summary>
 [TestClass]
 public sealed class Cgr201Tests
 {
@@ -14,27 +18,21 @@ public sealed class Cgr201Tests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public void RefusalOverHttp1_Http2WithoutHttp2Build_IsUnsupportedVersionExit1()
+    [DataRow("HTTP/2 200 OK", false, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/2 200")]
+    [DataRow("HTTP/2 101 OK", false, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/2 101")]
+    [DataRow("HTTP/3 200 OK", false, "Version mismatch (from HTTP/1 to HTTP/3)", DisplayName = "HTTP/3 200")]
+    [DataRow("HTTP/2 200 OK", true, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/2 200 after an h2c upgrade was asked")]
+    [DataRow("HTTP/3 200 OK", true, "Version mismatch (from HTTP/1 to HTTP/3)", DisplayName = "HTTP/3 200 after an h2c upgrade was asked")]
+    public async Task ReadAsync_Http2OrHttp3AsTheFirstStatusLineOverHttp1_IsExit8OnEveryPlatform(string statusLine, bool asksH2cUpgrade, string message)
     {
-        Diagnostics.Arrange("line", "HTTP/2 200 OK");
-
-        HttpTransferException refusal = HttpStatusLine.RefusalOverHttp1("HTTP/2 200 OK", withoutHttp2: true);
-
-        Diagnostics.Assert("exit code", CurlExitCode.UnsupportedProtocol, refusal.ExitCode);
-        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, refusal.ExitCode);
-        Assert.AreEqual("Unsupported HTTP version (2.0) in response", refusal.Message);
-    }
-
-    [TestMethod]
-    [OSCondition(OperatingSystems.Windows)]
-    public async Task ReadAsync_Http2200OverHttp1OnWindows_IsUnsupportedVersionExit1()
-    {
-        ScriptedConnection connection = new(Encoding.Latin1.GetBytes("HTTP/2 200 OK\r\nContent-Length: 2\r\n\r\nok"), 65536);
+        ScriptedConnection connection = new(Encoding.Latin1.GetBytes(statusLine + "\r\nContent-Length: 2\r\n\r\nok"), 65536);
+        Diagnostics.Arrange("status line", statusLine);
 
         HttpTransferException thrown = await Assert.ThrowsExactlyAsync<HttpTransferException>(
-            async () => await new HttpResponseHeadReader(connection).ReadAsync(CancellationToken.None));
+            async () => await new HttpResponseHeadReader(connection) { AsksH2cUpgrade = asksH2cUpgrade }.ReadAsync(CancellationToken.None));
 
-        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, thrown.ExitCode);
-        Assert.AreEqual("Unsupported HTTP version (2.0) in response", thrown.Message);
+        Diagnostics.Assert("exit code", CurlExitCode.WeirdServerReply, thrown.ExitCode);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, thrown.ExitCode);
+        Assert.AreEqual(message, thrown.Message);
     }
 }

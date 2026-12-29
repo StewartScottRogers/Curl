@@ -383,15 +383,9 @@ public sealed class HttpResponseHeadReaderTests
     [DataRow("HTTP/2 101 OK\r\n\r\nHTTP/1.1 200 OK\r\n\r\n", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/2 101 then HTTP/1.1 200 (test1704)")]
     [DataRow("HTTP/2 200 OK\r\nContent-Length: 0\r\n\r\n", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "Final HTTP/2 200")]
     [DataRow("HTTP/1.1 100 Continue\r\n\r\nHTTP/2 200 OK\r\n\r\n", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/2)", DisplayName = "HTTP/1.1 100 then HTTP/2 200")]
-    [DataRow("HTTP/3 100 x\r\n\r\nHTTP/1.0 200 OK\r\n\r\n", CurlExitCode.UnsupportedProtocol, "Unsupported HTTP version (3.0) in response", DisplayName = "HTTP/3 100 then HTTP/1.0 200")]
-    public async Task ReadAsync_Http2OrHttp3StatusLineOverHttp1_FailsAsCurlsHttp2Build(string response, CurlExitCode exitCode, string message)
+    [DataRow("HTTP/3 100 x\r\n\r\nHTTP/1.0 200 OK\r\n\r\n", CurlExitCode.WeirdServerReply, "Version mismatch (from HTTP/1 to HTTP/3)", DisplayName = "HTTP/3 100 then HTTP/1.0 200")]
+    public async Task ReadAsync_Http2OrHttp3StatusLineOverHttp1_IsTheVersionMismatchOnEveryPlatform(string response, CurlExitCode exitCode, string message)
     {
-        if (OperatingSystem.IsWindows() && response.StartsWith("HTTP/2 ", StringComparison.Ordinal))
-        {
-            // Windows curl is built without HTTP/2 (CGR-201, BL-3730).
-            (exitCode, message) = (CurlExitCode.UnsupportedProtocol, "Unsupported HTTP version (2.0) in response");
-        }
-
         Diagnostics.Arrange("scripted response", response);
         ScriptedConnection connection = new(Encoding.Latin1.GetBytes(response), 65536);
 
