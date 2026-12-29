@@ -46,6 +46,21 @@ internal sealed class SshJumpConnector(SshJumpHost jumpHost, IConnector curlConn
         return await OpenAsync(routes.Routed(target), cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Opens no QUIC connection, the channel carrying TCP alone: through a proxy it is refused by name with exit 4
+    /// (ADR-2027), and without one it fails as on any connector without QUIC.
+    /// </summary>
+    /// <param name="target">The target.</param>
+    /// <param name="cancellationToken">Not used: nothing is opened.</param>
+    /// <returns>The refusal or the failure.</returns>
+    public ValueTask<MultiplexedConnectResult> ConnectMultiplexedAsync(ConnectTarget target, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        return ValueTask.FromResult(target.Proxy is { } proxy
+            ? MultiplexedConnectResult.RefusedBeforeOpening(CurlExitCode.NotBuiltIn, $"--ssh-jump cannot carry HTTP/3 through the proxy {proxy.Host}:{proxy.Port}, so {target.Host} port {target.Port} is not connected to")
+            : MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "QUIC is not available on this connector"));
+    }
+
     // The jump host, a channel from it to the target's host and port, and curl's TLS over that for a TLS target.
     private async ValueTask<ConnectResult> OpenAsync(ConnectTarget target, CancellationToken cancellationToken)
     {
