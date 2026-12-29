@@ -174,6 +174,7 @@ internal sealed partial class ManagedEasyTransfer
         return sent with
         {
             DigestChallenges = challenges,
+            ProxyChallenges = ProxyChallengesKeptAfter(result, kept),
             DigestStaysAvailable = DigestStaysAvailableAfter(result),
             SchemePicked = AuthSchemeKeptAfter(result, kept.SchemePicked),
             DigestAuthorization = challenges.Any(OffersDigest) ? null : sent.DigestAuthorization,
@@ -193,6 +194,10 @@ internal sealed partial class ManagedEasyTransfer
     // A 401 whose answer never left, its connect having failed, is in no response headers (BL-7614).
     private static IReadOnlyList<string> ChallengesStillUnanswered(TransferResult? result) =>
         result?.Report?.ChallengesLeftUnanswered is { Count: > 0 } unanswered ? unanswered : ChallengesOfLast401(result);
+
+    // As the server's challenges are: a transfer that sent no request leaves the proxy's standing (BL-7622).
+    private static UnansweredProxyChallenges? ProxyChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) =>
+        result?.Report is { FailedBeforeRequest: false } report ? report.ProxyChallengesLeftUnanswered : kept.ProxyChallenges;
 
     private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
     {

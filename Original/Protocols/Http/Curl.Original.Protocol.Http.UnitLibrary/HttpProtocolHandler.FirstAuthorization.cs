@@ -231,11 +231,18 @@ public sealed partial class HttpProtocolHandler
     /// authenticator's lines going to <paramref name="lines" />; <see langword="null" /> when
     /// there is no forward proxy.
     /// </summary>
-    private async ValueTask<string?> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, string? keptDigestAuthorization, HttpInfoLineRecorder lines, CancellationToken cancellationToken) =>
+    private async ValueTask<string?> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, ProxyEndpoint? forwardProxy, HttpRequestOptions options, HttpInfoLineRecorder lines, CancellationToken cancellationToken) =>
         proxyAuthRequest is null
             ? null
             : await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false)
-                ?? RepeatKeptProxyDigestAuthorization(proxyAuthRequest, keptDigestAuthorization);
+                ?? RepeatKeptProxyDigestAuthorization(proxyAuthRequest, options.KeptProxyDigestAuthorization)
+                ?? await AnswerKeptProxyChallengesAsync(proxyAuthRequest with { Events = lines }, forwardProxy!, options.KeptProxyChallenges, cancellationToken).ConfigureAwait(false);
+
+    // What the handle's previous transfer could not send its proxy, answered for that proxy alone (BL-7622).
+    private async ValueTask<string?> AnswerKeptProxyChallengesAsync(HttpAuthRequest proxyAuthRequest, ProxyEndpoint forwardProxy, UnansweredProxyChallenges? kept, CancellationToken cancellationToken) =>
+        kept is not null && kept.Port == forwardProxy.Port && string.Equals(kept.Host, forwardProxy.Host, StringComparison.OrdinalIgnoreCase)
+            ? await Authenticator.CreateAuthorizationAsync(proxyAuthRequest, kept.Challenges, cancellationToken).ConfigureAwait(false)
+            : null;
 
     // The proxy's Digest answer an earlier hop sent, counted on, so a followed redirect is answered at once (STD-458).
     private string? RepeatKeptProxyDigestAuthorization(HttpAuthRequest proxyAuthRequest, string? kept) =>
