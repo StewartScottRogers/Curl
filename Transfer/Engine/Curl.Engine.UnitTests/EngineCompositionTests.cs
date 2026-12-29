@@ -189,7 +189,7 @@ public sealed partial class EngineCompositionTests
         Assert.AreSame(options, CapturedDependency<TlsClientOptions>(provider));
     }
 
-    // An administrator's TLS settings hold for every transfer but those a harness dials in memory (BL-7590, ADR-2037).
+    // An administrator's TLS settings hold for every transfer but those a harness dials in memory (BL-7590, ADR-2042).
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     [DataRow(false, true)]

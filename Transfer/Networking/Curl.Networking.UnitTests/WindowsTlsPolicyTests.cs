@@ -3,7 +3,7 @@ using Curl.Networking.Fakes;
 
 namespace Curl.Networking;
 
-/// <summary>How the registry values an administrator sets for Windows' TLS are read (BL-7590, ADR-2037).</summary>
+/// <summary>How the registry values an administrator sets for Windows' TLS are read (BL-7590, ADR-2042).</summary>
 [TestClass]
 public sealed class WindowsTlsPolicyTests
 {

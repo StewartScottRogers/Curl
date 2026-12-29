@@ -3,7 +3,7 @@ using System.Security;
 namespace Curl.Networking;
 
 /// <summary>
-/// What an administrator allows Windows' own TLS, Schannel, to use as a client (BL-7590, ADR-2037): the TLS versions, the
+/// What an administrator allows Windows' own TLS, Schannel, to use as a client (BL-7590, ADR-2042): the TLS versions, the
 /// cipher suites, the key exchange groups, the signature algorithms and the shortest RSA key of an RSA key exchange.
 /// <c>SslStream</c> and curl's Schannel build follow these by running on Schannel; <see cref="WindowsTlsOffer" /> holds the
 /// hand-built client to them. A setting that exists but cannot be read allows nothing of its kind.

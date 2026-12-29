@@ -84,7 +84,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly IClientCertificateStore _certificateStore;
 
-    // SslStream follows Windows' settings by itself; the hand-built client is told them (ADR-2037).
+    // SslStream follows Windows' settings by itself; the hand-built client is told them (ADR-2042).
     private readonly WindowsTlsPolicy? _windowsPolicy;
 
     private readonly ServerCertificateVerification _verification;

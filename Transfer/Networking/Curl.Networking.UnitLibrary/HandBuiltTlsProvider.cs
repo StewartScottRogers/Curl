@@ -69,7 +69,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // each connection, whose session an FTP data connection resumes.
     private readonly TlsSessionSources _sessionSources = new();
 
-    // What is offered under Windows' own TLS settings (BL-7590, ADR-2037); the OpenSSL build has none.
+    // What is offered under Windows' own TLS settings (BL-7590, ADR-2042); the OpenSSL build has none.
     private readonly WindowsTlsOffer _windowsOffer;
 
     private readonly WindowsTlsPolicy? _windowsPolicy;
@@ -120,7 +120,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     /// <summary>
     /// Creates the provider for the curl build this platform usually runs, under another policy than this computer's: the
-    /// engine that dials servers in memory has none, so what it offers them does not depend on the computer (ADR-2037).
+    /// engine that dials servers in memory has none, so what it offers them does not depend on the computer (ADR-2042).
     /// </summary>
     /// <param name="options">The settings applied to every handshake.</param>
     /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>

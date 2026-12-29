@@ -9,7 +9,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// The real TLS settings of the Windows the test runs on, read and not changed: the hand-built client offers nothing there that
-/// Windows' own TLS, as <see cref="SslStream" /> runs it, does not offer, and leaves out nothing of its profile that it does (BL-7590, ADR-2037).
+/// Windows' own TLS, as <see cref="SslStream" /> runs it, does not offer, and leaves out nothing of its profile that it does (BL-7590, ADR-2042).
 /// </summary>
 [TestClass]
 public sealed class WindowsTlsPolicyIntegrationTests

@@ -33,7 +33,7 @@ adds its row and a data row in `TlsClientRoutingTests`; `KeyLogFile`, the OpenSS
 ADR-2034's row (BL-7586): `ClientCertificateLoader` keeps its private key in memory alone, which `SslStream` refuses to sign with on
 Windows, so only a certificate of a Windows store is presented by `SslStream`; `SslStreamTlsProvider` hands the handshake over itself
 when a caller made it without asking `Choose`. In the Schannel build the hand-built client is held to the TLS settings an administrator
-set in Windows (BL-7590, ADR-2037): the public constructors of both providers put `WindowsTlsPolicy`, read once from the registry
+set in Windows (BL-7590, ADR-2042): the public constructors of both providers put `WindowsTlsPolicy`, read once from the registry
 through `IWindowsTlsSettingsReader`, beside the options, and `WindowsTlsOffer` narrows the profile and the version range
 to it; nothing left to offer is exit 35 before a byte is sent. Per
 ADR-0284 (BL-709) `CurvesAndSignatureAlgorithms.Apply` reads `--curves` through `OpenSslGroupList`

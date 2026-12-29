@@ -31,7 +31,7 @@ Found by lane 6 in BL-7586, by reading the code. `--cacert` without `--ssl-no-re
 
 ## Notes
 
-ADR-2037 has the table of settings Schannel honours for a client, each with its source, and the decisions. Curl follows the versions
+ADR-2042 has the table of settings Schannel honours for a client, each with its source, and the decisions. Curl follows the versions
 (`Enabled`, `DisabledByDefault`, the MDM lowest version), the suite, group and signature algorithm lists (group policy, MDM, local), the
 keys that turn a single algorithm off, the FIPS mode and the shortest RSA key of an RSA key exchange. It does not follow
 `ClientCacheTime`, `MessageLimitClient` and the Diffie-Hellman minimum, which turn nothing off that Curl offers.

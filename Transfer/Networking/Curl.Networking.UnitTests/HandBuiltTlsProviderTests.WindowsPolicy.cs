@@ -6,7 +6,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// What the Schannel build's hand-built client offers when an administrator has turned parts of Windows' TLS off (BL-7590,
-/// ADR-2037), as <c>SslStream</c> and curl do by running on Schannel.
+/// ADR-2042), as <c>SslStream</c> and curl do by running on Schannel.
 /// </summary>
 public sealed partial class HandBuiltTlsProviderTests
 {

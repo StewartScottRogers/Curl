@@ -1,4 +1,4 @@
-# ADR-2037: The hand-built TLS client follows the TLS settings an administrator set in Windows
+# ADR-2042: The hand-built TLS client follows the TLS settings an administrator set in Windows
 
 - Status: Accepted
 - Date: 2026-12-29

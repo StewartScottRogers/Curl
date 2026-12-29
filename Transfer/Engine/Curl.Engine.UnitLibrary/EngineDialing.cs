@@ -9,7 +9,7 @@ namespace Curl.Engine;
 /// TCP dial goes through <see cref="TcpDialer" />, so the <see cref="TcpConnector" />'s proxy, TLS and connect code
 /// stays in the path, every name is resolved by <see cref="DnsResolver" />, every UDP and QUIC channel opens
 /// through <see cref="DatagramConnector" />, and FTP's active-mode data connections arrive through
-/// <see cref="FtpListener" />. The hand-built TLS client does not follow the computer's Windows settings there (ADR-2037).
+/// <see cref="FtpListener" />. The hand-built TLS client does not follow the computer's Windows settings there (ADR-2042).
 /// Production engines have none.
 /// </summary>
 /// <param name="TcpDialer">Opens each plaintext TCP connection the transfers' <see cref="TcpConnector" /> dials.</param>

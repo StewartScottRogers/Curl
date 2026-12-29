@@ -6,7 +6,7 @@ using Curl.Tls;
 namespace Curl.Networking;
 
 /// <summary>
-/// What the hand-built client offers under a <see cref="WindowsTlsPolicy" /> (BL-7590, ADR-2037): the Schannel profile's cipher
+/// What the hand-built client offers under a <see cref="WindowsTlsPolicy" /> (BL-7590, ADR-2042): the Schannel profile's cipher
 /// suites that Windows allows, in Windows' order, the groups and signature algorithms Windows lists that the client can use, and the
 /// versions that are left of the range the options ask for. The handshakes refuse a server that answers with anything else.
 /// </summary>

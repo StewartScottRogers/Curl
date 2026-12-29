@@ -61,7 +61,7 @@ internal static partial class EngineComposition
     /// </param>
     /// <param name="dialsInMemory">
     /// Whether the handshakes run with a harness's servers in memory (<see cref="EngineDialing" />): the hand-built client then
-    /// leaves the TLS settings of this computer's Windows unread (ADR-2037).
+    /// leaves the TLS settings of this computer's Windows unread (ADR-2042).
     /// </param>
     internal static ITlsProviderWithWarnings CreateTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions = null, IEchConfigListLookup? echConfigs = null, bool dialsInMemory = false) =>
         TlsClientRouting.Choose(options) != TlsClientRoute.HandBuilt ? new SslStreamTlsProvider(options, timeProvider)

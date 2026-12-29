@@ -1665,7 +1665,7 @@ internal static class TlsFailureMessages
 
     /// <summary>
     /// The Schannel build's message for exit 35 when a version is left but no cipher suite or group for it: Schannel gives the
-    /// credential and then no ClientHello (the status measured on Windows 11 with every suite's key exchange turned off, ADR-2037).
+    /// credential and then no ClientHello (the status measured on Windows 11 with every suite's key exchange turned off, ADR-2042).
     /// </summary>
     public const string SchannelNothingToOffer =
         "schannel: initial InitializeSecurityContext failed: SEC_E_ALGORITHM_MISMATCH (0x80090331) - The client and server cannot communicate, because they do not possess a common algorithm.";
