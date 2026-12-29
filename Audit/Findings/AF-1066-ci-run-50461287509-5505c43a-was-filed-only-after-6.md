@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | Ran the reproduction: BL-6921 added at eea862b906, 2026-12-19T02:10:12-07:00. This window shows late answers again: 51224074808 at 45.8 minutes and 51517751667 at 43 minutes.
+
 ## Log
 
 - 2026-12-19: filed proposed.

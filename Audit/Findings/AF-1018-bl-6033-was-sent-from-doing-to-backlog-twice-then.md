@@ -43,6 +43,7 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Re-audits
 
 - 2026-12-19 | 2026-12-19_0307.md | reproduces: yes | Same window evidence as AF-1017: BL-6918 requeued 3 times (tool: requeues 3, tasksClaimedMoreThanOnce 1) and never split or deferred.
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | The reproduction ran: BL-6033 still shows two Doing -> Backlog lines and the split. By mechanism: BL-7389 returned 4 times and BL-7348 twice in this window.
 
 ## Log
 

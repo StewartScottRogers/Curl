@@ -49,6 +49,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Netwo
 - 2026-11-25 | 2026-11-25_1306.md | not re-audited | Ran the -Site command: outcome site-missing (baseline left out 3 failing ECH tests). OpenSslCipherString.cs:195 is now in ReadSelection; ApplyNextRule holds no matching '<' site. Not re-audited.
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Networking.UnitLibrary/OpenSslCipherString.cs:195:< -Member ApplyNextRule gave outcome site-missing: no '<' site left in ApplyNextRule. Not re-audited.
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (OpenSslCipherString.cs:195:<, -Member ApplyNextRule): outcome site-missing; not re-audited.
+- 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the -Site command: outcome site-missing, because the code has moved. Not re-audited.
 
 ## Log
 

@@ -42,6 +42,8 @@ Select-String -Path README.md -Pattern 'every push and pull request'; Select-Str
 
 ## Re-audits
 
+- 2026-12-28 | 2026-12-28_1510.md | reproduces: no | README.md has no 'every push and pull request'. Lines 115-119 say the Integration tests run on a pull request from a fork and that a pull request from a branch in this repository runs no Integration job, which matches the condition at integration.yml:114.
+
 ## Log
 
 - 2026-12-19: filed proposed.
