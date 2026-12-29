@@ -42,7 +42,7 @@ library and tests.
 
 ## Download and use
 
-Every resource is a file of the rolling [`preview` release](https://github.com/StewartScottRogers/Curl/releases/tag/preview), listed with its URL and SHA-256 in [`resources.json`](https://github.com/StewartScottRogers/Curl/releases/download/preview/resources.json). Verify any download against the release's [`SHA256SUMS`](https://github.com/StewartScottRogers/Curl/releases/download/preview/SHA256SUMS). Numbered releases also publish the NuGet packages to nuget.org; the rolling `preview` never reaches nuget.org, so its packages install from a folder. [DOWNLOAD.md](DOWNLOAD.md) has the commands.
+Every resource is a file of the [latest release](https://github.com/StewartScottRogers/Curl/releases/latest), listed with its URL and SHA-256 in [`resources.json`](https://github.com/StewartScottRogers/Curl/releases/latest/download/resources.json). Verify any download against the release's [`SHA256SUMS`](https://github.com/StewartScottRogers/Curl/releases/latest/download/SHA256SUMS). Releases also publish the NuGet packages to nuget.org. The [`preview` pre-release](https://github.com/StewartScottRogers/Curl/releases/tag/preview) is a test build of `master`, not a release; it never reaches nuget.org, so its packages install from a folder. [DOWNLOAD.md](DOWNLOAD.md) has the commands.
 
 With the .NET 10 SDK you can also run `curl` from nuget.org, as the tool package `Surly.Curl`, which numbered releases publish from the first one made after 2026-11-27 (in PowerShell write the `--` as `'--'`):
 
@@ -54,10 +54,10 @@ dnx Surly.Curl@<version> --yes -- <curl arguments>
 
 | Resource | What it is | Download | Use |
 | --- | --- | --- | --- |
-| `curl` / `curl.exe` | The drop-in command-line tool, one native executable per platform | [Windows x64](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-win-x64.zip), [Windows Arm64](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-win-arm64.zip), [Linux x64](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-linux-x64.tar.gz), [Linux Arm64](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-linux-arm64.tar.gz), [macOS Apple silicon](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-osx-arm64.tar.gz), [macOS Intel](https://github.com/StewartScottRogers/Curl/releases/download/preview/curl-osx-x64.tar.gz), or the one-line installer below | Extract and run `curl --version` |
-| [`Curl.Api`](Hosts/Api/Curl.Api) | New .NET work: an async, HttpClient-shaped client | `Surly.Curl.Api` `.nupkg` on the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | `dotnet add package Surly.Curl.Api --prerelease`: from nuget.org for a numbered release, from a folder source for the `preview` build ([DOWNLOAD.md](DOWNLOAD.md#curlapi-net-client-for-new-code)) |
-| [`Libcurl`](Hosts/Libcurl/Libcurl) | Porting C or libcurl code to .NET: the libcurl API one call for one call | `Surly.Libcurl` `.nupkg` on the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | `dotnet add package Surly.Libcurl --prerelease`: from nuget.org for a numbered release, from a folder source for the `preview` build ([DOWNLOAD.md](DOWNLOAD.md#libcurl-libcurl-api-for-porting-c-code)) |
-| [`Curl.Mcp`](Hosts/Mcp/Curl.Mcp) | MCP server for AI agents | Seven `.nupkg` files on the [release page](https://github.com/StewartScottRogers/Curl/releases/tag/preview) | [MCP setup](https://stewartscottrogers.github.io/Curl/mcp/), [DOWNLOAD.md](DOWNLOAD.md#curlmcp-mcp-server-for-ai-agents) |
+| `curl` / `curl.exe` | The drop-in command-line tool, one native executable per platform | [Windows x64](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-win-x64.zip), [Windows Arm64](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-win-arm64.zip), [Linux x64](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-linux-x64.tar.gz), [Linux Arm64](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-linux-arm64.tar.gz), [macOS Apple silicon](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-osx-arm64.tar.gz), [macOS Intel](https://github.com/StewartScottRogers/Curl/releases/latest/download/curl-osx-x64.tar.gz), or the one-line installer below | Extract and run `curl --version` |
+| [`Curl.Api`](Hosts/Api/Curl.Api) | New .NET work: an async, HttpClient-shaped client | `Surly.Curl.Api` `.nupkg` on the [release page](https://github.com/StewartScottRogers/Curl/releases/latest) | `dotnet add package Surly.Curl.Api`, from nuget.org ([DOWNLOAD.md](DOWNLOAD.md#curlapi-net-client-for-new-code)) |
+| [`Libcurl`](Hosts/Libcurl/Libcurl) | Porting C or libcurl code to .NET: the libcurl API one call for one call | `Surly.Libcurl` `.nupkg` on the [release page](https://github.com/StewartScottRogers/Curl/releases/latest) | `dotnet add package Surly.Libcurl`, from nuget.org ([DOWNLOAD.md](DOWNLOAD.md#libcurl-libcurl-api-for-porting-c-code)) |
+| [`Curl.Mcp`](Hosts/Mcp/Curl.Mcp) | MCP server for AI agents | Seven `.nupkg` files on the [release page](https://github.com/StewartScottRogers/Curl/releases/latest) | [MCP setup](https://stewartscottrogers.github.io/Curl/mcp/), [DOWNLOAD.md](DOWNLOAD.md#curlmcp-mcp-server-for-ai-agents) |
 
 Which to use:
 
@@ -83,9 +83,9 @@ irm https://raw.githubusercontent.com/StewartScottRogers/Curl/master/install.ps1
 Start from one address and find everything:
 
 - [`llms.txt`](https://stewartscottrogers.github.io/Curl/llms.txt): a short map of every resource, for a language model.
-- [`resources.json`](https://github.com/StewartScottRogers/Curl/releases/download/preview/resources.json): every file in the release with `url`, `sha256`, `size`, `kind`, `platform` and how to use it. Pick by `kind` and `platform`.
+- [`resources.json`](https://github.com/StewartScottRogers/Curl/releases/latest/download/resources.json): every file in the release with `url`, `sha256`, `size`, `kind`, `platform` and how to use it. Pick by `kind` and `platform`.
 - [MCP setup](https://stewartscottrogers.github.io/Curl/mcp/): configuration for each MCP client.
-- `curl --ai-help`: Markdown help for agents, built into the binary. `curl --ai-help` lists the categories and `curl --ai-help all` prints everything; the same text is [`ai-help.md`](https://github.com/StewartScottRogers/Curl/releases/download/preview/ai-help.md) on the release and a [page](https://stewartscottrogers.github.io/Curl/ai-help/).
+- `curl --ai-help`: Markdown help for agents, built into the binary. `curl --ai-help` lists the categories and `curl --ai-help all` prints everything; the same text is [`ai-help.md`](https://github.com/StewartScottRogers/Curl/releases/latest/download/ai-help.md) on the release and a [page](https://stewartscottrogers.github.io/Curl/ai-help/).
 
 ```sh
 curl --ai-help        # lists the categories

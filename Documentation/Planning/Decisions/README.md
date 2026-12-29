@@ -1962,3 +1962,4 @@ Each option and the specific reason it lost.
 | [2036](ADR-2036-a-pem-client-certificate-from-memory-loads-on-windows-too.md) | A PEM client certificate from memory loads on Windows too | Accepted | 2026-12-28 |
 | [2038](ADR-2038-policy-falls-back-to-the-system-gss-api-when-the-cache-gives-no-ticket.md) | --delegation policy falls back to the system GSS-API library when the cache gives no ticket (BL-7594) | Accepted | 2026-12-29 |
 | [2037](ADR-2037-a-connect-replys-header-lines-count-until-the-transfers-own-server-is-heard.md) | A CONNECT reply's header lines count until the transfer's own server is heard; supersedes part of ADR-1434 (BL-7587) | Accepted | 2026-12-29 |
+| [2041](ADR-2041-numbered-versions-are-full-releases-and-preview-is-the-test-build-of-master.md) | Numbered versions are full releases, and preview is only the test build of master (BL-7600) | Accepted | 2026-12-29 |

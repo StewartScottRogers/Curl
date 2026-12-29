@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Packed as one platform-neutral package for the rolling preview release (BL-3146). The libraries
+    Packed as one platform-neutral package for each release and preview test build (BL-3146). The libraries
     this project references are bundled into the package's lib folder when the release passes
     -p:BundledProjectReferencesPrivateAssets=all (which keeps them out of its dependencies), so a consumer restores
     nothing but this package.

@@ -1,6 +1,6 @@
 # Libcurl
 
-A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.24.0. Install: `dotnet add package Surly.Libcurl --prerelease`.
+A complete managed C# reimplementation of curl and libcurl for .NET 10: no native libcurl, native-AOT ready, and it behaves like curl 8.24.0. Install: `dotnet add package Surly.Libcurl`.
 
 Libcurl is for porting C or libcurl code to .NET: the libcurl API one call for one call; Curl.Api is for new .NET work: an async, HttpClient-shaped client.
 
@@ -142,4 +142,4 @@ and a CRAP score at most 30, measured from the fast tests only. Its tests are in
 
 ## Get the package
 
-Numbered releases are on nuget.org: `dotnet add package Surly.Libcurl --prerelease` adds the package from there. The rolling `preview` release never reaches nuget.org. To use it, download `Surly.Libcurl.<version>.nupkg` (and check it against `SHA256SUMS`) from https://github.com/StewartScottRogers/Curl/releases/tag/preview into a folder, then add it from that folder with `dotnet add package Surly.Libcurl --prerelease --source <folder>`. The package bundles the Curl libraries it needs, so it restores nothing else.
+Releases are on nuget.org: `dotnet add package Surly.Libcurl` adds the latest from there. The `preview` pre-release on GitHub is a test build of `master` and never reaches nuget.org. To use it, download `Surly.Libcurl.<version>.nupkg` (and check it against `SHA256SUMS`) from https://github.com/StewartScottRogers/Curl/releases/tag/preview into a folder, then add it from that folder with `dotnet add package Surly.Libcurl --prerelease --source <folder>`. The package bundles the Curl libraries it needs, so it restores nothing else.
