@@ -310,7 +310,7 @@ internal sealed class HttpRequestFraming
     private static StreamBody WithCrlfLineEndings(HttpRequestBody body)
     {
         Stream content = body is BytesBody bytes ? new MemoryStream(bytes.Content.ToArray(), writable: false) : ((StreamBody)body).Content;
-        return new StreamBody(new HttpCrlfUploadStream(content), null, body.ContentType);
+        return new StreamBody(new HttpCrlfUploadStream(content), null, body.ContentType) { IsContentAtHand = body is StreamBody { IsContentAtHand: true } };
     }
 
     /// <summary>
@@ -321,7 +321,8 @@ internal sealed class HttpRequestFraming
     /// </summary>
     private static HttpRequestFraming OfUpload(HttpRequestOptions options, HttpUploadResume resume, Stream upload, HttpCustomHeader[] customHeaders, string? rangeText, bool convertLineEndings)
     {
-        StreamBody body = new(upload, resume.Length, string.Empty);
+        // A file named by -T is read from disk; standard input, which may be silent, is an IRewindableUpload or cannot seek.
+        StreamBody body = new(upload, resume.Length, string.Empty) { IsContentAtHand = upload.CanSeek && upload is not IRewindableUpload };
         return OfBody(options.CustomMethod ?? "PUT", body, customHeaders, IsHttp10(options), resume, rangeText, convertLineEndings);
     }
 

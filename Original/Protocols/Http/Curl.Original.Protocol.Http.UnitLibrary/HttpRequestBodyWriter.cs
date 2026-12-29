@@ -400,7 +400,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         trailerSource = stream?.Content as IUploadTrailerSource;
         lastChunk = null;
         sendingStream = stream;
+        isContentAtHand = stream is { IsContentAtHand: true };
     }
+
+    // Whether the body being sent is read without waiting on anyone (StreamBody.IsContentAtHand).
+    private bool isContentAtHand;
 
     /// <summary>
     /// Writes and flushes <see cref="HeldHead" /> if it has not been sent yet; does nothing
@@ -893,9 +897,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
 
         if (!RacesResponse || BlocksBeforeHead(stream))
         {
-            ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
-            waitedOnSource = !plainRead.IsCompleted;
-            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask(), cancellationToken) : plainRead;
+            return ReadWithoutRacingResponse(stream, buffer, cancellationToken);
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -912,10 +914,22 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     }
 
     /// <summary>
-    /// Tells whether <paramref name="stream" /> blocks curl while it is read (<see cref="IRewindableUpload.BlocksWhileRead" />) and the
+    /// Starts a read of the body stream and waits for it without watching for the response. A read that pends counts as a
+    /// wait on the source unless the content is at hand, which curl reads in one call.
+    /// </summary>
+    private ValueTask<int> ReadWithoutRacingResponse(Stream stream, Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        ValueTask<int> read = StartRead(stream, buffer, cancellationToken);
+        bool isPending = !read.IsCompleted;
+        waitedOnSource = isPending && !isContentAtHand;
+        return isPending ? ReadOutOfTurnAsync(read.AsTask(), cancellationToken) : read;
+    }
+
+    /// <summary>
+    /// Tells whether <paramref name="stream" /> is at hand or blocks curl while it is read (<see cref="IRewindableUpload.BlocksWhileRead" />) and the
     /// HTTP/1.x request head has not gone out: curl sends the two together, so the head waits for the first piece (measured, BL-7527 Notes).
     /// </summary>
-    private bool BlocksBeforeHead(Stream stream) => !heldHead.IsEmpty && EarlyResponseRead is not null && Blocks(stream);
+    private bool BlocksBeforeHead(Stream stream) => !heldHead.IsEmpty && EarlyResponseRead is not null && (isContentAtHand || Blocks(stream));
 
     private static bool Blocks(Stream stream) => stream is IRewindableUpload { BlocksWhileRead: true };
 
