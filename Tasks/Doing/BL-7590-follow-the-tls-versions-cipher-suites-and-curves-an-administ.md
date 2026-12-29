@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Security/Tls/Curl.Tls.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary/WindowsTlsPolicy.cs, Transfer/Networking/Curl.Networking.UnitLibrary/WindowsTlsOffer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/IWindowsTlsSettingsReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/WindowsRegistryTlsSettingsReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientOptions.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsCertificatePublicKey.cs]
 requirement: none
 created: 2026-12-29
 completed:
@@ -22,14 +22,28 @@ Found by lane 6 in BL-7586, by reading the code. `--cacert` without `--ssl-no-re
 
 ## Acceptance criteria
 
-- [ ] Notes list which Windows settings Schannel honours for a client, with their source, and which of them Curl follows.
-- [ ] The settings are read behind an interface, read-only; unit tests pin a turned off version, a turned off suite, a turned off curve and no settings at all.
-- [ ] An Integration test reads the real settings on Windows without changing them.
-- [ ] What happens when a setting cannot be read, or nothing is left in common with the server, is in an ADR.
+- [x] Notes list which Windows settings Schannel honours for a client, with their source, and which of them Curl follows.
+- [x] The settings are read behind an interface, read-only; unit tests pin a turned off version, a turned off suite, a turned off curve and no settings at all.
+- [x] An Integration test reads the real settings on Windows without changing them.
+- [x] What happens when a setting cannot be read, or nothing is left in common with the server, is in an ADR.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+ADR-2037 has the table of settings Schannel honours for a client, each with its source, and the decisions. Curl follows the versions
+(`Enabled`, `DisabledByDefault`, the MDM lowest version), the suite, group and signature algorithm lists (group policy, MDM, local), the
+keys that turn a single algorithm off, the FIPS mode and the shortest RSA key of an RSA key exchange. It does not follow
+`ClientCacheTime`, `MessageLimitClient` and the Diffie-Hellman minimum, which turn nothing off that Curl offers.
+
+Read on the development computer (Windows 11 build 26300), nothing changed: no version key, no policy list, the default lists. There the
+hand-built ClientHello has the same suites, groups, signature algorithms and versions, in the same order, as the one `SslStream` sends.
+
+Measured without changing a setting: Schannel's status when the caller itself leaves nothing over, `SEC_E_ALGORITHM_MISMATCH` from
+`AcquireCredentialsHandle` when no version is left and from the first `InitializeSecurityContext` when no key exchange is.
+
+**Not measured**, because each needs a change to the computer: Schannel's behaviour with a setting in force, so the reading of the settings
+rests on the documentation and on Windows' own policy definitions; and curl's text for an RSA key that is too short.
 
 ## Log
 

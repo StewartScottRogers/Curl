@@ -54,7 +54,10 @@ at 100% line and branch, worst CRAP 10, 0 failing members; GitHub's CI run 52471
 
 **Product part: finished on lane 6, held back.** It is not on `work/dark-factory`. The hand-built client, which now presents a client
 certificate from a file, does not follow the TLS versions and cipher suites an administrator has turned off in Windows, as `SslStream`
-does. The coordinator decided on 2026-12-29 that it waits for a task of its own that closes that. ADR-2034 has the decision.
+does. The coordinator decided on 2026-12-29 that it waits for a task of its own that closes that, BL-7590. ADR-2034 has the decision.
+
+*The tests fail when the change is undone:* 13 tests when the key is stored again (`EphemeralKeySet` taken out), and at least 10 when
+`SslStream` presents the certificate again. The GitHub check of the finished part passed (run 52484267374, same tree).
 
 *Key files, one process per case, counted by name every 20 ms while the transfer was open, 3 to 5 runs each:*
 

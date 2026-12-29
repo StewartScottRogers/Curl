@@ -106,7 +106,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// pass the connector's, so a reader can subtract one connector timestamp from another.
     /// </param>
     public SslStreamTlsProvider(TlsClientOptions options, TimeProvider timeProvider)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider)
+        : this(WindowsTlsPolicy.AppliedTo(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider)
     {
     }
 

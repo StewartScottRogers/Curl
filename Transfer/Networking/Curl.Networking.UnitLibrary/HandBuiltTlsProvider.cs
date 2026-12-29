@@ -69,6 +69,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // each connection, whose session an FTP data connection resumes.
     private readonly TlsSessionSources _sessionSources = new();
 
+    // What is offered under Windows' own TLS settings (BL-7590, ADR-2037); the OpenSSL build has none.
+    private readonly WindowsTlsOffer _windowsOffer;
+
     private readonly bool _matchesSchannelBuild;
 
     private readonly TimeProvider _timeProvider;
@@ -109,7 +112,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
     /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
     public HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs)
+        : this(WindowsTlsPolicy.AppliedTo(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs)
     {
     }
 
@@ -143,9 +146,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _echConfigs = echConfigs;
         ArgumentNullException.ThrowIfNull(options);
         _givesUpTls13ForCipherList = SslStreamTlsProvider.GivesUpTls13ForCipherList(options);
-        _options = WithSecurityLevelMinimum(
+        _windowsOffer = WindowsTlsOffer.Of(
+            matchesSchannelBuild ? ClientHelloProfile.Schannel : ClientHelloProfile.OpenSsl,
             SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild),
-            matchesSchannelBuild);
+            matchesSchannelBuild ? options.WindowsPolicy : WindowsTlsPolicy.None);
+        _options = WithSecurityLevelMinimum(_windowsOffer.Options, matchesSchannelBuild);
         _ = TlsVersionRange.ToSslProtocols(options.MinimumVersion, options.MaximumVersion);
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _certificateStore = certificateStore ?? throw new ArgumentNullException(nameof(certificateStore));
@@ -197,8 +202,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private bool OffersBelowTls13 => _options.MinimumVersion is not TlsVersion.Tls13;
 
-    // The platform curl's measured ClientHello (ADR-0140, "Default ClientHello"; BL-820).
-    private ClientHelloProfile Profile => _matchesSchannelBuild ? ClientHelloProfile.Schannel : ClientHelloProfile.OpenSsl;
+    // The platform curl's measured ClientHello (ADR-0140, "Default ClientHello"; BL-820), without what Windows' settings turn off.
+    private ClientHelloProfile Profile => _windowsOffer.Profile;
 
     private bool OffersOnlyVersionsBelowTls12 => _options.MaximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11;
 
@@ -1427,6 +1432,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             TimeProvider = _timeProvider,
             KeyLog = _options.KeyLogFile is { } keyLogFile ? new NssKeyLogFile(keyLogFile) : null,
             MinimumDhPrimeBits = OfferedSecurityLevel.MinimumDhPrimeBits(_matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(_options)),
+            MinimumRsaKeyExchangeBits = _matchesSchannelBuild ? _options.WindowsPolicy.MinimumRsaKeyExchangeBits : 0,
         };
         try
         {
@@ -1612,9 +1618,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // --ciphers as ALG_IDs and ignores --tls13-ciphers; the OpenSSL build offers what they
     // name that the client can run, and a list naming none of those is exit 59.
     private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectCipherSuites() =>
-        _matchesSchannelBuild
-            ? SchannelAlgorithmList.OfferedSuites(_options.Ciphers, Profile.CipherSuites, _options.MinimumVersion)
-            : SelectOpenSslCipherSuites();
+        _matchesSchannelBuild ? SelectSchannelCipherSuites() : SelectOpenSslCipherSuites();
+
+    // A list curl itself refuses comes first, before it asks Schannel for a credential.
+    private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectSchannelCipherSuites() =>
+        SchannelAlgorithmList.Refusal(_options.Ciphers, _options.MinimumVersion) is null && _windowsOffer.Failure is { } nothingLeft
+            ? (null, nothingLeft)
+            : SchannelAlgorithmList.OfferedSuites(_options.Ciphers, Profile.CipherSuites, _options.MinimumVersion);
 
     private (IReadOnlyList<ushort>? Suites, ConnectResult? Failure) SelectOpenSslCipherSuites()
     {
@@ -1712,6 +1722,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         // The smallest DHE prime the security level lets a TLS 1.2 server choose (BL-7075).
         internal int MinimumDhPrimeBits { get; init; }
 
+        // The shortest RSA key Windows' settings let a server have for an RSA key exchange (BL-7590).
+        internal int MinimumRsaKeyExchangeBits { get; init; }
+
         // --ssl-auto-client-cert in the Schannel build: chooses the certificate at the server's request (BL-6614).
         internal TlsClientCertificateChooser? ClientCertificateChooser { get; init; }
 
@@ -1803,6 +1816,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             HoldsCurvesToSuiteB = HoldsCurvesToSuiteB,
             ServerName = ServerName,
             MinimumDhPrimeBits = MinimumDhPrimeBits,
+            MinimumRsaKeyExchangeBits = MinimumRsaKeyExchangeBits,
             MinimumVersion = Tls12Minimum(options),
             MaximumVersion = Tls12Maximum(options),
             ClientHelloRecordVersion = Tls12RecordVersion(options),

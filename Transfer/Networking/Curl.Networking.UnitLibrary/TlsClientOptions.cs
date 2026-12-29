@@ -263,6 +263,9 @@ public sealed record TlsClientOptions(
     /// <summary>Gets what the system's <c>openssl.cnf</c> holds the OpenSSL build to where no option says otherwise (ADR-1879).</summary>
     internal OpenSslSystemPolicy SystemPolicy { get; init; } = OpenSslSystemPolicy.None;
 
+    /// <summary>Gets what an administrator allows Windows' TLS to use, which the hand-built client of the Schannel build is held to (ADR-2037).</summary>
+    internal WindowsTlsPolicy WindowsPolicy { get; init; } = WindowsTlsPolicy.None;
+
     /// <summary>
     /// Whether the chain must lead to roots of the handshake's own, a <see cref="CaCertificateFile" />
     /// or a <see cref="CaCertificateBlob" />, in place of the system store.
