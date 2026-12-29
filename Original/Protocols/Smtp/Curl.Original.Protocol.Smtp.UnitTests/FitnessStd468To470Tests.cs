@@ -35,8 +35,8 @@ public sealed class FitnessStd468To470Tests
 
     private Task<SmtpRun> RunStalledAsync(string replies, out CancellationTokenSource limit)
     {
-        limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(replies)) { HangsWhenExhausted = true };
+        CancellationTokenSource maxTime = limit = new CancellationTokenSource();
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(replies)) { HangsWhenExhausted = true, WhenItHangs = maxTime.Cancel };
         return SmtpRun.ExecuteAsync(TestDiagnostics.For(TestContext), MailContext(limit.Token), connection);
     }
 
@@ -69,8 +69,8 @@ public sealed class FitnessStd468To470Tests
     [TestMethod]
     public async Task ExecuteAsync_TimeLimitPassesWhileAnAuthReplyIsAwaited_CarriesResponseCodeZeroOnTheCancellation()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH PLAIN\r\n")) { HangsWhenExhausted = true };
+        using var limit = new CancellationTokenSource();
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("220 mock\r\n250-mock\r\n250 AUTH PLAIN\r\n")) { HangsWhenExhausted = true, WhenItHangs = limit.Cancel };
         TransferContext context = MailContext(limit.Token, credentials: new NetworkCredential("u", "p"));
 
         OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(

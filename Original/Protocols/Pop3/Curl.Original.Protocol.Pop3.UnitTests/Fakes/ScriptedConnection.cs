@@ -45,6 +45,12 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
     public bool HangsWhenExhausted { get; set; }
 
     /// <summary>
+    /// Gets or sets what runs when a read starts to wait under <see cref="HangsWhenExhausted" />, every scripted
+    /// reply used up: a test passes its time limit there, so the limit never passes earlier on a busy computer.
+    /// </summary>
+    public Action? WhenItHangs { get; set; }
+
+    /// <summary>
     /// Gets or sets the exception a read past the script throws when <see cref="FailReadsWhenExhausted" />
     /// is set; an <see cref="IOException" /> with no socket error in it, the default.
     /// </summary>
@@ -73,6 +79,7 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
         {
             if (HangsWhenExhausted)
             {
+                WhenItHangs?.Invoke();
                 return WaitUntilCancelledAsync(cancellationToken);
             }
 

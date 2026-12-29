@@ -18,7 +18,8 @@ public sealed class FitnessStd468Tests
         const string Replies = "* OK ready\r\n* CAPABILITY IMAP4rev1\r\nA001 OK CAPABILITY completed\r\n+ Ready for literal data\r\n";
         var connection = new ScriptedConnection([Encoding.Latin1.GetBytes(Replies)]) { HangsWhenExhausted = true };
         var handler = new ImapProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
-        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+        using var limit = new CancellationTokenSource();
+        connection.WhenItHangs = limit.Cancel;
 
         TransferResult result = await handler.ExecuteAsync(new TransferContext
         {

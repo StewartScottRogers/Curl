@@ -44,6 +44,12 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
     /// <summary>Gets or sets a value indicating whether a read past the script waits until it is cancelled, as a server that stopped answering does.</summary>
     public bool HangsWhenExhausted { get; set; }
 
+    /// <summary>
+    /// Gets or sets what runs when a read starts to wait under <see cref="HangsWhenExhausted" />, every scripted
+    /// reply used up: a test passes its time limit there, so the limit never passes earlier on a busy computer.
+    /// </summary>
+    public Action? WhenItHangs { get; set; }
+
     /// <summary>Gets or sets the exception a read past the script throws when <see cref="FailReadsWhenExhausted" /> is set.</summary>
     public IOException ReadFailure { get; set; } = new("The connection was reset.");
 
@@ -70,6 +76,7 @@ public sealed class ScriptedConnection(params byte[][] reads) : IConnection
         {
             if (HangsWhenExhausted)
             {
+                WhenItHangs?.Invoke();
                 return WaitUntilCancelledAsync(cancellationToken);
             }
 

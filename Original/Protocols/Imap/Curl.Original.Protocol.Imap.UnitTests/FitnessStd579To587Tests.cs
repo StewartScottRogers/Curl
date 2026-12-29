@@ -15,9 +15,9 @@ public sealed class FitnessStd579To587Tests
 
     private const string UpToFetch = Opening + "* 2 EXISTS\r\nA002 OK selected\r\n* 1 FETCH (BODY[] {3}\r\nabc";
 
-    private static async Task<(TransferResult Result, string Sent)> RunAsync(TransferContext context, string replies, bool hangs = true)
+    private static async Task<(TransferResult Result, string Sent)> RunAsync(TransferContext context, string replies, bool hangs = true, Action? whenItHangs = null)
     {
-        var connection = new ScriptedConnection(replies.Length == 0 ? [] : [Encoding.Latin1.GetBytes(replies)]) { HangsWhenExhausted = hangs };
+        var connection = new ScriptedConnection(replies.Length == 0 ? [] : [Encoding.Latin1.GetBytes(replies)]) { HangsWhenExhausted = hangs, WhenItHangs = whenItHangs };
         var handler = new ImapProtocolHandler(new QueuedConnector(ConnectResult.Connected(connection)), new QueuedTlsProvider());
         TransferResult result = await handler.ExecuteAsync(context);
         return (result, Encoding.Latin1.GetString(connection.Sent));
@@ -37,9 +37,10 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_ConnectTimeoutBeforeTheGreeting_SaysServerResponseTimeout()
     {
-        TransferContext context = For(string.Empty, connectTimeout: TimeSpan.FromMilliseconds(50));
+        HandAdvancedClock clock = new();
+        TransferContext context = For(string.Empty, clock, connectTimeout: TimeSpan.FromMilliseconds(50));
 
-        var (result, sent) = await RunAsync(context, string.Empty);
+        var (result, sent) = await RunAsync(context, string.Empty, whenItHangs: () => clock.Advance(TimeSpan.FromMilliseconds(50)));
 
         Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
         Assert.AreEqual("server response timeout", result.ErrorMessage);
@@ -62,9 +63,9 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_MaxTimeAtTheFetchCompletion_SaysTimeoutWasReachedAndLogsOut()
     {
-        using var maxTime = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
+        using var maxTime = new CancellationTokenSource();
 
-        var (result, sent) = await RunAsync(For("INBOX/;MAILINDEX=1", maxTime: maxTime.Token), UpToFetch);
+        var (result, sent) = await RunAsync(For("INBOX/;MAILINDEX=1", maxTime: maxTime.Token), UpToFetch, whenItHangs: maxTime.Cancel);
 
         Assert.AreEqual("Timeout was reached", result.ErrorMessage);
         Assert.AreEqual(3, result.BytesTransferred);
@@ -88,8 +89,8 @@ public sealed class FitnessStd579To587Tests
     [TestMethod]
     public async Task ExecuteAsync_MaxTimeWhileAppending_ReportsTheBytesSent()
     {
-        using var maxTime = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
-        TransferContext context = For("INBOX", maxTime: maxTime.Token, upload: new StalledUpload());
+        using var maxTime = new CancellationTokenSource();
+        TransferContext context = For("INBOX", maxTime: maxTime.Token, upload: new StalledUpload(maxTime.Cancel));
 
         var cancelled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await RunAsync(context, Opening + "+ go\r\n"));
 
@@ -137,10 +138,10 @@ public sealed class FitnessStd579To587Tests
 
     private sealed class StalledUpload : MemoryStream
     {
-        public StalledUpload()
-            : base("x\r\n"u8.ToArray())
-        {
-        }
+        private readonly Action whenItStalls;
+
+        public StalledUpload(Action whenItStalls)
+            : base("x\r\n"u8.ToArray()) => this.whenItStalls = whenItStalls;
 
         public override long Length => base.Length + 1;
 
@@ -151,6 +152,7 @@ public sealed class FitnessStd579To587Tests
                 return await base.ReadAsync(buffer, cancellationToken);
             }
 
+            whenItStalls();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return 0;
         }
