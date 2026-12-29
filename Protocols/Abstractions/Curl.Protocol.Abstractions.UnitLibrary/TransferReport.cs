@@ -421,6 +421,11 @@ public sealed record TransferReport
     public bool DigestStaysAvailable { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the HTTP transfer failed to connect, so it sent no request: its authentication members then
+    /// repeat what <see cref="HttpRequestOptions" /> gave it, and the handle keeps its last 401's challenges too (BL-7591).
+    /// </summary>
+    public bool FailedBeforeRequest { get; init; }
+    /// <summary>
     /// Gets the write-out values an extension's transfer hook gave this transfer, by variable name
     /// (ADR-1130): <c>-w</c> prints the value given under <c>name</c> for <c>%{name}</c> only when
     /// curl itself has no variable of that name, so an extension can add variables but never

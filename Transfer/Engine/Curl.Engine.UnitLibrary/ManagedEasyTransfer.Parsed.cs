@@ -169,7 +169,8 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns>The state for the next perform.</returns>
     internal static KeptHttpAuthentication AuthenticationKeptAfter(TransferResult? result, KeptHttpAuthentication kept)
     {
-        IReadOnlyList<string> challenges = ChallengesOfLast401(result);
+        // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591).
+        IReadOnlyList<string> challenges = result?.Report?.FailedBeforeRequest == true ? kept.DigestChallenges : ChallengesOfLast401(result);
         KeptHttpAuthentication sent = result?.Report is { } report ? AuthenticationStateOf(report) : kept;
         return sent with
         {

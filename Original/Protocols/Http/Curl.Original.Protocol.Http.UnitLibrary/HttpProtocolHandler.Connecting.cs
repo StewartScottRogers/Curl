@@ -240,7 +240,8 @@ public sealed partial class HttpProtocolHandler
     /// <c>%{time_starttransfer}</c> left unstamped, as curl 8.24.0 leaves them when a transfer fails
     /// before its request phase (ADR-1651, superseding ADR-0075), and whatever connect timings
     /// the connector recorded before it failed, so a refused dial still reports
-    /// <c>%{time_namelookup}</c> (measured, ADR-0091).
+    /// <c>%{time_namelookup}</c> (measured, ADR-0091). The authentication the transfer started with is reported back,
+    /// so a <c>--retry</c> attempt that cannot connect does not make the handle forget it (BL-7591).
     /// </summary>
     private static TransferReport FailedConnectReport(HttpRequestPlan plan, ConnectResult connect, ConnectTarget? target = null)
     {
@@ -256,6 +257,15 @@ public sealed partial class HttpProtocolHandler
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
             PeerCertificates = connect.PeerCertificates,
+            // No request was made, so what the handle kept of its authentication stays as it was, as curl 8.24.0 keeps it (BL-7591).
+            FailedBeforeRequest = true,
+            AuthSchemePicked = plan.Options.AuthSchemePicked,
+            ProxyAuthSchemePicked = plan.Options.ProxyAuthSchemePicked,
+            DigestAuthorizationSent = plan.Options.KeptDigestAuthorization,
+            ProxyDigestAuthorizationSent = plan.Options.KeptProxyDigestAuthorization,
+            HoldsDigestNonce = plan.Options.HoldsDigestNonce,
+            HoldsProxyDigestNonce = plan.Options.HoldsProxyDigestNonce,
+            DigestStaysAvailable = plan.Options.DigestStaysAvailable,
         };
     }
 

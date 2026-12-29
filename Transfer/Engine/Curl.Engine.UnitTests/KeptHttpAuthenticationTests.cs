@@ -93,6 +93,20 @@ public sealed class KeptHttpAuthenticationTests
     }
 
     [TestMethod]
+    public void AuthenticationKeptAfter_FailedConnect_KeepsTheLast401sChallenges()
+    {
+        TransferReport report = new() { FailedBeforeRequest = true, AuthSchemePicked = HttpAuthSchemes.Digest, HoldsDigestNonce = true, DigestStaysAvailable = true };
+
+        KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = report }, Kept);
+
+        CollectionAssert.AreEqual(new[] { "Digest a" }, after.DigestChallenges.ToArray());
+        Assert.IsNull(after.DigestAuthorization);
+        Assert.AreEqual(HttpAuthSchemes.Digest, after.SchemePicked);
+        Assert.IsTrue(after.HoldsDigestNonce);
+        Assert.IsTrue(after.DigestStaysAvailable);
+    }
+
+    [TestMethod]
     public void AuthenticationKeptAfter_AnswersSent_KeepsThem()
     {
         TransferReport report = new() { DigestAuthorizationSent = "Digest sent", ProxyDigestAuthorizationSent = "Digest proxy sent", ProxyAuthSchemePicked = HttpAuthSchemes.Digest, HoldsDigestNonce = true, HoldsProxyDigestNonce = true };

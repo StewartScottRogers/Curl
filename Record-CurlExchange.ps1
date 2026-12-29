@@ -85,6 +85,15 @@
     prints when a write fails after the server has spoken, as for a telnet negotiation
     reply (BL-1312). Default off: close with a FIN.
 
+.PARAMETER RefuseAfterConnection
+    After serving this many connections, stop listening for RefuseMilliseconds and then
+    listen again, so a connect curl makes meanwhile is refused, as for a --retry attempt
+    that cannot connect (BL-7591). HTTP mode only; give Port, and have curl connect again
+    afterwards, or the script waits for a connection that never comes.
+
+.PARAMETER RefuseMilliseconds
+    How long RefuseAfterConnection stops listening. Default 6000.
+
 .PARAMETER HalfCloseAfterResponse
     After sending each response, shut down the send side (a FIN) and go on reading, so
     with HoldOpenMilliseconds anything curl still sends on the connection is recorded. Use
@@ -801,6 +810,8 @@ param(
     [switch] $Reset,
     [switch] $ResetAfterResponse,
     [switch] $HalfCloseAfterResponse,
+    [ValidateRange(0, 1000)] [int] $RefuseAfterConnection = 0,
+    [ValidateRange(1, 600000)] [int] $RefuseMilliseconds = 6000,
     [ValidateRange(0, 600000)] [int] $HoldOpenMilliseconds = 0,
     [ValidateRange(0, 1000)] [int] $AnswerHeldRequests = 0,
     [ValidateRange(-1, [int]::MaxValue)] [int] $RespondAfterBodyBytes = -1,
@@ -976,7 +987,7 @@ function ConvertTo-CommandLineArgument {
 # The server runs in its own runspace so curl can run in this one. It returns one
 # byte array per connection served.
 $serveConnections = {
-    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead)
+    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1004,6 +1015,11 @@ $serveConnections = {
 
     $requests = New-Object System.Collections.Generic.List[object]
     for ($served = 0; $served -lt $ConnectionCount; $served++) {
+        if ($RefuseAfter -gt 0 -and $served -eq $RefuseAfter) {
+            $Listener.Stop()
+            [System.Threading.Thread]::Sleep($RefuseFor)
+            $Listener.Start()
+        }
         try {
             $client = $Listener.AcceptTcpClient()
         } catch {
@@ -3932,7 +3948,7 @@ try {
     } else {
         # One connection per Response entry unless -Connections says otherwise, so a --retry attempt after a 503 is answered with the next entry (BL-3825).
         $serveConnectionCount = if ($PSBoundParameters.ContainsKey('Connections') -or $AnswerHeldRequests -gt 0) { $Connections } else { [Math]::Max(1, $Response.Count) }
-        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds)
+        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds)
     }
     if ($null -ne $server) { $serverRun = $server.BeginInvoke() }
 

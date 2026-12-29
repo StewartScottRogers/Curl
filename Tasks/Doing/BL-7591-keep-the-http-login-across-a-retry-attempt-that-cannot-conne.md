@@ -29,6 +29,15 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 ## Notes
 
+Session lane 1, 2026-12-29. Curl differed; fixed. No ADR: Curl now does what curl does.
+
+- Measured with curl 8.24.0 on Windows (official build) with the new `Record-CurlExchange.ps1 -RefuseAfterConnection`: a challenge, an answer that gets no reply, a refused connect, then a 200. `--anyauth` (Digest and Basic), `--digest`, `--proxy-anyauth` (Digest and Basic) and `--proxy-digest`. curl sends the login again with its first request after the refusal (`nc` counted on); Curl sent none. Both exit 0.
+- Fix: the HTTP handler's failed-connect report repeats the authentication it started with and sets `TransferReport.FailedBeforeRequest`; the engine then also keeps the last 401's challenges. After the fix all six sequences send curl's requests.
+- Also measured: the second answer refused (`-f`, ending 401 or 407), then the refusal. Curl now sends the login again, as curl does.
+- One difference left, older than this task and the same with no refused connect: after a `--retry` of a transfer that ended with the server's 401, Curl answers the kept challenge with `nc=00000001` where curl sends `nc=00000002`. The proxy's count matches.
+- Not measured on Linux: the change copies state and has no platform code.
+
+
 ## Log
 
 - 2026-12-29: Created.
