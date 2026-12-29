@@ -57,7 +57,6 @@ internal sealed class HttpResponseHeadReader
     private static readonly Func<HttpStatusLine, HttpResponseHeader, bool> DefersNoHeader = static (_, _) => false;
 
     private readonly HttpLineReader lines;
-    private bool sawHttp1StatusLine;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="HttpResponseHeadReader" /> class.
@@ -214,7 +213,7 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Gets what tells whether an earlier response on the connection was HTTP/1.x
-    /// (<see cref="Http1VersionSeen" />), so an HTTP/2 status line now is a version mismatch.
+    /// (<see cref="Http1VersionSeen" />), so a first line that is no status line now is an invalid one, not HTTP/0.9.
     /// </summary>
     internal Func<bool> HttpVersionSeenBefore { get; init; } = NeverSwitched;
 
@@ -851,9 +850,8 @@ internal sealed class HttpResponseHeadReader
 
     /// <summary>
     /// Parses a status line as an HTTP/2 or HTTP/3 stream's when the heads are one's; else fails
-    /// one naming HTTP/2 or HTTP/3 over HTTP/1.x (<see cref="HttpStatusLine.NamesHttp2OrHttp3" />) as an HTTP/2-built
-    /// curl does on every platform (upstream test1704, measured, BL-2715 and BL-3270 Notes); and else parses
-    /// it as HTTP/1.x.
+    /// one naming HTTP/2 or HTTP/3 over HTTP/1.x (<see cref="HttpStatusLine.NamesHttp2OrHttp3" />) as curl 8.24.0
+    /// does on every platform (upstream test1704, ADR-2030); and else parses it as HTTP/1.x.
     /// </summary>
     /// <exception cref="HttpTransferException">The line is refused or malformed.</exception>
     private HttpStatusLine ParseStatusLine(string line)
@@ -870,20 +868,11 @@ internal sealed class HttpResponseHeadReader
 
         if (HttpStatusLine.NamesHttp2OrHttp3(line))
         {
-            throw HttpStatusLine.RefusalOverHttp1(line, IsWithoutHttp2());
+            throw HttpStatusLine.RefusalOverHttp1(line);
         }
 
-        sawHttp1StatusLine = true;
         return HttpStatusLine.Parse(line);
     }
-
-    /// <summary>
-    /// Tells whether this first HTTP/2 status line over HTTP/1.x comes from a curl built without
-    /// HTTP/2 (Schannel on Windows): no h2c upgrade was asked and no HTTP/1.x response was seen on
-    /// the connection yet, since a later one is a version mismatch (exit 8) as upstream test471 says.
-    /// </summary>
-    private bool IsWithoutHttp2() =>
-        OperatingSystem.IsWindows() && !AsksH2cUpgrade && !sawHttp1StatusLine && !HttpVersionSeenBefore();
 
     /// <summary>
     /// Parses a status line as <see cref="ParseStatusLine" /> does, except that a status code
