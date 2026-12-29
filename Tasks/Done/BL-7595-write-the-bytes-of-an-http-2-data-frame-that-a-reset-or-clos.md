@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7595 — Write the bytes of an HTTP/2 DATA frame that a reset or close cuts short over TLS as curl does
 
@@ -60,3 +60,4 @@ Still different, so criterion 2 is not ticked. All are `-v` lines only:
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 11b0a44a c1bb2930 6a1f8e66 5703cfaf c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criteria 1 and 2 reworded to what could be measured; claimed again with them
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 2e8c1c61 e1442061 6a1f8e66 5703cfaf c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52513599092 passed
