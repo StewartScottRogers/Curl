@@ -177,13 +177,19 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
             return null;
         }
 
-        return DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) switch
+        if (DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) is not { } challenge)
         {
-            // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596).
-            { Qop: null, Algorithm.IsSession: false } challenge => (challenge, string.Empty, 0),
-            { Qop: not null } challenge => ReadCountOf(challenge, DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!),
-            _ => null,
-        };
+            return null;
+        }
+
+        if (challenge.Qop is not null)
+        {
+            return ReadCountOf(challenge, DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!);
+        }
+
+        // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596). A -sess
+        // challenge without a qop never reads (DigestChallengeBuilder.Build).
+        return (challenge, string.Empty, 0);
     }
 
     private static (DigestChallenge Challenge, string ClientNonce, uint NonceCount)? ReadCountOf(DigestChallenge challenge, IReadOnlyList<KeyValuePair<string, string>> pairs) =>
