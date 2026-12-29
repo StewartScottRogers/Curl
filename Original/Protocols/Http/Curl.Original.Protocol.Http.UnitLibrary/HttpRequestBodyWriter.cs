@@ -400,7 +400,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         trailerSource = stream?.Content as IUploadTrailerSource;
         lastChunk = null;
         sendingStream = stream;
+        isContentAtHand = stream is { IsContentAtHand: true };
     }
+
+    // Whether the body being sent is read without waiting on anyone (StreamBody.IsContentAtHand).
+    private bool isContentAtHand;
 
     /// <summary>
     /// Writes and flushes <see cref="HeldHead" /> if it has not been sent yet; does nothing
@@ -894,8 +898,11 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         if (!RacesResponse || BlocksBeforeHead(stream))
         {
             ValueTask<int> plainRead = StartRead(stream, buffer, cancellationToken);
-            waitedOnSource = !plainRead.IsCompleted;
-            return waitedOnSource ? ReadOutOfTurnAsync(plainRead.AsTask(), cancellationToken) : plainRead;
+            bool isPending = !plainRead.IsCompleted;
+
+            // curl reads a source at hand in one call, so a read of it that pends here is no wait on the source.
+            waitedOnSource = isPending && !isContentAtHand;
+            return isPending ? ReadOutOfTurnAsync(plainRead.AsTask(), cancellationToken) : plainRead;
         }
 
         CancellationTokenSource reading = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -915,7 +922,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// Tells whether <paramref name="stream" /> blocks curl while it is read (<see cref="IRewindableUpload.BlocksWhileRead" />) and the
     /// HTTP/1.x request head has not gone out: curl sends the two together, so the head waits for the first piece (measured, BL-7527 Notes).
     /// </summary>
-    private bool BlocksBeforeHead(Stream stream) => !heldHead.IsEmpty && EarlyResponseRead is not null && Blocks(stream);
+    private bool BlocksBeforeHead(Stream stream) => !heldHead.IsEmpty && EarlyResponseRead is not null && (isContentAtHand || Blocks(stream));
 
     private static bool Blocks(Stream stream) => stream is IRewindableUpload { BlocksWhileRead: true };
 

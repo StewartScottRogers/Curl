@@ -21,6 +21,8 @@
     It then writes five files to OutDirectory:
 
       request.bin   the raw request bytes, every connection's in the order accepted
+      reads.txt     HTTP mode only: one line per read the server made, "<connection> <bytes>",
+                    which shows how curl split its writes (one TLS record a read with -Tls)
       stdout.bin    curl's standard output, byte for byte
       stderr.txt    curl's standard error, byte for byte
       exitcode.txt  curl's exit code, as decimal digits with no line ending
@@ -987,10 +989,13 @@ function ConvertTo-CommandLineArgument {
     return $builder.ToString()
 }
 
+# The size of every read the HTTP server makes, "<connection> <bytes>", written to reads.txt.
+$readSizes = [System.Collections.Generic.List[string]]::new()
+
 # The server runs in its own runspace so curl can run in this one. It returns one
 # byte array per connection served.
 $serveConnections = {
-    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor)
+    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1058,6 +1063,7 @@ $serveConnections = {
                     break  # The read wait passed without a byte: take what arrived.
                 }
                 if ($count -le 0) { break }
+                $ReadSizes.Add("$served $count")
                 $received.Write($buffer, 0, $count)
             }
             if ($DelayMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DelayMilliseconds) }
@@ -1095,6 +1101,7 @@ $serveConnections = {
                         break
                     }
                     if ($count -le 0) { break }
+                    $ReadSizes.Add("$served $count")
                     $received.Write($buffer, 0, $count)
                     [byte[]] $pending = $received.ToArray()[$nextRequestStart..([int] $received.Length - 1)]
                     if ($answered -lt $AnswerHeld -and (Test-RequestComplete -Received $pending -Length $pending.Length)) {
@@ -3967,7 +3974,7 @@ try {
     } else {
         # One connection per Response entry unless -Connections says otherwise, so a --retry attempt after a 503 is answered with the next entry (BL-3825).
         $serveConnectionCount = if ($PSBoundParameters.ContainsKey('Connections') -or $AnswerHeldRequests -gt 0) { $Connections } else { [Math]::Max(1, $Response.Count) }
-        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds)
+        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes)
     }
     if ($null -ne $server) { $serverRun = $server.BeginInvoke() }
 
@@ -4069,6 +4076,7 @@ foreach ($request in $requests) {
 }
 
 if (-not $NoServer -and -not $Tftp) { [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'request.bin'), $requestBytes.ToArray()) }
+if ($readSizes.Count -gt 0) { [System.IO.File]::WriteAllLines((Join-Path $OutDirectory 'reads.txt'), $readSizes) }
 [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'stdout.bin'), $stdout.ToArray())
 [System.IO.File]::WriteAllBytes((Join-Path $OutDirectory 'stderr.txt'), $stderr.ToArray())
 [System.IO.File]::WriteAllText((Join-Path $OutDirectory 'exitcode.txt'), [string] $exitCode, [System.Text.Encoding]::ASCII)

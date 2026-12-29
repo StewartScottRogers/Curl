@@ -30,6 +30,14 @@ internal sealed class MultipartBodySegments(Encoding textEncoding) : IDisposable
     internal long? Length => lengthIsKnown ? knownLength : null;
 
     /// <summary>
+    /// Gets a value indicating whether every segment is read from memory or a file: none is standard input, a pipe
+    /// or a callback, which may keep a read waiting.
+    /// </summary>
+    internal bool IsAtHand { get; private set; } = true;
+
+    internal void MarkNotAtHand() => IsAtHand = false;
+
+    /// <summary>
     /// Gets a value indicating whether a part's data was refused by its encoder, which fails the
     /// body once every file has been opened, as curl fails it only when it reaches that data.
     /// </summary>
@@ -83,6 +91,7 @@ internal sealed class MultipartBodySegments(Encoding textEncoding) : IDisposable
             encoded.ReadsSourceOncePerRead = true;
         }
 
+        MarkNotAtHand();
         AddStream(content, length);
         callbackSegments.Add(segments.Count - 1);
         if (length is { } known)
