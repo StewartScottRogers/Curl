@@ -26,7 +26,7 @@ public sealed class FitnessExt166Tests
         await using var channel = new CapsuleDatagramChannel(new ScriptedConnection([]) { ReadException = reset }, Proxy);
         Diagnostics.Arrange("read failure", reset.GetType().Name);
 
-        var exception = await Assert.ThrowsExactlyAsync<SocketException>(() => channel.ReceiveAsync(new byte[8], CancellationToken.None).AsTask());
+        var exception = await Assert.ThrowsExactlyAsync<UdpTunnelBrokenException>(() => channel.ReceiveAsync(new byte[8], CancellationToken.None).AsTask());
         Diagnostics.Act("socket error code", exception.SocketErrorCode);
 
         Diagnostics.Assert("socket error code", SocketError.ConnectionReset, exception.SocketErrorCode);

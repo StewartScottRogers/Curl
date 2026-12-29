@@ -28,6 +28,7 @@ public sealed partial class TcpConnector
         }
         catch (Exception caught)
         {
+            MarkIfCanceledAwaitingConnectReply(caught);
             exception = ExceptionDispatchInfo.Capture(caught);
         }
 

@@ -1,0 +1,39 @@
+# ADR-2039: A broken CONNECT-UDP tunnel ends as the connect it is part of
+
+Decided by Claude under Stewart's delegation, 2026-12-29 (BL-7598). Supersedes ADR-1987, and in part ADR-1986 (its
+`--connect-timeout` row).
+
+## Context
+
+curl 8.24.0 was measured on Windows and Linux with `--http3-only -p -x` through loopback proxies that speak HTTP/1.1 and,
+with `--proxy-http2`, HTTP/2. On Linux the proxy ran beside curl: Docker's relay turns a reset into a clean close.
+
+| The tunnel | curl 8.24.0 |
+| --- | --- |
+| any failure once the TCP connection to the proxy is open, with or without a reply, over both versions | `%{num_connects}` 1; 0 when the proxy refused the connection |
+| no complete reply before `--connect-timeout` | 28 `Proxy CONNECT aborted due to timeout` |
+| open and silent, `--connect-timeout 3` | 28 `Connection timed out after N milliseconds` in every run on Linux, and on Windows whenever the reply took 700 ms; 55, ngtcp2's handshake expiry, in some Windows runs with an immediate reply |
+| a read of the proxy's connection fails | 56 with the socket error's, the TLS library's or the HTTP/2 stream's own words |
+| a write fails, HTTP/1.1 proxy | 55 `Send failure: ...` |
+| a write fails, HTTP/2 proxy | 56 |
+
+ADR-1986 and ADR-1987 took exit 55 for `--connect-timeout`. Both timers run for the same length: curl's connect limit from
+the connect's start, ngtcp2's from the handshake's. ngtcp2's can be seen first only when both end in the same millisecond.
+
+## Decision
+
+- `MultiplexedConnectResult.IsTcpConnectedBeforeFailure` says that the proxy was connected, and the engine counts it. A
+  cancellation carries the same.
+- `--connect-timeout` ends a silent handshake in a tunnel with exit 28 and `Connection timed out after N milliseconds`, and
+  an awaited CONNECT-UDP reply with the words of a CONNECT's.
+- `HttpTransferDeadline` no longer keeps exit 55: no connector gives it at the limit any more.
+- `UdpTunnelBrokenException` keeps the failed read, or the failed write of an HTTP/2 stream, so `QuicDialer` words it through
+  `CurlSocketErrorText` as every protocol does.
+- A read of the tunnel that the QUIC loop's own cancel aborts keeps `SocketError.OperationAborted`, which the loop takes for
+  its cancel (BL-5565). As a broken tunnel it failed 1 of 72 working transfers on Windows with exit 56; with the fix, 0 of 360.
+
+## Consequences
+
+A tunnel the proxy closes cleanly stays exit 56 at once, where curl waits for a time limit
+(`Documentation/Known-Upstream-Curl-Defects.md`). Whether a reset is seen by the read (56) or by the write (55) of an HTTP/1.1
+tunnel depends on which comes first, in curl as in Curl.

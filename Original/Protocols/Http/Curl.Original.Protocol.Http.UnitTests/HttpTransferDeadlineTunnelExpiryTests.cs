@@ -4,23 +4,13 @@ using Curl.Protocol.Abstractions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// Pins BL-7422 (ADR-1987): <c>--connect-timeout</c> ending a silent handshake inside a CONNECT-UDP tunnel is the
-/// connector's exit 55, as curl 8.24.0's, and every other connect it ends is still exit 28.
+/// Pins ADR-2039 (BL-7598): a connect <c>--connect-timeout</c> ends is exit 28 whatever failure the connector gives as the
+/// limit passes, ngtcp2's handshake expiry inside a CONNECT-UDP tunnel included.
 /// </summary>
 [TestClass]
 public sealed class HttpTransferDeadlineTunnelExpiryTests
 {
     private const string HandshakeExpired = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
-
-    [TestMethod]
-    public async Task ConnectAsync_TunnelHandshakeExpiresAtTheConnectTimeout_GivesTheConnectorsExit55()
-    {
-        var (result, events) = await EndedByConnectTimeoutAsync(connector => connector.Finish(ConnectResult.Failed(CurlExitCode.SendError, HandshakeExpired)));
-
-        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
-        Assert.AreEqual(HandshakeExpired, result.ErrorMessage);
-        Assert.IsEmpty(events.Info, "The connector has reported its line already.");
-    }
 
     [TestMethod]
     public async Task ConnectAsync_DirectConnectTheConnectTimeoutEnds_GivesExit28()
@@ -34,7 +24,7 @@ public sealed class HttpTransferDeadlineTunnelExpiryTests
 
     [TestMethod]
     [DataRow(CurlExitCode.SendError, "Send failure: Connection was aborted")]
-    [DataRow(CurlExitCode.CouldntConnect, HandshakeExpired)]
+    [DataRow(CurlExitCode.SendError, HandshakeExpired)]
     public async Task ConnectAsync_AnotherFailureAsTheConnectTimeoutPasses_GivesExit28(CurlExitCode exitCode, string message)
     {
         var (result, _) = await EndedByConnectTimeoutAsync(connector => connector.Finish(ConnectResult.Failed(exitCode, message)));

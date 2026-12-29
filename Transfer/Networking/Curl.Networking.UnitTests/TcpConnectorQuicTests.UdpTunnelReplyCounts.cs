@@ -91,10 +91,10 @@ public sealed partial class TcpConnectorQuicTests
             async () => await TunnelConnector(_ => proxy).ConnectMultiplexedAsync(TunnelTarget() with { Events = events }, maxTime.Token));
 
         var carried = ConnectResult.CarriedBy(canceled);
-        Assert.AreEqual(bytes > 0, carried is not null);
-        Assert.AreEqual(bytes > 0 ? 200 : 0, carried?.ProxyConnectResponseCode ?? 0);
-        Assert.AreEqual(headers, carried?.ConnectReplyHeadersStored ?? 0);
-        Assert.AreEqual((long)bytes, carried?.ProxyConnectHeaderBytes ?? 0);
+        Assert.IsNotNull(carried, "The proxy was connected, so curl counts the connection (BL-7598).");
+        Assert.AreEqual(bytes > 0 ? 200 : 0, carried.ProxyConnectResponseCode);
+        Assert.AreEqual(headers, carried.ConnectReplyHeadersStored);
+        Assert.AreEqual((long)bytes, carried.ProxyConnectHeaderBytes);
         Assert.AreEqual(reply[..bytes], string.Concat(events.Heads));
     }
 

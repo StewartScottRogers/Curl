@@ -70,9 +70,7 @@ public sealed partial class TcpConnector
     {
         var isTcpConnected = ConnectResult.CarriedBy(canceled)?.IsTcpConnectedBeforeFailure == true;
         var isEndedByMaxTime = IsConnectLimitMaxTime || isTcpConnected;
-        var message = canceled.Data[AwaitingConnectReplyKey] is true && !IsConnectLimitMaxTime
-            ? ProxyConnectTimedOutMessage
-            : ConnectionTimeoutMessage(milliseconds, isEndedByMaxTime);
+        var message = ConnectLimitMessage(canceled, isTcpConnected, milliseconds);
         target.Events.ReportInfo(message);
         if (!isEndedByMaxTime)
         {
@@ -81,6 +79,12 @@ public sealed partial class TcpConnector
 
         return TimedOutFailure(canceled, message);
     }
+
+    // The words alone, a CONNECT's and a CONNECT-UDP's reply being awaited in the same ones.
+    private string ConnectLimitMessage(OperationCanceledException canceled, bool isTcpConnected, long milliseconds) =>
+        canceled.Data[AwaitingConnectReplyKey] is true && !IsConnectLimitMaxTime
+            ? ProxyConnectTimedOutMessage
+            : ConnectionTimeoutMessage(milliseconds, IsConnectLimitMaxTime || isTcpConnected);
 
     // The exit 28 failure of a resolve its limit ended. curl 8.24.0 prints "Resolving timed out after N milliseconds", except
     // for a DoH server that never answers when --connect-timeout, not -m, ended it: then "Connection timeout after N ms"
@@ -119,8 +123,16 @@ public sealed partial class TcpConnector
     // curl 8.24.0's words for --connect-timeout passing while a CONNECT's reply is awaited; -m keeps multi.c's (STD-558).
     private const string ProxyConnectTimedOutMessage = "Proxy CONNECT aborted due to timeout";
 
-    // Marks a cancellation that came while a CONNECT's reply was awaited.
+    // Marks a cancellation that came while a CONNECT's or CONNECT-UDP's reply was awaited.
     private const string AwaitingConnectReplyKey = "Curl.TcpConnector.AwaitingConnectReply";
+
+    private static void MarkIfCanceledAwaitingConnectReply(Exception exception)
+    {
+        if (exception is OperationCanceledException canceled)
+        {
+            canceled.Data[AwaitingConnectReplyKey] = true;
+        }
+    }
 
     // The exit 28 failure of a connect its limit ended, carrying the resolve's timings and whatever the cancellation
     // carried: that the TCP connection was open (STD-231), its end points, and a proxy's reply to the CONNECT (STD-238).
