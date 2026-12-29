@@ -382,7 +382,6 @@ public sealed class DigestAuthenticatorTests
     [DataRow("Basic dTpw", DisplayName = "Not Digest")]
     [DataRow("", DisplayName = "Sent without a header")]
     [DataRow("Digest username=\"u\", realm=\"r\", uri=\"/\", cnonce=\"c\", nc=00000001, qop=auth, response=\"x\"", DisplayName = "No nonce")]
-    [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", response=\"x\"", DisplayName = "No qop")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", nc=00000001, qop=auth, response=\"x\"", DisplayName = "No cnonce")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", cnonce=\"c\", qop=auth, response=\"x\"", DisplayName = "No nc")]
     [DataRow("Digest username=\"u\", realm=\"r\", nonce=\"abc\", uri=\"/\", cnonce=\"c\", nc=zz, qop=auth, response=\"x\"", DisplayName = "An nc that is not hexadecimal")]
@@ -398,6 +397,19 @@ public sealed class DigestAuthenticatorTests
         diagnostics.Diff("Authorization", sent, value);
         diagnostics.Assert("Authorization", sent, value);
         Assert.AreEqual(sent, value);
+    }
+
+    [TestMethod]
+    public void RepeatAuthorization_AnswerWithoutQop_HashesTheRequestsOwnTarget()
+    {
+        DigestAuthenticator authenticator = new(Encoding.UTF8, () => "c");
+        string[] challenges = ["Digest realm=\"r\", nonce=\"abc\""];
+        NetworkCredential credential = new("u", "p");
+        string sent = authenticator.CreateAuthorization(Request(credential, "/a", HttpAuthSchemes.Digest), challenges)!;
+
+        string value = authenticator.RepeatAuthorization(Request(credential, "/b", HttpAuthSchemes.Digest), sent);
+
+        Assert.AreEqual(authenticator.CreateAuthorization(Request(credential, "/b", HttpAuthSchemes.Digest), challenges), value);
     }
 
     [TestMethod]
@@ -444,7 +456,6 @@ public sealed class DigestAuthenticatorTests
         "unused",
         "Digest realm=\"r\", nonce=\"abc\"",
         "Digest username=\"u\",realm=\"r\",nonce=\"abc\",uri=\"/64\",response=\"fc3de222db74c3ec88aabb5510c76f80\"",
-        DisplayName = "No qop")]
     [DataRow(
         "unused",
         "Digest realm=\"r\", nonce=\"abc\", opaque=\"op\", algorithm=MD5",
