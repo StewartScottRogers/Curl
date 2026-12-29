@@ -51,3 +51,11 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windo
 - A forward-proxy hop followed by a tunnel, or the reverse, still starts the second hop without `Proxy-Authorization` and answers its 407. curl sends the
   last answer at once, also a Basic one to another proxy, and gives up when that proxy refuses it. Curl needs one more request there, and succeeds where curl
   ends with the 407. No credential goes to a target or another proxy, so this stays as it is.
+
+## Amendment, 2026-12-29 (BL-7596): the nonce count after a final 401
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows (BL-7596 Notes).
+
+- A transfer that ends with a 401 whose Digest challenge has no `stale=true`, after it sent a Digest answer, keeps that answer: curl does not decode such a
+  challenge, so the next perform sends the old nonce again with its count one on, whatever nonce the 401 named. Curl used to answer the new challenge with `nc=00000001`.
+- A `stale=true` challenge replaces the nonce and starts the count again, as before.
