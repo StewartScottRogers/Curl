@@ -1,5 +1,5 @@
 ---
-id: BL-7582
+id: BL-7584
 title: Load a PEM DSA client certificate with a 2048-bit key on Windows
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-28
 completed:
 ---
-# BL-7582 — Load a PEM DSA client certificate with a 2048-bit key on Windows
+# BL-7584 — Load a PEM DSA client certificate with a 2048-bit key on Windows
 
 ## Goal
 

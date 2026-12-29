@@ -36,7 +36,7 @@ The test makes a new random key each time and uses the right password, so some f
 - Fix: `Pkcs12DsaPrivateValue` writes the value as long as q on Windows (OpenSSL path); a refused import now says `system error 0x... importing the private key`.
 - After the fix: over 1700 loads with sign-and-verify (1024, 2048, 3072-bit files; every third key with 1, 2 or many leading zero bytes; 1 and 8 at a time), 0 failures; key folder counts unchanged across them.
 - Key folders: a *refused* import leaves a DSS key file behind (Windows' own behaviour). The loops that found the cause left about 40 files under `%APPDATA%\Microsoft\Crypto\DSS`; none were deleted. So the refusal is pinned with a stand-in, not a real import.
-- The Schannel build hands the file to Windows' import unchanged, as Windows curl does. The PEM path fails for every 2048-bit DSA key: BL-7582.
+- The Schannel build hands the file to Windows' import unchanged, as Windows curl does. The PEM path fails for every 2048-bit DSA key: BL-7584.
 - `dotnet build -warnaserror` clean; CI run 52450794275 passed; Measure-CodeQuality on Curl.Networking.UnitLibrary 0 failing members. `dotnet format` reports import ordering in `OpenSslSuiteBChain.cs` and `SslStreamConnection.cs`, which this task did not change.
 
 ## Log
