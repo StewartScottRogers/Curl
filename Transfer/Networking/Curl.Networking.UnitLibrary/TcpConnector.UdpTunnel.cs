@@ -343,7 +343,7 @@ public sealed partial class TcpConnector
 
     /// <summary>
     /// The failure of a CONNECT-UDP that did not open a tunnel and has no answer to try: the
-    /// authenticator's own <paramref name="answerFailure" /> when it gave one, else exit 56 for a reply
+    /// authenticator's own <paramref name="answerFailure" /> when it gave one, else the reply's own exit code for one
     /// curl gives up on, exit 7 <c>CONNECT-UDP tunnel failed, response &lt;n&gt;</c> for any other
     /// status, also reported as <c>-v</c> repeats it (measured, BL-942).
     /// </summary>
@@ -359,11 +359,15 @@ public sealed partial class TcpConnector
             return MultiplexedConnectResult.Failed(answerFailure.ExitCode, answerFailure.ErrorMessage!);
         }
 
-        var (exitCode, message) = reply.FailureMessage is { } failureMessage
-            ? (reply.FailureExitCode, failureMessage)
-            : (CurlExitCode.CouldntConnect, $"CONNECT-UDP tunnel failed, response {reply.StatusCode}");
-        target.Events.ReportInfo(message);
-        return MultiplexedConnectResult.Failed(exitCode, message);
+        if (reply.FailureMessage is { } failureMessage)
+        {
+            ConnectTunnelVerboseLines.ReportReplyFailure(target.Events, reply);
+            return MultiplexedConnectResult.Failed(reply.FailureExitCode, failureMessage);
+        }
+
+        var refused = $"CONNECT-UDP tunnel failed, response {reply.StatusCode}";
+        target.Events.ReportInfo(refused);
+        return MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, refused);
     }
 
     /// <summary>

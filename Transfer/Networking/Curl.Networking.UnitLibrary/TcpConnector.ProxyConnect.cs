@@ -109,7 +109,7 @@ public sealed partial class TcpConnector
         var answersChallenge = kept is not null;
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
-        var lastStatusReply = new StrongBox<(int StatusCode, int HeaderCount)>();
+        var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
         var holdsDigestNonce = new StrongBox<bool>();
         while (true)
         {
@@ -118,7 +118,7 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastStatusReply = lastStatusReply, HoldsDigestNonce = holdsDigestNonce },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);

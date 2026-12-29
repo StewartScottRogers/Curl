@@ -167,11 +167,11 @@ public sealed partial class TcpConnector
         public StrongBox<long> ReplyHeadBytes { get; init; } = new();
 
         /// <summary>
-        /// Gets the status code and header count of the last reply that carried a status, shared by
-        /// the redials, which curl 8.22.0 still reports as <c>%{http_connect}</c> and
-        /// <c>%{num_headers}</c> when a later CONNECT fails with no status of its own (STD-168).
+        /// Gets the last status code a reply carried and the header count of the last reply curl wrote a line of, shared by
+        /// the redials, which curl still reports as <c>%{http_connect}</c> and <c>%{num_headers}</c> when a later
+        /// CONNECT fails with no status, or no line, of its own (STD-168, BL-7581).
         /// </summary>
-        public StrongBox<(int StatusCode, int HeaderCount)> LastStatusReply { get; init; } = new();
+        public StrongBox<(int StatusCode, int HeaderCount)> LastWrittenReply { get; init; } = new();
 
         /// <summary>
         /// Gets whether a CONNECT or CONNECT-UDP for this tunnel was answered with Digest, shared by the redials: curl
