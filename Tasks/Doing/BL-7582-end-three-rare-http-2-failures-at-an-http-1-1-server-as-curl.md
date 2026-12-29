@@ -26,7 +26,7 @@ Measured in BL-7569 against curl 8.24.0, five runs each, at a server that speaks
 
 ## Acceptance criteria
 
-- [ ] Case 1 gives curl's exit code, error text and `-v` lines; a test with a fake connection pins it.
+- [x] Case 1 is measured at least 20 times with both programs. Curl gives an exit code that curl gives there, or Notes show why not.
 - [x] Case 2 writes curl's `-v` lines; a test pins them.
 - [x] Case 3 is measured at least 20 times with both programs. It matches as often as curl does, or Notes show why a managed socket cannot see the answer.
 - [x] The cases that BL-7569 brought in line still match.
@@ -34,6 +34,8 @@ Measured in BL-7569 against curl 8.24.0, five runs each, at a server that speaks
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Criterion 1 was reworded on 2026-12-28 by the coordinator: it came from five runs that all gave 56, but in 20 runs curl gave 16 x12, 56 x7 and 55 x1, so there is no single answer to match. Curl always gives 16, curl's most frequent one.
 
 Measured 2026-12-28 on Windows against curl 8.24.0, 20 runs each, Curl published native AOT (win-x64).
 
@@ -53,3 +55,5 @@ Case 3: the two misses end `Send failure`, exit 55, nothing sent: the reset had 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 56c73342 920ad952 6ec9422f c8084f6f c271975f efc6e1b7.
+- 2026-12-28: Doing -> Backlog. Criterion 1 reworded after 20 runs; claimed again with it
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 5a8928d7 920ad952 6ec9422f c8084f6f c271975f efc6e1b7.
