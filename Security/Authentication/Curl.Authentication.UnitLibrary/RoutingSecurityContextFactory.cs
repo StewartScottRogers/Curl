@@ -50,20 +50,26 @@ public sealed class RoutingSecurityContextFactory(
             return handBuilt.Create(cached);
         }
 
-        // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
-        // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
-        // It reads FILE, DIR, KCM and KEYRING caches (ADR-1578). When the cache gives it no ticket (a type only the
-        // system library reads, or an expired or missing ticket, which MIT renews from a client keytab) the system
-        // route authenticates without delegation, its failure worded by the hand-built route (ADR-2038).
         if (request.Delegation == SecurityDelegation.Policy)
         {
-            log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route gets no ticket from the cache");
-            return new FallbackSecurityContext(handBuilt.Create(cached), () => SystemWordedByHandBuilt(cached), HandBuiltKerberosSecurityContext.FoundNoUsableTicket);
+            return CreatePolicyContext(request, cached);
         }
 
         // The hand-built route words a failed first step as MIT does, which the system context cannot (ADR-1626).
         log.SecurityContextChosen(request, "system GSS-API, else hand-built", "off Windows the default credentials, falling back when GSS-API is unsupported");
         return new FallbackSecurityContext(SystemWordedByHandBuilt(cached), () => handBuilt.Create(cached), step => step.Status == SecurityContextStatus.NoMechanism);
+    }
+
+    /// <summary>The <c>--delegation policy</c> context off Windows: hand-built, else the system one (ADR-1554, ADR-2038).</summary>
+    private FallbackSecurityContext CreatePolicyContext(SecurityContextRequest request, SecurityContextRequest cached)
+    {
+        // NegotiateAuthentication cannot ask GSS_C_DELEG_POLICY_FLAG, so the system route would send
+        // no delegation for policy; only the hand-built route reads the ticket's ok-as-delegate (ADR-1554).
+        // It reads FILE, DIR, KCM and KEYRING caches (ADR-1578). When the cache gives it no ticket (a type only the
+        // system library reads, or an expired or missing ticket, which MIT renews from a client keytab) the system
+        // route authenticates without delegation, its failure worded by the hand-built route (ADR-2038).
+        log.SecurityContextChosen(request, "hand-built, else system GSS-API", "off Windows the system GSS-API cannot ask delegation by policy, falling back when the hand-built route gets no ticket from the cache");
+        return new FallbackSecurityContext(handBuilt.Create(cached), () => SystemWordedByHandBuilt(cached), HandBuiltKerberosSecurityContext.FoundNoUsableTicket);
     }
 
     /// <summary>The system GSS-API context, its failed first step worded by the hand-built route (ADR-1626).</summary>
