@@ -110,14 +110,14 @@ public sealed class KeptHttpAuthenticationTests
     [DataRow(true, "Digest sent", "Digest sent")]
     [DataRow(false, "Digest sent", null)]
     [DataRow(true, null, null)]
-    public void AuthenticationKeptAfter_FinalDigest401_KeepsTheSentAnswerOnlyWhenItsNonceStays(bool digestStaysAvailable, string? sent, string? keptAnswer)
+    public void AuthenticationKeptAfter_FinalDigest401_KeepsTheSentAnswerOnlyWhenItsNonceStays(bool keepsSentAnswer, string? sent, string? keptAnswer)
     {
         TransferReport report = new()
         {
             ResponseCode = 401,
             ResponseHeaders = [new("WWW-Authenticate", "Digest b")],
             DigestAuthorizationSent = sent,
-            DigestStaysAvailable = digestStaysAvailable,
+            KeepsSentDigestAnswer = keepsSentAnswer,
         };
 
         KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = report }, Kept);

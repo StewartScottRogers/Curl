@@ -180,13 +180,13 @@ internal sealed partial class ManagedEasyTransfer
         };
     }
 
-    // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591). A Digest
-    // challenge without stale=true to an answer that holds its nonce is not decoded by curl 8.24.0, so the next perform sends
+    // A connect that failed got no response, so the last 401's challenges are still the ones to answer (BL-7591). curl 8.24.0's
+    // SSPI build does not take the nonce of a challenge that refuses its answer without stale=true, so the next perform sends
     // that answer again with its count one on, whatever nonce the challenge names (BL-7596).
     private static IReadOnlyList<string> ChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) => result?.Report switch
     {
         { FailedBeforeRequest: true } => kept.DigestChallenges,
-        { DigestStaysAvailable: true, DigestAuthorizationSent: not null } => [],
+        { KeepsSentDigestAnswer: true, DigestAuthorizationSent: not null } => [],
         _ => ChallengesOfLast401(result),
     };
 
