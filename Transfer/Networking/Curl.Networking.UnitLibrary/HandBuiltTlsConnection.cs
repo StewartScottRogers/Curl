@@ -168,7 +168,7 @@ internal sealed class HandBuiltTlsConnection(
         catch (TlsAlertException alert) when (alert.IsFromServer)
         {
             ReportAlertReceivedInOpenSslTrace(alert);
-            throw new MissingCloseNotifyException(await AlertReadFailureAsync(alert.Alert, AlertReadFailureMessage!, cancellationToken).ConfigureAwait(false));
+            throw SslStreamConnection.AlertReadFailureOf(await AlertReadFailureAsync(alert.Alert, AlertReadFailureMessage!, cancellationToken).ConfigureAwait(false));
         }
 
         ThrowWhenEndedWithoutCloseNotify(read, buffer.IsEmpty);

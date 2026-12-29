@@ -71,8 +71,9 @@ public sealed class FitnessStd408Tests
             TicketEvents = events,
         };
 
-        await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+        var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
 
+        CollectionAssert.AreEqual(resetFollows ? new[] { "schannel: recv returned error 56" } : [], failure.VerboseLines.ToArray());
         Assert.HasCount(lines, events.Info);
     }
 
