@@ -104,6 +104,21 @@ public sealed class ConnectReplyHeaderCountingTests
     }
 
     [TestMethod]
+    [DataRow(true, 1, DisplayName = "the proxy was connected and sent no reply")]
+    [DataRow(false, 0, DisplayName = "the proxy was not reached")]
+    public async Task ConnectMultiplexedSessionAsync_FailedWithNoConnectUdpReply_CountsTheConnectionToTheProxyItOpened(bool connected, int count)
+    {
+        ConnectionEndPointRecorder recorder = new();
+        ConnectResult failed = ConnectResult.Failed(CurlExitCode.RecvError, "Proxy CONNECT aborted").WithTcpConnectedBeforeFailure(connected);
+        EndPointRecordingConnector connector = new(new AnsweringConnector(() => failed), recorder);
+
+        await connector.ConnectMultiplexedSessionAsync(new ConnectTarget("h", 443, true), _ => throw new AssertFailedException("opened"), CancellationToken.None);
+
+        TransferResult result = recorder.ReportOn(TransferResult.Failure(CurlExitCode.RecvError, "Proxy CONNECT aborted"));
+        Assert.AreEqual(count, result.Report?.ConnectionCount ?? 0);
+    }
+
+    [TestMethod]
     public async Task ConnectMultiplexedSessionAsync_CancelledAfterAConnectUdpReply_RecordsTheReply()
     {
         ConnectionEndPointRecorder recorder = new();

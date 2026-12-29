@@ -88,6 +88,30 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    public async Task OpenUdpTunnelAsync_WhenAnH2ProxyStaysSilentUntilTheConnectTimeout_FailsWithTheConnectsWords()
+    {
+        // curl --proxy-http2 --connect-timeout 3: curl: (28) Proxy CONNECT aborted due to timeout (BL-7598)
+        var time = new ManualTimeProvider();
+        var proxyTls = new CapsuleQuicProxyConnection(string.Empty, null) { StaysSilent = true };
+        var connector = new TcpConnector(
+            new FakeDnsResolver(ProxyAddress),
+            new FakeTcpDialer { DialOutcome = _ => new ScriptedConnection([]) },
+            new AlpnRecordingTlsProvider(proxyTls, "h2"),
+            time,
+            HttpProxyTunnelOptions.Default with { ProxyHttp2 = true },
+            connectTimeout: TimeSpan.FromSeconds(3));
+
+        var opening = connector.OpenUdpTunnelAsync(new ConnectTarget("example.test", 443, UseTls: false) { Proxy = HttpsProxy }, CancellationToken.None).AsTask();
+        await proxyTls.Waiting.Task;
+        time.Advance(3000);
+        var result = await opening;
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual("Proxy CONNECT aborted due to timeout", result.ErrorMessage);
+        Assert.IsTrue(proxyTls.IsDisposed);
+    }
+
+    [TestMethod]
     public void ConnectUdpHeaderFields_WithProxyAuthorization_SendsItLast()
     {
         var fields = Http2ProxyTunnelConnection.ConnectUdpHeaderFields("::1", 443, HttpsProxy, "Basic dTpw");

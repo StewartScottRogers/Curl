@@ -61,11 +61,10 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
-    [DataRow(null, 10000, DisplayName = "ngtcp2's own 10 s")]
-    [DataRow(3000, 3000, DisplayName = "--connect-timeout 3")]
-    public async Task ConnectMultiplexedAsync_WhenTheTunnelStaysSilent_FailsWithExit55sHandshakeExpiry(int? connectTimeout, int elapsed)
+    [DataRow(null, 10000, CurlExitCode.SendError, "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT", DisplayName = "ngtcp2's own 10 s")]
+    [DataRow(3000, 3000, CurlExitCode.OperationTimedOut, "Connection timed out after 3000 milliseconds", DisplayName = "--connect-timeout 3 (BL-7598)")]
+    public async Task ConnectMultiplexedAsync_WhenTheTunnelStaysSilent_FailsAsTheLimitThatPassedDoes(int? connectTimeout, int elapsed, CurlExitCode exitCode, string message)
     {
-        // curl: (55) ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT, --connect-timeout too.
         var time = new ManualTimeProvider();
         var proxy = new CapsuleQuicProxyConnection(UpgradeReply, null) { StaysSilent = true };
         var events = new RecordingTransferEvents();
@@ -76,8 +75,8 @@ public sealed partial class TcpConnectorQuicTests
         time.Advance(elapsed);
         var result = await connecting;
 
-        AssertTunnelFailure(result, events, CurlExitCode.SendError, "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT");
-        CollectionAssert.Contains(events.Info, "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT");
+        AssertTunnelFailure(result, events, exitCode, message);
+        CollectionAssert.Contains(events.Info, message);
     }
 
     [TestMethod]
