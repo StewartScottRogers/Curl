@@ -67,6 +67,17 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.AreEqual(2, tickets);
     }
 
+    // curl's Schannel build calls every message after the handshake a renegotiation, so a request for a certificate is
+    // reported as a ticket is (BL-7586).
+    [TestMethod]
+    public async Task ReadAsync_SchannelBuildAfterATicketAndACertificateRequest_ReportsBoth()
+    {
+        var (messages, read) = await ReadAfterTicketRecordsAsync(SchannelBuild, ticketRecords: 1, requestsCertificate: true);
+
+        Assert.AreEqual("hello", read);
+        Assert.HasCount(2, messages);
+    }
+
     [TestMethod]
     public async Task ReadAsync_OverAStreamThatIsNotTls13_ReportsNoTicket()
     {
@@ -94,7 +105,7 @@ public sealed partial class HandBuiltTlsProviderTests
 
     // Handshakes with the in-memory TLS 1.3 server, which then sends each ticket in its own
     // record and "hello"; returns the TLS messages reported and the text the client read.
-    private static async Task<(List<TlsMessageEvent> Messages, string Read)> ReadAfterTicketRecordsAsync(bool matchesSchannelBuild, int ticketRecords)
+    private static async Task<(List<TlsMessageEvent> Messages, string Read)> ReadAfterTicketRecordsAsync(bool matchesSchannelBuild, int ticketRecords, bool requestsCertificate = false)
     {
         using var pki = new OcspTestPki();
         var (client, serverStream) = InMemoryDuplexStream.CreatePair();
@@ -105,6 +116,12 @@ public sealed partial class HandBuiltTlsProviderTests
             for (int ticket = 0; ticket < ticketRecords; ticket++)
             {
                 await records.SendAsync(Curl.Tls.TlsContentType.Handshake, new NewSessionTicket(7200, 0, [(byte)ticket], [9, 9, (byte)ticket], []).Encode());
+            }
+
+            if (requestsCertificate)
+            {
+                // A CertificateRequest with a context of one byte that takes ecdsa_secp256r1_sha256.
+                await records.SendAsync(Curl.Tls.TlsContentType.Handshake, Convert.FromHexString("0D00000C01AA0008000D000400020403"));
             }
 
             await records.SendAsync(Curl.Tls.TlsContentType.ApplicationData, Encoding.ASCII.GetBytes("hello"));

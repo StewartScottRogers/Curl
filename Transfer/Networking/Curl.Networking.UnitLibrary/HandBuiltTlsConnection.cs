@@ -37,7 +37,7 @@ internal sealed class HandBuiltTlsConnection(
     string missingCloseNotifyMessage,
     bool matchesOpenSslBuild) : IConnection
 {
-    private int _ticketsReported;
+    private long _postHandshakeMessagesReported;
 
     private bool _tlsEnded;
 
@@ -111,6 +111,16 @@ internal sealed class HandBuiltTlsConnection(
     /// </summary>
     internal ConnectionStream? ResetAfterAlertTransport { get; init; }
 
+    /// <summary>
+    /// Gets the stream under TLS, whose read-ahead may hold bytes the server sent that the connection no longer has, or
+    /// <see langword="null" /> when nothing reads ahead.
+    /// </summary>
+    internal ConnectionStream? ReadAheadTransport { get; init; }
+
+    private async ValueTask<bool> TransportHoldsMoreAsync() =>
+        HasUnreadTransportBytes(plaintext)
+        || (ReadAheadTransport is not null && !(await ReadAheadTransport.PeekReadAheadBytesAsync(1).ConfigureAwait(false)).IsEmpty);
+
     /// <summary>Gets the clock <see cref="SslStreamConnection.AlertResetWait" /> is measured on.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
@@ -135,7 +145,7 @@ internal sealed class HandBuiltTlsConnection(
         int read;
         try
         {
-            read = await tlsStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            read = await ReadTlsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
         catch (TlsAlertException alert) when (alert.IsFromServer && AlertReadFailureMessage is null)
         {
@@ -174,15 +184,43 @@ internal sealed class HandBuiltTlsConnection(
     private async ValueTask<string> AlertReadFailureAsync(TlsAlertDescription alert, string alertReadFailureMessage, CancellationToken cancellationToken)
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        return lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : WithSchannelStatusOf(alert, alertReadFailureMessage);
+        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : WithSchannelStatusOf(alert, alertReadFailureMessage);
+        if (failureText != TlsFailureMessages.SchannelAbortedReadFailure)
+        {
+            // failf writes the text under -v as well (STD-441); an aborted receive's line comes from its reader.
+            TicketEvents?.ReportInfo(failureText);
+        }
+
+        return failureText;
     }
 
-    // Schannel decrypts a certificate_unknown alert as SEC_E_CERT_UNKNOWN, not the SEC_E_ILLEGAL_MESSAGE of the other alerts
-    // measured on a read (curl 8.24.0, BL-7389); an aborted receive stays as it is.
+    private bool _plaintextReceived;
+
+    // A socket error before any plaintext, met by the read-ahead of -k, ends curl's Schannel build with the failed receive even
+    // where its request met the reset too, exit 56, as SslStreamConnection has it (BL-7416).
+    private async ValueTask<int> ReadTlsAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var read = await tlsStream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            _plaintextReceived |= read > 0;
+            return read;
+        }
+        catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
+        {
+            throw new MissingCloseNotifyException(received);
+        }
+    }
+
+    private string? MetByTheReadAhead(IOException failure) =>
+        ReadAheadTransport is { ReadsAhead: true } && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, !matchesOpenSslBuild) : null;
+
+    // Schannel turns the alert into the status it has for it in a handshake too (curl 8.24.0, BL-7389, BL-7586); an aborted
+    // receive stays as it is.
     private static string WithSchannelStatusOf(TlsAlertDescription alert, string alertReadFailureMessage) =>
-        alert == TlsAlertDescription.CertificateUnknown && alertReadFailureMessage != TlsFailureMessages.SchannelAbortedReadFailure
-            ? SchannelReceivedAlertStatuses.FatalAlertLine(alert)!.Replace("next InitializeSecurityContext failed", "failed to read data from server", StringComparison.Ordinal)
-            : alertReadFailureMessage;
+        alertReadFailureMessage == TlsFailureMessages.SchannelAbortedReadFailure
+            ? alertReadFailureMessage
+            : SchannelReceivedAlertStatuses.FatalReadAlertLine(alert) ?? alertReadFailureMessage;
 
     // The OpenSSL build fails the read with SSL_read's error string for the alert, which its failf also writes under -v,
     // right after the alert's own trace line (measured with curl 8.23.0, STD-401).
@@ -249,7 +287,7 @@ internal sealed class HandBuiltTlsConnection(
     // client reads a record at a time, so when the transport already holds more it takes the next record in now.
     private async ValueTask<bool> TakeInNextRecordWhenTransportHoldsMoreAsync(int read, CancellationToken cancellationToken)
     {
-        if (TicketEvents is null || read == 0 || !HasUnreadTransportBytes(plaintext))
+        if (TicketEvents is null || read == 0 || !await TransportHoldsMoreAsync().ConfigureAwait(false))
         {
             return false;
         }
@@ -299,7 +337,8 @@ internal sealed class HandBuiltTlsConnection(
     }
 
     // The client stream takes each ticket in the clear, one per record from the servers curl
-    // meets, so each ticket received since the last read is reported as one ticket record.
+    // meets, so each ticket received since the last read is reported as one ticket record. A certificate request is reported
+    // as one too: curl's Schannel build calls every message after the handshake a renegotiation (BL-7586).
     private void ReportNewTickets()
     {
         if (TicketEvents is null || tlsStream is not Tls13ClientStream tls13)
@@ -307,7 +346,7 @@ internal sealed class HandBuiltTlsConnection(
             return;
         }
 
-        for (; _ticketsReported < tls13.Handshake.ReceivedTicketCount; _ticketsReported++)
+        for (; _postHandshakeMessagesReported < tls13.Handshake.ReceivedTicketCount + tls13.Handshake.PostHandshakeCertificateRequestCount; _postHandshakeMessagesReported++)
         {
             TicketEvents.ReportTlsMessage(TicketMessage);
         }
@@ -337,13 +376,17 @@ internal sealed class HandBuiltTlsConnection(
                 await ShutdownAsync(tlsStream, cancellationToken).ConfigureAwait(false);
             }
 
-            return await ReadsCloseNotifyAsync(cancellationToken).ConfigureAwait(false) ? plaintext : null;
+            return await ReadsCloseNotifyAsync(cancellationToken).ConfigureAwait(false) ? PlaintextAfterTls() : null;
         }
         catch (IOException)
         {
             return null;
         }
     }
+
+    // A read-ahead may already have taken the server's plain-text reply (STD-429).
+    private IConnection PlaintextAfterTls() =>
+        ReadAheadTransport is { HasReadAheadBytes: true } transport ? new ReadAheadServedConnection(plaintext, transport) : plaintext;
 
     /// <inheritdoc />
     /// <remarks>Sends <c>close_notify</c>, then ends the TCP send side under it.</remarks>
