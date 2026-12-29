@@ -36,6 +36,7 @@ Run test315 on Linux against Curl and the reference curl 8.24.0, find where the 
 - 2026-12-17_1320: 1 of 1 items are gaps.
 - 2026-12-18_1134: 0 of 1 items are gaps.
 - 2026-12-18_2049: 0 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 

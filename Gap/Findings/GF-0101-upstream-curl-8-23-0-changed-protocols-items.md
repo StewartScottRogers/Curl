@@ -46,6 +46,7 @@ Bring these items to Curl when the target moves to 8.23.0.
 - 2026-12-17_1320: 0 of 2 items are gaps. 2 not in this run's measurement.
 - 2026-12-18_1134: 0 of 2 items are gaps. 2 not in this run's measurement.
 - 2026-12-18_2049: 0 of 2 items are gaps. 2 not in this run's measurement.
+- 2026-12-28_2044: 0 of 2 items are gaps. 2 not in this run's measurement.
 
 ## Log
 

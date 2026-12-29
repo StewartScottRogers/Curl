@@ -5,11 +5,11 @@ area: behaviour
 platform: windows
 key: behaviour:progress-meter-tick-races-transfer-start
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-18_2049
-closed:
+closed: 2026-12-28_2044
 regression: false
 items: [behaviour:test344]
 touches: [Curl.Engine.UnitLibrary, Curl.Engine.UnitTests, Curl.Console, Curl.Console.UnitTests]
@@ -33,8 +33,10 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 ## Measurements
 
 - 2026-12-18_2049: 1 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-18_2049: Opened by gap-behaviour.
 - 2026-12-18_2237: Filed BL-6920.
+- 2026-12-28_2044: Closed: run 2026-12-28_2044 measured every item as match or excluded on windows.

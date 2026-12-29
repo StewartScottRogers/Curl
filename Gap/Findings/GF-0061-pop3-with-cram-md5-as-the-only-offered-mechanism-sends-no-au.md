@@ -68,6 +68,7 @@ In Curl.Protocol.Pop3.UnitLibrary's Pop3Login, send AUTH CRAM-MD5 when CAPA offe
 - 2026-12-17_1320: 0 of 1 items are gaps.
 - 2026-12-18_1134: 0 of 1 items are gaps.
 - 2026-12-18_2049: 0 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 
