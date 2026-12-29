@@ -678,7 +678,9 @@ timeout line alone (ADR-1851). A limit spent before the first address is dialled
 after the last start, or at once when no attempt is left running; the first handshake to complete wins and the rest are
 cancelled. Each attempt has its own 10 s handshake timeout, which `--connect-timeout` replaces and `-m` does not (BL-7354), a connect limit writes its lines once (`QuicRaceReport`), and
 `--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
-Inside a CONNECT-UDP tunnel a failure is worded by its own message alone, with no `Failed to connect to` line (BL-7394, ADR-1986).
+Inside a CONNECT-UDP tunnel a failure is worded by its own message alone, with no `Failed to connect to` line (BL-7394, ADR-1986);
+`--connect-timeout` ends the handshake there as `-m` does, exit 28, and `UdpTunnelBrokenException` keeps a failed read, or a failed write to an
+HTTP/2 proxy's stream, so that it is worded through `CurlSocketErrorText` (BL-7598, ADR-2039).
 once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
 under `-v` for a wrong name or pin only (ADR-1781). With `--cert-status` the hello asks for the stapled OCSP response and
@@ -711,7 +713,8 @@ resolved: `TcpConnector.UdpTunnel.cs` dials the proxy, sends curl 8.22.0's CONNE
 `QuicDialer.DialThroughTunnelAsync` a `CapsuleDatagramChannel`, which carries each datagram as an
 RFC 9297 `DATAGRAM` capsule over the proxy connection. An HTTPS proxy that agrees `h2` under `--proxy-http2` gets an
 extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). The connect's result, or what its cancellation
-carries, holds the replies' status, header lines and bytes (`CarryingConnectUdpReplyAsync`, ADR-2037), and
+carries, holds the replies' status, header lines and bytes (`CarryingConnectUdpReplyAsync`, ADR-2037) and that the proxy was
+connected, which `%{num_connects}` counts (ADR-2039), and
 `TcpConnector.CutShortConnectReply.cs` keeps the ended lines of a CONNECT or CONNECT-UDP reply a time limit cut short. Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT

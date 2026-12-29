@@ -188,6 +188,20 @@ public sealed class MultiplexedConnectResultTests
     }
 
     [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void WithTcpConnectedBeforeFailure_OfAFailure_IsKeptByTheOtherCopiesAndTheConnectResult(bool connected)
+    {
+        var failed = MultiplexedConnectResult.Failed(CurlExitCode.RecvError, "gone").WithTcpConnectedBeforeFailure(connected);
+
+        var copy = failed.WithConnectReply(200, 2, 52).WithPeerCertificates([]);
+
+        Assert.AreEqual(connected, copy.IsTcpConnectedBeforeFailure);
+        Assert.AreEqual(connected, copy.ToConnectResult(_ => new SessionConnection()).IsTcpConnectedBeforeFailure);
+        Assert.AreEqual("gone", copy.ErrorMessage);
+    }
+
+    [TestMethod]
     [DataRow(true, -1)]
     [DataRow(false, 0)]
     public void ToConnectResult_OfAFailure_NumbersNoConnectionOnlyWhenRefusedBeforeOpening(bool refused, int expectedNumber)

@@ -1,6 +1,7 @@
 # ADR-1986: A QUIC failure inside a CONNECT-UDP tunnel is worded by itself
 
-Decided by Claude under Stewart's delegation, 2026-12-26 (BL-7394).
+Decided by Claude under Stewart's delegation, 2026-12-26 (BL-7394). Superseded in part by ADR-2039 (a silent tunnel under
+`--connect-timeout`).
 
 ## Context
 
