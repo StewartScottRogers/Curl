@@ -1,9 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Security;
-using System.Security.Authentication;
 using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
+using System.Security.Authentication;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Protocol.Abstractions;
@@ -91,16 +91,36 @@ internal sealed class SslStreamConnection(
     private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
     {
         var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
-        var lostToReset = TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified)
-            && await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : text;
-        if (MatchesSchannelBuild)
+        if (await AlertIsLostToAResetAsync(failure, cancellationToken).ConfigureAwait(false))
         {
-            TicketEvents.ReportInfo(failureText);
+            return TlsFailureMessages.SchannelAbortedReadFailure;
         }
 
-        return failureText;
+        if (MatchesSchannelBuild && text != TlsFailureMessages.SchannelAbortedReadFailure)
+        {
+            TicketEvents.ReportInfo(text);
+        }
+
+        return text;
     }
+
+    private async ValueTask<bool> AlertIsLostToAResetAsync(IOException failure, CancellationToken cancellationToken)
+    {
+        if (!TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified || IsTls12))
+        {
+            return false;
+        }
+
+        // Under -k curl reads as soon as its request is sent, so over TLS 1.2 it loses the alert only to a reset the request
+        // has met by then, as from a server that closes with its alert; a later reset leaves it (BL-7601; measured, curl 8.24.0).
+        return PeerVerified
+            ? await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false)
+            : await transport.HasReadAheadMetResetAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    // The handler that reports the failed read writes an aborted receive's text under -v itself, then these lines (BL-7601).
+    internal static MissingCloseNotifyException AlertReadFailureOf(string text) =>
+        new(text) { VerboseLines = text == TlsFailureMessages.SchannelAbortedReadFailure ? SchannelReceiveErrorLines : [] };
 
     // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
     // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
@@ -175,7 +195,7 @@ internal sealed class SslStreamConnection(
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
-            throw new MissingCloseNotifyException(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
+            throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
         }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {

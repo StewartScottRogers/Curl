@@ -289,7 +289,7 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
             await ReadConnectionAsync(new byte[ReadAheadSize], readCancellation.Token).ConfigureAwait(false);
             return false;
         }
-        catch (IOException failure) when (failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted })
+        catch (IOException failure) when (IsReset(failure))
         {
             return true;
         }
@@ -298,6 +298,38 @@ internal sealed class ConnectionStream(IConnection connection, bool ownsConnecti
             return false;
         }
     }
+
+    /// <summary>
+    /// Tells whether the read-ahead has already met the server's reset, waiting for nothing: its next read failed with it, or
+    /// found the server's end, after which the reset that answers a request sent too late fails the read behind it (BL-7601).
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the read behind the server's end.</param>
+    /// <returns><see langword="true" /> when the connection has been reset or aborted.</returns>
+    public async ValueTask<bool> HasReadAheadMetResetAsync(CancellationToken cancellationToken)
+    {
+        if (_readAhead is not { IsCompleted: true } ended)
+        {
+            return false;
+        }
+
+        try
+        {
+            var chunk = await ended.ConfigureAwait(false);
+            if (chunk.Bytes.IsEmpty)
+            {
+                await connection.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false);
+            }
+
+            return false;
+        }
+        catch (IOException failure)
+        {
+            return IsReset(failure);
+        }
+    }
+
+    private static bool IsReset(IOException failure) =>
+        failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionReset or SocketError.ConnectionAborted };
 
     /// <summary>
     /// Gets a value indicating whether every read fails with an <see cref="IOException" />: the OpenSSL build sends its
