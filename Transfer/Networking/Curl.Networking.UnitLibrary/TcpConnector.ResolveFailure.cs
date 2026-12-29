@@ -101,7 +101,9 @@ public sealed partial class TcpConnector
         ConnectTarget target,
         CancellationToken cancellationToken)
     {
-        var (resolution, fromCache) = await ResolveNotingCacheAsync(host, port, target, cancellationToken).ConfigureAwait(false);
+        // The proxy's TCP connection is open, so the look-up is not told as a phase of its own: curl 8.24.0 words a time limit
+        // during it, and after it, "Connection timed out" (multi.c, the name already counting as resolved; BL-7592).
+        var (resolution, fromCache) = await ResolveNotingCacheAsync(host, port, target with { PhaseProgress = null }, cancellationToken).ConfigureAwait(false);
         if (!resolution.Addresses.Any(address => socksKind != ProxyKind.Socks4 || address.AddressFamily == AddressFamily.InterNetwork))
         {
             var destination = new ConnectDestination(host, port, IsMapped: false, ParseError: null);
