@@ -250,7 +250,7 @@ public sealed partial class TcpConnectorTests
         await ConnectLoggedAsync(connector, TunnelTarget with { Events = events });
 
         Diagnostics.Assert("reply head", TunnelEstablishedReply, string.Concat(events.Heads));
-        AssertTunnelLines(new[] { TunnelEstablishedReply }, events.Heads);
+        AssertTunnelLines(new[] { TunnelEstablishedReply }, new[] { string.Concat(events.Heads) });
     }
 
     private void AssertTunnelLines(string[] expected, IEnumerable<string> actual)

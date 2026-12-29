@@ -1,33 +1,68 @@
 using System.Text;
 
 using Curl.Networking.Fakes;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking;
 
 /// <summary>
-/// Pins a CONNECT reply a time limit cut short whose lines the <c>-D</c> or <c>-i</c> output does not take (BL-7613).
-/// curl 8.24.0, measured on Windows: with stdout closed, <c>-i</c> still ends with exit 28, and a pipe nobody reads holds
-/// curl until somebody does, then exit 28. A failing <c>-D</c> ends curl with exit 23 as the first line arrives; Curl,
-/// which writes a head once it has stopped arriving, ends with 28 there.
+/// Pins a CONNECT reply whose lines the <c>-D</c> or <c>-i</c> output does not take. curl 8.24.0, measured on Windows and
+/// Linux (BL-7619): a failing <c>-D</c> ends it with exit 23 as the status line arrives, whether the rest of the reply
+/// opens the tunnel, refuses it or never comes; and a pipe nobody reads holds curl until somebody does (BL-7613).
 /// </summary>
 public sealed partial class TcpConnectorTests
 {
-    private const string CutReply = "HTTP/1.1 200 OK\r\nA: 1\r\n";
+    private const string StatusLine = "HTTP/1.1 200 OK\r\n";
+    private const string CutReply = StatusLine + "A: 1\r\n";
 
     [TestMethod]
-    public async Task ConnectAsync_WhenTheCutReplyCannotBeWrittenOut_KeepsTheCancellationAndDisposesTheConnection()
+    [DataRow(StatusLine, "A: 1\r\n\r\n", 17, DisplayName = "a complete reply")]
+    [DataRow("HTTP/1.1 403 Forbidden\r\n", "A: 1\r\n\r\n", 24, DisplayName = "a refused reply")]
+    [DataRow(StatusLine, "A: 1\r\n", 17, DisplayName = "a stalled reply")]
+    public async Task ConnectAsync_WhenTheStatusLineCannotBeWrittenOut_EndsWithExit23ThereAndTakesNoOtherLine(string statusLine, string rest, int length)
     {
         var events = new HeadRecordingTransferEvents { Write = () => ValueTask.FromException(new IOException("The pipe is being closed.")) };
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(statusLine + rest)) { ExceptionAfterScript = new OperationCanceledException() };
+        var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
+
+        var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.WriteError, $"client returned ERROR on write of {length} bytes"), (result.ExitCode, result.ErrorMessage));
+        Assert.AreEqual((0, 0L), (result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes));
+        CollectionAssert.AreEqual(new[] { statusLine }, events.Heads);
+        Assert.IsTrue(proxyConnection.IsDisposed);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenALaterLineCannotBeWrittenOut_EndsWithExit23()
+    {
+        var writes = 0;
+        var events = new HeadRecordingTransferEvents { Write = () => ++writes == 1 ? ValueTask.CompletedTask : ValueTask.FromException(new IOException("The pipe is being closed.")) };
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(CutReply + "\r\n"));
+        var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
+
+        var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.WriteError, "client returned ERROR on write of 8 bytes"), (result.ExitCode, result.ErrorMessage));
+        CollectionAssert.AreEqual(new[] { StatusLine, "A: 1\r\n\r\n" }, events.Heads);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenTheRestOfACutReplyCannotBeWrittenOut_KeepsTheCancellationAndDisposesTheConnection()
+    {
+        var writes = 0;
+        var events = new HeadRecordingTransferEvents { Write = () => ++writes == 1 ? ValueTask.CompletedTask : ValueTask.FromException(new IOException("The pipe is being closed.")) };
         var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(CutReply)) { ExceptionAfterScript = new OperationCanceledException() };
         var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
 
         await Assert.ThrowsAsync<OperationCanceledException>(async () => await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None));
 
+        CollectionAssert.AreEqual(new[] { StatusLine, "A: 1\r\n" }, events.Heads);
         Assert.IsTrue(proxyConnection.IsDisposed);
     }
 
     [TestMethod]
-    public async Task ConnectAsync_WhenNobodyTakesTheCutReply_EndsOnceItIsTakenAndDisposesTheConnection()
+    public async Task ConnectAsync_WhenNobodyTakesTheStatusLine_EndsOnceItIsTakenAndDisposesTheConnection()
     {
         var taken = new TaskCompletionSource();
         var events = new HeadRecordingTransferEvents { Write = () => new ValueTask(taken.Task) };

@@ -98,7 +98,7 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual("CONNECT-UDP tunnel failed, response 403", result.ErrorMessage);
         Assert.IsNull(result.Connection);
         Assert.IsTrue(proxy.IsDisposed);
-        CollectionAssert.AreEqual(new[] { refusal }, events.Heads);
+        Assert.AreEqual(refusal, string.Concat(events.Heads));
     }
 
     [TestMethod]
