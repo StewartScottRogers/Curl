@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.ProxyConnect.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7615 — Keep the CONNECT header count of each parallel transfer apart
 
@@ -43,3 +43,4 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 8f724520 92b9419b c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52613834525 passed

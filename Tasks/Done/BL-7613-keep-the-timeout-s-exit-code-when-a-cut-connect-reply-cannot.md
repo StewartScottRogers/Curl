@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/TcpConnector.CutShortConnectReply.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7613 — Keep the timeout's exit code when a cut CONNECT reply cannot be written out
 
@@ -47,3 +47,4 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 06a430c5 47185487 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the rest is BL-7619; claimed again with it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 3221ae98 47185487 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52613834525 passed
