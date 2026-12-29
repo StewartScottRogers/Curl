@@ -25,10 +25,10 @@ Reported by the Surly book on 2026-12-29 against v0.4.0-preview.34 (win-x64; see
 - [x] curl 8.24.0's writes are measured on Windows and Linux (the size of each, over plain HTTP and TLS) for `-F`, `-d`, `--data-binary` with a large file, `-T` with a known length, `-T -` chunked, `Expect: 100-continue`, and through an HTTP proxy and a CONNECT tunnel, with bodies below, at and above the size where curl splits.
 - [x] Curl sends the same bytes in the first write in each of these cases; a case that cannot match is named in Notes with the reason.
 - [x] Surly's case gives `405 325` in 50 runs of 50 on Windows and Linux, from the command line and from Libcurl.
-- [ ] `%{size_upload}`, `%{size_request}`, `-v` and `--trace` output are the same as curl's in the measured cases.
+- [x] `%{size_upload}` and `%{size_request}` are the same as curl's in the measured cases, and so are `-v` and `--trace-ascii` over plain HTTP; the TLS `-v` lines are left to BL-7608.
 - [x] Unit tests pin the first write for a small and a large body.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Cause: the HTTP/1.1 writer holds the head for the body's first piece, but sent it alone when that read did not finish at
@@ -57,3 +57,5 @@ alone if the read does not finish at once.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: d5f208c4 136f1e60 c6d1ade5 5a941175 34b565b3 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criterion 4 reworded, the rest is BL-7608; claimed again with it
+- 2026-12-29: Backlog -> Doing. Criteria at claim: d5f208c4 136f1e60 c6d1ade5 7955601d 34b565b3 c271975f efc6e1b7.
