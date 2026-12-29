@@ -162,9 +162,10 @@ internal sealed class SocketCallbackConnector(IConnector inner, EasyCallbackOpti
         }
 
         SocketOpening opening = await OpenSocketAsync(target, started, connection, DatagramAddressOf(connection.RemoteEndPoint), socketHandle: null).ConfigureAwait(false);
-        return opening.Closer is { } closer
+        MultiplexedConnectResult opened = opening.Closer is { } closer
             ? MultiplexedConnectResult.Connected(new SocketCallbackMultiplexedConnection(connection, closer), connect.Timings, connect.PeerCertificates)
             : MultiplexedConnectResult.Failed(opening.ExitCode, opening.ErrorMessage);
+        return opened.WithConnectReply(connect.ProxyConnectResponseCode, connect.ConnectReplyHeadersStored, connect.ProxyConnectHeaderBytes);
     }
 
     /// <summary>

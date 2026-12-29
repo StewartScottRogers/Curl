@@ -276,6 +276,7 @@ public sealed partial class TcpConnector
         }
         catch (Exception exception)
         {
+            await KeepCutShortReplyHeadAsync(exception, tunnel, tunnel.HeadOutput, forConnectUdp: false).ConfigureAwait(false);
             return (default, ExceptionDispatchInfo.Capture(exception), null);
         }
     }

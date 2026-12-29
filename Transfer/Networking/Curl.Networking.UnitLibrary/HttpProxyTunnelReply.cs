@@ -78,13 +78,31 @@ internal readonly record struct HttpProxyTunnelReply(int StatusCode, string? Fai
     public bool FailsWithoutVerboseLine { get; init; }
 
     /// <summary>
-    /// Gets how many header lines <see cref="Head" /> holds - its lines less the status line and
-    /// the blank line that ends a complete one - which curl 8.21.0 stores and counts toward its limit of
-    /// 5000 response headers (measured, BL-1609 Notes); <c>0</c> for an empty head.
+    /// Gets how many header lines <see cref="Head" /> holds, as curl 8.24.0 counts them for <c>%{num_headers}</c>: every
+    /// ended line with a colon, a first line that has one included (<c>garbage: x</c>, <c>HTTP/1.1 403 a:b</c>), but not
+    /// the continuation of a folded line (measured on Windows and Linux, BL-7587). The same count goes toward curl's
+    /// limit of 5000 response headers (measured, BL-1609 Notes); <c>0</c> for an empty head.
     /// </summary>
-    public int HeaderCount => Math.Max(0, Head.Span.Count((byte)'\n') - (EndsWithBlankLine ? 2 : 1));
+    public int HeaderCount
+    {
+        get
+        {
+            var count = 0;
+            var isFirstLine = true;
+            var rest = Head.Span;
+            for (var lineEnd = rest.IndexOf((byte)'\n'); lineEnd >= 0; lineEnd = rest.IndexOf((byte)'\n'))
+            {
+                var line = rest[..lineEnd];
+                count += line.Contains((byte)':') && (isFirstLine || !ContinuesTheLineBefore(line)) ? 1 : 0;
+                isFirstLine = false;
+                rest = rest[(lineEnd + 1)..];
+            }
 
-    private bool EndsWithBlankLine => Head.Span.EndsWith("\n\r\n"u8) || Head.Span.EndsWith("\n\n"u8);
+            return count;
+        }
+    }
+
+    private static bool ContinuesTheLineBefore(ReadOnlySpan<byte> line) => line[0] is (byte)' ' or (byte)'\t';
 
     /// <summary>
     /// Gets a value indicating whether the proxy closed the connection after part of the head had arrived.

@@ -33,7 +33,7 @@ public sealed partial class HttpProtocolHandler
         TransferResult failed = TransferResult.Failure(failure.ExitCode, failure.Message, body.BytesWritten)
             with
         {
-            Report = WithoutFirstByteWhenHttp09Refused(exchange.WithTunnelHeadersCounted(WithHeadBeforeFailure(exchange.Report(body), failure, exchange.Head is not null), failure), failure),
+            Report = WithoutFirstByteWhenHttp09Refused(exchange.WithTunnelHeadersCounted(WithHeadBeforeFailure(exchange.Report(body), failure, exchange.Head is not null), failure.HeadBytesBeforeFailure), failure),
         };
         HttpAttemptOutcome outcome = FailedOutcome(plan, reusedConnection, upload, headReader, failure, failed);
         ReportEmptyReply(plan.Context.Events, failure, outcome);
@@ -241,11 +241,12 @@ public sealed partial class HttpProtocolHandler
         if (exchange.Head is null)
         {
             headReader.ReportLinesCutByTimeout();
-            report = report with
+            byte[] headBytes = headReader.HeadBytesReceived;
+            report = exchange.WithTunnelHeadersCounted(report, headBytes) with
             {
                 ResponseHeaders = headReader.HeadersSoFar,
                 ResponseHeadersStored = headReader.HeadersStoredSoFar,
-                HeaderSize = report.HeaderSize + headReader.HeadBytesReceived.Length,
+                HeaderSize = report.HeaderSize + headBytes.Length,
             };
         }
 

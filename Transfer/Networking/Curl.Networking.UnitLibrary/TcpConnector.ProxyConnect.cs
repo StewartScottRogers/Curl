@@ -78,6 +78,12 @@ public sealed partial class TcpConnector
         /// answer (<see cref="HttpProxyTunnelReply.OpensUdpTunnel" />).
         /// </summary>
         public bool RequiresUpgradeReply { get; init; }
+
+        /// <summary>Gets the running count of the CONNECT-UDP reply heads' bytes, as <see cref="TunnelRequest.ReplyHeadBytes" /> is a CONNECT's.</summary>
+        public StrongBox<long> ReplyHeadBytes { get; } = new();
+
+        /// <summary>Gets what the last CONNECT-UDP reply said, as <see cref="TunnelRequest.LastWrittenReply" /> does of a CONNECT's.</summary>
+        public StrongBox<(int StatusCode, int HeaderCount)> LastWrittenReply { get; } = new();
     }
 
     private async ValueTask<ConnectResult> ConnectThroughProxyTracedAsync(

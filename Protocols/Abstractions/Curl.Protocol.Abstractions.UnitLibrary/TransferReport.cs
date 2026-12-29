@@ -78,7 +78,8 @@ public sealed record TransferReport
     /// <summary>
     /// Gets how many header lines of the proxy's reply to a CONNECT count towards <c>%{num_headers}</c>,
     /// as curl counts them for a refused CONNECT (STD-144) and for a tunnel under a protocol other than
-    /// HTTP (ADR-1434); they are never found by <c>%header{}</c>. Zero when none counts.
+    /// HTTP (ADR-1434) until the transfer's own server is heard (ADR-2037); they are never found by <c>%header{}</c>.
+    /// Zero when none counts, as under <c>--suppress-connect-headers</c>.
     /// </summary>
     public int ConnectReplyHeaderCount { get; init; }
 

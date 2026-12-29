@@ -203,11 +203,11 @@ public sealed partial class HttpProtocolHandler
 
         /// <summary>
         /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
-        /// failed before a whole status line arrived, as curl 8.24.0 does: its header API then still holds the
-        /// CONNECT reply as the last response (measured, BL-7519).
+        /// failed or timed out before a whole status line arrived in <paramref name="headBytes" />, as curl 8.24.0 does:
+        /// its header API then still holds the CONNECT reply as the last response (measured, BL-7519, BL-7587).
         /// </summary>
-        internal TransferReport WithTunnelHeadersCounted(TransferReport report, HttpTransferException failure) =>
-            Head is null && newConnection && !connect.IsReused && !failure.HeadBytesBeforeFailure.Contains((byte)'\n')
+        internal TransferReport WithTunnelHeadersCounted(TransferReport report, ReadOnlySpan<byte> headBytes) =>
+            Head is null && newConnection && !connect.IsReused && !headBytes.Contains((byte)'\n')
                 ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
                 : report;
 
