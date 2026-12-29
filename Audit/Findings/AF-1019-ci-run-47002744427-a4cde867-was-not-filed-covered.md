@@ -3,8 +3,8 @@ id: AF-1019
 title: CI run 47002744427 (a4cde867) was not filed, covered or green within 30 minutes; red for 126.85 minutes
 auditor: process
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.
 key: process:logs:run-47002744427:ci-red
 reproduction: none
 task: BL-6924
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-29
+closed-how: stewart
+closed-by: stewart
 ---
 # AF-1019 - CI run 47002744427 (a4cde867) was not filed, covered or green within 30 minutes; red for 126.85 minutes
 
@@ -48,3 +48,4 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-29: accepted -> closed. Stewart closed it on 2026-12-29: it records one past event, which no change can repair, so every re-audit would find it again. Not evidence that the cause is fixed; new cases are still reported.
