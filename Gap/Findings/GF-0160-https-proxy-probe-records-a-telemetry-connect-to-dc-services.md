@@ -5,11 +5,11 @@ area: environment
 platform: windows
 key: environment:proxy-recorder-telemetry-measured-as-curl
 severity: Low
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-28_2044
-closed:
+closed: 2026-12-28_2229
 regression: false
 items: [environment:HTTPS_PROXY]
 touches: []
@@ -33,8 +33,10 @@ Make no change to Curl: its answer (no request at the proxy, exit 6) is what cur
 ## Measurements
 
 - 2026-12-28_2044: 1 of 1 items are gaps.
+- 2026-12-28_2229: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-28_2044: Opened by gap-environment.
 - 2026-12-28_2224: Filed BL-7585.
+- 2026-12-28_2229: Closed: run 2026-12-28_2229 measured every item as match or excluded on windows.
