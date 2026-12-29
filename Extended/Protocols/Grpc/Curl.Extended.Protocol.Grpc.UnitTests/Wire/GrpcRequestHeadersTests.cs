@@ -66,6 +66,16 @@ public sealed class GrpcRequestHeadersTests
     }
 
     [TestMethod]
+    public void Build_HValueStartingWithAColonAndEndingInASemicolon_NamesNoHeaderAndKeepsThePath()
+    {
+        var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, null, [":path;"]));
+
+        CollectionAssert.AreEqual(
+            new[] { ":method", ":scheme", ":path", ":authority", "te", "content-type" },
+            headers.Select(static header => header.Key).ToArray());
+    }
+
+    [TestMethod]
     public void Build_CustomHeaderNamingACallDefinitionHeader_ReplacesItInPlace()
     {
         var headers = GrpcRequestHeaders.Build(Greeter, new GrpcRequestHeaderValues(null, "curl/8.24.0", ["User-Agent: probe/1", "content-type: application/grpc+proto"]));
