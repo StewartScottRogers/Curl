@@ -27,13 +27,27 @@ Measured in BL-7569 against curl 8.24.0, five runs each, at a server that speaks
 ## Acceptance criteria
 
 - [ ] Case 1 gives curl's exit code, error text and `-v` lines; a test with a fake connection pins it.
-- [ ] Case 2 writes curl's `-v` lines; a test pins them.
-- [ ] Case 3 is measured at least 20 times with both programs. It matches as often as curl does, or Notes show why a managed socket cannot see the answer.
-- [ ] The cases that BL-7569 brought in line still match.
+- [x] Case 2 writes curl's `-v` lines; a test pins them.
+- [x] Case 3 is measured at least 20 times with both programs. It matches as often as curl does, or Notes show why a managed socket cannot see the answer.
+- [x] The cases that BL-7569 brought in line still match.
 - [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-28 on Windows against curl 8.24.0, 20 runs each, Curl published native AOT (win-x64).
+
+| Case | curl 8.24.0 | Curl before | Curl now |
+|---|---|---|---|
+| 1. `101`, `400`, reset (h2c) | 16 x12, 56 x7, 55 x1 | 16 x20 | 16 |
+| 2. Nothing said, closed | 56 x20 | 56 x20, other `-v` lines | 56, curl's lines |
+| 3. Answered on connect, reset | 16 x20 | 16 x17, 55 x3 | 16 x18, 55 x2 |
+
+Case 1 is left (criterion 1 not met): BL-7569's five runs all gave 56, but curl's answer depends on when the reset arrives, and its most frequent one is the 16 Curl already gives. Tried: exit 56 with curl's lines when the preface write behind the `101` is refused. The write is refused when the server only closes as well, where curl ends with 16: measured, Curl then ended `101`, `400`, close with 56 five times out of five. Reverted; nothing at the failed write tells the two apart.
+
+Case 2: curl writes `Recv failure`, `Failed receiving HTTP2 data: 56(...)`, one `Send failure` (x16; two in the other four) and `left intact`. Curl now writes the one-`Send failure` form, for a socket error on a plain socket that has received nothing.
+
+Case 3: the two misses end `Send failure`, exit 55, nothing sent: the reset had arrived before Curl's read was posted, and Windows then drops what was received, so no later read sees the answer. The read is already posted before the first write. The five runs of 55 in BL-7569 came from a build that was not AOT, which reads later. Left as it is.
 
 ## Log
 

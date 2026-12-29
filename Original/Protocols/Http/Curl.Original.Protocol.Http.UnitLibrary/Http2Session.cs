@@ -606,7 +606,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await Task.WhenAny(read, connectionShutDown.Task).ConfigureAwait(false);
         if (connectionFailure is null)
         {
-            await read.ConfigureAwait(false);
+            await ReportingResetOfASilentServerAsync(read).ConfigureAwait(false);
         }
 
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -624,6 +624,27 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
+    // A plain socket reset by a server that never sent a byte ends as curl 8.24.0 ends it: its -v lines, and the
+    // connection said to be left intact (measured, BL-7582).
+    private async ValueTask ReportingResetOfASilentServerAsync(Task read)
+    {
+        try
+        {
+            await read.ConfigureAwait(false);
+        }
+        catch (IOException failed) when (IsPlainSocket && incoming.HasReceivedNothing && CurlSocketErrorText.ReceiveFailure(failed) is { } reset)
+        {
+            string refusedWrite = HttpTransferMessages.SendFailureAfter(reset);
+            throw new HttpTransferException(CurlExitCode.RecvError, reset)
+            {
+                InfoLines = [HttpTransferMessages.Http2SocketReceiveFailed, refusedWrite],
+                LeavesConnectionIntact = true,
+            };
+        }
+    }
+
+    private bool IsPlainSocket => !Connection.IsSecure && Connection.SocketHandle is not null;
+
     private bool MayOpenStream() =>
         Frames.OpenStreamCount < (Frames.PeerSettings.MaxConcurrentStreams ?? uint.MaxValue)
             || !AcceptsNewStreams;
@@ -634,7 +655,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         // what it said (BL-7569): what is already here is read first, and the preface and the HEADERS go in one write,
         // as curl sends them. Only on a plain socket: over TLS the first write may carry early data, and a connection on
         // no socket answers what is written to it.
-        if (!isPrefaceSent && !Connection.IsSecure && Connection.SocketHandle is not null)
+        if (!isPrefaceSent && IsPlainSocket)
         {
             incoming.StartReading();
             incoming.HoldWrites();

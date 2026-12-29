@@ -219,6 +219,18 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         }
     }
 
+    /// <summary>Gets a value indicating whether the peer has sent nothing, as far as any read has found.</summary>
+    public bool HasReceivedNothing
+    {
+        get
+        {
+            lock (gate)
+            {
+                return end == 0;
+            }
+        }
+    }
+
     /// <summary>
     /// Keeps every write from now until <see cref="SendHeldWrites" />, which sends them as one, as curl sends the client
     /// preface with the first HEADERS: a peer that answers and closes between two writes would refuse the second.

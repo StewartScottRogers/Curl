@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using Curl.Http2;
 using Curl.Original.Protocol.Http.Fakes;
@@ -80,6 +81,32 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
 
         Diagnostics.Assert("exit code", CurlExitCode.Http2, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ResetWithNothingSaid_WritesCurlsLinesAndLeavesTheConnectionIntact()
+    {
+        // Measured, BL-7582: a server that closes on connect, whose closing the write turns into a reset.
+        IOException failure = ResetByPeer();
+        PriorKnowledgeConnection connection = new() { IsResetAfterAWrite = true, Failure = failure };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        string reset = CurlSocketErrorText.ReceiveFailure(failure)!;
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(reset, result.ErrorMessage);
+        CollectionAssert.AreEqual(
+            (string[])
+            [
+                "* " + reset,
+                "* " + HttpTransferMessages.Http2SocketReceiveFailed,
+                "* " + HttpTransferMessages.SendFailureAfter(reset),
+                "* Connection #0 to host h:80 left intact",
+            ],
+            lines.SkipWhile(line => line != "* " + reset).ToArray(),
+            string.Join(" | ", lines));
     }
 
     [TestMethod]
@@ -171,6 +198,8 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
         Assert.IsEmpty(connection.Writes);
     }
 
+    private static IOException ResetByPeer() => new("The connection was reset.", new SocketException((int)SocketError.ConnectionReset));
+
     private void AssertNotHttp2(TransferResult result, string[] lines)
     {
         Diagnostics.Act("lines", string.Join(" | ", lines));
@@ -210,6 +239,9 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
         private bool isSent;
 
         public string Answer { get; init; } = string.Empty;
+
+        /// <summary>Gets what a refused write and a reset read throw.</summary>
+        public IOException Failure { get; init; } = new("Connection reset.");
 
         /// <summary>Gets a value indicating whether the answer comes only after the first write, not on connect.</summary>
         public bool IsAnswerSentOnTheFirstWrite { get; init; }
@@ -272,7 +304,7 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
                 return 0;
             }
 
-            return IsResetWhenDrained || (IsResetAfterAWrite && Writes.Count > 0) ? throw new IOException("Connection reset.") : 0;
+            return IsResetWhenDrained || (IsResetAfterAWrite && Writes.Count > 0) ? throw Failure : 0;
         }
 
         public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
@@ -285,7 +317,7 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
                 unread = null;
             }
 
-            return RefusesWrites && Writes.Count > WritesTaken ? throw new IOException("Connection reset.") : ValueTask.CompletedTask;
+            return RefusesWrites && Writes.Count > WritesTaken ? throw Failure : ValueTask.CompletedTask;
         }
 
         public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;

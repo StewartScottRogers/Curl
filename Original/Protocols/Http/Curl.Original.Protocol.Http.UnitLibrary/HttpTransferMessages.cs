@@ -169,6 +169,16 @@ internal static class HttpTransferMessages
     /// (measured on nghttp2-built curl 8.18.0, BL-3650 Notes, ADR-0837).
     /// </summary>
     internal const string Http2SettingsExpected = "Remote peer returned unexpected data while we expected SETTINGS frame.  Perhaps, peer does not support HTTP/2 properly.";
+    /// <summary>
+    /// The <c>-v</c> line curl 8.24.0 writes after <c>Recv failure</c> when a socket error ends an HTTP/2 connection the
+    /// server never spoke HTTP/2 on (measured, BL-7582).
+    /// </summary>
+    internal const string Http2SocketReceiveFailed = "Failed receiving HTTP2 data: 56(Failure when receiving data from the peer)";
+
+    /// <summary>Gives curl's <c>-v</c> line for the write a connection refuses after the read it failed with.</summary>
+    /// <param name="receiveFailure">The read's <c>Recv failure: &lt;words&gt;</c>.</param>
+    /// <returns>The line, such as <c>Send failure: Connection was reset</c>.</returns>
+    internal static string SendFailureAfter(string receiveFailure) => "Send failure: " + receiveFailure[ReceiveFailurePrefix.Length..];
 
     /// <summary>
     /// The exit 18 message for an HTTP/2 connection the peer closed part way through a
