@@ -13,8 +13,8 @@ closed:
 regression: false
 items: [environment:HTTPS_PROXY]
 touches: []
-task:
-tasks: []
+task: BL-7585
+tasks: [BL-7585]
 ---
 # GF-0160 - HTTPS_PROXY probe records a telemetry CONNECT to dc.services.visualstudio.com as the reference curl's request (measurement fault, not a Curl difference)
 
@@ -37,3 +37,4 @@ Make no change to Curl: its answer (no request at the proxy, exit 6) is what cur
 ## Log
 
 - 2026-12-28_2044: Opened by gap-environment.
+- 2026-12-28_2224: Filed BL-7585.
