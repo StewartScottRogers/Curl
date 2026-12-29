@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7584 — Load a PEM DSA client certificate with a 2048-bit key on Windows
 
@@ -39,3 +39,6 @@ Found while fixing BL-7573: with the OpenSSL library on Windows, `ClientCertific
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: d1602de9 76137f44 aa16e487.
+- 2026-12-28: Doing -> Backlog. Criterion 1 reworded after the measurement; claimed again with it
+- 2026-12-28: Backlog -> Doing. Criteria at claim: 086ee822 76137f44 aa16e487.
+- 2026-12-28: Doing -> Done. Measured on 2026-12-28: curl 8.24.0 (Schannel) refuses the same file with exit 58 and the same text, so Curl needs no change

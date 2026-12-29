@@ -1955,3 +1955,4 @@ Each option and the specific reason it lost.
 | [2031](ADR-2031-an-ssh-jump-close-waits-only-briefly-for-the-jump-host.md) | An --ssh-jump close waits only briefly for the jump host | Accepted | 2026-12-28 |
 | [2032](ADR-2032-a-masque-407-is-answered-with-proxy-authorization-over-a-new-connection.md) | A --masque 407 is answered with Proxy-Authorization over a new connection | Accepted | 2026-12-28 |
 | [2019](ADR-2019-a-timed-out-connect-is-worded-from-the-phase-it-was-in.md) | The connector tells the phase a connect is in, and the HTTP handler words a time limit from it at once; adds to ADR-1460 (BL-7551) | Accepted | 2026-12-28 |
+| [2036](ADR-2036-a-pem-client-certificate-from-memory-loads-on-windows-too.md) | A PEM client certificate from memory loads on Windows too | Accepted | 2026-12-28 |
