@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Core/Curl.Core.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests, Transfer/Engine/Curl.Engine.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7564 — Make the Core, WebSocket, Engine and Abstractions tests check what their names say
 
@@ -50,3 +50,4 @@ Tests only; no product fault found, so no library changed and curl was not measu
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52424356594 passed
