@@ -8,7 +8,7 @@ depends-on: [BL-7588]
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Engine/Curl.Engine.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7587 — Count the status and headers of a refused CONNECT reply as curl does
 
@@ -53,3 +53,4 @@ Differences left, all older than this task and not among its three points:
 
 - 2026-12-28: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: e34b9a5f fdb7d842 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52521912581 passed
