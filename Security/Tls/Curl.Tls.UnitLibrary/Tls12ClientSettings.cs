@@ -149,6 +149,12 @@ public sealed record Tls12ClientSettings
     public int MinimumDhPrimeBits { get; init; } = 1024;
 
     /// <summary>
+    /// Gets the length in bits of the shortest RSA key the server may have for an RSA key exchange; a shorter one fails the
+    /// handshake with <c>bad_certificate</c>. Windows' <c>ClientMinKeyBitLength</c> sets it (BL-7590).
+    /// </summary>
+    public int MinimumRsaKeyExchangeBits { get; init; }
+
+    /// <summary>
     /// Gets the session to resume, or <see langword="null" /> for a full handshake: its
     /// ticket goes in <c>session_ticket</c> with a fresh random session ID, otherwise its
     /// session ID is offered.
