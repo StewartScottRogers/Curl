@@ -5,10 +5,14 @@ using Curl.Extension.Composition;
 
 namespace Curl.Api.Extensions;
 
-/// <summary>Pins ADR-1336: every scheme an extension serves gets a <c>Curl.Api</c> body as the console's <c>-d</c> data (or <c>-T</c> upload where the scheme takes one).</summary>
+/// <summary>Pins ADR-1336: every scheme an extension serves gets a <c>Curl.Api</c> body as the console's <c>-d</c> data (or <c>-T</c> upload where the scheme takes one), and ADR-2033: a <c>PUT</c> is <c>-T</c> wherever the scheme takes both.</summary>
 [TestClass]
 public sealed class ExtensionBodyParityTests
 {
+    // The schemes whose handlers understand -d but not -T (RequestOptionDeclarationTests). A new scheme is uploaded to
+    // by PUT unless it is listed here, so one that takes both -d and -T needs UploadSchemes to say so.
+    private static readonly string[] TakesNoUpload = ["mcp", "mcps", "mcp+stdio", "dns"];
+
     private static readonly byte[] Body = "hello world"u8.ToArray();
 
     private static IReadOnlyList<string> Schemes { get; } = ExtensionListing.Schemes(_ => null);
@@ -37,26 +41,27 @@ public sealed class ExtensionBodyParityTests
         foreach (string scheme in Schemes)
         {
             UploadingEasyTransfer easy = await SendAsync(HttpMethod.Post, scheme);
-            AssertBodyReachesHandler(scheme, easy, "POST", null);
+            AssertBodyReachesHandler(scheme, easy, "POST", UploadSchemes.UploadsWithBody($"{scheme}://h/x"), null);
         }
     }
 
     [TestMethod]
-    public async Task SendAsync_PutBytesToEveryExtensionScheme_ReachTheHandlerAsDashDDataOrUploadDoes()
+    public async Task SendAsync_PutBytesToEveryExtensionScheme_UploadThemWhereverTheHandlerTakesAnUpload()
     {
         foreach (string scheme in Schemes)
         {
             UploadingEasyTransfer easy = await SendAsync(HttpMethod.Put, scheme);
-            AssertBodyReachesHandler(scheme, easy, "PUT", "PUT");
+            AssertBodyReachesHandler(scheme, easy, "PUT", !TakesNoUpload.Contains(scheme), "PUT");
         }
     }
 
-    private static void AssertBodyReachesHandler(string scheme, UploadingEasyTransfer easy, string method, string? customRequest)
+    private static void AssertBodyReachesHandler(string scheme, UploadingEasyTransfer easy, string method, bool uploads, string? customRequest)
     {
         EasyOptions options = easy.PerformedOptions!;
-        if (UploadSchemes.UploadsWithBody($"{scheme}://h/x"))
+        if (uploads)
         {
-            Assert.IsTrue(options.Transfer.Upload, scheme);
+            Assert.IsTrue(options.Transfer.Upload, $"{scheme} {method}");
+            Assert.IsNull(options.Transfer.CustomRequest, $"{scheme} {method}");
             CollectionAssert.AreEqual(Body, easy.Uploads.Single(), scheme);
             return;
         }

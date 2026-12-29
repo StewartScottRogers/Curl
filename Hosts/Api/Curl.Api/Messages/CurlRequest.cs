@@ -19,7 +19,8 @@ public sealed partial record CurlRequest
 
     /// <summary>
     /// The request method: <c>GET</c> and <c>HEAD</c> map to libcurl's own, <c>POST</c> to
-    /// <c>CURLOPT_POST</c>, any other to <c>CURLOPT_CUSTOMREQUEST</c>.
+    /// <c>CURLOPT_POST</c>, any other to <c>CURLOPT_CUSTOMREQUEST</c>. A <c>PUT</c> with a <see cref="Body"/> that is
+    /// not multipart is an upload, as <c>curl -T</c>, but to an extension's scheme that takes only <c>-d</c>.
     /// </summary>
     public HttpMethod Method
     {
@@ -105,7 +106,9 @@ public sealed partial record CurlRequest
     /// The request body, or <see langword="null"/> for none: bytes (<c>CURLOPT_POSTFIELDS</c> with
     /// their size; a byte array converts implicitly), a stream (<see cref="CurlContent.FromStream"/>) or a
     /// multipart body (<see cref="CurlMultipartContent"/>).
-    /// A body sent with a method other than <c>POST</c> keeps that method. Default <see langword="null"/>.
+    /// To a scheme curl or an extension uploads to (<c>ftp</c>, <c>smtp</c>, <c>s3</c>, <c>kafka</c> and the like) a body is an
+    /// upload whatever the method. Elsewhere a body sent with a method other than <c>POST</c> keeps that method, but a
+    /// <c>PUT</c> that is an upload (<see cref="Method"/>). Default <see langword="null"/>.
     /// </summary>
     public CurlContent? Body { get; init; }
 }
