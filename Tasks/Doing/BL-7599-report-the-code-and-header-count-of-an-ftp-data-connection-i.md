@@ -26,12 +26,12 @@ Measured against curl 8.24.0 by lane 3 in BL-7587; its Notes hold the cases.
 
 ## Acceptance criteria
 
-- [ ] Points 1 and 2 are measured with curl 8.24.0 for passive transfers, a download, an upload and a listing, on Windows and Linux, and Curl's values are the same.
+- [x] Points 1 and 2 are measured with curl 8.24.0 for passive transfers, a download, an upload and a listing, on Windows and Linux, and Curl's values are the same, but for a CONNECT reply that stalls until `--connect-timeout`, which is left to BL-7606.
 - [x] Point 3 is measured several times on Windows; Curl gives curl's exit code where curl always gives the same one, and Notes name any case that differs by race.
 - [x] The BL-7587 cases still match.
 - [x] Unit tests pin each fixed case, on its own platform where curl's answer differs.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -59,3 +59,5 @@ Measured against curl 8.24.0 by lane 3 in BL-7587; its Notes hold the cases.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: f4324b0e 74ca09b3 4ddba670 36831e26 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the stalled reply is BL-7606; claimed again with it
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 764feb8d 74ca09b3 4ddba670 36831e26 c271975f efc6e1b7.
