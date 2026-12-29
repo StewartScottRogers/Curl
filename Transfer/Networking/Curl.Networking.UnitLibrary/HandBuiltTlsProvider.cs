@@ -79,6 +79,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly ServerCertificateVerification _verification;
 
+    private readonly SchannelCredentialHandlePeers _credentialHandlePeers = new();
+
     private readonly TlsSessionCache? _sessions;
 
     private readonly IEchConfigListLookup? _echConfigs;
@@ -341,7 +343,8 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         return AuthenticateWithAsync(_verification, plaintext, targetHost, events, isProxy: false, [], sessionSource.TlsSessionPeer, cancellationToken, sessionSource);
     }
 
-    private async ValueTask<ConnectResult> AuthenticateWithAsync(
+    // Also run by SslStreamTlsProvider for a client certificate from a file or from memory (ADR-2034).
+    internal async ValueTask<ConnectResult> AuthenticateWithAsync(
         ServerCertificateVerification verification,
         IConnection plaintext,
         string targetHost,
@@ -359,7 +362,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var messageTrace = NewMessageTrace(events, offeredApplicationProtocols);
-        var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, cancellationToken).ConfigureAwait(false);
+        var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, isProxy, cancellationToken).ConfigureAwait(false);
         if (prepared is null)
         {
             return await FailPreparationAsync(plaintext, events, isProxy, messageTrace, preparationFailure!, alertRecord, offeredApplicationProtocols, cancellationToken).ConfigureAwait(false);
@@ -688,6 +691,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure),
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
             ResetAfterAlertTransport = !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
+            ReadAheadTransport = handshake.Transport,
             Clock = _timeProvider,
         };
 
@@ -935,9 +939,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         string targetHost,
         IReadOnlyList<string> offeredApplicationProtocols,
         EndPoint? remoteEndPoint,
+        bool isProxy,
         CancellationToken cancellationToken)
     {
-        var preparation = Prepare(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+        var preparation = Prepare(verification, events, messageTrace, targetHost, offeredApplicationProtocols, remoteEndPoint, isProxy);
         if (preparation.Prepared is not { } prepared)
         {
             return preparation;
@@ -1257,10 +1262,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
-        IReadOnlyList<string> offeredApplicationProtocols) =>
+        IReadOnlyList<string> offeredApplicationProtocols,
+        EndPoint? remoteEndPoint,
+        bool isProxy) =>
         OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage)
             ? (null, ConnectResult.Failed(engineExitCode, engineMessage), null)
-            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols);
+            : PrepareWithLists(verification, events, messageTrace, targetHost, offeredApplicationProtocols, remoteEndPoint, isProxy);
 
     // What Prepare does once no --engine stands in the way: the cipher and curve lists, the --cert files and the trust.
     private (PreparedHandshake? Prepared, ConnectResult? Failure, byte[]? AlertRecord) PrepareWithLists(
@@ -1268,7 +1275,9 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ITransferEvents events,
         HandBuiltHandshakeMessageTrace? messageTrace,
         string targetHost,
-        IReadOnlyList<string> offeredApplicationProtocols)
+        IReadOnlyList<string> offeredApplicationProtocols,
+        EndPoint? remoteEndPoint,
+        bool isProxy)
     {
         var (suites, cipherFailure) = SelectCipherSuites();
         if (cipherFailure is not null)
@@ -1295,9 +1304,13 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, clientCertificateFailure, null);
         }
 
-        ReportTrust(events, messageTrace, DescribeTrust(targetHost));
+        ReportTrust(events, messageTrace, DescribeTrust(targetHost) with { ReusesCredentialHandle = ReusesCredentialHandle(targetHost, remoteEndPoint, isProxy) });
         return PrepareTrust(verification, targetHost, offeredApplicationProtocols, signable, profile!, clientCertificate!, sendsHelloBeforeTrustAnchors: messageTrace is not null);
     }
+
+    // curl keeps no credential handle under --no-sessionid; the OpenSSL build has none.
+    private bool ReusesCredentialHandle(string targetHost, EndPoint? remoteEndPoint, bool isProxy) =>
+        _matchesSchannelBuild && !_options.NoSessionId && _credentialHandlePeers.HoldsOrAdds(targetHost, remoteEndPoint, isProxy);
 
     private bool SharesUnlistedGroups => !_matchesSchannelBuild && OpenSslSuiteB.Of(_options) is not null;
 
@@ -1470,6 +1483,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         {
             var handshake = await HandshakeAsync(transport, prepared.Settings, prepared.Verifier, earlyData, cancellationToken).ConfigureAwait(false);
             transport.PostsReadBeforeFlush = false;
+            ReadAheadUnderInsecure(transport, plaintext.IsSecure, handshake);
             return (WithDeferredRejection(prepared.Verifier, handshake) with { Transport = transport }, null);
         }
         catch (Exception exception)
@@ -1477,6 +1491,19 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             return (null, HandshakeWriteFailedException.Of(exception, transport));
         }
     }
+
+    // Under -k curl's Schannel build is reading by the time a TLS 1.3 server that refuses the client certificate sends its
+    // alert and resets the socket, as SslStreamTlsProvider.ReadAheadUnderInsecure says. After TLS 1.2 it is the aborted
+    // receive that curl prints (measured with curl 8.24.0 and a .NET server, 15 of 15, BL-7586).
+    private void ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, HandBuiltHandshake handshake)
+    {
+        if (_matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && Completed(handshake) && IsTls13(handshake))
+        {
+            transport.StartReadAhead();
+        }
+    }
+
+    private static bool IsTls13(HandBuiltHandshake handshake) => handshake.ProtocolVersion == SslProtocols.Tls13;
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).

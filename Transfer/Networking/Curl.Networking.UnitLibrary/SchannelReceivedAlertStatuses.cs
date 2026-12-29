@@ -46,11 +46,22 @@ internal static class SchannelReceivedAlertStatuses
     /// <returns>The message, or <see langword="null" />.</returns>
     internal static string? FatalAlertLine(TlsAlertDescription alert) => FatalAlertLines.GetValueOrDefault(alert);
 
+    /// <summary>
+    /// The line curl prints when such an alert ends a read after the handshake: the same statuses, each after the read's own
+    /// words (measured with curl 8.24.0's Schannel build and a TLS 1.3 server that sent 28 alerts in turn, BL-7586).
+    /// </summary>
+    /// <param name="alert">The alert's description.</param>
+    /// <returns>The message, or <see langword="null" /> for the alerts that are <c>SEC_E_ILLEGAL_MESSAGE</c>.</returns>
+    internal static string? FatalReadAlertLine(TlsAlertDescription alert) =>
+        FatalAlertLine(alert)?.Replace(HandshakeWords, string.Empty, StringComparison.Ordinal).Replace("schannel: ", "schannel: failed to read data from server: ", StringComparison.Ordinal);
+
+    private const string HandshakeWords = "next InitializeSecurityContext failed: ";
+
     /// <summary>The line curl prints for a warning alert the server sent: <c>SEC_I_CONTEXT_EXPIRED</c> for <c>close_notify</c>, otherwise <see langword="null" /> (no status was returned).</summary>
     /// <param name="alert">The alert's description.</param>
     /// <returns>The message, or <see langword="null" />.</returns>
     internal static string? WarningAlertLine(TlsAlertDescription alert) => alert == TlsAlertDescription.CloseNotify ? ContextExpired : null;
 
     private static string Line(string name, uint code, string systemText) =>
-        $"schannel: next InitializeSecurityContext failed: {name} (0x{code:x8}) - {systemText}";
+        $"schannel: {HandshakeWords}{name} (0x{code:x8}) - {systemText}";
 }

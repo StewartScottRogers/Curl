@@ -1957,4 +1957,5 @@ Each option and the specific reason it lost.
 | [2033](ADR-2033-a-curl-api-put-to-an-extension-scheme-that-takes-t-is-an-upload.md) | A Curl.Api PUT to an extension scheme that takes -T is an upload (BL-7583) | Accepted | 2026-12-28 |
 | [2035](ADR-2035-the-connector-alone-decides-the-exit-code-of-a-refused-connect-under-f.md) | The connector alone decides the exit code of a refused CONNECT under -f; supersedes parts of ADR-1465 and ADR-1467 (BL-7588) | Accepted | 2026-12-29 |
 | [2019](ADR-2019-a-timed-out-connect-is-worded-from-the-phase-it-was-in.md) | The connector tells the phase a connect is in, and the HTTP handler words a time limit from it at once; adds to ADR-1460 (BL-7551) | Accepted | 2026-12-28 |
+| [2034](ADR-2034-a-client-certificates-key-stays-in-memory-on-windows-and-the-hand-built-client-signs-with-it.md) | A client certificate's key stays in memory on Windows, and the hand-built client signs with it (BL-7586); adds to ADR-1240 | Accepted | 2026-12-29 |
 | [2036](ADR-2036-a-pem-client-certificate-from-memory-loads-on-windows-too.md) | A PEM client certificate from memory loads on Windows too | Accepted | 2026-12-28 |
