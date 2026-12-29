@@ -3,12 +3,12 @@ id: AF-1098
 title: Curl.Core Internals.md says WaitForAttemptAsync waits no longer than 2 s past -m; it waits 3 s
 auditor: truthfulness
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Transfer/Core/Curl.Core.UnitLibrary/Internals.md:WaitForAttemptAsync-limit:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-7571
+tasks: BL-7571
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path 'Transfer/Core/Curl.Core.UnitLibrary/Internals.md' -Pattern 
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

@@ -3,12 +3,12 @@ id: AF-1084
 title: Surviving mutant in Utf8ReaderOver (WebSocketReplExtension.cs:41): byte order mark detection false -> true
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/WebSocketReplExtension.cs:Utf8ReaderOver-false:surviving-mutant
 reproduction: mutation Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/WebSocketReplExtension.cs:41:false
-task: none
-tasks:
+task: BL-7567
+tasks: BL-7567
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/F
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

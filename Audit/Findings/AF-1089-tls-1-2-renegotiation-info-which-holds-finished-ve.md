@@ -3,12 +3,12 @@ id: AF-1089
 title: TLS 1.2 renegotiation_info, which holds Finished verify_data, is compared with SequenceEqual
 auditor: security
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: security:Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs:CheckRenegotiationInfo:timing-leak
 reproduction: none
-task: none
-tasks:
+task: BL-7565
+tasks: BL-7565
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs -P
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

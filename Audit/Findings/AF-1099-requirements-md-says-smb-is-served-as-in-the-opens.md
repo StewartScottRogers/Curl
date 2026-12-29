@@ -3,12 +3,12 @@ id: AF-1099
 title: Requirements.md says smb is served as in the OpenSSL reference build; it is an extension curl no longer has
 auditor: truthfulness
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Product/Requirements.md:smb-served-as-in-reference-build:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-7571
+tasks: BL-7571
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path 'Documentation/Product/Requirements.md' -Pattern 'smb://' -C
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

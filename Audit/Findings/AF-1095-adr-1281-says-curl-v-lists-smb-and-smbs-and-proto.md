@@ -3,12 +3,12 @@ id: AF-1095
 title: ADR-1281 says curl -V lists smb and smbs and --proto knows them; neither is true
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Planning/Decisions/ADR-1281-smb-and-smbs-are-served-as-in-the-openssl-reference-build.md:smb-in-curl-protocols:stale-adr
 reproduction: none
-task: none
-tasks:
+task: BL-7571
+tasks: BL-7571
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-1281-*.md' -Pattern 'c
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

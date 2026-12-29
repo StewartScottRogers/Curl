@@ -3,12 +3,12 @@ id: AF-1101
 title: BL-7348 was claimed 3 times and sent back from Doing to Backlog twice
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:BL-7348:BL-7348:redone-work
 reproduction: none
-task: none
-tasks:
+task: BL-7575
+tasks: BL-7575
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Tasks/Done/2026-12-26/BL-7348-*.md -Pattern 'Backlog -> Doin
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

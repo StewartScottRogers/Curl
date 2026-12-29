@@ -3,12 +3,12 @@ id: AF-1096
 title: README's list of curl's own schemes ends in a stray 'ADR-1263).' and omits tftp, ws and wss
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:README.md:original-protocol-list:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-7571
+tasks: BL-7571
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Run from the repository root:
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

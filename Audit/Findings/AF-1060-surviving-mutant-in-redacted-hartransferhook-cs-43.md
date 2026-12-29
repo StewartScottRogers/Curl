@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs:Redacted-lt:surviving-mutant
 reproduction: mutation Extended/Features/Har/Curl.Extension.Har.UnitLibrary/HarTransferHook.cs:43:<
-task: BL-6964
-tasks: BL-6964
+task: BL-7567
+tasks: BL-6964, BL-7567
 found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md

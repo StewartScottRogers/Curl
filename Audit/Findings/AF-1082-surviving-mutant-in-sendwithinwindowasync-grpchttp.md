@@ -3,12 +3,12 @@ id: AF-1082
 title: Surviving mutant in SendWithinWindowAsync (GrpcHttp2Call.cs:64): isEndStream: true -> isEndStream: false
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcHttp2Call.cs:SendWithinWindowAsync-true:surviving-mutant
 reproduction: mutation Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcHttp2Call.cs:64:true
-task: none
-tasks:
+task: BL-7566
+tasks: BL-7566
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/P
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

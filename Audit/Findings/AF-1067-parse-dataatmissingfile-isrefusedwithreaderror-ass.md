@@ -3,12 +3,12 @@ id: AF-1067
 title: Parse_DataAtMissingFile_IsRefusedWithReadError... asserts UploadFailed (25), hiding that Curl exits 25 where curl exits 26
 auditor: quality
 severity: Critical
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:CommandLine/Cli/Curl.Cli.UnitTests/CommandLineDataFileTests.cs:Parse_DataAtMissingFile_IsRefusedWithReadErrorInCurlsThreeLines:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-7563
+tasks: BL-7563
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path CommandLine/Cli/Curl.Cli.UnitTests/CommandLineDataFileTests.
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

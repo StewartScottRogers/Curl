@@ -3,12 +3,12 @@ id: AF-1104
 title: CI run 51517751667 (1637c2ba) was first answered about 43 minutes after it ended; red for 84.5 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-51517751667:ci-red
 reproduction: none
-task: none
-tasks:
+task: BL-7578
+tasks: BL-7578
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ git log -1 --format='%h %cI %s' 9a23eebc31; Select-String -Path Tasks/Done/2026-
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

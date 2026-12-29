@@ -3,12 +3,12 @@ id: AF-1100
 title: BL-7389 was claimed 5 times and sent back from Doing to Backlog 4 times before it was Done
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:BL-7389:BL-7389:redone-work
 reproduction: none
-task: none
-tasks:
+task: BL-7574
+tasks: BL-7574
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Tasks/Done/2026-12-28/BL-7389-*.md -Pattern 'Backlog -> Doin
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

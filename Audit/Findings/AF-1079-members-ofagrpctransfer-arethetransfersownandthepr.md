@@ -3,12 +3,12 @@ id: AF-1079
 title: Members_OfAGrpcTransfer_AreTheTransfersOwnAndTheProtoFile compares about 40 unset members, default with default
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTests/Client/GrpcProtoContextTests.cs:Members_OfAGrpcTransfer_AreTheTransfersOwnAndTheProtoFile:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7566
+tasks: BL-7566
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitTest
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

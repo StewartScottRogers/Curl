@@ -3,12 +3,12 @@ id: AF-1080
 title: About 30 CurlCommandRunner tests log the exit code through Diagnostics.Assert and never assert it
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerCookieTests.cs:RunAsync_CookieJarFile_WritesTheReceivedCookieInThePlatformsLineEndings:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7563
+tasks: BL-7563
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerCookieTes
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

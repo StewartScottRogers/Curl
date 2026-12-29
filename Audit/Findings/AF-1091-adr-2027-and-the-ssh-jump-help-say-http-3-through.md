@@ -3,12 +3,12 @@ id: AF-1091
 title: ADR-2027 and the --ssh-jump help say HTTP/3 through a proxy fails with exit 4; under --ssh-jump it exits 7 or 3
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Planning/Decisions/ADR-2027-ssh-jump-and-wireguard-carry-proxies-connect-to-and-resolve.md:http3-through-a-proxy-exit:stale-adr
 reproduction: none
-task: none
-tasks:
+task: BL-7570
+tasks: BL-7570
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Run from the repository root:
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

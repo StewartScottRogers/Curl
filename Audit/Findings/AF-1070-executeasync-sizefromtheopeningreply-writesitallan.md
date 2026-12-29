@@ -3,12 +3,12 @@ id: AF-1070
 title: ExecuteAsync_SizeFromTheOpeningReply_WritesItAllAndFailsWith18 never checks the exit code
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd543Tests.cs:ExecuteAsync_SizeFromTheOpeningReply_WritesItAllAndFailsWith18:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-7568
+tasks: BL-7568
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

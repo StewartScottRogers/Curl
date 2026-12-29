@@ -3,12 +3,12 @@ id: AF-1092
 title: ADR-1814 still says a proxied target under --ssh-jump or --wireguard is refused with exit 7
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Planning/Decisions/ADR-1814-ssh-jump-and-wireguard-refuse-a-socks-proxy-or-connect-tunnel.md:proxy-refusal:stale-adr
 reproduction: none
-task: none
-tasks:
+task: BL-7570
+tasks: BL-7570
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-1814-*.md' -Pattern 'e
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

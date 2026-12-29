@@ -3,12 +3,12 @@ id: AF-1069
 title: ArgumentsFor_AnAtFileThatIsNotUtf8_FailsWithExit2 never checks the exit code
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitTests/FitnessExt257Tests.cs:ArgumentsFor_AnAtFileThatIsNotUtf8_FailsWithExit2:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-7567
+tasks: BL-7567
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ Select-String -Path Extended/Features/HttpFile/Curl.Extension.HttpFile.UnitTests
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

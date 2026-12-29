@@ -3,12 +3,12 @@ id: AF-1103
 title: CI run 51450642650 (80177280) has no task or commit naming it; red for 65.7 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:run-51450642650:ci-red
 reproduction: none
-task: none
-tasks:
+task: BL-7577
+tasks: BL-7577
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
@@ -45,3 +45,4 @@ git log --all --oneline --grep=51450642650; git log --all --oneline --grep=80177
 ## Log
 
 - 2026-12-28: filed proposed.
+- 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
