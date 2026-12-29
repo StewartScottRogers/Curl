@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests, Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitLibrary, Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitTests, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitLibrary, Original/Protocols/Gopher/Curl.Original.Protocol.Gopher.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitLibrary, Original/Protocols/Imap/Curl.Original.Protocol.Imap.UnitTests, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitLibrary, Original/Protocols/Ldap/Curl.Original.Protocol.Ldap.UnitTests, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitLibrary, Original/Protocols/Mqtt/Curl.Original.Protocol.Mqtt.UnitTests, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitLibrary, Original/Protocols/Pop3/Curl.Original.Protocol.Pop3.UnitTests, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitLibrary, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary, Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitLibrary, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitLibrary, Original/Protocols/Telnet/Curl.Original.Protocol.Telnet.UnitTests, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitLibrary, Original/Protocols/Ws/Curl.Original.Protocol.Ws.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7588 — Exit as curl does with -f when a CONNECT reply of 400 or above is broken or cut short
 
@@ -50,3 +50,4 @@ Differences left, all older than this task:
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 97a2819e 24b382cd 04c3567b 99424f2c c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52476708123 passed
