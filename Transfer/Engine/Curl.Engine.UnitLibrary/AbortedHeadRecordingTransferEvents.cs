@@ -22,6 +22,9 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     // none of those here; the handler's report holds the ones it kept (BL-7401).
     private bool hasTimedOut;
     private int responseCode;
+    // Whether the last request head was a CONNECT: its reply's status is %{http_connect}'s, and curl 8.24.0 leaves
+    // %{http_code} 000 for it, also for an ftp data connection's (measured, BL-7599).
+    private bool awaitsConnectReply;
     private Version? httpVersion;
     private long headerSize;
     private long requestSize;
@@ -127,6 +130,8 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
     public void ReportRequestHeader(ReadOnlySpan<byte> bytes)
     {
         requestSize += IsARequestHead(bytes) ? bytes.Length : 0;
+        awaitsConnectReply = bytes.StartsWith("CONNECT "u8);
+        responseCode = awaitsConnectReply ? 0 : responseCode;
         inner.ReportRequestHeader(bytes);
     }
 
@@ -157,7 +162,7 @@ internal sealed class AbortedHeadRecordingTransferEvents(ITransferEvents inner) 
         headerSize += countsHeaderBytes ? bytes.Length : 0;
         if (StatusOf(bytes) is (int code, var version))
         {
-            responseCode = code;
+            responseCode = awaitsConnectReply ? 0 : code;
             httpVersion = version;
         }
     }

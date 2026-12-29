@@ -40,6 +40,9 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <summary>How many header lines the proxy's reply to the transfer's last CONNECT held, a refused first line included.</summary>
     private int connectReplyHeaderCount;
 
+    /// <summary>The header lines of the CONNECT replies that have not ended since the last one that did (<see cref="CountReplyHeaderLines" />).</summary>
+    private int unendedReplyHeaderCount;
+
     /// <summary>The bytes curl wrote of CONNECT replies it refused at their first line, which gave no status (BL-7581).</summary>
     private long refusedConnectReplyBytes;
 
@@ -71,7 +74,7 @@ internal sealed partial class ConnectionEndPointRecorder
         if (!connect.IsReused)
         {
             proxyConnectHeaderBytes += connect.ProxyConnectHeaderBytes;
-            connectReplyHeaderCount = connect.ConnectReplyHeadersStored;
+            CountReplyHeaderLines(connect);
             connectReplyCount++;
         }
     }
@@ -86,7 +89,17 @@ internal sealed partial class ConnectionEndPointRecorder
 
         lastTunnelOpened = false;
         refusedConnectReplyBytes += connect.ProxyConnectHeaderBytes;
-        connectReplyHeaderCount = connect.ConnectReplyHeadersStored;
+        CountReplyHeaderLines(connect);
+    }
+
+    // curl 8.24.0 counts a reply that ended, opening or refusing the tunnel, by its own lines alone. One that broke off
+    // adds its lines to those of the replies that broke off before it, as an ftp transfer's EPSV and PASV data
+    // connections can (measured, BL-7599).
+    private void CountReplyHeaderLines(ConnectResult connect)
+    {
+        bool ended = connect.Connection is not null || connect.ExitCode is CurlExitCode.CouldntConnect or CurlExitCode.HttpReturnedError;
+        connectReplyHeaderCount = connect.ConnectReplyHeadersStored + (ended ? 0 : unendedReplyHeaderCount);
+        unendedReplyHeaderCount = ended ? 0 : connectReplyHeaderCount;
     }
 
     /// <summary>
@@ -114,6 +127,7 @@ internal sealed partial class ConnectionEndPointRecorder
         proxyConnectHeaderBytes = 0;
         refusedConnectReplyBytes = 0;
         connectReplyHeaderCount = 0;
+        unendedReplyHeaderCount = 0;
         connectReplyCount = 0;
         lastTunnelOpened = false;
     }
