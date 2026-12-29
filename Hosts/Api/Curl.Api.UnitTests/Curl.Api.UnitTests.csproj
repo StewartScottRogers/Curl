@@ -19,6 +19,7 @@
     <None Include="..\..\Libcurl\Libcurl\Libcurl.csproj" Link="SurlyPackaging\Libcurl.csproj" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Mcp\Curl.Mcp\Curl.Mcp.csproj" Link="SurlyPackaging\Curl.Mcp.csproj" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Curl\Curl.Console\Curl.Console.csproj" Link="SurlyPackaging\Curl.Console.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\README.md" Link="SurlyPackaging\Archive.README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Curl\Curl.Console\README.md" Link="SurlyPackaging\Curl.Console.README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Curl.Api\README.md" Link="SurlyPackaging\Curl.Api.README.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\Libcurl\Libcurl\README.md" Link="SurlyPackaging\Libcurl.README.md" CopyToOutputDirectory="PreserveNewest" />
