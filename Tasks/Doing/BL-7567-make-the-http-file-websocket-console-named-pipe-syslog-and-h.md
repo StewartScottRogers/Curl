@@ -39,11 +39,15 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 ## Acceptance criteria
 
-- [ ] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+- Each fault was put in once and its test failed, then the file was restored: both exit codes changed to 26; UDP sent with the direct datagram connector; byte order mark detection set to true; `&&` to `||` and `==` to `!=` in the pipe filter; `firstDelimiter < 0` to `<= 0` (AF-1060).
+- The read-failure test was renamed to say exit 2, which is what every `--http-file` refusal gives.
+- The pipe filter moved into `SystemNamedPipeOpener.IsMissingLocalPipe`, inside coverage, so a unit test reaches it without a live pipe. NamedPipe gate: 0 failing members. No product fault found.
+- GitHub CI run 52424821499 passed (build, fast tests, quality gates).
 
 ## Log
 

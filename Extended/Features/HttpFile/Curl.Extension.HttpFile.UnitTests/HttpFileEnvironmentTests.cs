@@ -25,7 +25,7 @@ public sealed class HttpFileEnvironmentTests
     }
 
     [TestMethod]
-    public void Load_UnreadableFile_FailsWithReadError()
+    public void Load_UnreadableFile_FailsWithExit2()
     {
         ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => HttpFileEnvironment.Load("e.json", "dev", ContextOf(null), new HttpFileVariables(_ => null)));
 

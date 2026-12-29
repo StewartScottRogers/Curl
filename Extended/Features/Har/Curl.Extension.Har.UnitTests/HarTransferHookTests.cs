@@ -263,6 +263,7 @@ public sealed class HarTransferHookTests
     [DataRow("http://u:p@example.com", "http://REDACTED:REDACTED@example.com")]
     [DataRow("http://u@example.com:80/p@q", "http://REDACTED:REDACTED@example.com:80/p@q")]
     [DataRow("example.com/u@v", "example.com/u@v")]
+    [DataRow("/go?to=http://a@example.com", "/go?to=http://a@example.com")]
     [DataRow("http://example.com", "http://example.com")]
     [DataRow("x", "x")]
     [DataRow("", "")]
