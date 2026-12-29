@@ -30,8 +30,8 @@ Measured in BL-7569 against curl 8.24.0, five runs each, at a server that speaks
 - [x] Case 2 writes curl's `-v` lines; a test pins them.
 - [x] Case 3 is measured at least 20 times with both programs. It matches as often as curl does, or Notes show why a managed socket cannot see the answer.
 - [x] The cases that BL-7569 brought in line still match.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
