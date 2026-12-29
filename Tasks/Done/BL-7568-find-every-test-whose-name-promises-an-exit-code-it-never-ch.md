@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib2308To2504Tests.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/SmbAdversarialTests.cs, Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitTests/SmbMessageReaderTests.cs, Hosts/Api/Curl.Api.UnitTests/Readme/ReadmeTests.cs, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests/FitnessStd543Tests.cs, Original/Protocols/Rtsp/Curl.Original.Protocol.Rtsp.UnitTests/RtspReplyHeaderLineTests.cs, Original/Protocols/Ssh/Curl.Original.Protocol.Ssh.UnitTests/SshProtocolHandlerAdversarialTests.cs, Wire/Quic/Curl.Quic.UnitTests/QuicConnectionTests.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7568 — Find every test whose name promises an exit code it never checks
 
@@ -58,3 +58,4 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c 199340ef c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52429206274 passed

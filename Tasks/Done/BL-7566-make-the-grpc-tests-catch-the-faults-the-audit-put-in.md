@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Grpc]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7566 — Make the gRPC tests catch the faults the audit put in
 
@@ -40,7 +40,7 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 - [x] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,3 +55,4 @@ Commit 2e1ae6aa59. Each fault was put in and its test failed, then the code was 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 9b6b3b0c c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52429206274 passed
