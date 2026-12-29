@@ -149,7 +149,7 @@ public sealed partial class TcpConnector
 
             if (!onThisConnection)
             {
-                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastStatusReply.Value, negotiate).ConfigureAwait(false);
+                return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastWrittenReply.Value, negotiate).ConfigureAwait(false);
             }
 
             proxyAuthorization = answer;
@@ -164,7 +164,7 @@ public sealed partial class TcpConnector
     {
         if (exception?.SourceException is OperationCanceledException canceled)
         {
-            var (statusCode, headerCount) = tunnel.LastStatusReply.Value;
+            var (statusCode, headerCount) = tunnel.LastWrittenReply.Value;
             var carried = ConnectResult.Failed(CurlExitCode.OperationTimedOut, canceled.Message);
             canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] = WithConnectReply(carried, dialed, new ConnectReply(statusCode, headerCount, tunnel.ReplyHeadBytes.Value));
             canceled.Data[AwaitingConnectReplyKey] = true;
@@ -216,12 +216,12 @@ public sealed partial class TcpConnector
         string? firstSspiFailure,
         ConnectTarget target,
         long headBytes,
-        (int StatusCode, int HeaderCount) lastStatusReply,
+        (int StatusCode, int HeaderCount) lastWrittenReply,
         ProxyNegotiateStep? negotiate)
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastStatusReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastWrittenReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization), null) : (null, redialAuthorization);
     }
 
     /// <summary>
@@ -262,12 +262,7 @@ public sealed partial class TcpConnector
                 DrewAuthenticationProblem = DrawsAuthenticationProblem(reply, tunnel, proxyAuthorization),
             };
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
-            tunnel.ReplyHeadBytes.Value += storedHead.Length;
-            if (reply.StatusCode > 0)
-            {
-                tunnel.LastStatusReply.Value = (reply.StatusCode, reply.HeaderCount);
-            }
-
+            CountReplyHead(tunnel, reply, storedHead.Length);
             var negotiate = await StepProxyNegotiateAsync(reply, tunnel, proxyAuthorization, answersChallenge, cancellationToken).ConfigureAwait(false);
             ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, RefusedSchemes(reply, tunnel, proxyAuthorization), reply.StatusCode, forConnectUdp: false, negotiate is null ? null : () => negotiate.Lines.ReportTo(tunnel.AuthenticatorEvents));
             ConnectTunnelVerboseLines.ReportReplyFailure(events, reply);
@@ -283,6 +278,20 @@ public sealed partial class TcpConnector
         {
             return (default, ExceptionDispatchInfo.Capture(exception), null);
         }
+    }
+
+    // Counts a reply's written lines: a reply with none leaves the counts of the one before it, and one whose first
+    // line is refused leaves the status before it, for %{http_connect}, but not its header count (curl 8.24.0, BL-7581).
+    private static void CountReplyHead(TunnelRequest tunnel, HttpProxyTunnelReply reply, int storedHeadBytes)
+    {
+        if (storedHeadBytes == 0)
+        {
+            return;
+        }
+
+        tunnel.ReplyHeadBytes.Value += storedHeadBytes;
+        var statusCode = reply.StatusCode > 0 ? reply.StatusCode : tunnel.LastWrittenReply.Value.StatusCode;
+        tunnel.LastWrittenReply.Value = (statusCode, reply.HeaderCount);
     }
 
     private static bool DrawsAuthenticationProblem(HttpProxyTunnelReply reply, TunnelRequest tunnel, string? sentAuthorization) =>

@@ -215,7 +215,8 @@ internal static class ConnectTunnelVerboseLines
     /// (BL-1449), <c>Proxy CONNECT aborted</c> for a head the proxy closed or reset short, and
     /// <c>CONNECT response too large</c> or <c>Too large response headers: ...</c> (measured with
     /// curl 8.21.0, BL-1455 Notes); <see cref="ProxyConnectClosure.ClosedMessage" /> for a head the proxy closed short
-    /// that is taken as a refusal (BL-7096); nothing for a reply that did not fail.
+    /// that is taken as a refusal (BL-7096); nothing for a reply that did not fail or that
+    /// <see cref="HttpProxyTunnelReply.FailsWithoutVerboseLine" />.
     /// </summary>
     /// <param name="events">Where the line goes.</param>
     /// <param name="reply">The reply read.</param>
@@ -224,6 +225,11 @@ internal static class ConnectTunnelVerboseLines
         if (!reply.RefusedLine.IsEmpty)
         {
             events.ReportResponseHeader(reply.RefusedLine.Span);
+        }
+
+        if (reply.FailsWithoutVerboseLine)
+        {
+            return;
         }
 
         if ((reply.HeadWasCutByClose ? reply.MessageWhenClosed : reply.FailureMessage) is { } endingMessage)

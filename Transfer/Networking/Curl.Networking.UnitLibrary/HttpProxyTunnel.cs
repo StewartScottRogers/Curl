@@ -292,8 +292,8 @@ internal static class HttpProxyTunnel
         return ReplyAfterHeaderLine(header, ref lineStart, ignoresHeaderLinesWithoutColon);
     }
 
-    // The reply when the line that just ended makes the head too large, holds a NUL byte or is the
-    // empty line that ends the head, else null.
+    // The reply when the line that just ended makes the head too large, holds a NUL byte or a stray CR, or is
+    // empty - the end of the head, or a refused first line - else null.
     private static HttpProxyTunnelReply? ReplyEndingTheHead(List<byte> header, int lineStart, bool forConnectUdp)
     {
         if (header.Count > MaximumHeaderBytes)
@@ -314,7 +314,12 @@ internal static class HttpProxyTunnel
             return RefusedByteReply(header, lineStart, CarriageReturnInHeader);
         }
 
-        return IsEmptyLine(header, lineStart) ? ParseReply(header, forConnectUdp) : null;
+        if (!IsEmptyLine(header, lineStart))
+        {
+            return null;
+        }
+
+        return lineStart == 0 ? EmptyFirstLineReply(header) : ParseReply(header, forConnectUdp);
     }
 
     // The failure for a line that ended inside the head and is refused, or null after moving
@@ -370,12 +375,28 @@ internal static class HttpProxyTunnel
 
     // The exit 8 reply for a first line that is no HTTP/1.0 or HTTP/1.1 status line (SSH-2.0-OpenSSH,
     // HTTP/2 200, HTTP/1.1 2000 OK): curl 8.23.0 refuses it as an invalid response header, so
-    // %{http_connect} stays 000 (STD-376). Its head stays empty, as for upstream test750, and the line itself is kept in RefusedLine for -v (BL-6657).
+    // %{http_connect} stays 000 (STD-376). The line is the head: curl 8.24.0 writes it to -i and -D and counts it in
+    // %{size_header} before it refuses it, on Windows and Linux (measured, BL-7581).
     private static HttpProxyTunnelReply NotAStatusLineReply(List<byte> header) =>
         HttpProxyTunnelReply.Failed(InvalidResponseHeader) with
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
-            RefusedLine = header.ToArray(),
+            Head = header.ToArray(),
+        };
+
+    /// <summary>
+    /// The message curl 8.24.0 fails a reply with, exit 8, when its first line is empty (measured, BL-7581).
+    /// </summary>
+    internal const string WeirdServerReply = "Weird server reply";
+
+    // The exit 8 reply for an empty first line, which curl 8.24.0 writes and counts as the head and
+    // refuses without a -v line of its own (measured on Windows and Linux, BL-7581).
+    private static HttpProxyTunnelReply EmptyFirstLineReply(List<byte> header) =>
+        HttpProxyTunnelReply.Failed(WeirdServerReply) with
+        {
+            FailureExitCode = CurlExitCode.WeirdServerReply,
+            FailsWithoutVerboseLine = true,
+            Head = header.ToArray(),
         };
 
     /// <summary>
@@ -384,10 +405,11 @@ internal static class HttpProxyTunnel
     /// </summary>
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
-    // A line after the status line with a CR that is neither its first byte nor the one before its LF.
+    // A line with a CR that is neither its first byte nor the one before its LF; curl 8.24.0 refuses the first line for
+    // one as it does a later line, before it looks for a status (measured, BL-7581).
     private static bool HoldsStrayCarriageReturn(List<byte> header, int lineStart)
     {
-        if (lineStart == 0 || header[lineStart] == '\r')
+        if (header[lineStart] == '\r')
         {
             return false;
         }
