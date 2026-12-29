@@ -210,8 +210,14 @@ jobs:
       - name: Build
         run: dotnet build -c Release
 
+      # GitHub's Windows runner starts a step at BelowNormal priority, while the child MSBuild nodes of dotnet test set
+      # themselves to Normal. A test process left at BelowNormal is starved by its neighbours and runs into the 20-second
+      # limit of a case (BL-7535), so the whole step runs at Normal.
       - name: Fast tests
-        run: dotnet test -c Release --no-build --filter "TestCategory!=Integration"
+        shell: pwsh
+        run: |
+          if ($IsWindows) { [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'Normal' }
+          dotnet test -c Release --no-build --filter "TestCategory!=Integration"
 
   # Packs the Curl.Mcp MCP server and runs its Integration tests, all but the native AOT class
   # the package check stands in for, on every operating system (BL-2391, BL-3512). Curl.Mcp is native AOT (ADR-0621, BL-2517), and AOT cannot cross-compile between
