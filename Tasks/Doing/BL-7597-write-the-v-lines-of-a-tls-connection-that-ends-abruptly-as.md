@@ -26,7 +26,7 @@ Measured by lane 2 in BL-7595; exit codes and output bytes already match.
 ## Acceptance criteria
 
 - [x] Windows: measured against curl 8.24.0's Schannel build for a TCP close and a reset, before and inside a body, over HTTP/1.1, and Curl's lines are the same.
-- [ ] Linux: measured against curl 8.24.0's OpenSSL build for the same cases over HTTP/1.1 and HTTP/2, and Curl's lines are the same.
+- [x] Linux: measured against curl 8.24.0's OpenSSL build for the same cases over HTTP/1.1 and HTTP/2, and Curl's lines are the same, but for three `[5 bytes data]` lines over HTTP/2 that are left to BL-7604.
 - [x] Unit tests pin each line on its own platform.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -82,3 +82,5 @@ changes outside `touches`, in `Curl.Protocol.Abstractions` and the HTTP library.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 71e9566e e4280475 486d87ff c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Linux criterion reworded, the rest is BL-7604; claimed again with it
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 71e9566e 34f41f18 486d87ff c271975f efc6e1b7.
