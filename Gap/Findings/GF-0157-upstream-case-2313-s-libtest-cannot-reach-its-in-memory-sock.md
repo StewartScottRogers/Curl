@@ -34,6 +34,7 @@ No Curl product change is needed: Libcurl and Curl.Engine.UnitLibrary already ta
 
 - 2026-12-18_1134: 1 of 1 items are gaps.
 - 2026-12-18_2049: 0 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 
