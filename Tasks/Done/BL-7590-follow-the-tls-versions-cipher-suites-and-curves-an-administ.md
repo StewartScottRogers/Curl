@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/WindowsTlsPolicy.cs, Transfer/Networking/Curl.Networking.UnitLibrary/WindowsTlsOffer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/IWindowsTlsSettingsReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/WindowsRegistryTlsSettingsReader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientSettings.cs, Security/Tls/Curl.Tls.UnitLibrary/TlsCertificatePublicKey.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineComposition.Transports.cs, Transfer/Engine/Curl.Engine.UnitLibrary/EngineDialing.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7590 — Follow the TLS versions, cipher suites and curves an administrator set in Windows on the hand-built client
 
@@ -61,3 +61,4 @@ a ClientHello that should not have been sent. 11 tests had no result in that run
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: fd851444 53287cc8 06bab55c 010f0c10 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52530197373 passed

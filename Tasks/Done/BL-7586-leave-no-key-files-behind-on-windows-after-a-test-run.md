@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/TlsServerCertificateKeys.cs, Conformance/Harness/Curl.Conformance.UnitTests/TlsServerCertificateKeysTests.cs, Conformance/Extended/Curl.Conformance.Extended.UnitTests/Harness/ReferenceCertificateTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ClientCertificateLoader.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientRouting.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ConnectionStream.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SchannelReceivedAlertStatuses.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SchannelCredentialHandlePeers.cs, Security/Tls/Curl.Tls.UnitLibrary/Tls13ClientHandshake.cs]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7586 — Leave no key files behind on Windows after a test run
 
@@ -95,3 +95,4 @@ No existing key file was opened, moved or deleted, and no certificate store was 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 72f6740b d5f1fd50 e56c4937 474f3085 da163af9 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52530197373 passed
