@@ -55,6 +55,67 @@ public sealed class FitnessStd253Tests
         Assert.AreEqual(SocketError.ConnectionAborted, ((SocketException)failure.InnerException!).SocketErrorCode);
     }
 
+    // The hand-built client's handshake has posted one read by then, which must not be lost (BL-7586).
+    [TestMethod]
+    public async Task ReadAsync_ReadAheadStartedAfterAPostedRead_ServesThatReadThenReadsOn()
+    {
+        var connection = new DiscardingOnResetConnection();
+        await using var stream = new ConnectionStream(connection);
+        stream.StartReadAhead();
+        stream.StartReadAhead();
+
+        connection.Deliver([1, 2]);
+        connection.Deliver(Alert);
+        connection.Reset();
+        var buffer = new byte[64];
+
+        CollectionAssert.AreEqual(new byte[] { 1, 2 }, buffer[..await stream.ReadAsync(buffer)]);
+        CollectionAssert.AreEqual(Alert, buffer[..await stream.ReadAsync(buffer)]);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_ReadAheadStartedAfterAPostedReadThatFoundTheEnd_IsTheEnd()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await using var stream = new ConnectionStream(new StreamConnection(client, null));
+        stream.StartReadAhead();
+        await server.DisposeAsync();
+        stream.StartReadAhead();
+
+        Assert.AreEqual(0, await stream.ReadAsync(new byte[8]));
+    }
+
+    [TestMethod]
+    [DataRow(true, true, true, DisplayName = "-k in the Schannel build reads ahead")]
+    [DataRow(true, false, false, DisplayName = "verifying the server it does not")]
+    [DataRow(false, true, false, DisplayName = "nor does the OpenSSL build")]
+    public async Task ClearTlsAsync_AfterAHandBuiltTls13Handshake_ServesWhatTheReadAheadTook(bool schannelBuild, bool insecure, bool readsAhead)
+    {
+        using var pki = new Fakes.Tls13Server.OcspTestPki();
+        var (client, serverStream) = InMemoryDuplexStream.CreatePair();
+        var records = new Fakes.Tls13Server.Tls13RecordTestServer(serverStream, new Fakes.Tls13Server.Tls13TestServer(pki.LeafCredential));
+        var serverTask = records.HandshakeAsync();
+        var caFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.pem");
+        await File.WriteAllTextAsync(caFile, pki.Ca.ExportCertificatePem());
+        try
+        {
+            var options = new TlsClientOptions(Insecure: insecure, CaCertificateFile: caFile, SkipRevocationCheck: true, MinimumVersion: TlsVersion.Tls13);
+            var provider = new HandBuiltTlsProvider(options, schannelBuild, TimeProvider.System, new FakeClientCertificateStore(), Curl.Tls.SystemTlsRandomSource.Instance);
+            var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, null), "localhost", CancellationToken.None);
+            Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+            await serverTask;
+
+            await records.SendAsync(Curl.Tls.TlsContentType.Alert, [1, 0]);
+            var plain = await result.Connection!.ClearTlsAsync(sendCloseNotifyFirst: false, CancellationToken.None);
+
+            Assert.AreEqual(readsAhead, plain is ReadAheadServedConnection);
+        }
+        finally
+        {
+            File.Delete(caFile);
+        }
+    }
+
     [TestMethod]
     public async Task ReadAsync_ReadAheadReadMoreThanTheCallerAsks_ServesTheRestToLaterReadsInOrder()
     {

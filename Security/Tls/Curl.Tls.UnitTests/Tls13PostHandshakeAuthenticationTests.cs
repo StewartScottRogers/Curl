@@ -72,6 +72,7 @@ public sealed class Tls13PostHandshakeAuthenticationTests
         CollectionAssert.AreEqual(clientCredential.Certificate, testServer.ClientCertificates[0]);
         Assert.IsTrue(stream.Handshake.ClientCertificateRequested);
         Assert.IsTrue(stream.Handshake.ClientCertificateSent);
+        Assert.AreEqual(1, stream.Handshake.PostHandshakeCertificateRequestCount);
     }
 
     [TestMethod]

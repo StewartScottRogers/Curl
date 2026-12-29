@@ -26,8 +26,8 @@ public sealed partial class SslStreamTlsProviderTests
         var options = new TlsClientOptions(Insecure: true);
         if (withCert)
         {
-            var file = WriteCertificateFile("client.p12", s_clientCertificate.Export(X509ContentType.Pkcs12));
-            options = ClientCertificate(Escaped(file)) with { CertificateType = "P12" };
+            // SslStream presents a certificate of a Windows store alone (ADR-2034).
+            options = ClientCertificate($@"CurrentUser\MY\{s_clientCertificate.Thumbprint}");
         }
 
         // BL-7559: this handshake failed once on GitHub's Windows runner and left no inner
@@ -44,7 +44,7 @@ public sealed partial class SslStreamTlsProviderTests
                 RemoteCertificateValidationCallback = static (_, _, _, _) => true,
             });
         });
-        var provider = new SslStreamTlsProvider(options, matchesSchannelBuild: true);
+        var provider = new SslStreamTlsProvider(options, matchesSchannelBuild: true, TimeProvider.System, StoreHoldingTheClientCertificate());
 
         var result = await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, CancellationToken.None);
         if (result.ExitCode != CurlExitCode.Ok)
