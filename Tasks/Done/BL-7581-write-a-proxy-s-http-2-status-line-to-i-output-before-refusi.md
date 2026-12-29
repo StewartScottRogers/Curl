@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Engine/Curl.Engine.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7581 — Write a proxy's HTTP/2 status line to -i output before refusing it
 
@@ -47,3 +47,4 @@ Differences left, all older than this task:
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: eeb6b55e dbe0e5c7 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52467433815 passed
