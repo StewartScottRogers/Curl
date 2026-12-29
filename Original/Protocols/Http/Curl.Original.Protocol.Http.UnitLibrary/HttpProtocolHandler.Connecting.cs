@@ -46,7 +46,7 @@ public sealed partial class HttpProtocolHandler
                 plan.Context.Events.ReportInfo(HttpConnectionInfoLines.Closing(connect.ConnectionNumber));
             }
 
-            return FailedConnectResult(plan, connect, target);
+            return FailedConnectResult(plan, connect, target, earlier);
         }
 
         plan.OpenedConnection = true;
@@ -227,10 +227,10 @@ public sealed partial class HttpProtocolHandler
     /// Gives the failed connect's result: the connector's own exit code and message. The connector has already decided what
     /// a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own code (STD-125, BL-7588, ADR-2035).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target) =>
+    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
         TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
-            Report = FailedConnectReport(plan, connect, target),
+            Report = WithAuthenticationOf(earlier, plan, FailedConnectReport(plan, connect, target)),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
 
@@ -257,8 +257,9 @@ public sealed partial class HttpProtocolHandler
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
             ConnectionCount = ReachedAPeer(connect) ? 1 : 0,
             PeerCertificates = connect.PeerCertificates,
-            // No request was made, so what the handle kept of its authentication stays as it was, as curl 8.24.0 keeps it (BL-7591).
-            FailedBeforeRequest = true,
+            // Where no request was made, not even an earlier hop's, what the handle kept of its authentication stays as it
+            // was, as curl 8.24.0 keeps it (BL-7591, BL-7614).
+            FailedBeforeRequest = plan.Options.RedirectsFollowed == 0,
             AuthSchemePicked = plan.Options.AuthSchemePicked,
             ProxyAuthSchemePicked = plan.Options.ProxyAuthSchemePicked,
             DigestAuthorizationSent = plan.Options.KeptDigestAuthorization,
@@ -268,6 +269,31 @@ public sealed partial class HttpProtocolHandler
             DigestStaysAvailable = plan.Options.DigestStaysAvailable,
         };
     }
+
+    /// <summary>
+    /// Gives the report of a connect that failed after an <paramref name="earlier" /> exchange of this transfer, such as
+    /// after a 401 with <c>Connection: close</c>, that exchange's authentication: the answer it sent, the scheme picked
+    /// for the answer that never left, and a 401's challenges, which curl 8.24.0 answers on the handle's next transfer
+    /// (measured, BL-7614). Without an earlier exchange the report is unchanged.
+    /// </summary>
+    private static TransferReport WithAuthenticationOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
+        earlier is null
+            ? failed
+            : failed with
+            {
+                FailedBeforeRequest = false,
+                AuthSchemePicked = AuthSchemePickedBy(plan),
+                DigestAuthorizationSent = earlier.DigestAuthorizationSent,
+                HoldsDigestNonce = earlier.HoldsDigestNonce,
+                DigestStaysAvailable = earlier.DigestStaysAvailable,
+                KeepsSentDigestAnswer = earlier.KeepsSentDigestAnswer,
+                ChallengesLeftUnanswered = ChallengesOf401(earlier),
+            };
+
+    private static IReadOnlyList<string> ChallengesOf401(TransferReport report) =>
+        report.ResponseCode == 401
+            ? [.. report.ResponseHeaders.Where(header => string.Equals(header.Key, "WWW-Authenticate", StringComparison.OrdinalIgnoreCase)).Select(header => header.Value.Trim())]
+            : [];
 
     /// <summary>
     /// Whether a failed connect had made a connection curl counts in <c>%{num_connects}</c>: the TCP connect completed before a

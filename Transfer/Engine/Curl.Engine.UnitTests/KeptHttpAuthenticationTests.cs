@@ -107,6 +107,17 @@ public sealed class KeptHttpAuthenticationTests
     }
 
     [TestMethod]
+    public void AuthenticationKeptAfter_ReconnectForTheAnswerRefused_KeepsTheChallengesLeftUnanswered()
+    {
+        TransferReport report = new() { ChallengesLeftUnanswered = ["Digest b"] };
+
+        KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = report }, Kept);
+
+        CollectionAssert.AreEqual(new[] { "Digest b" }, after.DigestChallenges.ToArray());
+        Assert.IsNull(after.DigestAuthorization);
+    }
+
+    [TestMethod]
     [DataRow(true, "Digest sent", "Digest sent")]
     [DataRow(false, "Digest sent", null)]
     [DataRow(true, null, null)]
