@@ -56,6 +56,77 @@ public sealed class FitnessStd408Tests
     public async Task ReadAsync_CertificateUnknownAlert_IsSchannelsCertUnknownStatus(string readAlertText, string expected) =>
         Assert.AreEqual(expected, await ReadFailureAsync(new ResettingConnection(), withTransport: false, TlsAlertDescription.CertificateUnknown, readAlertText));
 
+    // curl's failf writes the text under -v too (STD-441); the reader writes an aborted receive's line (BL-7586).
+    [TestMethod]
+    [DataRow(false, 1)]
+    [DataRow(true, 0)]
+    public async Task ReadAsync_ServerAlert_WritesTheStatusTextUnderVerboseOnce(bool resetFollows, int lines)
+    {
+        await using var transport = new ConnectionStream(new ResettingConnection());
+        var events = new RecordingTransferEvents();
+        var connection = new HandBuiltTlsConnection(new ServerAlertStream(TlsAlertDescription.UnknownCa), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
+        {
+            AlertReadFailureMessage = ReadAlertText,
+            ResetAfterAlertTransport = resetFollows ? transport : null,
+            TicketEvents = events,
+        };
+
+        await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+
+        Assert.HasCount(lines, events.Info);
+    }
+
+    // The read-ahead of -k met the reset before any plaintext: the failed receive, exit 56, stands for a failed send (BL-7416).
+    [TestMethod]
+    [DataRow(true, false, true)]
+    [DataRow(false, false, false)]
+    [DataRow(true, true, false)]
+    public async Task ReadAsync_ResetMetByTheReadAhead_IsTheFailedReceiveUntilPlaintextCame(bool readsAhead, bool afterPlaintext, bool isReceiveText)
+    {
+        await using var transport = new ConnectionStream(new ResettingConnection());
+        if (readsAhead)
+        {
+            transport.StartReadAhead();
+        }
+
+        var connection = new HandBuiltTlsConnection(new ResetAfterStream(afterPlaintext ? 1 : 0), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: false)
+        {
+            ReadAheadTransport = transport,
+        };
+        if (afterPlaintext)
+        {
+            await connection.ReadAsync(new byte[8], CancellationToken.None);
+        }
+
+        var failure = await Assert.ThrowsAsync<IOException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+
+        Assert.AreEqual(isReceiveText, failure is MissingCloseNotifyException);
+    }
+
+    // Gives one byte at each of the first reads, then fails as a reset socket does.
+    private sealed class ResetAfterStream(int reads) : MemoryStream
+    {
+        private int _readsLeft = reads;
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            _readsLeft-- > 0
+                ? ValueTask.FromResult(1)
+                : throw new IOException("reset", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset));
+    }
+
+    // Measured with curl 8.24.0's Schannel build against a TLS 1.3 server that sent each alert after the handshake (BL-7586).
+    [TestMethod]
+    [DataRow(20, "SEC_E_MESSAGE_ALTERED (0x8009030f) - The message or signature supplied for verification has been altered")]
+    [DataRow(42, "SEC_E_CERT_UNKNOWN (0x80090327) - An unknown error occurred while processing the certificate.")]
+    [DataRow(44, "CRYPT_E_REVOKED (0x80092010) - The certificate is revoked.")]
+    [DataRow(45, "SEC_E_CERT_EXPIRED (0x80090328) - The received certificate has expired.")]
+    [DataRow(48, "SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.")]
+    [DataRow(49, "SEC_E_LOGON_DENIED (0x8009030c) - The logon attempt failed")]
+    [DataRow(51, "SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.")]
+    [DataRow(80, "SEC_E_INTERNAL_ERROR (0x80090304) - The Local Security Authority cannot be contacted")]
+    public async Task ReadAsync_ServerAlert_IsTheStatusSchannelHasForIt(int alert, string status) =>
+        Assert.AreEqual("schannel: failed to read data from server: " + status, await ReadFailureAsync(new ResettingConnection(), withTransport: false, (TlsAlertDescription)alert));
+
     private sealed class ServerAlertStream(TlsAlertDescription alert) : Stream
     {
         public override bool CanRead => true;
