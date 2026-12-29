@@ -23,6 +23,12 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 - After a session shift's merge into `master`, without being reminded (Stewart, 2026-12-28): the shift-end review of what was merged
   (ADR-0710), then, once the lanes are done, the audit if `Audit/Tools/Test-AuditDue.ps1` says one is due, then the gap analysis.
 
+## Keep permission prompts away
+
+`.claude/settings.json` asks Stewart before some commands, such as adding a package or a force push. The check reads the whole
+shell command, texts included, and a prompt stops the lane until Stewart answers. So a lane edits a text that holds the words of
+such a command with the Edit or Write tool, searches for it with Grep, and leaves the words out of shell commands, scripts made in
+the shell and commit messages. The rules themselves stay.
 ## When GitHub's Mac jobs back up
 Only the newest build has to finish its Mac jobs (Stewart, 2026-12-28).
 1. It applies when Mac jobs of more than one of our builds are queued and the newest build covers the same code or newer code.
