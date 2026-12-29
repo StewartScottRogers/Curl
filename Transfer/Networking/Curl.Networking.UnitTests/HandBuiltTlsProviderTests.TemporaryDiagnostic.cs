@@ -58,6 +58,6 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.Fail(string.Join("\n", lines));
 
         void Describe(string who, ClientHello hello) => lines.Add(
-            $"DIAG {who}: suites {Hexadecimal(hello.CipherSuites)}; groups {Hexadecimal(SupportedGroupsExtension.Decode(ExtensionData(hello, TlsExtensionType.SupportedGroups)).Value)}; shares {Hexadecimal(KeySharesOf(hello).Select(share => share.Group))}; schemes {Hexadecimal(SignatureAlgorithmsExtension.Decode(ExtensionData(hello, TlsExtensionType.SignatureAlgorithms)).Value)}");
+            $"DIAG {who}: suites {Hexadecimal(hello.CipherSuites)}; groups {Hexadecimal(SupportedGroupsExtension.Decode(ExtensionData(hello, TlsExtensionType.SupportedGroups)).Value)}; extensions {string.Join(",", ExtensionTypes(hello))}; schemes {Hexadecimal(SignatureAlgorithmsExtension.Decode(ExtensionData(hello, TlsExtensionType.SignatureAlgorithms)).Value)}");
     }
 }
