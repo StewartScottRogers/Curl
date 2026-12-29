@@ -12,6 +12,10 @@ namespace Curl.Conformance;
 [SupportedOSPlatform("windows")]
 public sealed class TlsServerCertificateKeysTests
 {
+    /// <summary>Deletes the key files of the certificates no test disposed, before the test runner ends the process (BL-7586).</summary>
+    [AssemblyCleanup]
+    public static void DeleteKeyFilesAfterTheLastTest() => TlsServerCertificateKeys.DeleteSharedKeyFiles();
+
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
     public void DeleteKeyFiles_AfterReloadingAnRsaCertificate_DeletesItsKeyFile()

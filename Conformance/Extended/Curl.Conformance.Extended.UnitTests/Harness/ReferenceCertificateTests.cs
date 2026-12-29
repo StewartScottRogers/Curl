@@ -13,6 +13,10 @@ namespace Curl.Conformance.Extended.UnitTests.Harness;
 [TestClass]
 public sealed class ReferenceCertificateTests
 {
+    /// <summary>Deletes the key files of the certificates no test disposed, before the test runner ends the process (BL-7586).</summary>
+    [AssemblyCleanup]
+    public static void DeleteKeyFilesAfterTheLastTest() => TlsServerCertificateKeys.DeleteSharedKeyFiles();
+
     [TestMethod]
     public void CreateSelfSigned_CalledAgainForAHost_AddsNoNewCredentialCacheKey()
     {
