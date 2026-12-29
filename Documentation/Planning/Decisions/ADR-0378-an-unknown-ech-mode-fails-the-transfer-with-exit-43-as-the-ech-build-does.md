@@ -1,6 +1,8 @@
 # ADR-0378 — An unknown `--ech` mode fails the transfer with exit 43, as curl's ECH build does
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0918, which refuses `--ech` with exit 2 on every platform unless the parse reads as a curl built with ECH, which the
+executable never does.
+  What this record decides runs only where a test turns that switch on.
 - **Date:** 2026-10-02
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions").
 

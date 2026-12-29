@@ -5,6 +5,8 @@
 - **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"; BL-7156, STD-618).
 - **Amends:** ADR-0878 (its peek no longer waits)
 - **Amended by:** ADR-1824 (over HTTP/2 only the wait for a write is cancelled, so point 3 applies once the connection closes)
+- **Amended by BL-7496:** point 4's limit is 3 s, not 2 s, so that it is longer than the 2 s a mail handler waits for its
+  end-of-session reply (BL-7058).
 
 ## Context
 
@@ -24,12 +26,12 @@ post-handshake message being answered, so a write could be deaf to `-m` there to
 2. A cancelled write on an `SslStream` connection returns at once, whatever `SslStream` does with the token.
 3. After a write left unfinished nothing more is written on that connection: no `close_notify` (which waited up to
    5 s) and no RST_STREAM (which waited up to 1 s). Neither could be read behind a cut record or frame.
-4. As a backstop for a cause not known today, `MaxTimeWatchdog` gives an attempt 2 s to end once `-m` has cancelled
-   it, then gives up on it with the same exit 28. 2 s is above the 1 s a handler's own cleanup may take (ADR-1421),
-   so an attempt that does end keeps its report. The 2 s run on the
+4. As a backstop for a cause not known today, `MaxTimeWatchdog` gives an attempt 3 s to end once `-m` has cancelled
+   it, then gives up on it with the same exit 28. 3 s is above the 1 s a handler's own cleanup may take (ADR-1421),
+   so an attempt that does end keeps its report. The 3 s run on the
    system's clock, not the transfer's. An attempt given up on loses its `-w` times and end points.
 
 ## Consequences
 
-Points 1 to 3 add no wait of their own, and point 4 at most its 2 s. When the last write did finish, the RST_STREAM that
+Points 1 to 3 add no wait of their own, and point 4 at most its 3 s. When the last write did finish, the RST_STREAM that
 follows `-m` may still wait its second for a peer that stopped reading (ADR-1421). The backstop cannot help an attempt that blocks its thread before its first asynchronous wait, as the caller is then on that thread.

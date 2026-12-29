@@ -1,5 +1,8 @@
 # ADR-1281: smb and smbs are served as in the OpenSSL reference build
 
+- **Status:** Superseded by ADR-1528: curl 8.23.0 dropped SMB, so `smb` and `smbs` left curl's protocol set and are
+  served by the extended protocol `Curl.Extended.Protocol.Smb`; `curl -V` no longer lists them.
+
 Decided by Claude under Stewart's delegation (BL-5286). Supersedes ADR-0835.
 
 ## Context
