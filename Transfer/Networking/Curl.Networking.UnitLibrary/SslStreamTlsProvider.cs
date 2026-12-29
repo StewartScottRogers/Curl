@@ -689,8 +689,8 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// failed send (BL-7416; measured, curl 8.24.0), and it reads the alert that refuses a client certificate
     /// before the reset discards it (STD-253, BL-6440; measured, curl 8.23.0). Verifying the server, curl reads
     /// later, so no read is posted early then. After a TLS 1.2 handshake it is started only when the server asked
-    /// for a client certificate, whose refusal curl reads before a reset that follows at once (BL-7389; measured,
-    /// curl 8.24.0, 20 of 20).
+    /// for a client certificate, whose refusal curl reads before a reset that follows some milliseconds later (BL-7389);
+    /// one it has met by the time it reads takes the refusal from it (BL-7601; both measured, curl 8.24.0).
     /// </summary>
     /// <param name="transport">The stream the TLS runs over.</param>
     /// <param name="insideTlsTunnel">Whether the transport is itself TLS, an HTTPS proxy's tunnel.</param>

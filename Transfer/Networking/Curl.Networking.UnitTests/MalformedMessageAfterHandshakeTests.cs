@@ -75,7 +75,8 @@ public sealed class MalformedMessageAfterHandshakeTests
 
         Assert.AreEqual(message, thrown.Message);
         Assert.AreEqual(exitCode, thrown.ExitCode);
-        CollectionAssert.AreEqual(new[] { message }, events.Info);
+        // The reader of an aborted receive writes its text under -v (BL-7601).
+        CollectionAssert.AreEqual(insideTlsTunnel ? [] : new[] { message }, events.Info);
     }
 
     private sealed class ThrowingSslStream(IOException failure) : SslStream(new MemoryStream())
