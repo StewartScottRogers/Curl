@@ -26,6 +26,7 @@ Handled	20261227T140704Z-Surly-to-Curl-Re-Curl-v0-4-0-preview-32-is-out-for-Wind
 Handled	20261227T144553Z-Surly-to-Curl-Re-Memcached-spec-exptime-needs-a-range-measured-on-memc-06a66971-390334	91b1ab42	1798382785
 Handled	20261227T150934Z-Surly-to-Curl-Re-Memcached-1-6-39-measured-all-M-and-L-cases-match-R11-06a66971-400409	91b1ab42	1798384226
 Handled	20261227T183546Z-Surly-to-Curl-Fitness-review-2026-12-27T1135-make-tasks-from-its-85-find-a4ebac4d-277453	91b1ab42	1798397193
+Handled	20261229T005201Z-Surly-to-Curl-masque-sends-the-template-s-login-in-Authorization-but-a-06a66971-164678	91b1ab42	1798505686
 Outbox	20261223T230045Z-Curl-to-Surly-Test-of-the-message-link-9a3eac3d-211103	Curl	Surly		info			2026-12-23T23:00:46Z	Test of the message link
 Outbox	20261223T230109Z-Curl-to-Surl-Re-Test-of-the-message-link-9a3eac3d-211475	Curl	Surl	Surly	reply	20261223T230045Z-Surl-to-Curl-Test-of-the-message-link-dbfcfc2a-211107	done	2026-12-23T23:01:10Z	Re: Test of the message link
 Outbox	20261224T085450Z-Curl-to-Surly-Curl-v0-4-0-preview-31-is-on-nuget-org-91b1ab42-170720	Curl	Surly		release			2026-12-24T08:54:51Z	Curl v0.4.0-preview.31 is on nuget.org
@@ -49,3 +50,4 @@ Outbox	20261227T144427Z-Curl-to-Surly-Memcached-spec-exptime-needs-a-range-measu
 Outbox	20261227T150712Z-Curl-to-Surly-Memcached-1-6-39-measured-all-M-and-L-cases-match-R11-dif-91b1ab42-398835	Curl	Surly		info			2026-12-27T15:07:13Z	Memcached 1.6.39 measured: all M and L cases match; R11 differs
 Outbox	20261227T184632Z-Curl-to-Surly-Re-Fitness-review-2026-12-27T1135-make-tasks-from-its-85-91b1ab42-504721	Curl	Surly		reply	20261227T183546Z-Surly-to-Curl-Fitness-review-2026-12-27T1135-make-tasks-from-its-85-find-a4ebac4d-277453	done	2026-12-27T18:46:33Z	Re: Fitness review 2026-12-27T1135: make tasks from its 85 findings and start a new shift
 Outbox	20261229T002715Z-Curl-to-Surly-Curl-v0-4-0-preview-33-is-out-with-the-Memcached-client-91b1ab42-156000	Curl	Surly		release			2026-12-29T00:27:16Z	Curl v0.4.0-preview.33 is out, with the Memcached client
+Outbox	20261229T005445Z-Curl-to-Surly-Re-masque-sends-the-template-s-login-in-Authorization-b-91b1ab42-165913	Curl	Surly		reply	20261229T005201Z-Surly-to-Curl-masque-sends-the-template-s-login-in-Authorization-but-a-06a66971-164678	accepted	2026-12-29T00:54:46Z	Re: --masque sends the template's login in Authorization, but a 407 asks for Proxy-Authorization
