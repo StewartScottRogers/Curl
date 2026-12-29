@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api/Curl.Api/Messages/CurlRequestOptions.cs, Hosts/Api/Curl.Api.UnitLibrary, Hosts/Api/Curl.Api.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7583 — Send a PUT in Curl.Api as an upload to a scheme that takes both -d and -T
 
@@ -29,7 +29,7 @@ Cause, read in the code: `CurlRequestOptions` uploads a body only for schemes wh
 - [x] A scheme that takes only `-d`, and every scheme of curl's own, behaves as before.
 - [x] Curl.Api's README and its XML documentation say what PUT does; Curl.Mcp and Libcurl are checked for the same gap.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ Cause, read in the code: `CurlRequestOptions` uploads a body only for schemes wh
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: caa22edb fcff7378 abc3673e 8e9914b5 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52463176037 passed
