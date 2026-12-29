@@ -50,6 +50,9 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
     /// <summary>When set, a receive its token cancels does not end until this task does, so the loop that was woken or stopped stays where it was.</summary>
     public Task? CancelledReceiveReleased { get; set; }
 
+    /// <summary>When set, every send fails with it, as on a tunnel the proxy has ended.</summary>
+    public Exception? SendFailure { get; set; }
+
     // Completed by the next send, which then ends only when its token cancels it.
     private TaskCompletionSource? nextSendHeld;
 
@@ -144,6 +147,11 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
         {
             held.SetResult();
             return new ValueTask(Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken));
+        }
+
+        if (SendFailure is { } failure)
+        {
+            return ValueTask.FromException(failure);
         }
 
         IReadOnlyList<byte[]> answers = [];

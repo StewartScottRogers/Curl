@@ -129,7 +129,8 @@ Streams and flow control (BL-726, RFC 9000 sections 2 to 4, ADR-0174):
   (the internal `QuicMultiplexedStream`) change state under its lock and wake it. A lost
   channel is exit 56. `CloseAsync` stops the loop, then sends what the loop had taken and
   not sent, what the streams still have queued and last CONNECTION_CLOSE, so a stream
-  write completed before the close reaches the server ahead of it (BL-6129).
+  write completed before the close reaches the server ahead of it (BL-6129). A send the channel fails there, or when a
+  handshake is given up, is passed over: the connection is gone and its result stands (BL-7612).
 
 Close, idle timeout and stateless reset (BL-727, RFC 9000 section 10, ADR-0177):
 

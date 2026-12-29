@@ -133,7 +133,7 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
     /// <summary>
     /// Stops the loop, sends what it had not sent yet - a stream's last bytes and FIN among it - and then
     /// CONNECTION_CLOSE, so a write that completed before the close reaches the peer ahead of it. A connection
-    /// that has failed sends nothing.
+    /// that has failed sends nothing, and a send the channel fails ends the sending without an exception.
     /// </summary>
     /// <param name="applicationErrorCode">The application error CONNECTION_CLOSE carries.</param>
     /// <param name="cancellationToken">Cancels the sends.</param>
@@ -149,9 +149,25 @@ public sealed class QuicConnection : IMultiplexedConnection, IDatagramCarryingCo
         await stop.CancelAsync().ConfigureAwait(false);
         await loop.ConfigureAwait(false);
         Signal();
-        foreach (var datagram in TakeClosingDatagrams((ulong)applicationErrorCode))
+        await SendClosingAsync(channel, TakeClosingDatagrams((ulong)applicationErrorCode), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Sends <paramref name="datagrams" />, the last of a connection or a handshake, until the channel fails one: then the path
+    /// is lost, as a proxy's UDP tunnel that ended first is, and nobody is left to tell (BL-7612).
+    /// </summary>
+    internal static async Task SendClosingAsync(IDatagramChannel channel, IReadOnlyList<byte[]> datagrams, CancellationToken cancellationToken)
+    {
+        try
         {
-            await channel.SendAsync(datagram, channel.ServerEndPoint, cancellationToken).ConfigureAwait(false);
+            foreach (var datagram in datagrams)
+            {
+                await channel.SendAsync(datagram, channel.ServerEndPoint, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception error) when (error is IOException or SocketException)
+        {
+            // What the connection gave before it ended stands.
         }
     }
 
