@@ -36,6 +36,8 @@ measured, because that needs a change to the computer.
 
 1. `WindowsTlsPolicy` reads all of the settings above through `IWindowsTlsSettingsReader`, read-only and once per process.
    The public constructors of both TLS providers take it for the Schannel build; the OpenSSL build does not read it.
+   An engine that a test harness gives servers in memory (`EngineDialing`) does not follow it, so a test does not depend on the computer;
+   no production engine has one.
 2. `WindowsTlsOffer` narrows the ClientHello: the suites curl was measured to offer that Windows also lists, in Windows' order;
    the groups and signature algorithms Windows lists that the client has; the versions that are left. The handshakes already
    refuse a server that picks anything that was not offered.

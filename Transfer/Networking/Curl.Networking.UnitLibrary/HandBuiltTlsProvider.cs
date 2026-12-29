@@ -114,7 +114,21 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
     /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
     public HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs, WindowsTlsPolicy.ForBuild(OperatingSystem.IsWindows()))
+        : this(options, timeProvider, sessions, echConfigs, WindowsTlsPolicy.ForBuild(OperatingSystem.IsWindows()))
+    {
+    }
+
+    /// <summary>
+    /// Creates the provider for the curl build this platform usually runs, under another policy than this computer's: the
+    /// engine that dials servers in memory has none, so what it offers them does not depend on the computer (ADR-2037).
+    /// </summary>
+    /// <param name="options">The settings applied to every handshake.</param>
+    /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>
+    /// <param name="sessions">The run's session cache, or <see langword="null" /> to neither offer nor keep sessions.</param>
+    /// <param name="echConfigs">Finds a host's ECHConfigList through DoH, or <see langword="null" /> when no DoH server is used.</param>
+    /// <param name="windowsPolicy">What Windows allows the Schannel build to use; everything when it is <see langword="null" />.</param>
+    internal HandBuiltTlsProvider(TlsClientOptions options, TimeProvider timeProvider, TlsSessionCache? sessions, IEchConfigListLookup? echConfigs, WindowsTlsPolicy? windowsPolicy)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), SystemTlsRandomSource.Instance, sessions, echConfigs, windowsPolicy)
     {
     }
 
