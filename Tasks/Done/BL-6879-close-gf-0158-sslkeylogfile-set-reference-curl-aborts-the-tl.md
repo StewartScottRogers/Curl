@@ -8,7 +8,7 @@ depends-on: []
 touches: [Curl.Tls.UnitLibrary, Curl.Tls.UnitTests]
 requirement: none
 created: 2026-12-18
-completed:
+completed: 2026-12-28
 ---
 # BL-6879 — Close GF-0158: SSLKEYLOGFILE set: reference curl aborts the TLS connection (exit 56), Curl completes the GET (exit 0)
 
@@ -36,11 +36,13 @@ Make the variable's effect match the reference. In both builds the key log file 
 
 ## Acceptance criteria
 
-- [ ] `environment:SSLKEYLOGFILE`: Curl answers what curl 8.24.0 answers, `exit 56; stdout ''; stderr 'curl: (56) Recv failure: Connection was aborted'; request none; written absent`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `environment:SSLKEYLOGFILE`: Curl answers what curl 8.24.0 answers, `exit 56; stdout ''; stderr 'curl: (56) Recv failure: Connection was aborted'; request none; written absent`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+Closed on evidence: gap run 2026-12-28_2044 on a89919bbf4 measured environment:SSLKEYLOGFILE on Windows as match and closed GF-0158. The exit 56 in the criterion was the recorder giving up after 1 s, not curl; PR #509 fixed the recorder. Build and fast tests: CI run 52442312212 passed on the code measured. No option was added or changed here.
 
 Measured 2026-12-18 on Windows against the gap run's reference curl (Git for Windows 2.98.0-rc2 ucrt64 curl 8.24.0 Schannel, "libcurl is Debug-enabled") with Record-CurlExchange.ps1 -Tls -TlsRootCertificateFile, GET https://127.0.0.1:<port>/ --no-progress-meter --ssl-revoke-best-effort --cacert <root>:
 - SSLKEYLOGFILE set: 52 runs, 51 exit 0 with `GET / HTTP/1.1` recorded, 1 exit 56 `curl: (56) Recv failure: Connection was aborted` with no request (the finding's answer). Key log file absent in all 52. Includes 6 runs with HOME/USERPROFILE/APPDATA/CURL_HOME/XDG_CONFIG_HOME pointed at an empty folder, as the gap probe does.
@@ -59,3 +61,5 @@ Gap office (Gap/ is not editable by lanes): re-measure `environment:SSLKEYLOGFIL
 - 2026-12-19: Deferred -> Backlog. GF-0158 reproduced in the second gap run too (2 of 2), so the transient-flake conclusion no longer holds
 - 2026-12-19: Cause found: the gap tool's TLS recorder (Record-CurlExchange.ps1 under Windows PowerShell 5.1) gave up reading the request after its 1 s default on about 1 run in 10, recorded no request and closed the connection, so the reference reported exit 56; it happened with the variable unset too, and for System32 curl 8.23.0. With 10 s, 100 of 100 runs exit 0. No product change: Schannel curl 8.24.0 never reads SSLKEYLOGFILE, so Curl's exit 0 is right. Fixed in the gap tool, gap PR #509.
 - 2026-12-19: Backlog -> Blocked. Waits on the next gap run to re-measure environment:SSLKEYLOGFILE on Windows with gap PR #509's recorder fix; an interactive session then closes it
+- 2026-12-28: Blocked -> Doing. Criteria at claim: 44ec901c 1fd5de8c 28346828.
+- 2026-12-28: Doing -> Done. Gap run 2026-12-28_2044 measured environment:SSLKEYLOGFILE on Windows as match and closed GF-0158
