@@ -9,7 +9,7 @@ namespace Curl.Networking;
 
 /// <summary>
 /// The real TLS settings of the Windows the test runs on, read and not changed: the hand-built client offers nothing there that
-/// Windows' own TLS, as <see cref="SslStream" /> runs it, does not offer (BL-7590, ADR-2037).
+/// Windows' own TLS, as <see cref="SslStream" /> runs it, does not offer, and leaves out nothing of its profile that it does (BL-7590, ADR-2037).
 /// </summary>
 [TestClass]
 public sealed class WindowsTlsPolicyIntegrationTests
@@ -17,24 +17,26 @@ public sealed class WindowsTlsPolicyIntegrationTests
     [TestMethod]
     [TestCategory("Integration")]
     [OSCondition(OperatingSystems.Windows)]
-    public async Task AuthenticateAsClientAsync_ThisComputersSettings_OffersOnlyWhatSslStreamOffers()
+    public async Task AuthenticateAsClientAsync_ThisComputersSettings_OffersWhatSslStreamOffersOfItsProfile()
     {
         var system = await SslStreamHelloAsync();
         var handBuilt = await HandBuiltHelloAsync();
 
         Assert.IsNotEmpty(handBuilt.CipherSuites);
-        AssertOnlyFrom(system.CipherSuites, handBuilt.CipherSuites, "suites");
-        AssertOnlyFrom(Groups(system), Groups(handBuilt), "groups");
-        AssertOnlyFrom(Schemes(system), Schemes(handBuilt), "signature algorithms");
-        AssertOnlyFrom(Versions(system), Versions(handBuilt), "versions");
+        AssertSame(system.CipherSuites, handBuilt.CipherSuites, ClientHelloProfile.Schannel.CipherSuites, "suites");
+        AssertSame(Groups(system), Groups(handBuilt), ClientHelloProfile.Schannel.SupportedGroups, "groups");
+        AssertSame(Schemes(system), Schemes(handBuilt), ClientHelloProfile.Schannel.SignatureAlgorithms, "signature algorithms");
+        AssertSame(Versions(system), Versions(handBuilt), [0x0304, 0x0303], "versions");
     }
 
-    private static void AssertOnlyFrom(IEnumerable<ushort> allowed, IEnumerable<ushort> offered, string what)
+    private static void AssertSame(IEnumerable<ushort> allowed, IEnumerable<ushort> offered, IReadOnlyList<ushort> profile, string what)
     {
         ushort[] system = [.. allowed];
         ushort[] handBuilt = [.. offered];
-        Console.WriteLine($"{what}: SslStream {Hexadecimal(system)}; hand-built {Hexadecimal(handBuilt)}");
-        CollectionAssert.IsSubsetOf(handBuilt, system, what);
+        var lists = $"{what}: SslStream {Hexadecimal(system)}; hand-built {Hexadecimal(handBuilt)}";
+        Console.WriteLine(lists);
+        CollectionAssert.IsSubsetOf(handBuilt, system, lists);
+        CollectionAssert.IsSubsetOf(system.Intersect(profile).ToArray(), handBuilt, lists);
     }
 
     private static string Hexadecimal(ushort[] codes) => string.Join(' ', codes.Select(code => $"{code:x4}"));
