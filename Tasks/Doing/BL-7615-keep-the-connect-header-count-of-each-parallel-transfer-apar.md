@@ -22,12 +22,22 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 ## Acceptance criteria
 
-- [ ] A test with two overlapping transfers, `ftp` and `http` through a proxy, shows the mixed state and then passes.
-- [ ] Every proxy reply field of the recorder is kept per transfer, or Notes says why it may be shared.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A test with two overlapping transfers, `ftp` and `http` through a proxy, shows the mixed state and then passes.
+- [x] Every proxy reply field of the recorder is kept per transfer, or Notes says why it may be shared.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- The test with overlapping `ftp` and `http` transfers gave the `ftp` one the `http` reply's status and counts before the
+  fix.
+- Every field of `ConnectionEndPointRecorder.ProxyConnect.cs` is now in one `AsyncLocal` object per transfer, but for
+  `lastHopConnectResponseCode`: a redirect's next hop needs it, and what one `ExecuteAsync` sets in an `AsyncLocal` the
+  next cannot see. It is read only when following a redirect, as the earlier hop's end points are.
+- Found, not changed: the recorder's other per-transfer fields (first connection's end points, `connectionRecorded`,
+  connect timings, `osErrno`, `proxyError`, response codes) are still shared under `-Z`.
+- Committed as `fix(engine): BL-7615`.
+- CI run 52610702320 passed (build, fast tests, gates).
 
 ## Log
 

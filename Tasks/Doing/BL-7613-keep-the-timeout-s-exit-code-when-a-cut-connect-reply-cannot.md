@@ -23,11 +23,23 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 ## Acceptance criteria
 
 - [ ] curl 8.24.0 is measured for a stalled reply with an output that fails and with a pipe nobody reads, and Curl's exit code and end are the same.
-- [ ] The connection is disposed on every path, and unit tests pin the failing and the blocked output.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The connection is disposed on every path, and unit tests pin the failing and the blocked output.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured curl 8.24.0 (Windows) against a loopback proxy whose reply never ends, under `-m 3` and
+  `--connect-timeout 3`. stdout closed: `-i` exit 28, `-D -` exit 23 as the first line arrives. A 180 KB reply into a
+  pipe nobody reads: curl stays until somebody reads, then exit 28.
+- Curl: `-i` closed 28 and the unread pipe (stays, then 28) match. `-D -` closed is 28 where curl gives 23, before and
+  after this change: Curl writes a reply's head once it has stopped arriving, curl line by line. So criterion 1 is left
+  unticked. A complete reply with stdout closed under `-D -` also differs (curl 23, Curl 2). Both need the CONNECT
+  reader and the head writer, outside `touches`.
+- Fix: the `IOException` of the write no longer replaces the cancellation, so the connection is disposed. A write
+  nobody takes is still waited for, as curl does; a limit on it would end a transfer curl keeps.
+- Committed as `fix(networking): BL-7613`.
+- CI run 52610702320 passed (build, fast tests, gates).
 
 ## Log
 
