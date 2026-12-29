@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication/Curl.Authentication.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7594 — Let --delegation policy fall back to the system library when the cached Kerberos ticket has expired
 
@@ -25,7 +25,7 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 - [x] An expired cached ticket and a cache without a matching ticket fall back to the system library for `policy`; unit tests pin both, and BL-7525's texts stay.
 - [x] What MIT does with an expired cache and a client keytab is checked in its source or measured on Linux, and Notes say which.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -36,3 +36,4 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 568e43be 652d9ce5 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52497441752 passed

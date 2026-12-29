@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7592 — Word --connect-timeout during a SOCKS handshake with a local lookup as curl does
 
@@ -37,3 +37,4 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 5885ff3d 17ad3f95 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52497441752 passed
