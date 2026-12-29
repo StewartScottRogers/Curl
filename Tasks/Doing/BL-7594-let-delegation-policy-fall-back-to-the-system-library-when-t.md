@@ -22,9 +22,9 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 ## Acceptance criteria
 
-- [ ] An expired cached ticket and a cache without a matching ticket fall back to the system library for `policy`; unit tests pin both, and BL-7525's texts stay.
-- [ ] What MIT does with an expired cache and a client keytab is checked in its source or measured on Linux, and Notes say which.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] An expired cached ticket and a cache without a matching ticket fall back to the system library for `policy`; unit tests pin both, and BL-7525's texts stay.
+- [x] What MIT does with an expired cache and a client keytab is checked in its source or measured on Linux, and Notes say which.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
