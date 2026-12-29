@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7593 — Keep the OS error number when a cleartext HTTP/2 connection is reset, and call only a silent server silent
 
@@ -49,3 +49,4 @@ request (or not: `connect-*`) and then resets after: nothing, SETTINGS, HEADERS,
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: a5823f1c 825c6feb 0fc328ce c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52505548040 passed

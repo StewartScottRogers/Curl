@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7591 — Keep the HTTP login across a --retry attempt that cannot connect
 
@@ -42,3 +42,4 @@ Session lane 1, 2026-12-29. Curl differed; fixed. No ADR: Curl now does what cur
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: c8b4b391 5703cfaf c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52505548040 passed
