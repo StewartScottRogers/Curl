@@ -8,9 +8,18 @@ internal sealed class KernelPathCalls : IPathSystemCalls
 {
     public List<string> Opened { get; } = [];
 
+    /// <summary>Gets a value indicating whether an open that must make a new file is refused, as a folder that is not writable refuses it.</summary>
+    public bool RefusesNewFiles { get; init; }
+
     public SafeFileHandle? Open(byte[] path, int flags, int mode, out int errno)
     {
         Opened.Add(Text(path));
+        if (RefusesNewFiles && (flags & 0x0040) != 0)
+        {
+            errno = 13;
+            return null;
+        }
+
         FileMode fileMode = (flags & 0x0080) != 0 ? FileMode.Create : (flags & 0x0020) != 0 ? FileMode.OpenOrCreate : FileMode.Open;
         errno = 0;
         return File.OpenHandle(Text(path), fileMode, (flags & 3) == 0 ? FileAccess.Read : FileAccess.ReadWrite, FileShare.ReadWrite);

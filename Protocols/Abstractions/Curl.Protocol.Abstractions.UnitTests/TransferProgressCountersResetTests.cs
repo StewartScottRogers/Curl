@@ -7,10 +7,24 @@ public sealed class TransferProgressCountersResetTests
     [TestMethod]
     public void ReportCountersReset_OnASinkThatDoesNotImplementIt_ReportsNothingElse()
     {
-        ITransferProgress progress = new StubTransferProgress();
+        RecordingProgress progress = new();
 
-        progress.ReportCountersReset();
+        ((ITransferProgress)progress).ReportCountersReset();
 
-        Assert.IsNotNull(progress);
+        Assert.IsEmpty(progress.Reports, string.Join(", ", progress.Reports));
+    }
+
+    /// <summary>Notes each report made to it; leaves <see cref="ITransferProgress.ReportCountersReset" /> to the interface.</summary>
+    private sealed class RecordingProgress : ITransferProgress
+    {
+        public List<string> Reports { get; } = [];
+
+        public void ReportTransferStarted() => Reports.Add(nameof(ReportTransferStarted));
+
+        public void ReportDownloaded(long bytesSoFar, long? expectedTotal) => Reports.Add(nameof(ReportDownloaded));
+
+        public void ReportUploaded(long bytesSoFar, long? expectedTotal) => Reports.Add(nameof(ReportUploaded));
+
+        public void ReportRequestRetried() => Reports.Add(nameof(ReportRequestRetried));
     }
 }

@@ -1394,6 +1394,8 @@ public sealed class RedirectFollowerTests
 
         TransferResult result = await Follow(handler, Context(Location()), policy);
 
+        Diagnostics.Assert("result.ExitCode", CurlExitCode.UnsupportedProtocol, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, result.ExitCode);
         Diagnostics.Assert("result.ErrorMessage", "Protocol \"file\" is disabled (in redirect)", result.ErrorMessage);
         Assert.AreEqual("Protocol \"file\" is disabled (in redirect)", result.ErrorMessage);
     }

@@ -33,6 +33,7 @@ public sealed class WsCutStatusLineTests
 
         Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
+        CollectionAssert.Contains(events.Transcript, "< " + cutLine, string.Join(" | ", events.Transcript));
         string[] expected = message == Invalid ? [Invalid, Empty, "shutting down connection #0"] : [Empty, "shutting down connection #0"];
         CollectionAssert.AreEqual(expected, events.Info.TakeLast(expected.Length).ToArray());
     }

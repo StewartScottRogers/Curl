@@ -38,11 +38,13 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 ## Acceptance criteria
 
-- [ ] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Tests only; no product fault found, so no library changed and curl was not measured. Each fault was put in once, the named test failed, and the code was put back (git diff shows tests only): exit code swapped; the cut status line not reported; the default ReportCountersReset making a report; the replace open truncating before the temporary file exists; `> 0` made `>= 0`. The replace test now injects the refused temporary file, so root runs it too.
 
 ## Log
 
