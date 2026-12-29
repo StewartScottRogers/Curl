@@ -187,9 +187,12 @@ internal sealed partial class ManagedEasyTransfer
     {
         { FailedBeforeRequest: true } => kept.DigestChallenges,
         { KeepsSentDigestAnswer: true, DigestAuthorizationSent: not null } => [],
-        { ChallengesLeftUnanswered: { Count: > 0 } unanswered } => unanswered,
-        _ => ChallengesOfLast401(result),
+        _ => ChallengesStillUnanswered(result),
     };
+
+    // A 401 whose answer never left, its connect having failed, is in no response headers (BL-7614).
+    private static IReadOnlyList<string> ChallengesStillUnanswered(TransferResult? result) =>
+        result?.Report?.ChallengesLeftUnanswered is { Count: > 0 } unanswered ? unanswered : ChallengesOfLast401(result);
 
     private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
     {
