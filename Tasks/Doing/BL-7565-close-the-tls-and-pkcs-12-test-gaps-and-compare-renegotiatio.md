@@ -35,11 +35,21 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 ## Acceptance criteria
 
-- [ ] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Fixed by session lane 3 on 2026-12-28 in 616315fbea and 7ea65a3401. Each fault was put in once, the test failed, and the file was put back byte for byte (`git diff` the same as before).
+
+- **Exit 58:** `AKeyBelowTheSecurityLevel_IsExit58` asserts the exit code; the level that loads the key is a test of its own. Fault: exit 35 in place of 58.
+- **PKCS#12 repair:** `MadeConsistent_GivesThePartsOfTheRightKey` compares the repaired parts themselves. Fault: `primes.P + 1`; all five rows fail on Windows, where `AWrongPartThatTheOthersGive_IsUsed` still passes.
+- **`renegotiation_info`:** compared with `FixedTimeEquals`. `CheckRenegotiationInfo_ComparesTheVerifyDataInFixedTime` reads the calls of the compiled method, as no result shows a timing; it fails with `SequenceEqual`. Nine rows pin right and wrong bytes and lengths; with the last byte left out of the comparison, the row for that byte fails.
+- **AF-1048, AF-1049, AF-1050:** the probe with `Assert.Inconclusive` is gone. The TLS 1.3 tests declare `RunsOnlyWhereSslStreamOffersTls13` (Linux, Windows 11 and Windows Server 2022 on; not macOS) and fail there when the handshake is wrong. Fault: the version options ignored; the three named tests fail (AF-1050's on Linux, in a container). With the condition not met they are reported as skipped. The probe for `CipherSuitesPolicy` in the same class is an `OSCondition` now.
+- **Exit codes beside messages** (added by the coordinator): three CONNECT refusals assert exit 7 and two host name refusals exit 60, one of them beyond the four named. Fault: other exit codes; all five fail.
+
+No product fault was found besides the comparison. GitHub's whole CI run 52427675705 passed, quality gates included. `Utf8Locale.cs` in the same project still ends a test inconclusive when a Linux locale is not UTF-8; no finding names it, so it is left.
 
 ## Log
 
