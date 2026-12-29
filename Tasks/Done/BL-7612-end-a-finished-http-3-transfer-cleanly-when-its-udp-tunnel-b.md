@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-2039-a-broken-connect-udp-tunnel-ends-as-the-connect-it-is-part-of.md, Transfer/Networking/Curl.Networking.UnitLibrary/CapsuleDatagramChannel.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md, Transfer/Networking/Curl.Networking.UnitLibrary/QuicDialer.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpTunnelBreak.cs, Transfer/Networking/Curl.Networking.UnitLibrary/UdpTunnelBrokenException.cs, Transfer/Networking/Curl.Networking.UnitTests/FitnessExt166Tests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpTunnelBreakTests.cs, Transfer/Networking/Curl.Networking.UnitTests/UdpTunnelBrokenExceptionTests.cs, Wire/Http3/Curl.Http3.UnitLibrary/Http3ClientSession.cs, Wire/Http3/Curl.Http3.UnitTests/Http3ClientSessionTests.cs, Wire/Quic/Curl.Quic.UnitLibrary/Internals.md, Wire/Quic/Curl.Quic.UnitLibrary/QuicClientConnector.cs, Wire/Quic/Curl.Quic.UnitLibrary/QuicConnection.cs, Wire/Quic/Curl.Quic.UnitTests/QuicClientConnectorTests.cs, Wire/Quic/Curl.Quic.UnitTests/QuicConnectionTests.cs, Wire/Quic/Curl.Quic.UnitTests/QuicTestChannel.cs, Wire/Quic/Curl.Quic.UnitTests/QuicTestLiveChannel.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7612 — End a finished HTTP/3 transfer cleanly when its UDP tunnel breaks during the close
 
@@ -42,3 +42,4 @@ Fixed by session lane 3 on 2026-12-29 in 8b62e8fee5; ADR-2039 is brought up to d
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 7d57c102 6c84888c c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52621378998 passed

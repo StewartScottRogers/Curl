@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7620 — Keep every connection detail of parallel transfers apart
 
@@ -38,3 +38,4 @@ Found by lane 4 during BL-7615, which settled the CONNECT reply fields. The othe
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: eb3af557 29e619a0 5ceaf4ef c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52621378998 passed
