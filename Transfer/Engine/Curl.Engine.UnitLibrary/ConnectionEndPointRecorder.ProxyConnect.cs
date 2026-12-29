@@ -5,55 +5,6 @@ namespace Curl.Engine;
 internal sealed partial class ConnectionEndPointRecorder
 {
     /// <summary>
-    /// The CONNECT replies of the transfer running in the current asynchronous flow. <see cref="Clear" /> gives each
-    /// transfer its own, so under <c>-Z</c> one transfer's reply never counts in another's report (BL-7615).
-    /// </summary>
-    private readonly AsyncLocal<ProxyReplies> transferReplies = new() { Value = new ProxyReplies() };
-
-    /// <summary>
-    /// The status the last transfer to get a CONNECT reply left, for a redirect's next hop. Shared by every flow, as the
-    /// earlier hop's end points are: a redirect's hops run one after another, and what one <c>ExecuteAsync</c> sets in an
-    /// <see cref="AsyncLocal{T}" /> the next cannot see.
-    /// </summary>
-    private int lastHopConnectResponseCode;
-
-    private ProxyReplies Replies => transferReplies.Value!;
-
-    /// <summary>One transfer's CONNECT replies.</summary>
-    private sealed class ProxyReplies
-    {
-        /// <summary>The status of the proxy's reply to the transfer's last CONNECT, or <c>0</c>.</summary>
-        internal int ResponseCode;
-
-        /// <summary>The status of the proxy's reply to the CONNECT of the redirect hop before this one, or <c>0</c>.</summary>
-        internal int EarlierHopResponseCode;
-
-        /// <summary>Until when the transfer now running counts a CONNECT reply's header lines in <c>%{num_headers}</c>.</summary>
-        internal ConnectReplyHeaderCounting HeaderCounting;
-
-        /// <summary>The events that note each line the server of the transfer now running sends, or <see langword="null" />.</summary>
-        internal ConnectReplyCountingTransferEvents? CountingEvents;
-
-        /// <summary>Whether the transfer's last connect that got a CONNECT reply opened its tunnel.</summary>
-        internal bool LastTunnelOpened;
-
-        /// <summary>The bytes of the proxy's replies to every CONNECT of the transfer.</summary>
-        internal long HeaderBytes;
-
-        /// <summary>How many header lines the proxy's reply to the transfer's last CONNECT held, a refused first line included.</summary>
-        internal int HeaderCount;
-
-        /// <summary>The header lines of the CONNECT replies that have not ended since the last one that did (<see cref="CountReplyHeaderLines" />).</summary>
-        internal int UnendedHeaderCount;
-
-        /// <summary>The bytes curl wrote of CONNECT replies it refused at their first line, which gave no status (BL-7581).</summary>
-        internal long RefusedReplyBytes;
-
-        /// <summary>How many connects of the transfer the proxy replied to with a CONNECT reply of their own.</summary>
-        internal int ReplyCount;
-    }
-
-    /// <summary>
     /// Sets how the transfer about to run counts a CONNECT reply's header lines: as its scheme does
     /// (<see cref="ConnectReplyHeaderCountingRule" />), or never under <c>--suppress-connect-headers</c>.
     /// </summary>
@@ -64,8 +15,8 @@ internal sealed partial class ConnectionEndPointRecorder
     /// </param>
     internal void CountConnectReplyHeadersOf(string scheme, ConnectReplyCountingTransferEvents? events)
     {
-        Replies.CountingEvents = events;
-        Replies.HeaderCounting = events is { SuppressesConnectHeaders: true } ? ConnectReplyHeaderCounting.Never : ConnectReplyHeaderCountingRule.Of(scheme);
+        Current.CountingEvents = events;
+        Current.HeaderCounting = events is { SuppressesConnectHeaders: true } ? ConnectReplyHeaderCounting.Never : ConnectReplyHeaderCountingRule.Of(scheme);
     }
 
     /// <summary>
@@ -82,21 +33,19 @@ internal sealed partial class ConnectionEndPointRecorder
         if (connect.ProxyConnectResponseCode == 0)
         {
             // A hop with no CONNECT reply of its own - on the earlier hop's tunnel, direct, or after a CONNECT reply curl could not read - keeps the earlier hop's status (STD-393, STD-455).
-            Replies.ResponseCode = Replies.ResponseCode == 0 ? Replies.EarlierHopResponseCode : Replies.ResponseCode;
-            lastHopConnectResponseCode = Replies.ResponseCode;
+            Current.ConnectResponseCode = Current.ConnectResponseCode == 0 ? Current.EarlierConnectResponseCode : Current.ConnectResponseCode;
             RecordRefusedFirstLine(connect);
             return;
         }
 
-        Replies.LastTunnelOpened = connect.Connection is not null;
-        Replies.CountingEvents?.ForgetReplies();
-        Replies.ResponseCode = connect.ProxyConnectResponseCode;
-        lastHopConnectResponseCode = Replies.ResponseCode;
+        Current.LastTunnelOpened = connect.Connection is not null;
+        Current.CountingEvents?.ForgetReplies();
+        Current.ConnectResponseCode = connect.ProxyConnectResponseCode;
         if (!connect.IsReused)
         {
-            Replies.HeaderBytes += connect.ProxyConnectHeaderBytes;
+            Current.ConnectHeaderBytes += connect.ProxyConnectHeaderBytes;
             CountReplyHeaderLines(connect);
-            Replies.ReplyCount++;
+            Current.ConnectReplyCount++;
         }
     }
 
@@ -108,8 +57,8 @@ internal sealed partial class ConnectionEndPointRecorder
             return;
         }
 
-        Replies.LastTunnelOpened = false;
-        Replies.RefusedReplyBytes += connect.ProxyConnectHeaderBytes;
+        Current.LastTunnelOpened = false;
+        Current.RefusedReplyBytes += connect.ProxyConnectHeaderBytes;
         CountReplyHeaderLines(connect);
     }
 
@@ -119,8 +68,8 @@ internal sealed partial class ConnectionEndPointRecorder
     private void CountReplyHeaderLines(ConnectResult connect)
     {
         bool ended = connect.Connection is not null || connect.ExitCode is CurlExitCode.CouldntConnect or CurlExitCode.HttpReturnedError;
-        Replies.HeaderCount = connect.ConnectReplyHeadersStored + (ended ? 0 : Replies.UnendedHeaderCount);
-        Replies.UnendedHeaderCount = ended ? 0 : Replies.HeaderCount;
+        Current.ConnectHeaderCount = connect.ConnectReplyHeadersStored + (ended ? 0 : Current.UnendedHeaderCount);
+        Current.UnendedHeaderCount = ended ? 0 : Current.ConnectHeaderCount;
     }
 
     /// <summary>
@@ -140,20 +89,13 @@ internal sealed partial class ConnectionEndPointRecorder
             ? result
             : result with { Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { UsedProxy = true } };
 
-    /// <summary>Forgets the recorded CONNECT replies.</summary>
-    private void ClearProxyConnect(bool followingRedirect)
-    {
-        transferReplies.Value = new ProxyReplies { EarlierHopResponseCode = followingRedirect ? lastHopConnectResponseCode : 0 };
-        lastHopConnectResponseCode = 0;
-    }
-
     /// <summary>
     /// Puts the recorded CONNECT replies on <paramref name="result" />'s report when the handler reported no CONNECT
     /// status, as only the HTTP handler does, building a report as <see cref="ReportOn" /> does when the handler returned
     /// none; <paramref name="result" /> itself when no CONNECT reply was recorded or the handler reported its own.
     /// </summary>
     private TransferResult WithProxyConnect(TransferResult result) =>
-        (Replies.ResponseCode == 0 && Replies.RefusedReplyBytes == 0) || result.Report is { ProxyConnectResponseCode: not 0 }
+        (Current.ConnectResponseCode == 0 && Current.RefusedReplyBytes == 0) || result.Report is { ProxyConnectResponseCode: not 0 }
             ? WithoutSuppressedConnectHeaders(result)
             : result with
             {
@@ -162,7 +104,7 @@ internal sealed partial class ConnectionEndPointRecorder
 
     // The HTTP handler reports its own CONNECT replies and counts their lines, also under --suppress-connect-headers.
     private TransferResult WithoutSuppressedConnectHeaders(TransferResult result) =>
-        Replies.HeaderCounting == ConnectReplyHeaderCounting.Never && result.Report is { ConnectReplyHeaderCount: > 0 } report
+        Current.HeaderCounting == ConnectReplyHeaderCounting.Never && result.Report is { ConnectReplyHeaderCount: > 0 } report
             ? result with { Report = report with { ConnectReplyHeaderCount = 0 } }
             : result;
 
@@ -174,16 +116,16 @@ internal sealed partial class ConnectionEndPointRecorder
     private TransferReport WithConnectReplies(TransferReport report) =>
         report with
         {
-            ProxyConnectResponseCode = Replies.ResponseCode,
-            HeaderSize = report.HeaderSize + Replies.HeaderBytes + (report.HeaderSize == 0 ? Replies.RefusedReplyBytes : 0),
+            ProxyConnectResponseCode = Current.ConnectResponseCode,
+            HeaderSize = report.HeaderSize + Current.ConnectHeaderBytes + (report.HeaderSize == 0 ? Current.RefusedReplyBytes : 0),
             ConnectReplyHeaderCount = CountsNoConnectReplyHeader() ? 0 : CountedConnectReplyHeaders(HasOwnResponse(report)),
         };
 
-    private bool CountsNoConnectReplyHeader() => Replies.HeaderCounting switch
+    private bool CountsNoConnectReplyHeader() => Current.HeaderCounting switch
     {
         ConnectReplyHeaderCounting.Never => true,
-        ConnectReplyHeaderCounting.UntilTunnelOpens => Replies.LastTunnelOpened,
-        ConnectReplyHeaderCounting.UntilServerReplies => Replies.LastTunnelOpened && Replies.CountingEvents is not { HasReplied: false },
+        ConnectReplyHeaderCounting.UntilTunnelOpens => Current.LastTunnelOpened,
+        ConnectReplyHeaderCounting.UntilServerReplies => Current.LastTunnelOpened && Current.CountingEvents is not { HasReplied: false },
         _ => false,
     };
 
@@ -193,7 +135,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// has none (measured for ws, BL-7587).
     /// </summary>
     private int CountedConnectReplyHeaders(bool hasOwnResponse) =>
-        Replies.ReplyCount == 1 && hasOwnResponse ? 0 : Replies.HeaderCount;
+        Current.ConnectReplyCount == 1 && hasOwnResponse ? 0 : Current.ConnectHeaderCount;
 
     private static bool HasOwnResponse(TransferReport report) =>
         report.ResponseCode != 0 || report.PseudoHeaders.Count + report.ResponseHeaders.Count > 0;

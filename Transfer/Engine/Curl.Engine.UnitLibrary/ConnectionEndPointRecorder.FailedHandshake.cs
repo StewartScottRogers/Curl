@@ -9,7 +9,7 @@ internal sealed partial class ConnectionEndPointRecorder
     /// connection opened, the source of <c>%{time_namelookup}</c> and <c>%{time_connect}</c> for a transfer that
     /// opened nothing, or <see langword="null" /> when no connect failed so.
     /// </summary>
-    internal ConnectTimings? FailedHandshakeTimings { get; private set; }
+    internal ConnectTimings? FailedHandshakeTimings => Current.FailedHandshakeTimings;
 
     /// <summary>
     /// Records a connect whose TLS handshake failed: exit 35, 60 or 90 with timings that say the TCP connection had
@@ -25,7 +25,7 @@ internal sealed partial class ConnectionEndPointRecorder
             return false;
         }
 
-        FailedHandshakeTimings ??= connect.Timings;
+        Current.FailedHandshakeTimings ??= connect.Timings;
         RecordFailedAfterOpening(connect.LocalEndPointBeforeFailure, connect.RemoteEndPointBeforeFailure);
         return true;
     }

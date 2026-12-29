@@ -6,12 +6,6 @@ namespace Curl.Engine;
 
 internal sealed partial class ConnectionEndPointRecorder
 {
-    /// <summary>The operating system's error number of the last failed connect attempt, or <c>0</c>.</summary>
-    private long osErrno;
-
-    /// <summary>Why the last failed SOCKS proxy handshake failed, or <see cref="CurlProxyCode.Ok" />.</summary>
-    private CurlProxyCode proxyError;
-
     /// <summary>
     /// Records the socket error of a failed connect's last attempt as the operating system's error
     /// number, the transfer's <c>CURLINFO_OS_ERRNO</c> (BL-2374), and why its SOCKS proxy handshake
@@ -24,12 +18,12 @@ internal sealed partial class ConnectionEndPointRecorder
     {
         if (lastSocketError != SocketError.Success)
         {
-            osErrno = OsErrnoOf(lastSocketError);
+            Current.OsErrno = OsErrnoOf(lastSocketError);
         }
 
         if (failedProxyError != CurlProxyCode.Ok)
         {
-            proxyError = failedProxyError;
+            Current.ProxyError = failedProxyError;
         }
     }
 
@@ -43,22 +37,15 @@ internal sealed partial class ConnectionEndPointRecorder
     /// <returns>The platform's error number.</returns>
     internal static long OsErrnoOf(SocketError socketError) => new SocketException((int)socketError).NativeErrorCode;
 
-    /// <summary>Forgets the failed connect attempt's error numbers.</summary>
-    private void ClearConnectFailure()
-    {
-        osErrno = 0;
-        proxyError = CurlProxyCode.Ok;
-    }
-
     /// <summary>
     /// Puts the recorded <see cref="TransferReport.OsErrno" /> and <see cref="TransferReport.ProxyError" />
     /// on <paramref name="result" />'s report, building one as <see cref="ReportOn" /> does when the
     /// handler returned none; <paramref name="result" /> itself when no connect attempt failed.
     /// </summary>
-    private TransferResult WithConnectFailure(TransferResult result) => osErrno == 0 && proxyError == CurlProxyCode.Ok
+    private TransferResult WithConnectFailure(TransferResult result) => Current.OsErrno == 0 && Current.ProxyError == CurlProxyCode.Ok
         ? result
         : result with
         {
-            Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { OsErrno = osErrno, ProxyError = proxyError },
+            Report = (result.Report ?? new TransferReport { DownloadSize = result.BytesTransferred }) with { OsErrno = Current.OsErrno, ProxyError = Current.ProxyError },
         };
 }

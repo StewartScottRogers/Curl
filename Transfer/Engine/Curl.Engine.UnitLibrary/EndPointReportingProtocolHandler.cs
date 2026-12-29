@@ -44,9 +44,16 @@ internal sealed class EndPointReportingProtocolHandler(IProtocolHandler handler,
     /// </summary>
     /// <param name="context">The transfer.</param>
     /// <returns>The handler's result, with the end points on its report.</returns>
-    public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
+    public ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
+        // Cleared outside the async method, whose own changes to the flow its caller never sees: the flow that follows a
+        // redirect keeps this hop's recording, so the next hop's Clear finds it (BL-7620).
         recorder.Clear(context.Http?.RedirectsFollowed > 0);
+        return ExecuteRecordedAsync(context);
+    }
+
+    private async ValueTask<TransferResult> ExecuteRecordedAsync(ITransferContext context)
+    {
         recorder.TransferClock = context.TimeProvider;
         recorder.CountConnectReplyHeadersOf(context.Url.Scheme, context.Events as ConnectReplyCountingTransferEvents);
         long started = context.TimeProvider.GetTimestamp();
