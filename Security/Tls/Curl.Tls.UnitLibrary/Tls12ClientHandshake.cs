@@ -847,7 +847,7 @@ public sealed class Tls12ClientHandshake
         secret[0] = (byte)((ushort)settings.MaximumVersion >> 8);
         secret[1] = (byte)settings.MaximumVersion;
         random.Fill(secret.AsSpan(2));
-        byte[]? encrypted = serverKey!.EncryptPkcs1(secret);
+        byte[]? encrypted = serverKey!.EncryptPkcs1(secret, settings.MinimumRsaKeyExchangeBits);
         preMasterSecret = secret;
         clientExchangeKeys = encrypted ?? [];
         return encrypted is not null;
