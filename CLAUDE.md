@@ -95,15 +95,15 @@ packages. `DOWNLOAD.md` links there. Moving that one tag needs no confirmation; 
 and releases still do, with one exception below.
 
 Another standing exception (Stewart, 2026-11-26: "make sure we use a version number to publish"):
-the Surly book pins Curl to a numbered release, because `preview` changes under a pin. When fixes
-the Surly book reported reach `master` and CI passed there, an interactive session tags the next
-pre-release, `v<major>.<minor>.<patch>-preview.<n>` (n one past the last), at that `master` commit.
-It pushes the tag, and `release.yml` builds the numbered release with the same assets as `preview`.
+the Surly book pins Curl to a numbered release, because `preview` changes under a pin. Numbered versions are full
+releases, not pre-releases (Stewart, 2026-12-29: "Change publishing from preview to released"; ADR-2041): the first
+is `v0.4.0`, which Stewart approves himself. After it, when fixes the Surly book reported reach `master` and CI passed
+there, an interactive session tags the next patch version, `v<major>.<minor>.<patch>` with the patch one past the last,
+at that `master` commit. It pushes the tag, and `release.yml` builds the release and marks it the latest.
 It also pushes the tag's 16 packages (seven Surly.Curl, seven Surly.Curl.Mcp, Surly.Curl.Api and Surly.Libcurl) to nuget.org through Trusted Publishing, as Surl does
 (Stewart, 2026-11-26: "do it the same way", every tag included; ADR-1443). The session then
 messages the `surly-*` session with the tag and commit, and reports it afterwards. Every other
-numbered tag or release, and any version without `-preview`, still needs Stewart first.
-
+numbered tag or release, and any new major or minor version, still needs Stewart first.
 A second standing exception (Stewart, 2026-09-27): at the end of every dark factory
 shift, `RunDarkFactory.ps1` merges its branch into `master` through a pull request, but
 only when the `CI` workflow passed on Windows, Linux and macOS for the exact commit being
