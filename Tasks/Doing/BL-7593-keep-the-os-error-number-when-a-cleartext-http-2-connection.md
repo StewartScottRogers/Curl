@@ -25,13 +25,25 @@ Found by the shift-end review (ADR-0710) of 3edc6eb562..d45e8b6375 on 2026-12-29
 
 ## Acceptance criteria
 
-- [ ] `CURLINFO_OS_ERRNO` holds the reset's number in both cases; a unit test pins it.
-- [ ] curl 8.24.0 is measured with a reset after SETTINGS, after HEADERS and in the middle of DATA, and Curl's `-v` lines, exit code and connection outcome are the same.
-- [ ] `HasReceivedNothing` says what it does.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `CURLINFO_OS_ERRNO` holds the reset's number in both cases; a unit test pins it.
+- [x] curl 8.24.0 is measured with a reset after SETTINGS, after HEADERS and in the middle of DATA, and Curl's `-v` lines, exit code and connection outcome are the same.
+- [x] `HasReceivedNothing` says what it does.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Measured 2026-12-29 against curl 8.24.0, 10 runs a case, `--http2-prior-knowledge` at a loopback server that reads the
+request (or not: `connect-*`) and then resets after: nothing, SETTINGS, HEADERS, a whole DATA frame, or half of one.
+
+- curl writes the same lines in every case: `Recv failure`, `Failed receiving HTTP2 data: 56(...)`, `Send failure`,
+  `left intact`, exit 56. So the silent-server condition was wrong, and `HasReceivedNothing` is removed, not renamed.
+- Half a DATA frame: curl writes the bytes that arrived before the failure. Curl did not; `ReadAheadConnectionStream`
+  now ends the cut frame first, as a close does, and throws the reset on the next read. Plain sockets only; TLS was not measured.
+- After the change, Curl's lines match curl's in every case but `connect-silent` (reset at once, nothing sent), which
+  is not one of this task's cases: curl gave 56 or 55 by race, Curl gave 55 ten times out of ten.
+- BL-7569 and BL-7582 cases: unchanged, except that `connect-reset` under load gave Curl 16 x12, 55 x8 and curl
+  16 x17, 55 x2, 56 x1 (20 runs). It is a race between the answer and the reset; this change does not touch writes.
 
 ## Log
 
