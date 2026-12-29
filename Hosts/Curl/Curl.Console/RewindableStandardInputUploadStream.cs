@@ -14,6 +14,12 @@ internal sealed class RewindableStandardInputUploadStream(Stream standardInput, 
     /// <summary>Whether <c>seekable</c> was opened for this upload rather than being standard input itself.</summary>
     private readonly bool ownsSeekable = !ReferenceEquals(standardInput, seekable);
 
+    /// <summary>
+    /// Gets a value indicating whether standard input is a file with bytes in it, so the request head goes out in one write
+    /// with the first of them, as curl sends them (BL-7608). A device that seeks has no length and is not taken for one.
+    /// </summary>
+    public override bool IsContentAtHand => seekable.CanSeek && seekable.Length > 0;
+
     /// <inheritdoc />
     public string? RewindToStart()
     {
