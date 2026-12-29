@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7573 — Load a good PKCS#12 file with a DSA key every time on Windows
 
@@ -43,3 +43,4 @@ The test makes a new random key each time and uses the right password, so some f
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 5e4d7cec 6dfe5885 c1fccb9b 7c60e457 c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52456244354 passed
