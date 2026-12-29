@@ -38,11 +38,18 @@ From the quality and security auditors of audit 20261228-151006 at cebcce45db, c
 
 ## Acceptance criteria
 
-- [ ] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Each point of the Context is fixed: the test fails when the fault it describes is put in, shown once per point, and passes on the real code. A product fault found on the way is fixed too, measured against curl 8.24.0.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit 2e1ae6aa59. Each fault was put in and its test failed, then the code was put back (`git checkout` of the library, `git diff` checked).
+
+- Bytes read: `ReadAndWrite_GoToTheConnection` now compares the buffer.
+- Unset members: `Members_OfAGrpcTransfer_...` sets every `ITransferContext` member to a non-default value and asserts so. It found a real fault: `--grpc-proto` did not forward `UploadSizeIsDeclared`, `UserNameGivenEmpty` or `ReceiveBufferSize`. Fixed. No curl measurement: curl has no gRPC.
+- END_STREAM, `-H ':path;'` and port 0: one new test each.
+- Gates: the library's own run showed one uncovered member, `UnderstoodRequestOptions` (only Composition tests read it); a test now covers it. The whole CI run 52426258089, quality gates included, passed.
 
 ## Log
 
