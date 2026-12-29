@@ -29,7 +29,7 @@ The test makes a new random key each time and uses the right password, so some f
 - [x] A test pins the cause with fixed bytes or a stand-in, without chance; no retry is added only to make the test pass.
 - [x] The loop runs at least 500 times without a failure after the fix. No key or certificate is left behind in a Windows certificate store or key folder.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 - The key value decides, not the moment (lane 5). Windows' PKCS#12 import reads a DSA private value shorter than q from its first octet without right-aligning it. So a key whose value has a leading zero byte (about 1 in 256) is either refused (`0x80090027 NTE_INVALID_PARAMETER`; `0x80090005` for two extra zeros) or loaded as another key whose signatures do not verify. The same file fails 10/10; one good key loaded 1200 times, alone and 8 at a time, never failed; no container clash was seen. The refused import was caught by the catch meant for decryption, hence "bad decrypt".
@@ -37,6 +37,7 @@ The test makes a new random key each time and uses the right password, so some f
 - After the fix: over 1700 loads with sign-and-verify (1024, 2048, 3072-bit files; every third key with 1, 2 or many leading zero bytes; 1 and 8 at a time), 0 failures; key folder counts unchanged across them.
 - Key folders: a *refused* import leaves a DSS key file behind (Windows' own behaviour). The loops that found the cause left about 40 files under `%APPDATA%\Microsoft\Crypto\DSS`; none were deleted. So the refusal is pinned with a stand-in, not a real import.
 - The Schannel build hands the file to Windows' import unchanged, as Windows curl does. The PEM path fails for every 2048-bit DSA key: BL-7582.
+- `dotnet build -warnaserror` clean; CI run 52450794275 passed; Measure-CodeQuality on Curl.Networking.UnitLibrary 0 failing members. `dotnet format` reports import ordering in `OpenSslSuiteBChain.cs` and `SslStreamConnection.cs`, which this task did not change.
 
 ## Log
 
