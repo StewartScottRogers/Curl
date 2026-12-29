@@ -640,8 +640,8 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             {
                 OsErrno = failure.OsErrno,
                 InfoLines = HttpTransferMessages.ResetReadFailure(failed) is { } reset
-                    ? [HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset)]
-                    : [HttpTransferMessages.Http2SocketReceiveFailed],
+                    ? [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset)]
+                    : [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed],
                 LeavesConnectionIntact = true,
             };
         }

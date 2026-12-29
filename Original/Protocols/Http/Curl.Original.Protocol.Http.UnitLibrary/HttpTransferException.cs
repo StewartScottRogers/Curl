@@ -139,9 +139,16 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
         return new HttpTransferException(ReceiveExitCode(exception), HttpTransferMessages.ReceiveFailure(exception))
         {
             OsErrno = (current as SocketException)?.NativeErrorCode ?? 0,
-            InfoLines = exception is HttpProxyTunnelEndedException { CurlMessage: { } tunnelEnd } ? [tunnelEnd] : [],
+            InfoLines = ReceiveInfoLines(exception),
         };
     }
+
+    private static IReadOnlyList<string> ReceiveInfoLines(IOException exception) => exception switch
+    {
+        HttpProxyTunnelEndedException { CurlMessage: { } tunnelEnd } => [tunnelEnd],
+        IReceiveFailureVerboseLines failure => failure.VerboseLines,
+        _ => [],
+    };
 
     private static CurlExitCode ReceiveExitCode(IOException exception) =>
         exception is MissingCloseNotifyException tlsFailure ? tlsFailure.ExitCode : CurlExitCode.RecvError;
