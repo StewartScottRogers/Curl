@@ -177,20 +177,20 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
             return null;
         }
 
-        IReadOnlyList<KeyValuePair<string, string>> pairs = DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!;
-        DigestChallenge? challenge = DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length);
-        // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596).
-        if (challenge is { Qop: null, Algorithm.IsSession: false })
+        return DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) switch
         {
-            return (challenge, string.Empty, 0);
-        }
-
-        return challenge is { Qop: not null }
-            && ValueOf(pairs, "cnonce") is { } clientNonce
-            && uint.TryParse(ValueOf(pairs, "nc"), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint nonceCount)
-                ? (challenge, clientNonce, nonceCount)
-                : null;
+            // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596).
+            { Qop: null, Algorithm.IsSession: false } challenge => (challenge, string.Empty, 0),
+            { Qop: not null } challenge => ReadCountOf(challenge, DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!),
+            _ => null,
+        };
     }
+
+    private static (DigestChallenge Challenge, string ClientNonce, uint NonceCount)? ReadCountOf(DigestChallenge challenge, IReadOnlyList<KeyValuePair<string, string>> pairs) =>
+        ValueOf(pairs, "cnonce") is { } clientNonce
+        && uint.TryParse(ValueOf(pairs, "nc"), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint nonceCount)
+            ? (challenge, clientNonce, nonceCount)
+            : null;
 
     private static string? ValueOf(IReadOnlyList<KeyValuePair<string, string>> pairs, string key) =>
         pairs.Where(pair => pair.Key.Equals(key, StringComparison.OrdinalIgnoreCase)).Select(pair => pair.Value).LastOrDefault();
