@@ -154,6 +154,9 @@ public sealed class RankedHttpAuthenticator(BasicAndBearerAuthenticator basicAnd
     public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization) =>
         digest.RepeatAuthorization(request, sentAuthorization);
 
+    /// <inheritdoc />
+    public bool KeepsNonceOfRefusedDigestAnswer => digest.KeepsNonceOfRefusedDigestAnswer;
+
     /// <summary>
     /// Ends the handshake that sent <paramref name="sentAuthorization" />: a Negotiate context
     /// kept for its next leg is disposed of without being stepped (ADR-0248); the other schemes

@@ -422,6 +422,13 @@ public sealed record TransferReport
     public bool DigestStaysAvailable { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the next transfer on the handle sends <see cref="DigestAuthorizationSent" /> again rather than
+    /// answering the last 401: <see cref="DigestStaysAvailable" /> with an authenticator that keeps a refused answer's nonce
+    /// (<see cref="IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer" />, BL-7596).
+    /// </summary>
+    public bool KeepsSentDigestAnswer { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the HTTP transfer failed to connect, so it sent no request: its authentication members then
     /// repeat what <see cref="HttpRequestOptions" /> gave it, and the handle keeps its last 401's challenges too (BL-7591).
     /// </summary>
