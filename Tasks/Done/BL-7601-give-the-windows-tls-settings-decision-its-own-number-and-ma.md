@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7601 — Give the Windows TLS settings decision its own number and match two Schannel failure texts
 
@@ -49,3 +49,4 @@ Each decision has one number, and two Schannel failure texts are curl 8.24.0's.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: bd772de3 35b00b01 72016744 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52572380273 passed

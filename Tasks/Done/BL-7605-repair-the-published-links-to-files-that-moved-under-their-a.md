@@ -8,7 +8,7 @@ depends-on: []
 touches: [.github/release/New-ResourcesJson.ps1, .github/release/Test-ResourcesJson.ps1, .github/site]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7605 — Repair the published links to files that moved under their area folders
 
@@ -39,3 +39,4 @@ Found by lane 5 in BL-7600. The projects moved under their solution folders (ADR
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 09d7d537 bb51a524 2fa075f0 efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52572380273 passed
