@@ -20,8 +20,11 @@ clone, and what they keep beside it (`<clone>.lanes/session`) can be deleted at 
 - `Set-LaneStatus.ps1 -Lane <n> -Task BL-<n>` when a lane starts a task, `-Phase finished` when it stops. It publishes the board page.
 - `Wait-CiRun.ps1` waits for the next CI result; `Close-PassedTasks.ps1 -Run <id>` closes what a green run covers.
 - `Save-LaneWork.ps1 -Lane <n>` for every lane before the session ends, then rewrite `Handover.md`.
-- After a session shift's merge into `master`, without being reminded (Stewart, 2026-12-28): the shift-end review of what was merged
-  (ADR-0710), then, once the lanes are done, the audit if `Audit/Tools/Test-AuditDue.ps1` says one is due, then the gap analysis.
+- Before a session shift's merge into `master`: the review of what will be merged (ADR-0710), and its serious findings fixed. On
+  2026-12-29 the review ran after the merge and the tag, so two faults it found went out in `v1.0.0`.
+- When a CI run on `work/dark-factory` fails: within 30 minutes, a task or a commit that names the run's number and says who works on it.
+- After a session shift's merge into `master`, without being reminded (Stewart, 2026-12-28), once the lanes are done:
+  the audit if `Audit/Tools/Test-AuditDue.ps1` says one is due, then the gap analysis.
 
 ## Keep permission prompts away
 
