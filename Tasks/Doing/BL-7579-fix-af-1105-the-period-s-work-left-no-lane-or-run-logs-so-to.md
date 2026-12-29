@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [RunDarkFactory.ps1]
+touches: [DarkFactory/SessionLanes]
 lane: no
 requirement: none
 created: 2026-12-28
@@ -42,11 +42,18 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The finding's measurement, run over the live logs written after the fix landed (`-LogRoot` the repository's `.logs` folder, `-CiRunsJson` a fresh `gh run list --workflow CI --branch work/dark-factory --json databaseId,status,conclusion,headSha,createdAt,updatedAt --limit 500`, counting only trace lines and CI runs from the fix's landing time), gives the finding's expected result; Notes name the fix, its landing time, the window and the numbers. If no factory shift has run since the fix, the task waits in Backlog.
+- [ ] The session-lane scripts write logs that `Audit/Tools/Measure-FactoryProcess.ps1` reads as it is now: a claim, a requeue, a finished task and the lane minutes of each lane.
+- [ ] Tokens and cost come from the lanes' own records where these exist; where a number cannot be known, the log says so and never gives a made-up 0.
+- [ ] The measurement, run over logs that the new scripts wrote for real or test lanes, gives tasksDone, requeues and laneMinutes that match what happened; Notes give the command and the numbers.
+- [ ] The logs stay out of git, hold no secret and no prompt text, and a failure to write one never stops a lane or a closing.
+- [ ] `DarkFactory/SessionLanes/README.md` says which script writes what, and where.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
-
 ## Notes
+
+- 2026-12-29: since 2026-12-02 the work runs in session lanes, not in `RunDarkFactory.ps1`, so the missing logs are theirs. `touches` and the criteria were reworded to that while the task was in the Backlog. No audit file changes. The finding itself closes only at a re-audit.
+
 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: b5cc14e7 03e6e96d cd1c5d33 56473230 6ee000b8 9742157d.
