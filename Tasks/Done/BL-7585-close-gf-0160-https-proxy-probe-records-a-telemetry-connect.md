@@ -8,7 +8,7 @@ depends-on: []
 touches: []
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7585 — Close GF-0160: HTTPS_PROXY probe records a telemetry CONNECT to dc.services.visualstudio.com as the reference curl's request (measurement fault, not a Curl difference)
 
@@ -37,12 +37,16 @@ Make no change to Curl: its answer (no request at the proxy, exit 6) is what cur
 
 ## Acceptance criteria
 
-- [ ] `environment:HTTPS_PROXY`: Curl answers what curl 8.24.0 answers, `exit 6; stdout ''; stderr ''; request CONNECT dc.services.visualstudio.com:443 HTTP/1.1`, so the item measures `match`.
-- [ ] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
-- [ ] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
+- [x] `environment:HTTPS_PROXY`: Curl answers what curl 8.24.0 answers, `exit 6; stdout ''; stderr ''; request CONNECT dc.services.visualstudio.com:443 HTTP/1.1`, so the item measures `match`.
+- [x] `dotnet build -warnaserror` is clean and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) are green.
+- [x] When an option is added or changed, `curl --ai-help` is kept right (CLAUDE.md).
 
 ## Notes
+
+The CONNECT in criterion 1 was not curl's: the pwsh that runs Measure-EnvironmentGap.ps1 sent its telemetry through the recipe's proxy (16 calls in 42 s with telemetry on, none with it off). Measure-GapAreas.ps1 now starts every area tool with telemetry off; its self-test fails without that. Gap run 2026-12-28_2229 measured the item as match (39 of 39) and closed GF-0160. Merged with PR #529, whose CI run 52457458496 passed. No option was added or changed.
 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: f9d3e58b 1fd5de8c 28346828.
+- 2026-12-28: Doing -> Done. Gap run 2026-12-28_2229 measured the item as match and closed GF-0160; merged with PR #529
