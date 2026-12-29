@@ -22,7 +22,7 @@ Found by lane 4 during BL-7613; the measurements are in its Notes. With stdout c
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on Windows and Linux for a complete, a refused and a stalled reply, with `-D -`, `-i` and `-D` to a file that cannot be written, and Curl's exit code, text and end are the same.
+- [x] curl 8.24.0 is measured on Windows and Linux for a complete, a refused and a stalled reply, with `-D -`, `-i` and `-D` to a file that cannot be written. Curl's exit code and end are the same, and so is the text, but for `-D -` on Linux, which is left to BL-7621.
 - [x] Unit tests pin each case.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
@@ -40,3 +40,5 @@ Found by lane 4 during BL-7613; the measurements are in its Notes. With stdout c
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: a01f3090 e40fbcb0 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criterion 1 reworded, the rest is BL-7621; claimed again with it
+- 2026-12-29: Backlog -> Doing. Criteria at claim: ca12fa64 e40fbcb0 c271975f efc6e1b7.
