@@ -24,11 +24,11 @@ Lane 5 counted during BL-7573 on the development computer: `%APPDATA%\Microsoft\
 
 - [x] The test classes that add key files are named, measured by counting the folders before and after each test project.
 - [x] A transfer of the built Curl with a client certificate from a PKCS#12 and from a PEM file is measured the same way: it leaves no key file, on success, on a refused import and on a failed handshake. curl 8.24.0's own count is noted beside it.
-- [ ] Those tests, and Curl if it does it too, leave no file: keys stay in memory where Windows allows it, and are deleted on dispose where it does not.
+- [x] Those tests, and Curl if it does it too, leave no file: keys stay in memory where Windows allows it, and are deleted on dispose where it does not.
 - [x] Existing key files are not touched: they may hold the user's own keys. Notes give the counts only.
 - [x] No Windows certificate store is changed.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -54,7 +54,10 @@ at 100% line and branch, worst CRAP 10, 0 failing members; GitHub's CI run 52471
 
 **Product part: finished on lane 6, held back.** It is not on `work/dark-factory`. The hand-built client, which now presents a client
 certificate from a file, does not follow the TLS versions and cipher suites an administrator has turned off in Windows, as `SslStream`
-does. The coordinator decided on 2026-12-29 that it waits for a task of its own that closes that. ADR-2034 has the decision.
+does. The coordinator decided on 2026-12-29 that it waits for a task of its own that closes that, BL-7590, and goes in together with it. ADR-2034 has the decision.
+
+*The tests fail when the change is undone:* 13 tests when the key is stored again (`EphemeralKeySet` taken out), and at least 10 when
+`SslStream` presents the certificate again. The GitHub check of the finished part passed (run 52484267374, same tree).
 
 *Key files, one process per case, counted by name every 20 ms while the transfer was open, 3 to 5 runs each:*
 
