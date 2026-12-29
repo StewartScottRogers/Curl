@@ -19,7 +19,7 @@ public sealed class SystemNamedPipeOpener : INamedPipeOpener
             await pipe.ConnectAsync(0, cancellationToken).ConfigureAwait(false);
             return pipe;
         }
-        catch (TimeoutException) when (ServerIsLocal(name) && !File.Exists(name.ToString()))
+        catch (TimeoutException) when (IsMissingLocalPipe(name, File.Exists))
         {
             // With no wait, .NET reports a missing pipe as a timeout; say what is wrong instead.
             await pipe.DisposeAsync().ConfigureAwait(false);
@@ -32,6 +32,13 @@ public sealed class SystemNamedPipeOpener : INamedPipeOpener
         }
     }
 
-    [ExcludeFromCodeCoverage(Justification = "ADR-0083: a thin named pipe adapter; every line needs a live pipe.")]
-    private static bool ServerIsLocal(NamedPipeName name) => name.ServerName == ".";
+    /// <summary>
+    /// Says whether a connect that timed out means the pipe is not there: only this computer's pipes can be looked for,
+    /// and one that exists is busy, not missing.
+    /// </summary>
+    /// <param name="name">The pipe connected to.</param>
+    /// <param name="pipeExists">Says whether a pipe's path exists.</param>
+    /// <returns><see langword="true" /> for a pipe on this computer that does not exist.</returns>
+    internal static bool IsMissingLocalPipe(NamedPipeName name, Func<string, bool> pipeExists) =>
+        name.ServerName == "." && !pipeExists(name.ToString());
 }

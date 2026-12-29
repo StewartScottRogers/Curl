@@ -34,7 +34,7 @@ public sealed class FitnessExt257Tests
     {
         ArgumentExpansionException failure = Assert.ThrowsExactly<ArgumentExpansionException>(() => Expand("POST http://h/\n\n<@ body.txt", Latin1Bytes));
 
-        Assert.AreEqual("http-file: 'body.txt' is not UTF-8 text; use '< file' to send it as it is", failure.Message);
+        Assert.AreEqual((CurlExitCode.FailedInit, "http-file: 'body.txt' is not UTF-8 text; use '< file' to send it as it is"), (failure.ExitCode, failure.Message));
     }
 
     [TestMethod]

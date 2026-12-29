@@ -18,6 +18,19 @@ public sealed class FitnessExt154Tests
         CollectionAssert.AreEqual(bytes[..^1], Encoding.UTF8.GetBytes(line!));
     }
 
+    // No byte order mark is expected, so one is text to send, and FF FE never switches the reader to UTF-16.
+    [TestMethod]
+    [DataRow(new byte[] { 0xEF, 0xBB, 0xBF, 0x68, 0x0A }, "\uFEFFh")]
+    [DataRow(new byte[] { 0xFF, 0xFE, 0x68, 0x0A }, "\uFFFD\uFFFDh")]
+    public async Task Utf8ReaderOver_InputStartingWithAByteOrderMark_ReadsItAsUtf8Text(byte[] bytes, string expected)
+    {
+        using TextReader reader = WebSocketReplExtension.Utf8ReaderOver(new MemoryStream(bytes));
+
+        string? line = await reader.ReadLineAsync(CancellationToken.None);
+
+        Assert.AreEqual(expected, line, StringComparer.Ordinal);
+    }
+
     [TestMethod]
     public void Utf8ReaderOver_WithoutStream_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => WebSocketReplExtension.Utf8ReaderOver(null!));

@@ -248,12 +248,17 @@ public sealed class SyslogProtocolHandlerTests
     }
 
     [TestMethod]
-    public void TransportFor_UdpThroughAnHttpProxy_GoesThroughItsTunnel()
+    public async Task TransportFor_UdpThroughAnHttpProxy_GoesThroughItsTunnel()
     {
         FakeSyslogNetwork network = new();
-        TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Proxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, null) };
+        ProxyEndpoint proxy = new(ProxyKind.Http, "proxy", 8080, null);
+        TransferContext context = new() { Url = CurlUrl.Parse(Url), Output = new MemoryStream(), Proxy = proxy };
+        ISyslogTransport transport = SyslogTransportSelection.TransportFor("udp", Services(network), context);
 
-        Assert.IsNotNull(SyslogTransportSelection.TransportFor("udp", Services(network), context));
+        await using ISyslogChannel channel = await transport.OpenAsync("collector", 514, context);
+
+        CollectionAssert.AreEqual(new[] { "tunnel collector:514" }, network.Actions);
+        Assert.AreSame(proxy, network.ConnectProxy);
     }
 
     [TestMethod]
