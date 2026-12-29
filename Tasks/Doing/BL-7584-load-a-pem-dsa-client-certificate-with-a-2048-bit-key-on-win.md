@@ -31,3 +31,4 @@ Found while fixing BL-7573: `ClientCertificateLoader.LoadAsOpenSslBuild` with a 
 ## Log
 
 - 2026-12-28: Created.
+- 2026-12-28: Backlog -> Doing. Criteria at claim: d1602de9 76137f44 aa16e487.
