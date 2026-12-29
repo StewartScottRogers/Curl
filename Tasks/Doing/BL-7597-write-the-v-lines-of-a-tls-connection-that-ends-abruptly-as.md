@@ -25,11 +25,11 @@ Measured by lane 2 in BL-7595; exit codes and output bytes already match.
 
 ## Acceptance criteria
 
-- [ ] Windows: measured against curl 8.24.0's Schannel build for a TCP close and a reset, before and inside a body, over HTTP/1.1, and Curl's lines are the same.
+- [x] Windows: measured against curl 8.24.0's Schannel build for a TCP close and a reset, before and inside a body, over HTTP/1.1, and Curl's lines are the same.
 - [ ] Linux: measured against curl 8.24.0's OpenSSL build for the same cases over HTTP/1.1 and HTTP/2, and Curl's lines are the same.
-- [ ] Unit tests pin each line on its own platform.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] Unit tests pin each line on its own platform.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -62,6 +62,21 @@ changes outside `touches`, in `Curl.Protocol.Abstractions` and the HTTP library.
      `* OpenSSL SSL_write: OpenSSL/3.5.10: error:80000020:system library::Broken pipe, errno 32` (Curl's build names
      3.5.5).
    - close: after `* Failed receiving HTTP2 data: 56(...)`, `* OpenSSL SSL_write: SSL_ERROR_SYSCALL, errno 0`.
+
+### Step 2, done 2026-12-29 (lane 2): the hand-built client
+
+- Windows, `--cacert` against curl 8.24.0 (Schannel): the eight HTTP/1.1 cases have the same lines.
+- Linux, against curl 8.24.0 (OpenSSL): the eight HTTP/1.1 cases have the same lines (the version string is 3.5.5, as
+  everywhere in Curl; the measured build says 3.5.10).
+- Linux HTTP/2: the `SSL_read`, `SSL_write`, `Send failure` and alert lines are the same. `[5 bytes data]` record lines
+  still differ, so the Linux criterion is not ticked:
+  - after the response head curl writes `} [5 bytes data]` and Curl `{ [5 bytes data]`, also when the server closes
+    cleanly;
+  - after a reset, curl writes a second `} [5 bytes data]` before `Send failure` (the header of the record it tries to
+    send); Curl writes it last, after `curl: (56)`;
+  - after a close, Curl writes one `{ [5 bytes data]` more before `Failed receiving HTTP2 data`.
+- Under OpenSSL, after an end without close_notify or a reset, Curl now sends no close_notify, and after the former it
+  refuses further writes.
 
 ## Log
 
