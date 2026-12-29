@@ -31,4 +31,7 @@ public sealed class MissingCloseNotifyException(string message) : IOException(me
 
     /// <inheritdoc />
     public IReadOnlyList<string> VerboseLines { get; init; } = [];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> RefusedSendVerboseLines { get; init; } = [];
 }

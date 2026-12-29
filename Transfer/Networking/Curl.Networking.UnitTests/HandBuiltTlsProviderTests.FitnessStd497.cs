@@ -78,7 +78,36 @@ public sealed partial class HandBuiltTlsProviderTests
         CollectionAssert.AreEqual(
             new[] { "OpenSSL SSL_read: OpenSSL/3.5.5: error:0A000126:SSL routines::unexpected eof while reading", MissingCloseNotify },
             events.Info.TakeLast(2).ToArray());
+        Assert.IsEmpty(failure.VerboseLines);
+        CollectionAssert.AreEqual((string[])[TlsFailureMessages.OpenSslWriteAfterEndFailure], failure.RefusedSendVerboseLines.ToArray());
         CollectionAssert.AreEqual(new[] { "True 0304 0232" }, events.TlsMessages.Select(message => $"{message.Sent} {message.ProtocolVersion:X4} {Convert.ToHexString(message.Bytes.Span)}").ToArray());
+        Assert.AreEqual("1503030002", Convert.ToHexString(events.TlsRecordHeaders[^1].Bytes.Span));
+        var refused = await Assert.ThrowsExactlyAsync<IOException>(async () => await result.Connection!.WriteAsync(new byte[1], CancellationToken.None));
+        Assert.AreEqual(TlsFailureMessages.OpenSslWriteAfterEndFailure, refused.Message);
+        await result.Connection!.DisposeAsync();
+    }
+
+    // The Schannel build writes the end's own line under -v when the transfer fails with it (BL-7597).
+    [TestMethod]
+    public async Task ReadAsync_SchannelBuildServerEndsWithoutCloseNotify_CarriesCurlsLine()
+    {
+        using var pki = new OcspTestPki();
+        var (client, serverStream) = InMemoryDuplexStream.CreatePair();
+        var records = new Tls13RecordTestServer(serverStream, new Tls13TestServer(pki.LeafCredential));
+        var serverTask = Task.Run(async () =>
+        {
+            await records.HandshakeAsync();
+            await serverStream.DisposeAsync();
+        });
+        var result = await Provider(new TlsClientOptions(Insecure: true, MinimumVersion: TlsVersion.Tls13), SchannelBuild)
+            .AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, new RecordingTransferEvents(), CancellationToken.None);
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        await serverTask;
+
+        var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await result.Connection!.ReadAsync(new byte[8], CancellationToken.None));
+
+        CollectionAssert.AreEqual((string[])[failure.Message], failure.VerboseLines.ToArray());
+        Assert.IsEmpty(failure.RefusedSendVerboseLines);
         await result.Connection!.DisposeAsync();
     }
 

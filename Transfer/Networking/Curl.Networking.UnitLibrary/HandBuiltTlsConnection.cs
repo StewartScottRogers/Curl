@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
@@ -208,8 +209,30 @@ internal sealed class HandBuiltTlsConnection(
         }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
-            throw new MissingCloseNotifyException(received);
+            // Only the Schannel build reads ahead.
+            throw new MissingCloseNotifyException(received) { VerboseLines = SslStreamConnection.SchannelReceiveErrorLines };
         }
+        catch (IOException failure) when (failure.InnerException is SocketException socketError)
+        {
+            throw SocketReceiveFailed(failure, socketError);
+        }
+    }
+
+    // A socket error under TLS carries the build's own -v lines (measured with curl 8.24.0, BL-7597): Schannel's one, or
+    // SSL_read's and, for a write refused after it, SSL_write's. No close_notify follows it.
+    private TlsReceiveResetException SocketReceiveFailed(IOException failure, SocketException socketError)
+    {
+        if (!matchesOpenSslBuild)
+        {
+            return new TlsReceiveResetException(failure, SslStreamConnection.SchannelReceiveErrorLines);
+        }
+
+        _tlsEnded = true;
+        var words = CurlSocketErrorText.Words(socketError, isWindows: false);
+        return new TlsReceiveResetException(failure, [string.Create(CultureInfo.InvariantCulture, $"OpenSSL SSL_read: {words}, errno {socketError.NativeErrorCode}")])
+        {
+            RefusedSendVerboseLines = [TlsFailureMessages.OpenSslWriteAfterResetFailure],
+        };
     }
 
     private string? MetByTheReadAhead(IOException failure) =>
@@ -237,14 +260,36 @@ internal sealed class HandBuiltTlsConnection(
         if (read == 0 && !bufferIsEmpty && !CloseNotifyReceived(tlsStream))
         {
             ReportMissingCloseNotifyInOpenSslTrace();
-            throw new MissingCloseNotifyException(missingCloseNotifyMessage) { IsEndWithoutCloseNotify = true };
+            throw EndedWithoutCloseNotify();
         }
+    }
+
+    // The Schannel build writes the failure under -v when the transfer fails with it, and the OpenSSL build SSL_write's
+    // line at a write after it; the OpenSSL build sends no close_notify on the ended connection (BL-7597).
+    private MissingCloseNotifyException EndedWithoutCloseNotify()
+    {
+        _tlsEnded |= matchesOpenSslBuild;
+        _isWriteRefused = matchesOpenSslBuild;
+        return new MissingCloseNotifyException(missingCloseNotifyMessage)
+        {
+            IsEndWithoutCloseNotify = true,
+            VerboseLines = matchesOpenSslBuild ? [] : [missingCloseNotifyMessage],
+            RefusedSendVerboseLines = matchesOpenSslBuild ? [TlsFailureMessages.OpenSslWriteAfterEndFailure] : [],
+        };
     }
 
     // OpenSSL answers the end with an alert, and curl writes SSL_read's error before its own text for it (measured with
     // curl 8.24.0, STD-497, ADR-1997).
     private void ReportMissingCloseNotifyInOpenSslTrace()
     {
+        // The header of the record the alert goes in, which curl shows before the alert.
+        TraceEvents?.ReportTlsMessage(new TlsMessageEvent
+        {
+            ProtocolVersion = TraceWireVersion,
+            ContentType = Protocol.Abstractions.TlsContentType.RecordHeader,
+            Sent = true,
+            Bytes = new byte[] { 21, 3, 3, 0, 2 },
+        });
         ReportAlertSentInOpenSslTrace(TlsAlertDescription.DecodeError);
         TraceEvents?.ReportInfo(TlsFailureMessages.OpenSslUnexpectedEofReadFailure);
         TraceEvents?.ReportInfo(missingCloseNotifyMessage);
@@ -354,9 +399,17 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool _isWriteUnfinished;
 
+    // OpenSSL writes nothing more on a connection that ended without close_notify (BL-7597).
+    private bool _isWriteRefused;
+
     public async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (_isWriteRefused)
+        {
+            throw new IOException(TlsFailureMessages.OpenSslWriteAfterEndFailure);
+        }
+
         _isWriteUnfinished = true;
         await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
         _isWriteUnfinished = false;
