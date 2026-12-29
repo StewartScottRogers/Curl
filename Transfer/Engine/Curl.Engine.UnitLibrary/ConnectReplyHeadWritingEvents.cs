@@ -14,15 +14,20 @@ namespace Curl.Engine;
 internal sealed class ConnectReplyHeadWritingEvents(ITransferEvents inner, Stream headerOutput) : IConnectReplyHeadWritingEvents
 {
     /// <summary>
-    /// Writes <paramref name="head" /> to the header output, first marking it as a CONNECT reply's when the output
-    /// is an <see cref="IConnectReplyHeadMarking" />, for the header API (ADR-0603).
+    /// Writes <paramref name="head" /> to the header output, first marking it as a CONNECT reply's when it begins with
+    /// the status line and the output is an <see cref="IConnectReplyHeadMarking" />, for the header API (ADR-0603).
+    /// A head can arrive as its status line and then the rest (BL-7619).
     /// </summary>
-    /// <param name="head">The CONNECT reply head.</param>
+    /// <param name="head">The CONNECT reply head, or the part of it that comes next.</param>
     /// <param name="cancellationToken">Stops the write.</param>
     /// <returns>A task that completes once the head is written.</returns>
     public ValueTask WriteConnectReplyHeadAsync(ReadOnlyMemory<byte> head, CancellationToken cancellationToken)
     {
-        (headerOutput as IConnectReplyHeadMarking)?.MarkConnectReplyHead();
+        if (head.Span.StartsWith("HTTP/"u8))
+        {
+            (headerOutput as IConnectReplyHeadMarking)?.MarkConnectReplyHead();
+        }
+
         return headerOutput.WriteAsync(head, cancellationToken);
     }
 

@@ -10,7 +10,7 @@ namespace Curl.Networking;
 public sealed partial class TcpConnector
 {
     // Does nothing unless exception is a cancellation that came after a line of the reply's head had ended.
-    private static async ValueTask KeepCutShortReplyHeadAsync(Exception exception, TunnelRequest tunnel, IConnectReplyHeadWritingEvents? headOutput, bool forConnectUdp)
+    private static async ValueTask KeepCutShortReplyHeadAsync(Exception exception, TunnelRequest tunnel, ConnectReplyHeadOutput headOutput, bool forConnectUdp)
     {
         if (exception is not OperationCanceledException canceled || HttpProxyTunnel.ReplyCutShortBy(canceled) is not { } reply)
         {
@@ -20,16 +20,7 @@ public sealed partial class TcpConnector
         var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
         CountReplyHead(tunnel, reply, storedHead.Length);
         ConnectTunnelVerboseLines.ReportReplyHead(tunnel.Target.Events, reply.Head.Span, [], reply.StatusCode, forConnectUdp);
-        if (headOutput is not null)
-        {
-            try
-            {
-                await headOutput.WriteConnectReplyHeadAsync(storedHead, CancellationToken.None).ConfigureAwait(false);
-            }
-            catch (IOException)
-            {
-                // The output has said so itself. The time limit still ends the transfer, and the caller still disposes.
-            }
-        }
+        // An output that fails here has said so itself; the time limit still ends the transfer (BL-7613).
+        await headOutput.WriteRestAsync(storedHead, CancellationToken.None).ConfigureAwait(false);
     }
 }

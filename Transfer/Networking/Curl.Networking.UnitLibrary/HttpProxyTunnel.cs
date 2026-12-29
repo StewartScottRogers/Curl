@@ -212,7 +212,15 @@ internal static class HttpProxyTunnel
     /// </param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The reply.</returns>
-    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken)
+    public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken) =>
+        ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon, resendsOnSameConnection, new ConnectReplyHeadOutput(null), cancellationToken);
+
+    /// <summary>
+    /// Reads the proxy's reply to CONNECT as <see cref="ReadReplyAsync(IConnection, bool, bool, bool, CancellationToken)" /> does,
+    /// writing its status line to <paramref name="headOutput" /> as soon as that line has ended (BL-7619).
+    /// </summary>
+    /// <returns>As the other overload, or the exit 23 reply when the status line could not be written.</returns>
+    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, ConnectReplyHeadOutput headOutput, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
@@ -225,6 +233,11 @@ internal static class HttpProxyTunnel
                 if (ReplyAfterLatestByte(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) is { } reply)
                 {
                     return reply;
+                }
+
+                if (await headOutput.WriteStatusLineAsync(header, lineStart).ConfigureAwait(false) is { } writeFailure)
+                {
+                    return writeFailure;
                 }
             }
         }

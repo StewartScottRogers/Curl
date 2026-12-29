@@ -420,31 +420,29 @@ public sealed partial class TcpConnector
         string? proxyAuthorization,
         CancellationToken cancellationToken)
     {
+        var head = new ConnectReplyHeadOutput(route.HeadOutput);
         try
         {
-            var (proxy, headOutput) = (tunnel.Proxy, route.HeadOutput);
+            var proxy = tunnel.Proxy;
             var (events, destination) = (tunnel.Target.Events, tunnel.Destination);
             events.ReportInfo($"Establishing HTTP proxy UDP tunnel to {HttpProxyTunnel.FormatAuthority(destination.Host, destination.Port)}");
             var request = HttpProxyTunnel.BuildConnectUdpRequest(destination.Host, destination.Port, proxy, _proxyTunnelOptions, proxyAuthorization);
             events.ReportRequestHeader(request);
             await connection.WriteAsync(request, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
-            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), cancellationToken).ConfigureAwait(false);
+            var reply = await HttpProxyTunnel.ReadReplyAsync(connection, forConnectUdp: true, ignoresHeaderLinesWithoutColon: IgnoresHeaderLinesWithoutColon(tunnel.Target), resendsOnSameConnection: false, head, cancellationToken).ConfigureAwait(false);
             reply = reply with { DrewAuthenticationProblem = DrawsAuthenticationProblem(reply, tunnel, proxyAuthorization) };
             var storedHead = ConnectTunnelVerboseLines.UnfoldedHead(reply.Head.Span);
             CountReplyHead(tunnel, reply, storedHead.Length);
             ConnectTunnelVerboseLines.ReportReplyHead(events, reply.Head.Span, RefusedSchemes(reply, tunnel, proxyAuthorization), reply.StatusCode, forConnectUdp: true);
-            if (headOutput is not null && storedHead.Length > 0)
-            {
-                await headOutput.WriteConnectReplyHeadAsync(storedHead, cancellationToken).ConfigureAwait(false);
-            }
+            reply = await head.WriteRestAsync(storedHead, cancellationToken).ConfigureAwait(false) ?? reply;
 
             return (reply, null);
         }
         catch (Exception exception)
         {
             MarkIfCanceledAwaitingConnectReply(exception);
-            await KeepCutShortReplyHeadAsync(exception, tunnel, route.HeadOutput, forConnectUdp: true).ConfigureAwait(false);
+            await KeepCutShortReplyHeadAsync(exception, tunnel, head, forConnectUdp: true).ConfigureAwait(false);
             return (default, ExceptionDispatchInfo.Capture(exception));
         }
     }
