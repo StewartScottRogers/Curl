@@ -34,6 +34,7 @@ Session lane 1, 2026-12-29. Curl differed on Windows only, for the server's logi
 
 - curl 8.24.0 has two behaviours after a 401 without `stale=true` refuses a Digest answer. The Windows (Schannel, SSPI) build keeps the answer's nonce: `--retry` counts 1, 2, 3, 4 on it, whatever nonce later 401s name; libcurl's next perform does the same (measured with the official `libcurl-x64.dll`). The Linux (OpenSSL) build takes the 401's nonce and counts from 1. `stale=true` changes the nonce on both.
 - Curl behaved as the Linux build everywhere. It now keeps the answer on Windows (`IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer`, `TransferReport.KeepsSentDigestAnswer`); off Windows nothing changed.
+- A kept answer without `qop` is now hashed again for the request it goes on, on every platform (`DigestAuthenticator.RepeatAuthorization`); it was resent with the earlier URL's `uri`.
 - Windows: `--digest` and `--anyauth`, server and proxy, same nonce, new nonce, `stale=true` and four 401s: all sixteen send curl's nonce and count. Linux: next URL and `--retry`, with and without `qop` and `stale=true`: all six send curl's.
 - The BL-7518 and BL-7591 sequences were measured again on Windows and send curl's requests.
 - Upstream cases 2024 and 2027 are for builds without SSPI and still pass. `CurlEasyKeptDigestTests` now pins nonce 4 on Windows and 5 elsewhere.
