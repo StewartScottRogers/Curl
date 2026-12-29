@@ -84,6 +84,9 @@ public sealed partial class TcpConnector
 
         /// <summary>Gets what the last CONNECT-UDP reply said, as <see cref="TunnelRequest.LastWrittenReply" /> does of a CONNECT's.</summary>
         public StrongBox<(int StatusCode, int HeaderCount)> LastWrittenReply { get; } = new();
+
+        /// <summary>Gets whether a TCP connection to the proxy of a CONNECT-UDP was opened, which curl counts in <c>%{num_connects}</c>.</summary>
+        public StrongBox<bool> ProxyConnected { get; } = new();
     }
 
     private async ValueTask<ConnectResult> ConnectThroughProxyTracedAsync(

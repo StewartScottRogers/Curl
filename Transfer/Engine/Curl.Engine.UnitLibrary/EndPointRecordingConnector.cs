@@ -129,6 +129,13 @@ internal sealed class EndPointRecordingConnector(IConnector connector, Connectio
             throw;
         }
 
+        // A connect that failed once the TCP connection to its proxy was open counts in %{num_connects}, whatever the
+        // proxy replied to the CONNECT-UDP (measured with curl 8.24.0, BL-7598).
+        if (connect.IsTcpConnectedBeforeFailure)
+        {
+            recorder.RecordFailedAfterOpening();
+        }
+
         recorder.RecordProxyConnect(connect);
         if (connect.Connection is { } connection)
         {

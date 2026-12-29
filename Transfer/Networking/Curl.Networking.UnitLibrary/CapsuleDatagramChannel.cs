@@ -28,7 +28,11 @@ namespace Curl.Networking;
 /// <see langword="true" /> for an extension's tunnel (EXT-173, BL-6530): a capsule of a type other than <c>DATAGRAM</c> and a <c>DATAGRAM</c> capsule with a Context ID other than 0 are dropped whole, as RFC 9297 section 3.2 and RFC 9298 section 4 say, instead of failing the receive as curl does (<see cref="DecodeDatagram" />).
 /// </param>
 /// <param name="reportInfo">Takes curl's <c>-v</c> line for a capsule that fails the receive, or <see langword="null" /> to write none.</param>
-internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false, Action<string>? reportInfo = null) : IDatagramChannel
+/// <param name="isOverHttp2">
+/// Whether <paramref name="connection" /> is a stream on an HTTP/2 proxy, where curl 8.24.0 ends a failed write with exit 56 as
+/// a failed read (measured, BL-7598): the write then throws a <see cref="UdpTunnelBrokenException" />, not an <see cref="IOException" />.
+/// </param>
+internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false, Action<string>? reportInfo = null, bool isOverHttp2 = false) : IDatagramChannel
 {
     /// <summary>The capsule type of an HTTP Datagram (RFC 9297 section 3.5).</summary>
     internal const ulong DatagramCapsuleType = 0;
@@ -151,6 +155,10 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         {
             await connection.WriteAsync(capsule, cancellationToken).ConfigureAwait(false);
             await connection.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception) when (isOverHttp2)
+        {
+            throw new UdpTunnelBrokenException(exception, isWrite: true);
         }
         finally
         {
@@ -383,7 +391,7 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         }
         catch (IOException exception)
         {
-            throw new SocketException((int)SocketError.ConnectionReset, exception.Message);
+            throw new UdpTunnelBrokenException(exception, isWrite: false);
         }
     }
 }

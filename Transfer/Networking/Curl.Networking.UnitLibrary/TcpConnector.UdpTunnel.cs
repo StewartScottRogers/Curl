@@ -81,9 +81,10 @@ public sealed partial class TcpConnector
 
     /// <summary>
     /// Awaits <paramref name="connecting" /> and puts what the proxy replied to its CONNECT-UDPs on its result, whether the
-    /// connect succeeded or failed, or on what its cancellation carries once a reply came: the status, the bytes and the
-    /// header lines that curl 8.24.0 gives as <c>%{http_connect}</c>, <c>%{size_header}</c> and <c>%{num_headers}</c>
-    /// (measured on Windows and Linux, BL-7587).
+    /// connect succeeded or failed, or on what its cancellation carries once the proxy was connected: the status, the bytes
+    /// and the header lines that curl 8.24.0 gives as <c>%{http_connect}</c>, <c>%{size_header}</c> and <c>%{num_headers}</c>,
+    /// and that a connection to the proxy was open, which it counts in <c>%{num_connects}</c> with or without a reply
+    /// (measured on Windows and Linux, BL-7587, BL-7598).
     /// </summary>
     private static async ValueTask<MultiplexedConnectResult> CarryingConnectUdpReplyAsync(ValueTask<MultiplexedConnectResult> connecting, ProxyRoute route)
     {
@@ -91,9 +92,11 @@ public sealed partial class TcpConnector
         {
             var result = await connecting.ConfigureAwait(false);
             var (statusCode, headerCount) = route.LastWrittenReply.Value;
-            return result.WithConnectReply(statusCode, headerCount, route.ReplyHeadBytes.Value);
+            return result
+                .WithConnectReply(statusCode, headerCount, route.ReplyHeadBytes.Value)
+                .WithTcpConnectedBeforeFailure(result.Connection is null && route.ProxyConnected.Value);
         }
-        catch (OperationCanceledException canceled) when (route.ReplyHeadBytes.Value > 0)
+        catch (OperationCanceledException canceled) when (route.ProxyConnected.Value)
         {
             var (statusCode, headerCount) = route.LastWrittenReply.Value;
             canceled.Data[ConnectResult.TcpConnectedOnCancellationKey] =
@@ -154,9 +157,9 @@ public sealed partial class TcpConnector
             var (opened, failure) = await OpenUdpTunnelAsync(target, destination, route, limited.Token).ConfigureAwait(false);
             return (opened, destination, failure);
         }
-        catch (OperationCanceledException) when (IsEndedByConnectLimit(timeout, started, connectLimit))
+        catch (OperationCanceledException canceled) when (IsEndedByConnectLimit(timeout, started, connectLimit))
         {
-            var message = ConnectionTimeoutMessage(TimedOutMilliseconds(started, connectLimit), IsConnectLimitMaxTime);
+            var message = ConnectLimitMessage(canceled, route.ProxyConnected.Value, TimedOutMilliseconds(started, connectLimit));
             target.Events.ReportInfo(message);
             return (null, destination, MultiplexedConnectResult.Failed(CurlExitCode.OperationTimedOut, message));
         }
@@ -223,12 +226,15 @@ public sealed partial class TcpConnector
             return (null, MultiplexedConnectResult.Failed(failed!.ExitCode, failed.ErrorMessage!), null);
         }
 
+        route.ProxyConnected.Value = true;
+        target.ReportPhase(ConnectPhase.HandshakingOverTcp);
         var (connection, speaksHttp2, tlsFailure) = await SecureUdpTunnelProxyAsync(dialed, target, proxy, cancellationToken).ConfigureAwait(false);
         if (connection is null)
         {
             return (null, tlsFailure, null);
         }
 
+        target.ReportPhase(ConnectPhase.AwaitingConnectReply);
         var (tunnelConnection, replyFailure, redialAuthorization) = await RequestTunnelOverProxyAsync(connection, speaksHttp2, request, route, proxyAuthorization, cancellationToken).ConfigureAwait(false);
 
         if (replyFailure is not null || redialAuthorization is not null)
@@ -236,9 +242,11 @@ public sealed partial class TcpConnector
             return (null, replyFailure, redialAuthorization);
         }
 
+        target.ReportPhase(ConnectPhase.HandshakingOverTcp);
+
         // A pre-proxy behind a Unix domain socket has no address of its own; it is on this machine.
         var remoteEndPoint = dialed.RemoteEndPoint ?? new IPEndPoint(IPAddress.Loopback, route.FirstHop.Port);
-        return (new UdpTunnel(new CapsuleDatagramChannel(tunnelConnection!, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply, reportInfo: target.Events.ReportInfo), remoteEndPoint, request.NameResolved), null, null);
+        return (new UdpTunnel(new CapsuleDatagramChannel(tunnelConnection!, remoteEndPoint, dropsUnknownCapsules: route.RequiresUpgradeReply, reportInfo: target.Events.ReportInfo, isOverHttp2: speaksHttp2), remoteEndPoint, request.NameResolved), null, null);
     }
 
     // The CONNECT-UDP on the proxy's connection: an extended CONNECT on HTTP/2, else the HTTP/1.1 upgrade request. The
@@ -435,6 +443,7 @@ public sealed partial class TcpConnector
         }
         catch (Exception exception)
         {
+            MarkIfCanceledAwaitingConnectReply(exception);
             await KeepCutShortReplyHeadAsync(exception, tunnel, route.HeadOutput, forConnectUdp: true).ConfigureAwait(false);
             return (default, ExceptionDispatchInfo.Capture(exception));
         }

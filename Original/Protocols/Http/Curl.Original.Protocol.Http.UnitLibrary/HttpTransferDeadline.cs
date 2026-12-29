@@ -117,8 +117,7 @@ internal sealed class HttpTransferDeadline : IDisposable
 
     /// <summary>
     /// Connects through <paramref name="connector" />, ending the connect with exit 28 when the
-    /// connect timeout or <c>-m</c> passes first. A connector that returns its own exit 28 result,
-    /// or the exit 55 of a handshake that expired inside a CONNECT-UDP tunnel (BL-7422, ADR-1987),
+    /// connect timeout or <c>-m</c> passes first. A connector that returns its own exit 28 result
     /// has reported it, so that result is returned; otherwise the failure is curl's
     /// <c>Connection timeout after N ms</c> when the connect timeout ended it, <c>Connection timed out after N milliseconds</c> when <c>-m</c> did, or <c>Resolving timed out after N
     /// milliseconds</c> when the name was still being resolved, as the connector had told the target's
@@ -325,7 +324,7 @@ internal sealed class HttpTransferDeadline : IDisposable
         try
         {
             ConnectResult ended = await connecting.ConfigureAwait(false);
-            return (IsTheConnectorsOwnEnding(ended) ? ended : null, ended.Timings, null);
+            return (ended.ExitCode == CurlExitCode.OperationTimedOut ? ended : null, ended.Timings, null);
         }
         catch (OperationCanceledException canceled)
         {
@@ -336,14 +335,6 @@ internal sealed class HttpTransferDeadline : IDisposable
             return default;
         }
     }
-
-    // ngtcp2's handshake expiry, which a connector gives with exit 55 only inside a CONNECT-UDP tunnel: there curl 8.24.0 ends
-    // with it at --connect-timeout too, where a direct connect ends with exit 28 (measured, BL-7422).
-    private const string TunnelHandshakeExpired = "ngtcp2_conn_handle_expiry returned error: ERR_HANDSHAKE_TIMEOUT";
-
-    private static bool IsTheConnectorsOwnEnding(ConnectResult ended) =>
-        ended.ExitCode == CurlExitCode.OperationTimedOut
-        || (ended.ExitCode == CurlExitCode.SendError && ended.ErrorMessage == TunnelHandshakeExpired);
 
     /// <summary>How long a connect that a limit ended has, on the transfer's clock, to say what it left behind.</summary>
     internal static readonly TimeSpan ConnectorUnwindGrace = TimeSpan.FromMilliseconds(100);

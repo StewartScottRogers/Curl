@@ -82,6 +82,7 @@ public sealed class MultiplexedConnectResult
         return new MultiplexedConnectResult(Connection, ExitCode, ErrorMessage, Timings, peerCertificates)
         {
             IsRefusedBeforeOpening = IsRefusedBeforeOpening,
+            IsTcpConnectedBeforeFailure = IsTcpConnectedBeforeFailure,
             ProxyConnectResponseCode = ProxyConnectResponseCode,
             ConnectReplyHeadersStored = ConnectReplyHeadersStored,
             ProxyConnectHeaderBytes = ProxyConnectHeaderBytes,
@@ -119,10 +120,31 @@ public sealed class MultiplexedConnectResult
         new(Connection, ExitCode, ErrorMessage, Timings, PeerCertificates)
         {
             IsRefusedBeforeOpening = IsRefusedBeforeOpening,
+            IsTcpConnectedBeforeFailure = IsTcpConnectedBeforeFailure,
             ProxyConnectResponseCode = statusCode,
             ConnectReplyHeadersStored = headersStored,
             ProxyConnectHeaderBytes = headerBytes,
         };
+
+    /// <summary>
+    /// Gets whether a failed connect had its TCP connection to a proxy open when it failed, which curl 8.24.0 counts in
+    /// <c>%{num_connects}</c> whatever the proxy replied (measured, BL-7598), as
+    /// <see cref="ConnectResult.IsTcpConnectedBeforeFailure" /> says of a TCP connect.
+    /// </summary>
+    public bool IsTcpConnectedBeforeFailure { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="IsTcpConnectedBeforeFailure" /> set to
+    /// <paramref name="isTcpConnectedBeforeFailure" />, every other property as it is.
+    /// </summary>
+    /// <param name="isTcpConnectedBeforeFailure">Whether the TCP connection to the proxy was open when the connect failed.</param>
+    /// <returns>The copy.</returns>
+    public MultiplexedConnectResult WithTcpConnectedBeforeFailure(bool isTcpConnectedBeforeFailure)
+    {
+        var copy = (MultiplexedConnectResult)MemberwiseClone();
+        copy.IsTcpConnectedBeforeFailure = isTcpConnectedBeforeFailure;
+        return copy;
+    }
 
     /// <summary>
     /// Creates the result of a successful QUIC connect.
@@ -189,7 +211,7 @@ public sealed class MultiplexedConnectResult
     /// <paramref name="openSession" /> builds over <see cref="Connection" />, with
     /// <see cref="Timings" />, the connection's local endpoint, <see cref="PeerCertificates" /> and its ALPN protocol; a failure
     /// carries <see cref="ExitCode" />, <see cref="ErrorMessage" /> and <see cref="PeerCertificates" />, with <see cref="ConnectResult.ConnectionNumber" /> -1
-    /// when <see cref="IsRefusedBeforeOpening" /> is set. Both carry what the proxy replied to a CONNECT-UDP
+    /// when <see cref="IsRefusedBeforeOpening" /> is set, and <see cref="IsTcpConnectedBeforeFailure" />. Both carry what the proxy replied to a CONNECT-UDP
     /// (<see cref="WithConnectReply" />).
     /// </summary>
     /// <param name="openSession">Builds the session over the connection, which it then owns.</param>
@@ -215,6 +237,6 @@ public sealed class MultiplexedConnectResult
                 connectionNumber: IsRefusedBeforeOpening ? -1 : 0,
                 ProxyConnectResponseCode,
                 connectReplyHeadersStored: ConnectReplyHeadersStored,
-                proxyConnectHeaderBytes: ProxyConnectHeaderBytes).WithPeerCertificates(PeerCertificates);
+                proxyConnectHeaderBytes: ProxyConnectHeaderBytes).WithPeerCertificates(PeerCertificates).WithTcpConnectedBeforeFailure(IsTcpConnectedBeforeFailure);
     }
 }
