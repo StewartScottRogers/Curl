@@ -456,6 +456,7 @@ public sealed class DigestAuthenticatorTests
         "unused",
         "Digest realm=\"r\", nonce=\"abc\"",
         "Digest username=\"u\",realm=\"r\",nonce=\"abc\",uri=\"/64\",response=\"fc3de222db74c3ec88aabb5510c76f80\"",
+        DisplayName = "No qop")]
     [DataRow(
         "unused",
         "Digest realm=\"r\", nonce=\"abc\", opaque=\"op\", algorithm=MD5",
