@@ -1954,4 +1954,5 @@ Each option and the specific reason it lost.
 | [2030](ADR-2030-an-http2-or-http3-status-line-over-http1-is-exit-8-on-every-platform.md) | An `HTTP/2 ddd` or `HTTP/3 ddd` status line over HTTP/1.x is exit 8, `Version mismatch`, on every platform; the exit 1 CGR-201 gave Windows is removed (BL-7572, amends 0788) | Accepted | 2026-12-28 |
 | [2031](ADR-2031-an-ssh-jump-close-waits-only-briefly-for-the-jump-host.md) | An --ssh-jump close waits only briefly for the jump host | Accepted | 2026-12-28 |
 | [2032](ADR-2032-a-masque-407-is-answered-with-proxy-authorization-over-a-new-connection.md) | A --masque 407 is answered with Proxy-Authorization over a new connection | Accepted | 2026-12-28 |
+| [2033](ADR-2033-a-curl-api-put-to-an-extension-scheme-that-takes-t-is-an-upload.md) | A Curl.Api PUT to an extension scheme that takes -T is an upload (BL-7583) | Accepted | 2026-12-28 |
 | [2019](ADR-2019-a-timed-out-connect-is-worded-from-the-phase-it-was-in.md) | The connector tells the phase a connect is in, and the HTTP handler words a time limit from it at once; adds to ADR-1460 (BL-7551) | Accepted | 2026-12-28 |

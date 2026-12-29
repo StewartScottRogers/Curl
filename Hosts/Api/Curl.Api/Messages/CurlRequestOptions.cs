@@ -21,7 +21,7 @@ internal static class CurlRequestOptions
     /// <returns>The options to perform the request with.</returns>
     public static EasyOptions Apply(EasyOptions options, CurlRequest request, HeaderCallback header, WriteCallback write, ICurlEngine engine, ICollection<IDisposable> owned)
     {
-        bool upload = request.Body is not null && (UploadSchemes.UploadsWithBody(request.Url) || (IsHttpPutUpload(request) && !UploadSchemes.ServedByExtension(request.Url)));
+        bool upload = request.Body is not null && (UploadSchemes.UploadsWithBody(request.Url) || (IsPutUpload(request) && UploadSchemes.UploadsWithPut(request.Url)));
         bool post = !upload && (request.Body is not null || request.Method == HttpMethod.Post);
         EasyOptions applied = options with
         {
@@ -37,8 +37,8 @@ internal static class CurlRequestOptions
     private static EasyOptions ApplyDebug(EasyOptions options, DebugCallback? debug) =>
         debug is null ? options : options with { Callbacks = options.Callbacks with { Debug = debug }, Behaviour = options.Behaviour with { Verbose = true } };
 
-    /// <summary>Whether a <c>PUT</c> body is sent as an upload, as <c>curl -T</c> does (ADR-1331): any body but a multipart one.</summary>
-    private static bool IsHttpPutUpload(CurlRequest request) =>
+    /// <summary>Whether a <c>PUT</c> body can be an upload, as <c>curl -T</c> sends it (ADR-1331): any body but a multipart one.</summary>
+    private static bool IsPutUpload(CurlRequest request) =>
         request.Method == HttpMethod.Put && request.Body is not CurlMultipartContent;
 
     /// <summary>The <c>CURLOPT_HTTPHEADER</c> lines of the request: its fields, a <c>Name;</c> line for each empty header, then a <c>Name:</c> line for each removed header.</summary>

@@ -24,14 +24,27 @@ Cause, read in the code: `CurlRequestOptions` uploads a body only for schemes wh
 
 ## Acceptance criteria
 
-- [ ] For every extension scheme whose handler understands both `-d` and `-T`, a PUT with a body is an upload without a custom request, and a POST stays as it is. Notes list those schemes.
-- [ ] A test sends three lines by PUT to `syslog://` over a fake connection and sees three messages; ExtensionBodyParityTests pins the rule for all schemes.
-- [ ] A scheme that takes only `-d`, and every scheme of curl's own, behaves as before.
-- [ ] Curl.Api's README and its XML documentation say what PUT does; Curl.Mcp and Libcurl are checked for the same gap.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] For every extension scheme whose handler understands both `-d` and `-T`, a PUT with a body is an upload without a custom request, and a POST stays as it is. Notes list those schemes.
+- [x] A test sends three lines by PUT to `syslog://` over a fake connection and sees three messages; ExtensionBodyParityTests pins the rule for all schemes.
+- [x] A scheme that takes only `-d`, and every scheme of curl's own, behaves as before.
+- [x] Curl.Api's README and its XML documentation say what PUT does; Curl.Mcp and Libcurl are checked for the same gap.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- ADR-2033. `CurlRequestOptions` uploads a PUT body wherever the scheme takes `-T`; `UploadSchemes.UploadsWithPut` says which.
+- Extension schemes that take both `-d` and `-T`, changed here (a PUT was `-d` with a refused `PUT`): `coap`, `coaps`,
+  `memcached`, `memcacheds`, `socketio`, `socketios`, `syslog`, `syslogs`, `webtransport`.
+- Take both and already uploaded every body (unchanged): `amqp`, `amqps`, `amqp1`, `amqp1s`, `az`, `abfs`, `abfss`, `gs`,
+  `grpc`, `grpcs`, `kafka`, `kafkas`, `mqtt5`, `mqtt5s`, `mqtt5+ws`, `nats`, `natss`, `oci`, `redis`, `rediss`, `s3`,
+  `signalr`, `signalrs`, `stomp`, `stomps`, `xmpp`, `xmpps`. `curl-proto` helper schemes are not registered ones, so a PUT
+  already uploaded.
+- Only `-d` (unchanged): `mcp`, `mcps`, `mcp+stdio`, `dns`. Only `-T`: `smb`, `smbs`.
+- Libcurl: no gap, its caller sets `CURLOPT_UPLOAD` itself. Curl.Mcp: its typed tool sets the method as `-X` with `-d`
+  does (ADR-0593), so a PUT there to `syslog://` is refused as `curl -X PUT -d` is; its `curl` tool takes `-T`. Unchanged.
+- Curl.Api.UnitTests 1159 passed; Curl.Api gates 100/100, 0 failing. The only conformance project that references
+  Curl.Api is Differential's integration tests: built, no fast tests.
 
 ## Log
 

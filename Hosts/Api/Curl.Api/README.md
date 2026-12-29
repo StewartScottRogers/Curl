@@ -249,6 +249,10 @@ await second.Body.DisposeAsync();
 (`CurlContent.FromBytes`; a `null` array is no body), `CurlContent.FromStream` uploads a stream (give its length when you
 know it), and `CurlContent.Empty` is an empty body.
 
+A `PUT` with a body that is not multipart is an upload, as `curl -T` sends it: to `syslog://`, one message for each
+line, where a `POST` sends the body as one message, as `-d` does. An extension scheme that takes only `-d` (`mcp://`)
+gets the body as `-d` data with `PUT` as the method.
+
 <!-- sample: upload -->
 ```csharp
 CurlRequest json = new(HttpMethod.Post, "https://example.com/items")
