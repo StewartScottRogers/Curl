@@ -1,6 +1,6 @@
 # ADR-0788: An `HTTP/2` or `HTTP/3` status line over HTTP/1.x is refused on every platform
 
-- **Status:** Accepted; amends ADR-0679
+- **Status:** Accepted; amends ADR-0679; amended by [ADR-2030](ADR-2030-an-http2-or-http3-status-line-over-http1-is-exit-8-on-every-platform.md) (`HTTP/3` is exit 8 too; the exit 1 that CGR-201 gave Windows between the two records is gone)
 - **Date:** 2026-10-23
 
 **Decided by Claude under Stewart's delegation** (root `CLAUDE.md`, "Decisions"), for BL-3270
@@ -22,8 +22,8 @@ stdout - the same answer as the Linux OpenSSL build.
 
 - `HttpResponseHeadReader` refuses such a line on every platform; the `RefusesHttp2StatusLines`
   switch is removed, as no platform takes the line as an assumed `HTTP/1.0 200` any more.
-- `HTTP/3 ddd` keeps ADR-0679's exit 1, `Unsupported HTTP version (3.0) in response`, the answer of a
-  curl built without HTTP/3, which Curl is on every platform. (That WinGet build, which has HTTP/3,
+- (Until ADR-2030.) `HTTP/3 ddd` keeps ADR-0679's exit 1, `Unsupported HTTP version (3.0) in response`, the answer of a
+  curl built without HTTP/3, which Curl was on every platform. (That WinGet build, which has HTTP/3,
   answers exit 8, `Version mismatch (from HTTP/1 to HTTP/3)`.)
 
 ## Consequences

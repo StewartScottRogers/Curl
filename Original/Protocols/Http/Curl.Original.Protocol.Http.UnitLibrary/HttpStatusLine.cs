@@ -87,7 +87,7 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
 
     /// <summary>
     /// Tells whether a status line received over HTTP/1.x names HTTP/2 or HTTP/3 in the shape
-    /// curl's OpenSSL build parses, <c>HTTP/2 </c> or <c>HTTP/3 </c>, a three-digit code and a
+    /// curl parses, <c>HTTP/2 </c> or <c>HTTP/3 </c>, a three-digit code and a
     /// blank, rather than taking it as an assumed <c>HTTP/1.0 200</c> (measured, BL-2715 Notes);
     /// <c>HTTP/2 200</c> with nothing after the code is taken as that (measured, BL-3646 Notes).
     /// </summary>
@@ -100,20 +100,16 @@ internal sealed class HttpStatusLine(Version version, int statusCode, string rea
         && HttpLine.IsBlank(line[10]);
 
     /// <summary>
-    /// Gives the failure curl reports for a status line over HTTP/1.x that
-    /// <see cref="NamesHttp2OrHttp3" />. A build with HTTP/2 (OpenSSL) exits 8, <c>Version mismatch
-    /// (from HTTP/1 to HTTP/2)</c>, for HTTP/2 (upstream test1704); a build without it (the Schannel
-    /// build on Windows, BL-3730 Notes) exits 1, <c>Unsupported HTTP version (2.0) in response</c>.
-    /// HTTP/3 is always exit 1, <c>Unsupported HTTP version (3.0) in response</c> (measured,
-    /// BL-2715 Notes).
+    /// Gives the failure curl reports for a status line over HTTP/1.x that <see cref="NamesHttp2OrHttp3" />:
+    /// exit 8, <c>Version mismatch (from HTTP/1 to HTTP/2)</c> or <c>(from HTTP/1 to HTTP/3)</c>, as curl 8.24.0's
+    /// builds with HTTP/2 and HTTP/3 do on every platform (upstream test1704, measured, ADR-2030).
     /// </summary>
     /// <param name="line">The line, without its terminator.</param>
-    /// <param name="withoutHttp2">Whether the curl being matched is built without HTTP/2.</param>
     /// <returns>The failure to throw.</returns>
-    internal static HttpTransferException RefusalOverHttp1(string line, bool withoutHttp2) =>
-        line[5] == '2' && !withoutHttp2
-            ? HttpTransferException.Failf(CurlExitCode.WeirdServerReply, HttpTransferMessages.VersionMismatchFromHttp1ToHttp2)
-            : Unsupported(line[5] == '2' ? HttpTransferMessages.UnsupportedHttp2Version : HttpTransferMessages.UnsupportedHttp3Version);
+    internal static HttpTransferException RefusalOverHttp1(string line) =>
+        HttpTransferException.Failf(
+            CurlExitCode.WeirdServerReply,
+            line[5] == '2' ? HttpTransferMessages.VersionMismatchFromHttp1ToHttp2 : HttpTransferMessages.VersionMismatchFromHttp1ToHttp3);
 
     /// <summary>
     /// Rejects bytes received so far that cannot begin a status line: they must match
