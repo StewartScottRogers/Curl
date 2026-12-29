@@ -224,27 +224,15 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// Gives the failed connect's result: its own exit code, or exit 22 under <c>-f</c> when a proxy refused the CONNECT with 400 or above (STD-125).
+    /// Gives the failed connect's result: the connector's own exit code and message. The connector has already decided what
+    /// a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own code (STD-125, BL-7588, ADR-2035).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target)
-    {
-        // -f turns a refused CONNECT (status 400 or above) into exit 22, as curl does (STD-125, BL-5443).
-        bool failsOnConnectStatus = plan.Options.Fail == HttpFailMode.Fail && connect.ProxyConnectResponseCode >= 400;
-        return TransferResult.Failure(
-            failsOnConnectStatus ? CurlExitCode.HttpReturnedError : connect.ExitCode,
-            failsOnConnectStatus ? FailedConnectStatusMessage(connect) : connect.ErrorMessage!) with
+    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target) =>
+        TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
             Report = FailedConnectReport(plan, connect, target),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
-    }
-
-    // The exit 22 text of a refused CONNECT under -f: curl's generic text when the 407 drew its
-    // authproblem, which ends the transfer without a failf, else the status (STD-227, ADR-1465).
-    private static string FailedConnectStatusMessage(ConnectResult connect) =>
-        connect.IsProxyAuthenticationProblem
-            ? HttpTransferMessages.HttpResponseCodeSaidError
-            : HttpTransferMessages.RequestedUrlReturnedError(connect.ProxyConnectResponseCode);
 
     /// <summary>
     /// Reports a connect that failed: whether it went to a forward proxy, and the transfer's

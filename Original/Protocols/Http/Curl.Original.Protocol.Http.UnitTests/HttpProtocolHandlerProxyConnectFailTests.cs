@@ -5,23 +5,26 @@ using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 namespace Curl.Original.Protocol.Http;
 
 /// <summary>
-/// STD-227: under <c>-f</c> a CONNECT refused with a <c>407</c> curl gives up on (its
-/// <c>authproblem</c>) ends with exit 22 and curl 8.22.0's generic text
-/// <c>HTTP response code said error</c>, not <c>The requested URL returned error: 407</c>
-/// (measured, BL-6024 Notes, ADR-1465).
+/// A failed CONNECT ends the transfer with the connector's own exit code and message: the connector decides between
+/// exit 22 under <c>-f</c> and a broken reply's own code (STD-227, BL-7588, ADR-2035).
 /// </summary>
 public sealed partial class HttpProtocolHandlerTests
 {
     [TestMethod]
-    public async Task ExecuteAsync_FailAndProxyAuthenticationProblem_IsExit22WithTheGenericText()
+    [DataRow(403, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
+    [DataRow(407, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
+    [DataRow(403, CurlExitCode.RecvError, "Proxy CONNECT aborted")]
+    [DataRow(407, CurlExitCode.WeirdServerReply, "NUL byte in header")]
+    public async Task ExecuteAsync_FailAndTheConnectorFailsTheConnect_PassesItsFailureOn(int status, CurlExitCode exitCode, string message)
     {
-        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 407", null, 0, 407).WithProxyAuthenticationProblem(true));
+        QueueConnector connector = new(ConnectResult.Failed(exitCode, message, null, 0, status));
         TransferContext context = ProgressContext("https://example.com/", new RecordingTransferProgress(), new HttpRequestOptions { Fail = HttpFailMode.Fail });
 
         TransferResult result = await Handler(connector).ExecuteAsync(context);
 
-        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
-        Assert.AreEqual("HTTP response code said error", result.ErrorMessage);
+        Assert.AreEqual(exitCode, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        Assert.AreEqual(status, result.Report!.ProxyConnectResponseCode);
     }
 
     [TestMethod]
@@ -36,17 +39,5 @@ public sealed partial class HttpProtocolHandlerTests
         await Handler(connector).ExecuteAsync(context);
 
         Assert.AreEqual(expected, connector.Targets.Single().FailsOnHttpErrorStatus);
-    }
-
-    [TestMethod]
-    public async Task ExecuteAsync_FailAndProxyRefuses407WithoutAuthenticationProblem_NamesTheStatus()
-    {
-        QueueConnector connector = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 407", null, 0, 407));
-        TransferContext context = ProgressContext("https://example.com/", new RecordingTransferProgress(), new HttpRequestOptions { Fail = HttpFailMode.Fail });
-
-        TransferResult result = await Handler(connector).ExecuteAsync(context);
-
-        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
-        Assert.AreEqual("The requested URL returned error: 407", result.ErrorMessage);
     }
 }

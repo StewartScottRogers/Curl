@@ -1,6 +1,6 @@
 # ADR-1465 — Under -f a CONNECT 407 curl gives up on prints the generic exit 22 text
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [ADR-2035](ADR-2035-the-connector-alone-decides-the-exit-code-of-a-refused-connect-under-f.md) (the result carries no authentication problem mark)
 - **Date:** 2026-11-27
 
 Decided by Claude under Stewart's delegation (root `CLAUDE.md`, "Decisions"), in BL-6024.

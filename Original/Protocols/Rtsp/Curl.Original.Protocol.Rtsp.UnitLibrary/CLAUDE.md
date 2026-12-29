@@ -14,11 +14,9 @@ Never construct a `Socket`, `SslStream` or `HttpClient` here. Take `IConnection`
 so the tests in the matching `.UnitTests` project can drive this code from a
 recorded byte stream with no network.
 
-A failed connect writes `closing connection #N` and ends with the connector's own failure,
-except under `-f` (not `--fail-with-body`) when a proxy refused the CONNECT with 400 or
-above: exit 22, `The requested URL returned error: <status>`, or `HTTP response code said
-error` after a `407`'s authentication problem. `ConnectTarget.FailsOnHttpErrorStatus` tells
-the connector which `-v` line to write (measured against curl 8.22.0, BL-6086).
+A failed connect writes `closing connection #N` and ends with the connector's own failure.
+Under `-f` (not `--fail-with-body`) the connect target sets `ConnectTarget.FailsOnHttpErrorStatus`, and
+the connector ends a CONNECT refused with 400 or above with exit 22 (BL-6086, BL-7588, ADR-2035).
 
 A reply whose `Connection` header names `close` has its connection shut down after the transfer, so the
 next URL connects anew (STD-542).

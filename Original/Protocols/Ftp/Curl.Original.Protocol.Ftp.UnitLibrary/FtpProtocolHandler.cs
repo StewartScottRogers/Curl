@@ -323,7 +323,7 @@ public sealed class FtpProtocolHandler : IProtocolHandler
         {
             // curl 8.22.0 closes every control connection it could not open (measured, BL-6083).
             context.Events.ReportInfo(FtpTransferMessages.ClosingConnection(connected.ConnectionNumber));
-            TransferResult failed = FailedConnectResult(context, connected, connected.ErrorMessage!);
+            TransferResult failed = FailedConnectResult(connected, connected.ErrorMessage!);
             new FtpDiagnosticLog(context.DiagnosticLog).Failed(failed);
             return new FtpConnectOnlyOutcome(failed, null);
         }
@@ -357,22 +357,12 @@ public sealed class FtpProtocolHandler : IProtocolHandler
     internal static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;
 
     /// <summary>
-    /// The result of a control or data connect that failed: under <c>-f</c>, exit 22 when a proxy
-    /// refused the CONNECT with 400 or above, naming the status, or curl's generic text when the
-    /// <c>407</c> drew its authentication problem; otherwise the connector's exit code with
-    /// <paramref name="connectorMessage" />, as curl 8.22.0 does (measured, BL-6083).
+    /// The result of a control or data connect that failed: the connector's exit code with
+    /// <paramref name="connectorMessage" />. The connector has already decided what a CONNECT refused
+    /// under <c>-f</c> ends with, exit 22 or a broken reply's own code (BL-6083, BL-7588, ADR-2035).
     /// </summary>
-    internal static TransferResult FailedConnectResult(ITransferContext context, ConnectResult connected, string connectorMessage)
+    internal static TransferResult FailedConnectResult(ConnectResult connected, string connectorMessage)
     {
-        int status = connected.ProxyConnectResponseCode;
-        if (FailsOnProxyStatus(context) && status >= 400)
-        {
-            string message = connected.IsProxyAuthenticationProblem
-                ? FtpTransferMessages.HttpResponseCodeSaidError
-                : FtpTransferMessages.RequestedUrlReturnedError(status);
-            return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
-        }
-
         return new TransferResult(connected.ExitCode, 0, connectorMessage)
         {
             IsConnectionRefused = connected.IsConnectionRefused,

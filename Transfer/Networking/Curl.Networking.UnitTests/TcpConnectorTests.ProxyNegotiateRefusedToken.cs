@@ -37,7 +37,6 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual("< Content-Length: 4", events.Transcript[header + 2]);
         Assert.IsFalse(events.Info.Any(line => line.StartsWith("Ignore ", StringComparison.Ordinal)));
         Assert.Contains("CONNECT tunnel failed, response 407", events.Info);
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
         Assert.AreEqual(1, tokens.ContextsDisposed);
     }
 
@@ -64,7 +63,8 @@ public sealed partial class TcpConnectorTests
 
         var (result, _, events) = await ConnectWithRefusedNegotiateTokenAsync(tokens, "Negotiate", fails: true);
 
-        Assert.IsTrue(result.IsProxyAuthenticationProblem);
+        Assert.AreEqual(CurlExitCode.HttpReturnedError, result.ExitCode);
+        Assert.AreEqual("HTTP response code said error", result.ErrorMessage);
         Assert.DoesNotContain("CONNECT tunnel failed, response 407", events.Info);
     }
 
