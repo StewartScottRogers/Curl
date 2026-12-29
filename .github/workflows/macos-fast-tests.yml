@@ -1,0 +1,22 @@
+# One run of the fast tests on macOS, for the first full release. It lives on this branch only;
+# ci.yml leaves macOS out while SKIP_MACOS_TESTS is 'true'.
+name: macOS fast tests
+on:
+  push:
+    branches: ['factory/macos-tests-20261229']
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Build and test (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Build
+        run: dotnet build -c Release
+      - name: Fast tests
+        run: dotnet test -c Release --no-build --filter "TestCategory!=Integration" --blame-hang-timeout 5m
