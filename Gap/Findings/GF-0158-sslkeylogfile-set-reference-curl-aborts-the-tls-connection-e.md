@@ -5,11 +5,11 @@ area: environment
 platform: windows
 key: environment:sslkeylogfile
 severity: Medium
-status: open
+status: closed
 scope: target
 introduced-in:
 opened: 2026-12-18_1134
-closed:
+closed: 2026-12-28_2044
 regression: false
 items: [environment:SSLKEYLOGFILE]
 touches: [Curl.Tls.UnitLibrary, Curl.Tls.UnitTests]
@@ -34,8 +34,10 @@ Make the variable's effect match the reference. In both builds the key log file 
 
 - 2026-12-18_1134: 1 of 1 items are gaps.
 - 2026-12-18_2049: 1 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 
 - 2026-12-18_1134: Opened by gap-environment.
 - 2026-12-18_1441: Filed BL-6879.
+- 2026-12-28_2044: Closed: run 2026-12-28_2044 measured every item as match or excluded on windows.

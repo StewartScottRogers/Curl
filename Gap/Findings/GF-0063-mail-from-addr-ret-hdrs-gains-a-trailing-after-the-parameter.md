@@ -68,6 +68,7 @@ In Curl.Protocol.Smtp.UnitLibrary's SmtpMailTransaction, send a --mail-from (and
 - 2026-12-17_1320: 0 of 1 items are gaps.
 - 2026-12-18_1134: 0 of 1 items are gaps.
 - 2026-12-18_2049: 0 of 1 items are gaps.
+- 2026-12-28_2044: 0 of 1 items are gaps.
 
 ## Log
 

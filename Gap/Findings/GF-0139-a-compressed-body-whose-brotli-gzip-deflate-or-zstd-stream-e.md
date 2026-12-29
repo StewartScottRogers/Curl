@@ -36,6 +36,7 @@ In Curl.Original.Protocol.Http.UnitLibrary, make HttpContentCodingDecoder (and H
 - 2026-12-17_1320: 0 of 3 items are gaps.
 - 2026-12-18_1134: 0 of 3 items are gaps.
 - 2026-12-18_2049: 0 of 3 items are gaps.
+- 2026-12-28_2044: 0 of 3 items are gaps.
 
 ## Log
 
