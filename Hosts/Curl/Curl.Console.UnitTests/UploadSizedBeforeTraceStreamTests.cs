@@ -19,6 +19,30 @@ public sealed class UploadSizedBeforeTraceStreamTests
     }
 
     [TestMethod]
+    public void IsContentAtHand_OverAFileOnDisk_IsTrue()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            using UploadSizedBeforeTraceStream stream = new(File.OpenRead(path), 9);
+
+            Assert.IsTrue(stream.IsContentAtHand);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
+    public void IsContentAtHand_OverAStreamThatIsNoFile_IsFalse()
+    {
+        using UploadSizedBeforeTraceStream stream = new(new MemoryStream([1]), 9);
+
+        Assert.IsFalse(stream.IsContentAtHand);
+    }
+
+    [TestMethod]
     public void Length_WhateverTheFileHoldsNow_IsTheSizeBeforeTheTrace()
     {
         using UploadSizedBeforeTraceStream stream = new(new MemoryStream([]), 9);

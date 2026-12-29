@@ -55,7 +55,7 @@ public sealed class HttpHeadAndBodyInOneWriteTests
     public async Task ExecuteAsync_UploadSayingItIsAtHandReadLate_SendsTheHeadWithIt()
     {
         WriteRecorder server = new(3);
-        LateStream content = new AtHandLateStream("abc"u8.ToArray());
+        LateStream content = new SayingLateStream("abc"u8.ToArray(), atHand: true);
 
         Task<TransferResult> transfer = Execute(server, Context(new HttpRequestOptions(), content));
         await content.Asked.WaitAsync(NeverArrives);
@@ -68,10 +68,12 @@ public sealed class HttpHeadAndBodyInOneWriteTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SeekableUploadThatIsNoFileReadLate_SendsTheHeadFirst()
+    [DataRow(false, DisplayName = "a stream that is no file")]
+    [DataRow(true, DisplayName = "a wrapper that says it is not at hand")]
+    public async Task ExecuteAsync_SeekableUploadNotAtHandReadLate_SendsTheHeadFirst(bool wrapper)
     {
         WriteRecorder server = new(3);
-        LateStream content = new("abc"u8.ToArray());
+        LateStream content = wrapper ? new SayingLateStream("abc"u8.ToArray(), atHand: false) : new LateStream("abc"u8.ToArray());
 
         Task<TransferResult> transfer = Execute(server, Context(new HttpRequestOptions(), content));
         await content.Asked.WaitAsync(NeverArrives);
@@ -141,9 +143,9 @@ public sealed class HttpHeadAndBodyInOneWriteTests
         }
     }
 
-    private sealed class AtHandLateStream(byte[] content) : LateStream(content), IContentAtHandSource
+    private sealed class SayingLateStream(byte[] content, bool atHand) : LateStream(content), IContentAtHandSource
     {
-        public bool IsContentAtHand => true;
+        public bool IsContentAtHand => atHand;
     }
 
     /// <summary>Records each write on its own and answers 200 once the whole body has been written.</summary>
