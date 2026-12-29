@@ -76,7 +76,6 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     private const string TlsScheme = "ldaps";
 
     /// <summary>curl's generic exit 22 text, used when a proxy's <c>407</c> drew its authentication problem (BL-6087).</summary>
-    private const string HttpResponseCodeSaidError = "HTTP response code said error";
 
     /// <summary>The schemes this handler serves, as curl 8.21.0's <c>--version</c> protocol list names them.</summary>
     private static readonly string[] Schemes = ["ldap", TlsScheme];
@@ -230,25 +229,7 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
 
         // curl 8.22.0 closes every connection of its own it could not open (measured, BL-6087).
         context.Events.ReportInfo(LdapVerboseLines.Closing(connect.ConnectionNumber));
-        return (connect, CurlConnectFailure(context, connect));
-    }
-
-    /// <summary>
-    /// The failure of curl's own connect: under <c>-f</c>, exit 22 when a proxy refused the CONNECT
-    /// with 400 or above, naming the status, or curl's generic text when the <c>407</c> drew its
-    /// authentication problem; otherwise as the connector reported it (measured, BL-6087).
-    /// </summary>
-    private static TransferResult CurlConnectFailure(ITransferContext context, ConnectResult connect)
-    {
-        int status = connect.ProxyConnectResponseCode;
-        if (!FailsOnProxyStatus(context) || status < 400)
-        {
-            return ConnectFailure(connect);
-        }
-
-        return TransferResult.Failure(
-            CurlExitCode.HttpReturnedError,
-            connect.IsProxyAuthenticationProblem ? HttpResponseCodeSaidError : $"The requested URL returned error: {status}");
+        return (connect, ConnectFailure(connect));
     }
 
     /// <summary>

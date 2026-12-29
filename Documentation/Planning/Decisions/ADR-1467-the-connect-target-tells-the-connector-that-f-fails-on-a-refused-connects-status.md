@@ -1,6 +1,6 @@
 # ADR-1467: The connect target tells the connector that -f fails on a refused CONNECT's status
 
-- Status: Accepted
+- Status: Superseded in part by [ADR-2035](ADR-2035-the-connector-alone-decides-the-exit-code-of-a-refused-connect-under-f.md) (the connector decides the exit code)
 - Date: 2026-11-27
 - Decided by Claude under Stewart's delegation (BL-6049)
 

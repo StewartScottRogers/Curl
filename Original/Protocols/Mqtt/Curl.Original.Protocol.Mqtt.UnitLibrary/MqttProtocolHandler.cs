@@ -145,20 +145,10 @@ public sealed class MqttProtocolHandler : IProtocolHandler
     // Whether -f fails the transfer when a proxy refuses the CONNECT; --fail-with-body does not.
     private static bool FailsOnProxyStatus(ITransferContext context) => context.Http?.Fail == HttpFailMode.Fail;
 
-    // The result of a connect that failed: under -f, exit 22 when a proxy refused the CONNECT with
-    // 400 or above, naming the status, or curl's generic text when the 407 drew its authentication
-    // problem; otherwise the connector's own failure (measured against curl 8.22.0, BL-6086).
-    private static TransferResult FailedConnectResult(ITransferContext context, ConnectResult connected)
+    // The result of a connect that failed: the connector's own failure. The connector has already decided
+    // what a CONNECT refused under -f ends with, exit 22 or a broken reply's own code (BL-7588, ADR-2035).
+    private static TransferResult FailedConnectResult(ConnectResult connected)
     {
-        int status = connected.ProxyConnectResponseCode;
-        if (FailsOnProxyStatus(context) && status >= 400)
-        {
-            string message = connected.IsProxyAuthenticationProblem
-                ? MqttTransferMessages.HttpResponseCodeSaidError
-                : MqttTransferMessages.RequestedUrlReturnedError(status);
-            return TransferResult.Failure(CurlExitCode.HttpReturnedError, message);
-        }
-
         return new TransferResult(connected.ExitCode, 0, connected.ErrorMessage) { IsConnectionRefused = connected.IsConnectionRefused };
     }
 
@@ -202,7 +192,7 @@ public sealed class MqttProtocolHandler : IProtocolHandler
         {
             // curl 8.22.0 closes every connection it could not open (measured, BL-6086).
             context.Events.ReportInfo(MqttTransferMessages.ClosingConnection(connected.ConnectionNumber));
-            return WithPeerCertificates(FailedConnectResult(context, connected), connected.PeerCertificates);
+            return WithPeerCertificates(FailedConnectResult(connected), connected.PeerCertificates);
         }
 
         context.Progress.ReportTransferStarted();

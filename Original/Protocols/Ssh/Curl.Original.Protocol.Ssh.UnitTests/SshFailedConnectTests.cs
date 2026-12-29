@@ -32,16 +32,16 @@ public sealed class SshFailedConnectTests
     }
 
     [TestMethod]
-    [DataRow(HttpFailMode.Fail, 403, false, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
-    [DataRow(HttpFailMode.Fail, 407, true, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
-    [DataRow(HttpFailMode.Fail, 302, false, CurlExitCode.CouldntConnect, Refused)]
-    [DataRow(HttpFailMode.FailWithBody, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    [DataRow(HttpFailMode.None, 403, false, CurlExitCode.CouldntConnect, Refused)]
-    public async Task ExecuteAsync_ProxyRefusesTheConnect_EndsAsCurlDoes(
-        HttpFailMode fail, int status, bool isAuthenticationProblem, CurlExitCode expectedExitCode, string expectedMessage)
+    [DataRow(HttpFailMode.Fail, 403, CurlExitCode.HttpReturnedError, "The requested URL returned error: 403")]
+    [DataRow(HttpFailMode.Fail, 407, CurlExitCode.HttpReturnedError, "HTTP response code said error")]
+    [DataRow(HttpFailMode.Fail, 403, CurlExitCode.RecvError, "Proxy CONNECT aborted")]
+    [DataRow(HttpFailMode.Fail, 302, CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 302")]
+    [DataRow(HttpFailMode.FailWithBody, 403, CurlExitCode.CouldntConnect, Refused)]
+    [DataRow(HttpFailMode.None, 403, CurlExitCode.CouldntConnect, Refused)]
+    public async Task ExecuteAsync_ConnectorFailsTheConnect_PassesItsFailureOn(
+        HttpFailMode fail, int status, CurlExitCode expectedExitCode, string expectedMessage)
     {
-        FailingConnector connector = new(
-            ConnectResult.Failed(CurlExitCode.CouldntConnect, Refused, null, 0, status).WithProxyAuthenticationProblem(isAuthenticationProblem));
+        FailingConnector connector = new(ConnectResult.Failed(expectedExitCode, expectedMessage, null, 0, status));
         InformationRecorder events = new();
 
         TransferResult result = await ExecuteAsync(connector, "sftp", new HttpRequestOptions { Fail = fail }, events);

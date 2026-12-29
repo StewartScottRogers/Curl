@@ -2607,7 +2607,7 @@ internal sealed class FtpSession(
         dataConnection = connected.Connection;
         if (dataConnection is null)
         {
-            return FtpProtocolHandler.FailedConnectResult(context, connected, failure.Rewrite(connected.ErrorMessage!));
+            return FtpProtocolHandler.FailedConnectResult(connected, failure.Rewrite(connected.ErrorMessage!));
         }
 
         log.PassiveDataConnected(host, port);
