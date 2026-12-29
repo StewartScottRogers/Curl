@@ -39,7 +39,7 @@ public sealed class FitnessStd543Tests
     {
         FtpRun run = await FtpRun.ExecuteAsync(Url, UpToType + "500 no\r\n150 Opening (0 bytes)\r\n" + Completed, Data);
 
-        Assert.AreEqual("transfer closed with -26 bytes remaining to read", run.Result.ErrorMessage);
+        Assert.AreEqual(TransferResult.Failure(CurlExitCode.PartialFile, "transfer closed with -26 bytes remaining to read", Data.Length), run.Result);
         Assert.AreEqual(Data, run.OutputText);
     }
 

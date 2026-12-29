@@ -56,7 +56,8 @@ public sealed class RtspReplyHeaderLineTests
     {
         (TransferResult result, string headers, _) = await RunAsync("RTSP/1.0 abc\rx\r\nCSeq: 1\r\n\r\n");
 
-        Diagnostics.Assert("error", "Weird server reply", result.ErrorMessage);
+        Diagnostics.AssertExitCode(CurlExitCode.WeirdServerReply, result);
+        Assert.AreEqual(CurlExitCode.WeirdServerReply, result.ExitCode);
         Assert.AreEqual("Weird server reply", result.ErrorMessage);
         Assert.AreEqual(string.Empty, headers);
     }

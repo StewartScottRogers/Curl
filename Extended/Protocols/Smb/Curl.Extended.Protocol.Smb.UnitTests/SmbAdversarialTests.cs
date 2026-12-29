@@ -156,6 +156,7 @@ public sealed class SmbAdversarialTests
 
         Diagnostics.Assert("error", "too large NetBIOS frame size 65539", received.ErrorMessage);
         Assert.AreEqual("too large NetBIOS frame size 65539", received.ErrorMessage);
+        Assert.AreEqual(CurlExitCode.RecvError, received.ExitCode);
         Assert.IsNull(received.Bytes);
     }
 

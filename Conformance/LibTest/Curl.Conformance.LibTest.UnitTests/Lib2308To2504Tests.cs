@@ -602,13 +602,14 @@ public sealed class Lib2308To2504Tests
     public async Task Lib2414_WakesPerformsAndPolls()
     {
         var engine = new FakeCurlEngine();
-        bool polled = false;
-        engine.Multi.Polling = () => polled = true;
+        List<string> calls = [];
+        engine.Multi.Performing = () => calls.Add($"perform after {engine.Multi.Wakeups} wakeup");
+        engine.Multi.Polling = () => calls.Add($"poll after {engine.Multi.Wakeups} wakeup");
         var run = new PortRun(engine, 2414);
 
         LibTestResult result = await new Lib2414().RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual(0, result.ExitCode);
-        Assert.IsTrue(polled);
+        CollectionAssert.AreEqual(new[] { "perform after 1 wakeup", "poll after 1 wakeup" }, calls);
     }
 }
