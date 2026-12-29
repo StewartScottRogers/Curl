@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Http2, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7569 — End --http2-prior-knowledge at an HTTP/1.1 server with exit 16 whatever the timing
 
@@ -59,3 +59,4 @@ Where runs differ:
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: 37b7db1f 9a763fef c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52453454490 passed

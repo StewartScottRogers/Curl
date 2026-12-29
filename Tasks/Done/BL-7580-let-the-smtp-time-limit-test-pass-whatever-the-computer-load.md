@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitTests]
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-28
 ---
 # BL-7580 — Let the SMTP time limit test pass whatever the computer load
 
@@ -36,3 +36,4 @@ The SMTP, POP3 and IMAP `ScriptedConnection` fakes now run `WhenItHangs` when a 
 
 - 2026-12-28: Created.
 - 2026-12-28: Backlog -> Doing. Criteria at claim: a12643ba 6f35b748 6666420b c271975f efc6e1b7.
+- 2026-12-28: Doing -> Done. CI run 52453454490 passed
