@@ -170,20 +170,31 @@ public sealed class Pkcs12HandBuiltKeyTests
     }
 
     [TestMethod]
-    [DataRow(2, false)]
-    [DataRow(1, true)]
-    public void AKeyBelowTheSecurityLevel_IsExit58(int securityLevel, bool loads)
+    public void AKeyBelowTheSecurityLevel_IsExit58()
+    {
+        using var key = RSA.Create(1024);
+        using var certificate = CertificateFor(HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
+
+        AssertFailed(
+            TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall,
+            Pfx([CertificateBag(certificate), KeyBag(PrivateKeyInfo(HandBuiltPrivateKeyReader.RsaSsaPssOid, key))]),
+            Passphrase,
+            securityLevel: 2);
+    }
+
+    [TestMethod]
+    public void AKeyAtTheSecurityLevel_IsLoaded()
     {
         using var key = RSA.Create(1024);
         using var certificate = CertificateFor(HandBuiltPrivateKeyReader.RsaSsaPssOid, key.ExportRSAPublicKey());
 
         var (loaded, failure) = LoadContents(
-            Pfx([CertificateBag(certificate), KeyBag(PrivateKeyInfo(HandBuiltPrivateKeyReader.RsaSsaPssOid, key))]), Passphrase, securityLevel);
+            Pfx([CertificateBag(certificate), KeyBag(PrivateKeyInfo(HandBuiltPrivateKeyReader.RsaSsaPssOid, key))]), Passphrase, securityLevel: 1);
 
         using (loaded)
         {
-            Assert.AreEqual(loads, loaded is not null);
-            Assert.AreEqual(loads ? null : TlsFailureMessages.OpenSslPkcs12ClientKeyTooSmall, failure?.ErrorMessage);
+            Assert.IsNull(failure, failure?.ErrorMessage);
+            Assert.IsNotNull(loaded);
         }
     }
 
@@ -236,9 +247,9 @@ public sealed class Pkcs12HandBuiltKeyTests
         return loaded!;
     }
 
-    private void AssertFailed(string message, byte[] contents, string? passphrase)
+    private void AssertFailed(string message, byte[] contents, string? passphrase, int securityLevel = 2)
     {
-        var (loaded, failure) = LoadContents(contents, passphrase);
+        var (loaded, failure) = LoadContents(contents, passphrase, securityLevel);
 
         Assert.IsNull(loaded);
         Diagnostics.Assert("message", message, failure?.ErrorMessage);
