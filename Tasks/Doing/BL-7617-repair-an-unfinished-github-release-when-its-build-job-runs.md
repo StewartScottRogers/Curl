@@ -22,12 +22,18 @@ Found by the shift-end review of 2026-12-29 (`347077159a..e70289edee`) by readin
 
 ## Acceptance criteria
 
-- [ ] The step checks that an existing release is public and has every file of `dist` with the same size; otherwise it uploads what is missing and publishes it, or fails before nuget.org.
-- [ ] The step's logic is tested with a made-up release list, without touching a real release.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The step checks that an existing release is public and has every file of `dist` with the same size; otherwise it uploads what is missing and publishes it, or fails before nuget.org.
+- [x] The step's logic is tested with a made-up release list, without touching a real release.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- The logic is `.github/release/Complete-GitHubRelease.ps1`, run after the release is created or found. `Test-CompleteGitHubRelease.ps1` tests it with a stand-in `gh`, and the describe job runs that test.
+- The release job now checks out `.github/release`, before the download so that `dist` stays.
+- Not tested: that the real `gh release view` and `gh release upload` work on a draft, and the job itself.
+- A draft of an older release, repaired after a newer one was published, would be marked latest, as its creation would have.
+- No library changed, so `Measure-CodeQuality.ps1` was not run.
 
 ## Log
 
