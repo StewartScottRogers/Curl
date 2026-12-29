@@ -27,13 +27,33 @@ Measured against curl 8.24.0 by lane 3 in BL-7587; its Notes hold the cases.
 ## Acceptance criteria
 
 - [ ] Points 1 and 2 are measured with curl 8.24.0 for passive transfers, a download, an upload and a listing, on Windows and Linux, and Curl's values are the same.
-- [ ] Point 3 is measured several times on Windows; Curl gives curl's exit code where curl always gives the same one, and Notes name any case that differs by race.
-- [ ] The BL-7587 cases still match.
-- [ ] Unit tests pin each fixed case, on its own platform where curl's answer differs.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Point 3 is measured several times on Windows; Curl gives curl's exit code where curl always gives the same one, and Notes name any case that differs by race.
+- [x] The BL-7587 cases still match.
+- [x] Unit tests pin each fixed case, on its own platform where curl's answer differs.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured with curl 8.24.0 (Windows build, and the OpenSSL build in a container without network) against a loopback
+  CONNECT proxy and FTP server: `-p -x`, download, upload and listing, control replies with and without a colon, data
+  CONNECT answered 200 (with and without headers), refused (no headers, `Content-Length: x`), broken, cut, garbage,
+  closed, silent and stalled. Windows and Linux curl gave the same values.
+- Points 1 and 2: every case matches except the stalled reply (`403` plus two header lines, then silence, ended by
+  `--connect-timeout`): `%{http_code}` and `%{http_connect}` match, but curl reports `%{size_header}` 51 and one line
+  fewer than Curl's 59 and 2. It is not FTP: an `http` transfer through `-p` differs the same way (32/1 against 40/2),
+  because curl does not count the last line until it has seen the byte after it (header folding). The CONNECT reader is
+  in the Networking library, outside this task, and is unchanged.
+- Point 3 (Windows, `gopher` through a tunnel): curl is not consistent when the server closes or resets at once
+  (30 runs each: exit 55 25-26 times, 56 2-3 times, 0 twice); Curl gives 56, one of curl's, all 30 times. A close after
+  a wait is 56 for both, a late reply 0 for both, data then close 0 for both, and the header counts are equal. Nothing
+  changed.
+- Cause and fix: `FtpSession` kept the control connection's 227 and colon lines after its data tunnel was answered;
+  the recorder did not add up broken-off CONNECT replies; `AbortedHeadRecordingTransferEvents` gave a data tunnel's
+  CONNECT status as `%{http_code}` after a time limit. `ConnectionEndPointRecorder.ProxyConnect.cs` and
+  `AbortedHeadRecordingTransferEvents.cs` are outside `touches`; no other lane held them. ADR-2037 is amended; no new ADR.
+- Committed as the `fix(ftp)` and `refactor(ftp)` BL-7599 commits; CI run 52555965206 passed.
+- Criterion 1 is left unticked for the stalled-reply difference above.
 
 ## Log
 
