@@ -144,15 +144,16 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
 
     /// <summary>
     /// Sends a Digest answer this authenticator made once more with its nonce counted on: the
-    /// same <c>cnonce</c>, the next <c>nc</c> and the hash for that count, as curl 8.21.0 does
-    /// when a request keeps the answer while it answers the other party's challenge (BL-869).
+    /// same <c>cnonce</c>, the next <c>nc</c> and the hash for that count, as curl 8.21.0 does; without a <c>qop</c> there is no count,
+    /// and the hash is made again for this request's target (BL-7596). A request keeps an answer while it answers the other
+    /// party's challenge (BL-869).
     /// </summary>
     /// <param name="request">The request being authorised; its method and target are hashed again.</param>
     /// <param name="sentAuthorization">The header value the last request sent.</param>
     /// <returns>
     /// The answer counted on; or <paramref name="sentAuthorization" /> as sent when there is no
-    /// credential, or it is not a Digest answer with a <c>qop</c>, a <c>cnonce</c> and an
-    /// <c>nc</c>, which curl has nothing to count.
+    /// credential, or it is not a Digest answer that can be made again: one with a <c>qop</c> needs its <c>cnonce</c> and
+    /// <c>nc</c>, and one without must not be of a <c>-sess</c> algorithm.
     /// </returns>
     public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization)
     {
@@ -177,7 +178,14 @@ public sealed class DigestAuthenticator(Encoding credentialEncoding, Func<string
         }
 
         IReadOnlyList<KeyValuePair<string, string>> pairs = DigestChallengeParameters.ReadPairs(sentAuthorization, SchemeName.Length)!;
-        return DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length) is { Qop: not null } challenge
+        DigestChallenge? challenge = DigestChallengeParameters.Read(sentAuthorization, SchemeName.Length);
+        // Without a qop there is nothing to count, but the hash is still made for this request's target (BL-7596).
+        if (challenge is { Qop: null, Algorithm.IsSession: false })
+        {
+            return (challenge, string.Empty, 0);
+        }
+
+        return challenge is { Qop: not null }
             && ValueOf(pairs, "cnonce") is { } clientNonce
             && uint.TryParse(ValueOf(pairs, "nc"), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint nonceCount)
                 ? (challenge, clientNonce, nonceCount)
