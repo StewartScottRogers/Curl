@@ -472,9 +472,9 @@ public sealed class Tls12SignatureTests
         byte[] secret = new byte[48];
         Diagnostics.Arrange("pre-master secret", "48 zero bytes, for an RSA, an Ed25519 and a foreign RSA key");
 
-        byte[]? encrypted = TlsCertificatePublicKey.Read(rsa.Certificate)!.EncryptPkcs1(secret);
-        byte[]? ed25519 = TlsCertificatePublicKey.Read(TestServerCredential.Ed25519().Certificate)!.EncryptPkcs1(secret);
-        byte[]? foreign = TlsCertificatePublicKey.Read(TestServerCredential.Foreign(TlsSignatureScheme.RsaEncryptionOid, [1, 2, 3]).Certificate)!.EncryptPkcs1(secret);
+        byte[]? encrypted = TlsCertificatePublicKey.Read(rsa.Certificate)!.EncryptPkcs1(secret, minimumKeyBits: 0);
+        byte[]? ed25519 = TlsCertificatePublicKey.Read(TestServerCredential.Ed25519().Certificate)!.EncryptPkcs1(secret, minimumKeyBits: 0);
+        byte[]? foreign = TlsCertificatePublicKey.Read(TestServerCredential.Foreign(TlsSignatureScheme.RsaEncryptionOid, [1, 2, 3]).Certificate)!.EncryptPkcs1(secret, minimumKeyBits: 0);
         Diagnostics.Act("encrypted", $"RSA {encrypted?.Length} bytes, Ed25519 {(ed25519 is null ? "none" : "some")}, foreign {(foreign is null ? "none" : "some")}");
 
         byte[] decrypted = rsa.RsaKey!.Decrypt(encrypted!, RSAEncryptionPadding.Pkcs1);
@@ -482,6 +482,18 @@ public sealed class Tls12SignatureTests
         CollectionAssert.AreEqual(secret, decrypted);
         Assert.IsNull(ed25519);
         Assert.IsNull(foreign);
+    }
+
+    [TestMethod]
+    [DataRow(0, true)]
+    [DataRow(1, false)]
+    public void AnRsaKeyShorterThanTheMinimumTakesNoPreMasterSecret(int bitsAboveTheKey, bool taken)
+    {
+        TestServerCredential rsa = TestServerCredential.Rsa(TlsSignatureScheme.RsaPkcs1Sha256);
+
+        byte[]? encrypted = TlsCertificatePublicKey.Read(rsa.Certificate)!.EncryptPkcs1(new byte[48], rsa.RsaKey!.KeySize + bitsAboveTheKey);
+
+        Assert.AreEqual(taken, encrypted is not null);
     }
 
     private static TlsCertificatePublicKey LegacyRsaKey(BigInteger modulus, BigInteger exponent)

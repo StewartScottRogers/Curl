@@ -84,6 +84,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     private readonly IClientCertificateStore _certificateStore;
 
+    // SslStream follows Windows' settings by itself; the hand-built client is told them (ADR-2037).
+    private readonly WindowsTlsPolicy? _windowsPolicy;
+
     private readonly ServerCertificateVerification _verification;
 
     /// <summary>
@@ -106,7 +109,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// pass the connector's, so a reader can subtract one connector timestamp from another.
     /// </param>
     public SslStreamTlsProvider(TlsClientOptions options, TimeProvider timeProvider)
-        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider)
+        : this(OpenSslSystemPolicy.AppliedTo(options, OperatingSystem.IsWindows()), OperatingSystem.IsWindows(), timeProvider, new SystemClientCertificateStore(), WindowsTlsPolicy.ForBuild(OperatingSystem.IsWindows()))
     {
     }
 
@@ -149,6 +152,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </param>
     /// <param name="timeProvider">Takes the timestamps in a successful handshake's timings.</param>
     /// <param name="certificateStore">Opens the store a Schannel <c>--cert</c> store path names.</param>
+    /// <param name="windowsPolicy">What Windows allows the hand-built client this provider hands a handshake to; everything when it is <see langword="null" />.</param>
     /// <exception cref="ArgumentException">
     /// <see cref="TlsClientOptions.MinimumVersion" /> is above <see cref="TlsClientOptions.MaximumVersion" />.
     /// </exception>
@@ -156,8 +160,10 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         TlsClientOptions options,
         bool matchesSchannelBuild,
         TimeProvider timeProvider,
-        IClientCertificateStore certificateStore)
+        IClientCertificateStore certificateStore,
+        WindowsTlsPolicy? windowsPolicy = null)
     {
+        _windowsPolicy = windowsPolicy;
         _options = options ?? throw new ArgumentNullException(nameof(options));
         var offeredRange = SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild);
         _offeredProtocols = TlsVersionRange.ToSslProtocols(offeredRange.MinimumVersion, offeredRange.MaximumVersion);
@@ -167,7 +173,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _matchesSchannelBuild = matchesSchannelBuild;
         _verification = new ServerCertificateVerification(options, matchesSchannelBuild, timeProvider);
         Warnings = WarningsFor(options, matchesSchannelBuild);
-        _handBuiltProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance));
+        _handBuiltProvider = new(() => new HandBuiltTlsProvider(options, matchesSchannelBuild, timeProvider, certificateStore, SystemTlsRandomSource.Instance, windowsPolicy: windowsPolicy));
     }
 
     // The hand-built client the OpenSSL build runs a session-resuming handshake on: SslStream
@@ -263,6 +269,9 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// </summary>
     internal TlsClientOptions Options => _options;
 
+    /// <summary>Gets what Windows allows the hand-built client this provider hands a handshake to.</summary>
+    internal WindowsTlsPolicy? WindowsPolicy => _windowsPolicy;
+
     /// <summary>
     /// Gets the provider that runs a redialled handshake in place of the
     /// <see cref="HandBuiltTlsProvider" /> built from the same settings (ADR-1459), or
@@ -292,7 +301,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // A copy of this provider with other settings, sharing everything else it holds.
     private SslStreamTlsProvider WithOptions(TlsClientOptions options) =>
-        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore)
+        new(options, _matchesSchannelBuild, _timeProvider, _certificateStore, _windowsPolicy)
         {
             SessionPartitions = SessionPartitions,
             CipherSuitesPolicyFactory = CipherSuitesPolicyFactory,
@@ -753,7 +762,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     /// <inheritdoc />
     ITlsProvider ITlsProviderWithHandBuiltRedial.ProviderFor(string targetHost) =>
         HostsRunByHand.ContainsKey(targetHost)
-            ? HandBuiltRedialProvider ?? new HandBuiltTlsProvider(_options, _matchesSchannelBuild, _timeProvider, _certificateStore, SystemTlsRandomSource.Instance)
+            ? HandBuiltRedialProvider ?? new HandBuiltTlsProvider(_options, _matchesSchannelBuild, _timeProvider, _certificateStore, SystemTlsRandomSource.Instance, windowsPolicy: _windowsPolicy)
             : this;
 
     /// <inheritdoc />
