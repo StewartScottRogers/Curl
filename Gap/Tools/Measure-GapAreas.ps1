@@ -89,6 +89,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+# Every area tool inherits these from its start. The environment tool sets a recipe's HTTPS_PROXY on its own
+# process too, and a pwsh 7 started with telemetry on then sent a CONNECT to dc.services.visualstudio.com through
+# the recorder, which was measured as curl's (GF-0160, BL-7585). Setting them only for the recorder was too late.
+$env:POWERSHELL_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $script:AllAreas = @('options', 'protocols', 'features', 'writeout', 'exitcodes', 'environment', 'behaviour')
 $script:ToolsDirectory = $PSScriptRoot
 $script:Shell = (Get-Process -Id $PID).Path
@@ -385,7 +391,7 @@ function Invoke-GapMeasureSelfTest {
         # Faked tools: options writes its file, writeout fails, the probe functions find no reference.
         $writer = 'param([string] $Version, [string] $UpstreamRoot, [string] $Candidate, [string] $OutFile) [System.IO.File]::WriteAllText($OutFile, ''' + $measurement.Replace('AREA', 'options').Replace("'", "''") + '''); exit 0'
         [System.IO.File]::WriteAllText((Join-Path $tools 'Measure-OptionGap.ps1'), $writer)
-        [System.IO.File]::WriteAllText((Join-Path $tools 'Measure-WriteOutGap.ps1'), 'exit 3')
+        [System.IO.File]::WriteAllText((Join-Path $tools 'Measure-WriteOutGap.ps1'), 'if ($env:POWERSHELL_TELEMETRY_OPTOUT -ne ''1'') { exit 4 } exit 3')
         [System.IO.File]::WriteAllText((Join-Path $tools 'GapProbeFunctions.ps1'), 'function Get-GapReferenceCurl { param([string] $TargetVersion) return $null }')
         $script:ToolsDirectory = $tools
         $out = Join-Path $scratch 'measurements'
@@ -396,7 +402,7 @@ function Invoke-GapMeasureSelfTest {
             Invoke-GapMeasurement
         } 6>$null
         $read = Get-Content -LiteralPath $status -Raw | ConvertFrom-Json
-        & $report 'a failed tool exits 1 and its area is not measured, naming the tool and code' ($code -eq 1 -and $read.areas.writeout -eq 'not measured: writeout exited 3')
+        & $report 'a failed tool exits 1 and its area is not measured, naming the tool and code, and a tool starts with pwsh telemetry off' ($code -eq 1 -and $read.areas.writeout -eq 'not measured: writeout exited 3')
         & $report 'a measured area reads as "X of Y" in the status file' ($read.areas.options -eq '3 of 5' -and (Test-Path -LiteralPath (Join-Path $out 'options.json')))
         & $report 'the status file names platform, target and the docs fallback, with no failure' ($read.platform -eq (Get-GapPlatform) -and $read.target -eq '9.9.9' -and $read.reference -eq 'docs' -and $null -eq $read.failure)
         $code = & {
