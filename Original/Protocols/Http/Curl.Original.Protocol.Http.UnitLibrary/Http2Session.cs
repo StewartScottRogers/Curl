@@ -364,6 +364,12 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             await QueueResetAsync(streamId, Http2ErrorCode.StreamClosed).ConfigureAwait(false);
         }
 
+        // A server that answered before it refused the HEADERS has said why: its answer is read (BL-7569).
+        if (goneOut.IsFaulted && await incoming.HasReceivedBytesAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return;
+        }
+
         await goneOut.ConfigureAwait(false);
     }
 
@@ -401,7 +407,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             frameLock.Release();
         }
 
-        await WaitForWriteAsync(preface, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await WaitForWriteAsync(preface, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException)
+        {
+            // What the server sent behind its 101 is still to be read, whether or not it took the preface (BL-7569).
+        }
+
         return streamId;
     }
 
@@ -616,6 +630,28 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
 
     private async ValueTask<int> OpenStreamAsync(Http2StreamConnection receiver, IReadOnlyList<HeaderField> fields, bool isEndStream, CancellationToken cancellationToken)
     {
+        // A server that answered on connect, or on the preface, and closed has said why, and a write to it would lose
+        // what it said (BL-7569): what is already here is read first, and the preface and the HEADERS go in one write,
+        // as curl sends them. Only on a plain socket: over TLS the first write may carry early data, and a connection on
+        // no socket answers what is written to it.
+        if (!isPrefaceSent && !Connection.IsSecure && Connection.SocketHandle is not null)
+        {
+            incoming.StartReading();
+            incoming.HoldWrites();
+        }
+
+        try
+        {
+            return await OpenStreamWritingAsync(receiver, fields, isEndStream, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            incoming.SendHeldWrites();
+        }
+    }
+
+    private async ValueTask<int> OpenStreamWritingAsync(Http2StreamConnection receiver, IReadOnlyList<HeaderField> fields, bool isEndStream, CancellationToken cancellationToken)
+    {
         TraceFramesFor(receiver);
         if (!isPrefaceSent)
         {
@@ -693,7 +729,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             // An HTTP/1.1 reply's first bytes read as a huge frame length; nghttp2 checks the
             // frame type first and curl gives exit 16 (upstream test1801, BL-3650). Only a
             // server that closes straight after its reply makes curl's exit 16 or 55 by race.
-            HttpTransferException notHttp2 = new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected);
+            HttpTransferException notHttp2 = NotHttp2();
             connectionFailure = ExceptionDispatchInfo.Capture(notHttp2);
             throw notHttp2;
         }
@@ -925,6 +961,15 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
     }
 
     /// <summary>
+    /// Gives the failure of a server that does not speak HTTP/2, with the two lines curl 8.24.0 writes under <c>-v</c>
+    /// before it closes the connection (measured, BL-7569).
+    /// </summary>
+    private static HttpTransferException NotHttp2() => new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected)
+    {
+        InfoLines = [HttpTransferMessages.Http2SettingsExpected, HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError)],
+    };
+
+    /// <summary>
     /// Fails the connection when the server's first frame was not its SETTINGS - HEADERS, DATA,
     /// PING or even a SETTINGS acknowledgement - as nghttp2's preface check does (RFC 9113 3.4,
     /// CGR-139): curl 8.18.0 sends GOAWAY PROTOCOL_ERROR with the debug data <c>SETTINGS expected</c>
@@ -937,7 +982,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
             return;
         }
 
-        HttpTransferException notHttp2 = new(CurlExitCode.Http2, HttpTransferMessages.Http2SettingsExpected);
+        HttpTransferException notHttp2 = NotHttp2();
         connectionFailure = ExceptionDispatchInfo.Capture(notHttp2);
         await Frames.SendGoAwayAsync(Http2ErrorCode.ProtocolError, "SETTINGS expected"u8.ToArray(), cancellationToken).ConfigureAwait(false);
 

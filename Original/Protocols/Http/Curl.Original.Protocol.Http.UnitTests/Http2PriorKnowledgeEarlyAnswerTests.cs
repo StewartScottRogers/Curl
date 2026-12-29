@@ -1,0 +1,301 @@
+using System.Net;
+using System.Text;
+using Curl.Http2;
+using Curl.Original.Protocol.Http.Fakes;
+using Curl.Protocol.Abstractions;
+using Curl.Testing;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
+
+namespace Curl.Original.Protocol.Http;
+
+/// <summary>
+/// Pins BL-7569: with <c>--http2-prior-knowledge</c> (and behind a 101) at a server that speaks only HTTP/1.1, what
+/// the server said before it closed is read and gives curl's exit 16, and the read made before the first write ends
+/// when the connection closes, when the transfer is cancelled and when the server says nothing.
+/// </summary>
+[TestClass]
+public sealed class Http2PriorKnowledgeEarlyAnswerTests
+{
+    private const string BadRequest = "HTTP/1.1 400 Bad Request\r\n\r\n";
+
+    private const string Request = "GET /x HTTP/1.1\r\nHost: h\r\n\r\n";
+
+    public TestContext TestContext { get; set; } = null!;
+
+    private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnsweredOnConnectAndReset_ReadsTheAnswerBeforeItWritesAndFailsWithExit16()
+    {
+        // The first write makes the server reset the connection, which drops what was not read.
+        PriorKnowledgeConnection connection = new() { Answer = BadRequest, WriteLosesUnreadBytes = true };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        AssertNotHttp2(result, lines);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_AnsweredOnThePrefaceAndRefusingTheWrite_ReadsTheAnswerAndFailsWithExit16()
+    {
+        PriorKnowledgeConnection connection = new() { Answer = BadRequest, IsAnswerSentOnTheFirstWrite = true, RefusesWrites = true };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        AssertNotHttp2(result, lines);
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "closed")]
+    [DataRow(true, DisplayName = "reset")]
+    public async Task ExecuteAsync_RefusingTheWriteWithNothingSaid_FailsWithExit55(bool isReset)
+    {
+        PriorKnowledgeConnection connection = new() { IsAnswerSentOnTheFirstWrite = true, RefusesWrites = true, IsResetWhenDrained = isReset };
+
+        (TransferResult result, _) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ClosedOnConnectWithNothingSaid_ReadsAgainAfterTheWriteAndFailsWithExit56()
+    {
+        // The end of the stream comes first; the write to the closed server turns it into a reset.
+        PriorKnowledgeConnection connection = new() { IsResetAfterAWrite = true };
+
+        (TransferResult result, _) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        Diagnostics.Assert("exit code", CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_UpgradedThenAnsweredAndRefusingThePreface_FailsWithExit16()
+    {
+        const string SwitchThenRefuse = "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: h2c\r\n\r\n" + BadRequest;
+        PriorKnowledgeConnection connection = new() { Answer = SwitchThenRefuse, IsAnswerSentOnTheFirstWrite = true, RefusesWrites = true, WritesTaken = 1 };
+
+        (TransferResult result, _) = await ExecuteAsync(connection, HttpVersionPreference.Http2);
+
+        Diagnostics.Assert("exit code", CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_ServerSaysNothing_SendsThePrefaceWithTheHeadersInOneWriteWhileTheReadIsPending()
+    {
+        PriorKnowledgeConnection connection = new() { IsSilent = true };
+        Http2Session session = new(connection);
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(Request), CancellationToken.None);
+
+        Diagnostics.Act("written", string.Join(" | ", connection.Writes.Select(Convert.ToHexString)));
+        Diagnostics.Assert("first write holds", "preface and HEADERS 1", Convert.ToHexString(connection.Writes[0]));
+        Assert.Contains("010500000001", Convert.ToHexString(connection.Writes[0]), StringComparison.Ordinal);
+        CollectionAssert.AreEqual("PRI * HTTP/2.0"u8.ToArray(), connection.Writes[0][..14]);
+        Diagnostics.Assert("read pending", true, connection.IsReadPending);
+        Assert.IsTrue(connection.IsReadPending);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_ServerSaysNothingAndTheTransferIsCancelled_EndsAndTheReadEndsWithTheConnection()
+    {
+        PriorKnowledgeConnection connection = new() { IsSilent = true };
+        Http2Session session = new(connection);
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(Request), CancellationToken.None);
+        using CancellationTokenSource cancellation = new();
+        Task<int> read = stream.ReadAsync(new byte[16], cancellation.Token).AsTask();
+
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => read);
+        await connection.DisposeAsync();
+        Diagnostics.Assert("read pending", false, connection.IsReadPending);
+        Assert.IsFalse(connection.IsReadPending);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_ServerClosesWhileTheReadAheadIsPending_EndsWithAFailure()
+    {
+        PriorKnowledgeConnection connection = new() { IsSilent = true };
+        Http2Session session = new(connection);
+        Http2StreamConnection stream = (Http2StreamConnection)session.CreateStream("http", 0, ignoresBody: false);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes(Request), CancellationToken.None);
+        Task<int> read = stream.ReadAsync(new byte[16], CancellationToken.None).AsTask();
+
+        connection.Close();
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(() => read);
+        Diagnostics.Act("exit code", failure.ExitCode);
+        Assert.IsFalse(connection.IsReadPending);
+    }
+
+    [TestMethod]
+    public async Task StartReading_WhileAReadIsPendingOrBytesAreBuffered_ReadsNoMore()
+    {
+        PriorKnowledgeConnection silent = new() { IsSilent = true };
+        ReadAheadConnectionStream pending = new(silent);
+        PriorKnowledgeConnection answered = new() { Answer = "ab" };
+        ReadAheadConnectionStream buffered = new(answered);
+
+        pending.StartReading();
+        pending.StartReading();
+        int readsWhilePending = silent.Reads;
+        silent.Close();
+        bool hasBytesAfterClose = await pending.HasReceivedBytesAsync(CancellationToken.None);
+        buffered.StartReading();
+        buffered.StartReading();
+        bool hasBytes = await buffered.HasReceivedBytesAsync(CancellationToken.None);
+
+        Diagnostics.Assert("reads", "1 and 1", $"{readsWhilePending} and {answered.Reads}");
+        Assert.IsFalse(hasBytesAfterClose);
+        Assert.IsTrue(hasBytes);
+        Assert.AreEqual(1, readsWhilePending);
+        Assert.AreEqual(1, answered.Reads);
+    }
+
+    [TestMethod]
+    public async Task SendHeldWrites_WithNothingHeld_WritesNothing()
+    {
+        PriorKnowledgeConnection connection = new();
+        ReadAheadConnectionStream stream = new(connection);
+
+        stream.HoldWrites();
+        stream.SendHeldWrites();
+        await stream.LastWrite;
+
+        Diagnostics.Assert("writes", 0, connection.Writes.Count);
+        Assert.IsEmpty(connection.Writes);
+    }
+
+    private void AssertNotHttp2(TransferResult result, string[] lines)
+    {
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Diagnostics.Assert("exit code", CurlExitCode.Http2, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.Http2, result.ExitCode);
+        int refused = Array.IndexOf(lines, "* " + HttpTransferMessages.Http2SettingsExpected);
+        Assert.IsGreaterThanOrEqualTo(0, refused, string.Join(" | ", lines));
+        Assert.AreEqual("* " + HttpTransferMessages.Http2ShutsDownConnection(Http2ErrorCode.ProtocolError), lines[refused + 1]);
+        Assert.AreEqual("* closing connection #0", lines[refused + 2]);
+    }
+
+    private static async Task<(TransferResult Result, string[] Lines)> ExecuteAsync(PriorKnowledgeConnection connection, HttpVersionPreference version)
+    {
+        RecordingTransferEvents events = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://h/x"),
+            Output = new MemoryStream(),
+            Events = events,
+            Http = new HttpRequestOptions { Version = version },
+            TimeProvider = new FakeTimeProvider(DateTimeOffset.UnixEpoch),
+        };
+
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new SilentAuthenticator()).ExecuteAsync(context);
+        return (result, [.. events.Events.Select(line => line.TrimEnd('\r', '\n'))]);
+    }
+
+    /// <summary>A plain socket to a server that does not speak HTTP/2; it takes no real time.</summary>
+    private sealed class PriorKnowledgeConnection : IConnection
+    {
+        private readonly TaskCompletionSource closed = new();
+
+        private readonly TaskCompletionSource written = new();
+
+        private byte[]? unread;
+
+        private bool isSent;
+
+        public string Answer { get; init; } = string.Empty;
+
+        /// <summary>Gets a value indicating whether the answer comes only after the first write, not on connect.</summary>
+        public bool IsAnswerSentOnTheFirstWrite { get; init; }
+
+        /// <summary>Gets a value indicating whether a read waits, after the answer, until the connection closes.</summary>
+        public bool IsSilent { get; init; }
+
+        public bool IsResetWhenDrained { get; init; }
+
+        /// <summary>Gets a value indicating whether reads end the stream until a write, and are reset after it.</summary>
+        public bool IsResetAfterAWrite { get; init; }
+
+        public bool WriteLosesUnreadBytes { get; init; }
+
+        public bool RefusesWrites { get; init; }
+
+        /// <summary>Gets the number of writes taken before <see cref="RefusesWrites" /> applies.</summary>
+        public int WritesTaken { get; init; }
+
+        public List<byte[]> Writes { get; } = [];
+
+        public int Reads { get; private set; }
+
+        public bool IsReadPending { get; private set; }
+
+        public bool IsSecure => false;
+
+        public nint? SocketHandle => 1;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
+        {
+            Reads++;
+            if (IsAnswerSentOnTheFirstWrite)
+            {
+                await written.Task;
+            }
+
+            if (!isSent && Answer.Length > 0)
+            {
+                unread = Encoding.ASCII.GetBytes(Answer);
+                isSent = true;
+            }
+
+            if (unread is { Length: > 0 })
+            {
+                // A 101 comes alone when what follows it is read separately; both in one read suits either.
+                int count = Math.Min(buffer.Length, unread.Length);
+                unread.AsMemory(0, count).CopyTo(buffer);
+                unread = unread[count..];
+                return count;
+            }
+
+            if (IsSilent)
+            {
+                IsReadPending = true;
+                await closed.Task;
+                IsReadPending = false;
+                return 0;
+            }
+
+            return IsResetWhenDrained || (IsResetAfterAWrite && Writes.Count > 0) ? throw new IOException("Connection reset.") : 0;
+        }
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
+        {
+            Writes.Add(buffer.ToArray());
+            written.TrySetResult();
+            if (WriteLosesUnreadBytes && !isSent)
+            {
+                isSent = true;
+                unread = null;
+            }
+
+            return RefusesWrites && Writes.Count > WritesTaken ? throw new IOException("Connection reset.") : ValueTask.CompletedTask;
+        }
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public void Close() => closed.TrySetResult();
+
+        public ValueTask DisposeAsync()
+        {
+            Close();
+            return ValueTask.CompletedTask;
+        }
+    }
+}
