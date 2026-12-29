@@ -1,3 +1,5 @@
+using System.Formats.Asn1;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
@@ -56,6 +58,27 @@ public sealed class Pkcs12MismatchedRsaKeyTests
             byte[] signed = [1, 2, 3];
             Assert.IsTrue(key.VerifyData(signed, loadedKey!.SignData(signed, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1));
         }
+    }
+
+    // The parts themselves, because a platform's loader may recompute them and then hides a wrong repair.
+    [TestMethod]
+    [DataRow("d")]
+    [DataRow("p")]
+    [DataRow("q")]
+    [DataRow("dP dQ qInv")]
+    [DataRow("d dP dQ qInv")]
+    public void MadeConsistent_GivesThePartsOfTheRightKey(string wrong)
+    {
+        using var key = RSA.Create(2048);
+        var right = key.ExportParameters(includePrivateParameters: true);
+
+        var repaired = RsaPartsOf(Pkcs12RsaKeyParts.MadeConsistent(PrivateKeyInfoWithWrong(key, wrong)).PrivateKeyInfo);
+
+        CollectionAssert.AreEqual(
+            new[] { right.Modulus, right.Exponent, right.P, right.Q, right.DP, right.DQ, right.InverseQ }.Select(part => Unsigned(part!)).ToArray(),
+            new[] { repaired.N, repaired.E, repaired.P, repaired.Q, repaired.Dp, repaired.Dq, repaired.QInv });
+        Assert.AreEqual(BigInteger.One, repaired.E * repaired.D % (repaired.P - 1));
+        Assert.AreEqual(BigInteger.One, repaired.E * repaired.D % (repaired.Q - 1));
     }
 
     [TestMethod]
@@ -240,6 +263,18 @@ public sealed class Pkcs12MismatchedRsaKeyTests
         return Sequence(Integer([0]), Sequence(ObjectIdentifier(Rsa), Encode(writer => writer.WriteNull())), OctetString(rsaKey));
     }
 
-    private static byte[] Integer(byte[] unsigned) =>
-        Encode(writer => writer.WriteInteger(new System.Numerics.BigInteger(unsigned, isUnsigned: true, isBigEndian: true)));
+    private static byte[] Integer(byte[] unsigned) => Encode(writer => writer.WriteInteger(Unsigned(unsigned)));
+
+    private static BigInteger Unsigned(byte[] bigEndian) => new(bigEndian, isUnsigned: true, isBigEndian: true);
+
+    // The integers of the RSAPrivateKey after its version, in the order of RFC 8017 appendix A.1.2.
+    private static (BigInteger N, BigInteger E, BigInteger D, BigInteger P, BigInteger Q, BigInteger Dp, BigInteger Dq, BigInteger QInv) RsaPartsOf(byte[] privateKeyInfo)
+    {
+        var info = new AsnReader(privateKeyInfo, AsnEncodingRules.DER).ReadSequence();
+        info.ReadInteger();
+        info.ReadSequence();
+        var key = new AsnReader(info.ReadOctetString(), AsnEncodingRules.DER).ReadSequence();
+        key.ReadInteger();
+        return (key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger(), key.ReadInteger());
+    }
 }

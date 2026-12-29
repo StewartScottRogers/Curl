@@ -333,10 +333,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServer_FailsWithSslConnectError()
     {
-        await AssertTls13IsAvailableAsync();
-
         var result = await HandshakeAsync(
             new TlsClientOptions(Insecure: true, MinimumVersion: TlsVersion.Tls13),
             CertificateHost,
@@ -349,11 +348,10 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheSchannelBuildOnWindows_ReportsTheSecurityStatus()
     {
-        await AssertTls13IsAvailableAsync();
-
         var result = await HandshakeAsync(
             new TlsClientOptions(Insecure: true, MinimumVersion: TlsVersion.Tls13),
             CertificateHost,
@@ -368,12 +366,11 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     [OSCondition(OperatingSystems.Windows)] // Only Windows' Schannel returns a security status; other platforms have no Win32Exception to name.
     public async Task AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction()
     {
         // curl 8.22.0 (Schannel) --tls-max 1.2 against a TLS 1.3-only server (BL-3235's tls-max-1.2-vs-1.3 case).
-        await AssertTls13IsAvailableAsync();
-
         var result = await HandshakeAsync(
             new TlsClientOptions(Insecure: true, MaximumVersion: TlsVersion.Tls12),
             CertificateHost,
@@ -389,11 +386,10 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     [OSCondition(OperatingSystems.Linux)] // Only Linux's SslStream runs on OpenSSL and carries an OpenSSL error string.
     public async Task AuthenticateAsClientAsync_WithTls13MinimumAgainstATls12OnlyServerInTheOpenSslBuildOnLinux_ReportsTheOpenSslErrorString()
     {
-        await AssertTls13IsAvailableAsync();
-
         var result = await HandshakeAsync(
             new TlsClientOptions(Insecure: true, MinimumVersion: TlsVersion.Tls13),
             CertificateHost,
@@ -1323,35 +1319,6 @@ public sealed partial class SslStreamTlsProviderTests
         Diagnostics.Act("exit code", result.ExitCode);
         // The test's own temporary folder differs by operating system, so it is written as <test folder>.
         Diagnostics.Act("error message", result.ErrorMessage?.Replace(_caFileDirectory, "<test folder>", StringComparison.Ordinal));
-    }
-
-    private async Task AssertTls13IsAvailableAsync()
-    {
-        Diagnostics.Arrange("probe", "a TLS 1.3-only handshake against the echo server");
-        var (client, server) = InMemoryDuplexStream.CreatePair();
-        var serverTask = RunEchoServerAsync(server, SslProtocols.Tls13);
-        await using var clientStream = new SslStream(client);
-        try
-        {
-            await clientStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
-            {
-                TargetHost = CertificateHost,
-                EnabledSslProtocols = SslProtocols.Tls13,
-                RemoteCertificateValidationCallback = (_, _, _, _) => true,
-            });
-            Diagnostics.Act("TLS 1.3 probe", "completed");
-        }
-        catch (Exception exception) when (exception is AuthenticationException or IOException)
-        {
-            Diagnostics.Act("TLS 1.3 probe", $"failed: {exception.GetType().Name}");
-            Diagnostics.Assert("TLS 1.3 available", true, false);
-            Assert.Inconclusive($"This operating system cannot run a TLS 1.3 handshake: {exception.Message}");
-        }
-        finally
-        {
-            await clientStream.DisposeAsync();
-            await IgnoreFailureAsync(serverTask);
-        }
     }
 
     private static Task RunEchoServerAsync(InMemoryDuplexStream server, SslProtocols protocols) => Task.Run(async () =>
