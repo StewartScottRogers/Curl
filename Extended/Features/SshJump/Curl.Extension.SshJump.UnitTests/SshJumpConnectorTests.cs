@@ -115,6 +115,37 @@ public sealed class SshJumpConnectorTests
     }
 
     [TestMethod]
+    [DataRow(ProxyKind.Http, DisplayName = "an HTTP proxy")]
+    [DataRow(ProxyKind.Socks5Hostname, DisplayName = "a SOCKS proxy")]
+    public async Task ConnectMultiplexedAsync_ThroughAProxy_IsRefusedWithExit4NamingTheOption(ProxyKind kind)
+    {
+        const string Refusal = "--ssh-jump cannot carry HTTP/3 through the proxy proxy.example:1080, so target.example port 80 is not connected to";
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
+        IConnector connector = Connector(jump, home);
+        ConnectTarget target = PlainTarget with { Proxy = new ProxyEndpoint(kind, "proxy.example", 1080, null) };
+
+        MultiplexedConnectResult quic = await connector.ConnectMultiplexedAsync(target, CancellationToken.None);
+        ConnectResult session = await connector.ConnectMultiplexedSessionAsync(target, _ => throw new AssertFailedException("nothing opens"), CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, Refusal), (quic.ExitCode, quic.ErrorMessage));
+        Assert.AreEqual((CurlExitCode.NotBuiltIn, Refusal), (session.ExitCode, session.ErrorMessage));
+        Assert.IsEmpty(jump.Targets);
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_WithoutAProxy_FailsAsAConnectorWithoutQuicDoes()
+    {
+        using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);
+        InMemoryJumpHost jump = new(ConfirmThenCloseAsync);
+
+        MultiplexedConnectResult quic = await Connector(jump, home).ConnectMultiplexedAsync(PlainTarget, CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.CouldntConnect, "QUIC is not available on this connector"), (quic.ExitCode, quic.ErrorMessage));
+        Assert.IsEmpty(jump.Targets);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_ConnectTunnel_AsksTheJumpHostForTheProxyAndSendsItTheConnect()
     {
         using KnownHosts home = KnownHosts.Trusting(JumpHost.Host);

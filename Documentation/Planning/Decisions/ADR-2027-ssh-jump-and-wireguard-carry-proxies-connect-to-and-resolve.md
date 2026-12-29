@@ -22,7 +22,10 @@ word.
   names the URL's host. `--resolve` also gives the address of the proxy and, under `--ssh-jump`, still of the jump host.
 - Refused by name with exit 4 (`NotBuiltIn`, as ADR-1557 refuses what a scheme cannot honour), before anything is opened:
   `socks4://` or `socks5://` for a host name (curl looks the name up on this computer, outside the tunnel), a proxy on a Unix
-  domain socket, and HTTP/3 through a proxy.
+  domain socket, and `--http3-only` through an HTTP or HTTPS proxy.
+- Through a SOCKS proxy, `--http3-only` fails with curl's own exit 3 `HTTP/3 is not supported over a SOCKS proxy`
+  (measured, curl 8.24.0), which the HTTP handler gives before any connector is asked. `--http3` goes over TCP, through
+  the proxy, under either option (BL-7570).
 - `--preproxy` stays refused with exit 2 as ADR-1814 decided.
 
 ## Consequences
