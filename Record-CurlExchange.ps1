@@ -434,6 +434,9 @@
                   the session. The read before it must be a counted one (read <N>):
                   a bare read leaves a read waiting on the plain connection, which would
                   take the first TLS bytes, so the step refuses to run after one
+      tls h2      as tls, offering h2 by ALPN, so curl speaks HTTP/2 over it (BL-7595). Each send
+                  is then one TLS record
+      shutdown    send TLS close_notify after a tls step, then close and end the session
       close       close the connection and end the session
       reset       reset the connection (RST, not FIN) and end the session, so curl's
                   next receive or send fails with an I/O error (BL-845)
@@ -1123,9 +1126,18 @@ $serveConnections = {
 $sessionHelpers = {
     # Serves TLS 1.2 over $Stream with the throwaway certificate, as the server side.
     function Wrap-Tls {
-        param($Stream)
+        param($Stream, [switch] $OfferHttp2)
         $secure = New-Object System.Net.Security.SslStream($Stream, $false)
-        $secure.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+        if ($OfferHttp2) {
+            $options = [System.Net.Security.SslServerAuthenticationOptions]::new()
+            $options.ServerCertificate = $TlsCertificate
+            $options.EnabledSslProtocols = [System.Security.Authentication.SslProtocols]::Tls12
+            $options.ApplicationProtocols = [System.Collections.Generic.List[System.Net.Security.SslApplicationProtocol]]::new()
+            $options.ApplicationProtocols.Add([System.Net.Security.SslApplicationProtocol]::Http2)
+            $null = $secure.AuthenticateAsServerAsync($options, [System.Threading.CancellationToken]::None).GetAwaiter().GetResult()
+        } else {
+            $secure.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+        }
         return $secure
     }
 
@@ -2166,13 +2178,18 @@ $serveScriptedSession = {
                     break
                 }
                 try {
-                    $stream = Wrap-Tls -Stream $stream
+                    $stream = Wrap-Tls -Stream $stream -OfferHttp2:$step.OfferHttp2
                     [void] $Transcript.Append("= TLS handshake completed`r`n")
                 } catch {
                     [void] $Transcript.Append("= TLS handshake failed: $($_.Exception.GetBaseException().Message)`r`n")
                     $ended = $true
                     break
                 }
+            } elseif ($step.Kind -eq 'shutdown') {
+                $null = $stream.ShutdownAsync().GetAwaiter().GetResult()
+                [void] $Transcript.Append("= server sent TLS close_notify and closed the connection`r`n")
+                $ended = $true
+                break
             } elseif ($step.Kind -eq 'reset') {
                 # Close(0) on the socket sends RST alone; TcpClient.Close shuts down first, sending FIN.
                 $client.Client.Close(0)
@@ -2213,8 +2230,10 @@ function ConvertFrom-ExchangeScript {
             $steps.Add(@{ Kind = 'send'; Bytes = [byte[]] (ConvertFrom-EscapedResponse -Text $argument); Text = $text })
         } elseif ($verb -ceq 'pause' -and $argument -match '^\d+$') {
             $steps.Add(@{ Kind = 'pause'; Milliseconds = [int] $argument; Text = $text })
-        } elseif ($verb -ceq 'tls' -and $argument -eq '') {
-            $steps.Add(@{ Kind = 'tls'; Text = $text })
+        } elseif ($verb -ceq 'tls' -and ($argument -eq '' -or $argument -ceq 'h2')) {
+            $steps.Add(@{ Kind = 'tls'; OfferHttp2 = ($argument -ceq 'h2'); Text = $text })
+        } elseif ($verb -ceq 'shutdown' -and $argument -eq '') {
+            $steps.Add(@{ Kind = 'shutdown'; Text = $text })
         } elseif ($verb -ceq 'close' -and $argument -eq '') {
             $steps.Add(@{ Kind = 'close'; Text = $text })
         } elseif ($verb -ceq 'reset' -and $argument -eq '') {

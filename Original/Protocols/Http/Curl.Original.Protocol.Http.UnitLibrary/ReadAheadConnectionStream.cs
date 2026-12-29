@@ -422,13 +422,14 @@ internal sealed class ReadAheadConnectionStream(IConnection connection) : Stream
         }
     }
 
-    // curl 8.24.0 writes what arrived of a DATA frame that a reset of a plain socket cuts short, then reports the
-    // reset (measured, BL-7593): the buffered part is ended first, as a close ends it.
+    // curl 8.24.0 writes what arrived of a DATA frame that a failed read cuts short, a reset of the socket or a TLS
+    // close without close_notify, then reports the failure (measured, BL-7593, BL-7595): the buffered part is ended
+    // first, as a close ends it.
     private bool KeepsForAfterACutDataFrame(IOException exception)
     {
         lock (gate)
         {
-            if (cutFailure is not null || connection.IsSecure || connection.SocketHandle is null || !HoldsPartOfADataFrame())
+            if (cutFailure is not null || connection.SocketHandle is null || !HoldsPartOfADataFrame())
             {
                 return false;
             }

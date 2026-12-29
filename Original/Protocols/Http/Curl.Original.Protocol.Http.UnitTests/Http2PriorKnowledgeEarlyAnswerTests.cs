@@ -161,6 +161,57 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
     }
 
     [TestMethod]
+    [DataRow(false, DisplayName = "reset")]
+    [DataRow(true, DisplayName = "closed without close_notify")]
+    public async Task ExecuteAsync_OverTlsFailedPartWayThroughData_WritesWhatArrivedThenTheReadsFailure(bool isClose)
+    {
+        // Measured, BL-7595: curl 8.24.0 over https, with half a DATA frame and then a reset or a close without close_notify.
+        IOException failure = isClose ? EndWithoutCloseNotify() : ResetByPeer();
+        PriorKnowledgeConnection connection = new() { Answer = Settings + Headers + HalfOfData, IsResetWhenDrained = true, Failure = failure, IsSecure = true };
+        MemoryStream output = new();
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge, output);
+
+        string message = HttpTransferMessages.ReceiveFailure(failure);
+        string[] expected = isClose
+            ? ["* " + HttpTransferMessages.Http2SocketReceiveFailed, "* Connection #0 to host h:80 left intact"]
+            : ["* " + HttpTransferMessages.Http2SocketReceiveFailed, "* " + HttpTransferMessages.SendFailureAfter(message), "* Connection #0 to host h:80 left intact"];
+        string[] actual = lines.SkipWhile(line => line != expected[0]).ToArray();
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Diagnostics.Assert("body", "hello", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(message, result.ErrorMessage);
+        CollectionAssert.AreEqual(expected, actual, string.Join(" | ", lines));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_OverTlsFailedByAnAlert_IsNotSaidToBeAFailedHttp2Receive()
+    {
+        PriorKnowledgeConnection connection = new() { Answer = Settings + Headers, IsResetWhenDrained = true, Failure = new MissingCloseNotifyException("alert"), IsSecure = true };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        CollectionAssert.DoesNotContain(lines, "* " + HttpTransferMessages.Http2SocketReceiveFailed);
+    }
+
+    [TestMethod]
+    [DataRow("Recv failure: Connection reset by peer", "Send failure: Broken pipe", DisplayName = "off Windows")]
+    [DataRow("Recv failure: Connection was reset", "Send failure: Connection was reset", DisplayName = "Windows")]
+    public void SendFailureAfter_AResetRead_NamesTheRefusedWrite(string receiveFailure, string expected)
+    {
+        string actual = HttpTransferMessages.SendFailureAfter(receiveFailure);
+
+        Diagnostics.Assert("line", expected, actual);
+        Assert.AreEqual(expected, actual);
+    }
+
+    private static MissingCloseNotifyException EndWithoutCloseNotify() =>
+        new("schannel: server closed abruptly (missing close_notify)") { IsEndWithoutCloseNotify = true };
+
+    [TestMethod]
     public async Task WriteAsync_ServerSaysNothing_SendsThePrefaceWithTheHeadersInOneWriteWhileTheReadIsPending()
     {
         PriorKnowledgeConnection connection = new() { IsSilent = true };
@@ -318,7 +369,7 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
 
         public bool IsReadPending { get; private set; }
 
-        public bool IsSecure => false;
+        public bool IsSecure { get; init; }
 
         public nint? SocketHandle => 1;
 
