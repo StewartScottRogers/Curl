@@ -33,6 +33,36 @@ Measured by lane 2 in BL-7595; exit codes and output bytes already match.
 
 ## Notes
 
+### Step 1, done 2026-12-29 (lane 2): Windows, `SslStreamConnection`
+
+Measured over HTTP/1.1 with `-k` against curl 8.24.0 (Schannel, a Debug build) and System32 curl 8.23.0: a close and a
+reset with nothing answered, after the head, and inside a body. The 8.24.0 build's `server closed the connection`,
+`sendrecv_dl()` and `Curl_sendrecv()` lines are Debug-build lines: 8.23.0 does not write them.
+
+- close: `* schannel: server closed abruptly (missing close_notify)`
+- reset: `* Recv failure: Connection was reset`, then `* schannel: recv returned error 56`
+
+Curl now writes the same in all eight cases. The lines travel with the read's failure
+(`IReceiveFailureVerboseLines`), so a protocol that takes the failed read as the end writes nothing. That needed small
+changes outside `touches`, in `Curl.Protocol.Abstractions` and the HTTP library. Only HTTP writes them.
+
+### Step 2, after lane 6's push: the hand-built client
+
+1. Windows: `--cacert`, and after lane 6's change `--cert` from a file, use `HandBuiltTlsConnection` in the Schannel
+   build. It needs both lines above (`VerboseLines` on its `MissingCloseNotifyException`, and
+   `TlsReceiveResetException` for a reset).
+2. Linux, measured against curl 8.24.0 OpenSSL 3.5.10. HTTP/1.1:
+   - reset: after `* Recv failure: Connection reset by peer`, `* OpenSSL SSL_read: Connection reset by peer, errno 104`.
+     Curl writes an extra `} [5 bytes data]` before `closing connection`, curl does not.
+   - close: curl writes `} [5 bytes data]`, `TLS alert, decode error`, `} [2 bytes data]`, `OpenSSL SSL_read: ...`,
+     `Unexpected TLS EOF (missing close_notify)`, `closing connection`. Curl writes the `} [5 bytes data]` after
+     `Unexpected TLS EOF` instead of before the alert.
+3. Linux, HTTP/2 (BL-7595 runs):
+   - reset: the `SSL_read` line after `Recv failure`, and after `* Send failure: Broken pipe`,
+     `* OpenSSL SSL_write: OpenSSL/3.5.10: error:80000020:system library::Broken pipe, errno 32` (Curl's build names
+     3.5.5).
+   - close: after `* Failed receiving HTTP2 data: 56(...)`, `* OpenSSL SSL_write: SSL_ERROR_SYSCALL, errno 0`.
+
 ## Log
 
 - 2026-12-29: Created.
