@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Connecting.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7614 — Set FailedBeforeRequest only when the transfer sent no request at all
 
@@ -42,3 +42,4 @@ Session lane 1, 2026-12-29. Reproduced for the reconnect; the redirect cases alr
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 61fec8a1 0dc08881 3df08c74 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52632015854 passed
