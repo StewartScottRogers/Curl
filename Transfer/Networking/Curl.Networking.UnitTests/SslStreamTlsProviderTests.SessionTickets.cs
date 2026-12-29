@@ -18,11 +18,10 @@ public sealed partial class SslStreamTlsProviderTests
     // Windows' Schannel test server sends a NewSessionTicket after a TLS 1.3 handshake, so there
     // the provider must report at least one (AF-0123): an empty list would mean it stopped reporting.
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     [OSCondition(OperatingSystems.Windows)]
     public async Task AuthenticateAsClientAsync_SchannelBuildOverTls13_ReportsTheReceivedTicketsAndKeepsTheData()
     {
-        await AssertTls13IsAvailableAsync();
-
         var (messages, echoed) = await EchoOverAsync(matchesSchannelBuild: true, SslProtocols.Tls13);
 
         Diagnostics.Assert("echoed", "hello", echoed);
@@ -36,11 +35,10 @@ public sealed partial class SslStreamTlsProviderTests
     // Elsewhere whether the test server sends a ticket is the platform's choice, so an empty list
     // passes: the test pins only that nothing but received tickets is reported.
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public async Task AuthenticateAsClientAsync_SchannelBuildOverTls13_ReportsNothingButReceivedTicketsAndKeepsTheData()
     {
-        await AssertTls13IsAvailableAsync();
-
         var (messages, echoed) = await EchoOverAsync(matchesSchannelBuild: true, SslProtocols.Tls13);
 
         Diagnostics.Assert("echoed", "hello", echoed);
@@ -61,10 +59,9 @@ public sealed partial class SslStreamTlsProviderTests
     }
 
     [TestMethod]
+    [RunsOnlyWhereSslStreamOffersTls13]
     public async Task AuthenticateAsClientAsync_OpenSslBuildOverTls13_ReportsNoTicket()
     {
-        await AssertTls13IsAvailableAsync();
-
         var (messages, echoed) = await EchoOverAsync(matchesSchannelBuild: false, SslProtocols.Tls13);
 
         Diagnostics.Assert("echoed", "hello", echoed);

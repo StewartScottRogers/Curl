@@ -296,7 +296,7 @@ public sealed class Tls12ClientHandshake
         }
 
         byte[] expected = settings.Renegotiated is { } renegotiated ? [.. renegotiated.ClientVerifyData, .. renegotiated.ServerVerifyData] : [];
-        return decoded.Value.AsSpan().SequenceEqual(expected) ? null : TlsAlertDescription.HandshakeFailure;
+        return CryptographicOperations.FixedTimeEquals(decoded.Value, expected) ? null : TlsAlertDescription.HandshakeFailure;
     }
 
     // RFC 5746 section 3.4: without the extension the server may be open to renegotiation
