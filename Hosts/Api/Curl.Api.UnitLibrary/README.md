@@ -1,7 +1,7 @@
 # Curl.Api.UnitLibrary
 
 The shared core of Curl's two programming interfaces (ADR-0506): the types that both
-[`Curl.Api`](../Curl.Api) (the .NET-idiomatic API) and [`Libcurl`](../Libcurl) (the
+[`Curl.Api`](../Curl.Api) (the .NET-idiomatic API) and [`Libcurl`](../../Libcurl/Libcurl) (the
 libcurl-faithful API) are built from. It holds data and contracts only: option records,
 callback delegates, result codes, info records and the interfaces a transfer engine
 implements. It does not perform a transfer itself.

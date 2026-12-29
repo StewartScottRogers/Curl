@@ -61,7 +61,7 @@ Native ahead-of-time is the shipping configuration (`PublishAot` is on by defaul
 
 `dotnet pack Hosts/Curl/Curl.Console -c Release -o <folder>` makes the `Surly.Curl` tool package, and
 `dotnet pack Hosts/Curl/Curl.Console -c Release -r <rid> -o <folder>`, run on that runtime's operating
-system, makes that runtime's package; the [Release workflow](../.github/workflows/release.yml) packs
+system, makes that runtime's package; the [Release workflow](https://github.com/StewartScottRogers/Curl/blob/master/.github/workflows/release.yml) packs
 all seven (ADR-1464).
 
 ## How the source files group
@@ -102,7 +102,7 @@ everything else is reached from there.
   `TerminalColumns`, `RemoteTimeFailureWarning`, `StandardInputAnyAuthUploadWarning`,
   `EasyHandleWriteOutInfo`, `DebugWriteOutStandIn`.
 
-[CLAUDE.md](CLAUDE.md) holds the detailed behaviour of each of these, option by option.
+[CLAUDE.md](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Curl/Curl.Console/CLAUDE.md) holds the detailed behaviour of each of these, option by option.
 
 ## Quality gates and sibling projects
 
@@ -114,5 +114,5 @@ the fast tests alone: a line only an Integration test reaches counts as uncovere
 - `Curl.Console.IntegrationTests` holds the tests that touch something real outside the process.
 - It references `Libcurl` for the transfer engine and `curl_easy_strerror`'s text, and the
   protocol, output, CLI and core libraries for everything else.
-- Its siblings among the hosts are [Curl.Api](../Curl.Api/README.md) and
-  [Curl.Mcp](../Curl.Mcp/README.md).
+- Its siblings among the hosts are [Curl.Api](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api/README.md) and
+  [Curl.Mcp](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Mcp/Curl.Mcp/README.md).

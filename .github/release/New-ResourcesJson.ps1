@@ -75,12 +75,12 @@ function Get-ResourceDescription([string]$File) {
             $rid = $Matches['rid']
             return @{ name = "Curl.Mcp native binary ($rid)"; kind = 'mcp-server'; platform = $rid
                 use = 'Installed for you by the Curl.Mcp tool package; install that one, not this.'
-                docs = "$blob/Curl.Mcp/README.md" }
+                docs = "$blob/Hosts/Mcp/Curl.Mcp/README.md" }
         }
         '^Surly\.Curl\.Mcp\.\d' {
             return @{ name = 'Curl.Mcp'; kind = 'mcp-server'; platform = 'any'
                 use = "Put every Curl.Mcp nupkg file in one folder and run the server over stdio with: dnx Surly.Curl.Mcp --yes$prereleaseFlag --add-source <folder>."
-                docs = "$blob/Curl.Mcp/README.md" }
+                docs = "$blob/Hosts/Mcp/Curl.Mcp/README.md" }
         }
         '^Surly\.Curl\.(?<rid>(win|linux|osx)-(x64|arm64))\.\d' {
             $rid = $Matches['rid']
@@ -96,12 +96,12 @@ function Get-ResourceDescription([string]$File) {
         '^Surly\.Curl\.Api\.\d' {
             return @{ name = 'Curl.Api'; kind = 'dotnet-library'; platform = 'any'
                 use = "Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Curl.Api$prereleaseFlag. For new .NET code."
-                docs = "$blob/Curl.Api/README.md" }
+                docs = "$blob/Hosts/Api/Curl.Api/README.md" }
         }
         '^Surly\.Libcurl\.\d' {
             return @{ name = 'Libcurl'; kind = 'dotnet-library'; platform = 'any'
                 use = "Use the folder holding the nupkg file as a package source, then: dotnet add package Surly.Libcurl$prereleaseFlag. For porting C code that uses libcurl."
-                docs = "$blob/Libcurl/README.md" }
+                docs = "$blob/Hosts/Libcurl/Libcurl/README.md" }
         }
         '^SHA256SUMS$' {
             return @{ name = 'SHA256SUMS'; kind = 'checksums'; platform = 'any'

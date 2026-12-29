@@ -136,9 +136,9 @@ Windows uses the Windows thread pool by default, which the switch does not affec
 
 `Libcurl` is held to 100% line and branch coverage, cyclomatic complexity at most 10 per method
 and a CRAP score at most 30, measured from the fast tests only. Its tests are in
-`Libcurl.UnitTests`, in the same folders. It depends on [`Curl.Api.UnitLibrary`](../Curl.Api.UnitLibrary/README.md) (result codes such as
+`Libcurl.UnitTests`, in the same folders. It depends on [`Curl.Api.UnitLibrary`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api.UnitLibrary/README.md) (result codes such as
 `CurlCode`) and `Curl.Engine.UnitLibrary` (the engine it drives), and the conformance runner
-`Curl.Conformance.UnitProgram.UnitLibrary` references it. Its .NET-idiomatic sibling over the same engine is [Curl.Api](../Curl.Api/README.md). See `CLAUDE.md` in this folder for the rules each area follows, and the [Glossary](../Documentation/Wiki/Glossary.md) for the terms.
+`Curl.Conformance.UnitProgram.UnitLibrary` references it. Its .NET-idiomatic sibling over the same engine is [Curl.Api](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api/README.md). See `CLAUDE.md` in this folder for the rules each area follows, and the [Glossary](https://github.com/StewartScottRogers/Curl/blob/master/Documentation/Wiki/Glossary.md) for the terms.
 
 ## Get the package
 

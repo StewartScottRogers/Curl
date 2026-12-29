@@ -5,7 +5,7 @@
 .DESCRIPTION
   Checks, independently of New-ResourcesJson.ps1, that resources.json lists every file in
   -DistDirectory except itself and nothing else, once each, with each file's real SHA-256
-  and size; and, when -CurlPath is given, that ai-help.md is byte-identical to what
+  and size; that every docs address names a file that this checkout has; and, when -CurlPath is given, that ai-help.md is byte-identical to what
   "<CurlPath> --ai-help all" prints. The format is documented in New-ResourcesJson.ps1.
 #>
 [CmdletBinding()]
@@ -28,7 +28,15 @@ foreach ($entry in $entries) {
     if ($hash -ne $entry.sha256) { $problems.Add("$($entry.file): sha256 is $hash, resources.json says $($entry.sha256)") }
     if ((Get-Item -LiteralPath $path).Length -ne $entry.size) { $problems.Add("$($entry.file): size differs from resources.json") }
 }
-foreach ($duplicate in ($entries | Group-Object file | Where-Object Count -gt 1)) { $problems.Add("$($duplicate.Name) is listed twice") }
+# Every docs address opens a file of this repository's master, checked against this checkout.
+$repositoryRoot = Join-Path $PSScriptRoot '../..'
+foreach ($docs in ($entries.docs | Sort-Object -Unique)) {
+    if ($docs -notmatch '/blob/master/(?<path>[^?#]+)') { $problems.Add("docs address $docs does not name a file on master"); continue }
+    if (-not (Test-Path -LiteralPath (Join-Path $repositoryRoot $Matches['path']) -PathType Leaf)) {
+        $problems.Add("docs address $docs names a file the repository does not have")
+    }
+}
+foreach ($duplicate in ($entries| Group-Object file | Where-Object Count -gt 1)) { $problems.Add("$($duplicate.Name) is listed twice") }
 foreach ($file in $actual) {
     if ($file.Name -notin $entries.file) { $problems.Add("$($file.Name) is in the release but not in resources.json") }
 }
@@ -50,6 +58,6 @@ if ($CurlPath) {
 
 if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Error $_ -ErrorAction Continue }
-    throw "resources.json and the release files disagree ($($problems.Count) problems)"
+    throw "resources.json is wrong about the release files or their docs ($($problems.Count) problems)"
 }
 Write-Host "resources.json agrees with all $($actual.Count) release files"
