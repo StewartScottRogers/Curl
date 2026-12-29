@@ -34,6 +34,9 @@ internal sealed record KeptHttpAuthentication
     /// <summary>Gets the Digest <c>Proxy-Authorization</c> value the last perform sent, or <see langword="null" />.</summary>
     internal string? ProxyDigestAuthorization { get; init; }
 
+    /// <summary>Gets the challenges the last perform could not answer at its forward proxy (<see cref="TransferReport.ProxyChallengesLeftUnanswered" />), or <see langword="null" />.</summary>
+    internal UnansweredProxyChallenges? ProxyChallenges { get; init; }
+
     /// <summary>Gets the scheme the last perform's forward proxy picked (<see cref="TransferReport.ProxyAuthSchemePicked" />).</summary>
     internal HttpAuthSchemes ProxySchemePicked { get; init; }
 
@@ -61,7 +64,7 @@ internal sealed record KeptHttpAuthentication
         this with { Credentials = CredentialsOf(options), ProxyCredentials = ProxyCredentialsOf(options) };
 
     /// <summary>
-    /// Gives the state without the Digest answers and nonces of other credentials or another proxy than <paramref name="options" /> names, which
+    /// Gives the state without the Digest answers, nonces and proxy challenges of other credentials or another proxy than <paramref name="options" /> names, which
     /// libcurl forgets when they are changed (upstream test1588, test1589 and test1686).
     /// </summary>
     /// <param name="options">The next perform's options.</param>
@@ -69,7 +72,7 @@ internal sealed record KeptHttpAuthentication
     internal KeptHttpAuthentication ForCredentialsOf(EasyOptions options)
     {
         KeptHttpAuthentication kept = Credentials.Equals(CredentialsOf(options)) ? this : this with { DigestAuthorization = null, HoldsDigestNonce = false };
-        return ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? kept : kept with { ProxyDigestAuthorization = null, HoldsProxyDigestNonce = false };
+        return ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? kept : kept with { ProxyDigestAuthorization = null, HoldsProxyDigestNonce = false, ProxyChallenges = null };
     }
 
     private static (string? UserPassword, string? UserName, string? Password) CredentialsOf(EasyOptions options) =>
@@ -89,6 +92,7 @@ internal sealed record KeptHttpAuthentication
         KeptDigestAuthorization = DigestAuthorization,
         KeptProxyDigestAuthorization = ProxyDigestAuthorization,
         ProxyAuthSchemePicked = ProxySchemePicked,
+        KeptProxyChallenges = ProxyChallenges,
         HoldsDigestNonce = HoldsDigestNonce,
         HoldsProxyDigestNonce = HoldsProxyDigestNonce,
     };

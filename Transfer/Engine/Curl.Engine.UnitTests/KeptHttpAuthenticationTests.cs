@@ -118,6 +118,24 @@ public sealed class KeptHttpAuthenticationTests
     }
 
     [TestMethod]
+    public void AuthenticationKeptAfter_ProxyChallengesLeftUnanswered_StayForThatProxyAndItsCredentialsOnly()
+    {
+        UnansweredProxyChallenges unanswered = new("proxy", 8080, ["Digest p"]);
+        EasyOptions options = new();
+        options.Proxy.Proxy = "http://proxy:8080";
+
+        KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport { ProxyChallengesLeftUnanswered = unanswered } }, Kept).SetUpWith(options);
+        KeptHttpAuthentication unsent = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport { FailedBeforeRequest = true } }, after);
+
+        Assert.AreSame(unanswered, unsent.ProxyChallenges);
+        Assert.AreSame(unanswered, after.ForCredentialsOf(options).ProxyChallenges);
+        Assert.AreSame(unanswered, after.ForCredentialsOf(options).ApplyTo(new()).KeptProxyChallenges);
+        options.Proxy.Proxy = "http://other:8080";
+        Assert.IsNull(after.ForCredentialsOf(options).ProxyChallenges);
+        Assert.IsNull(ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport() }, after).ProxyChallenges);
+    }
+
+    [TestMethod]
     [DataRow(true, "Digest sent", "Digest sent")]
     [DataRow(false, "Digest sent", null)]
     [DataRow(true, null, null)]

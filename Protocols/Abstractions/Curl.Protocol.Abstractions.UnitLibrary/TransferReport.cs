@@ -441,6 +441,12 @@ public sealed record TransferReport
     /// none of them.
     /// </summary>
     public IReadOnlyList<string> ChallengesLeftUnanswered { get; init; } = [];
+
+    /// <summary>
+    /// Gets the challenges of a forward proxy's 407 whose answering request could not connect, so was never sent: what the
+    /// handle's next transfer through that proxy answers; <see langword="null" /> otherwise (BL-7622).
+    /// </summary>
+    public UnansweredProxyChallenges? ProxyChallengesLeftUnanswered { get; init; }
     /// <summary>
     /// Gets the write-out values an extension's transfer hook gave this transfer, by variable name
     /// (ADR-1130): <c>-w</c> prints the value given under <c>name</c> for <c>%{name}</c> only when
