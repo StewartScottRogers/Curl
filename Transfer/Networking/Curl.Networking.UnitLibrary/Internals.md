@@ -710,7 +710,9 @@ resolved: `TcpConnector.UdpTunnel.cs` dials the proxy, sends curl 8.22.0's CONNE
 (`HttpProxyTunnel.BuildConnectUdpRequest`), takes a `101` or `2xx` (`OpensUdpTunnel`), and hands
 `QuicDialer.DialThroughTunnelAsync` a `CapsuleDatagramChannel`, which carries each datagram as an
 RFC 9297 `DATAGRAM` capsule over the proxy connection. An HTTPS proxy that agrees `h2` under `--proxy-http2` gets an
-extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). Per ADR-0357's BL-1320 amendment it writes
+extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). The connect's result, or what its cancellation
+carries, holds the replies' status, header lines and bytes (`CarryingConnectUdpReplyAsync`, ADR-2037), and
+`TcpConnector.CutShortConnectReply.cs` keeps the ended lines of a CONNECT or CONNECT-UDP reply a time limit cut short. Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through

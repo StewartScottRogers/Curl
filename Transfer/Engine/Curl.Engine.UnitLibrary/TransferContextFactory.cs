@@ -286,7 +286,7 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
             Mail = MailRequestOptionsMapping.FromCommandLine(settings, transfer, protocol.Smtp, authentication, url.Scheme, featureMask, http.MimePost is not null || http.HttpPost is not null),
             Ssh = ssh,
             Progress = WatchedProgress(progress, lowSpeedWatchdog, maxTimeWatchdog),
-            Events = EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput)),
+            Events = EventsCountingConnectReplies(url, proxyOptions, proxy, EventsWritingConnectReplyHeads(proxyOptions, proxy, EventsOrNone(events), ConnectReplyHeadOutputOf(behaviour, transfer, url, transferHeaderOutput, headerOutput))),
             TimeProvider = clock,
             DiagnosticLog = DiagnosticLog,
             CancellationToken = TokenOf(abortToken, lowSpeedWatchdog, maxTimeWatchdog),
@@ -662,6 +662,26 @@ internal sealed class TransferContextFactory(Stream standardInput, TimeProvider?
         IsHttpOrHttpsProxy(proxy) && headerOutput is not null && !proxyOptions.SuppressConnectHeaders
             ? new ConnectReplyHeadWritingEvents(events, headerOutput)
             : events;
+
+    /// <summary>
+    /// Gets <paramref name="events" /> holding as well what the count of a CONNECT reply's header lines turns on
+    /// (<see cref="ConnectReplyCountingTransferEvents" />); or <paramref name="events" /> as it is when the transfer sends no
+    /// CONNECT to an HTTP or HTTPS proxy, or its scheme's rule alone decides the count.
+    /// </summary>
+    /// <param name="url">The URL to transfer.</param>
+    /// <param name="proxyOptions">The option group's proxy options.</param>
+    /// <param name="proxy">The transfer's proxy, or <see langword="null" /> for none.</param>
+    /// <param name="events">The transfer's events.</param>
+    /// <returns>The events the context carries.</returns>
+    private static ITransferEvents EventsCountingConnectReplies(CurlUrl url, EasyProxyOptions proxyOptions, ProxyEndpoint? proxy, ITransferEvents events) =>
+        IsHttpOrHttpsProxy(proxy) && (proxyOptions.SuppressConnectHeaders || CountsUntilServerReplies(url, proxyOptions))
+            ? new ConnectReplyCountingTransferEvents(events) { SuppressesConnectHeaders = proxyOptions.SuppressConnectHeaders }
+            : events;
+
+    // An ftp URL without -p goes to the proxy as an HTTP request, so no CONNECT is sent for it.
+    private static bool CountsUntilServerReplies(CurlUrl url, EasyProxyOptions proxyOptions) =>
+        ConnectReplyHeaderCountingRule.Of(url.Scheme) == ConnectReplyHeaderCounting.UntilServerReplies
+        && (url.Scheme != "ftp" || proxyOptions.HttpProxyTunnel);
 
     /// <summary>
     /// Chooses where the CONNECT reply head of a tunnelling proxy goes. Under <c>-i</c> or <c>-I</c> curl 8.23.0
