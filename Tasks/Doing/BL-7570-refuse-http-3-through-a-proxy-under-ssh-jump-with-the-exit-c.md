@@ -26,13 +26,15 @@ ADR-2027 and the `--ssh-jump` description say exit 4. SshJumpConnector does not 
 
 ## Acceptance criteria
 
-- [ ] HTTP/3 through an HTTP and through a SOCKS proxy under `--ssh-jump` ends with exit 4 and a message naming the option; a test pins each. If another answer proves right, the ADR and the help say that instead, and Notes say why.
-- [ ] `--help`, `--ai-help` and ADR-2027 agree with the code.
-- [ ] ADR-1814 and its row in the Decisions README say what ADR-2027 replaced.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] HTTP/3 through an HTTP and through a SOCKS proxy under `--ssh-jump` ends with exit 4 and a message naming the option; a test pins each. If another answer proves right, the ADR and the help say that instead, and Notes say why.
+- [x] `--help`, `--ai-help` and ADR-2027 agree with the code.
+- [x] ADR-1814 and its row in the Decisions README say what ADR-2027 replaced.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+`SshJumpConnector.ConnectMultiplexedAsync` now refuses a proxied target with exit 4 naming `--ssh-jump`. Through a SOCKS proxy the answer stays exit 3 `HTTP/3 is not supported over a SOCKS proxy`: it is curl 8.24.0's own refusal (measured), which the HTTP handler gives before any connector is asked, and an extension does not change what curl does. So ADR-2027 and both help texts say that instead of exit 4 for SOCKS; the `--wireguard` help had the same sentence and was corrected too. `--http3` still goes over TCP through the proxy. Tried end to end against dead loopback ports.
 
 ## Log
 
