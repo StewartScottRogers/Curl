@@ -21,6 +21,12 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
 
     private const string Request = "GET /x HTTP/1.1\r\nHost: h\r\n\r\n";
 
+    private const string Settings = "\0\0\0\u0004\0\0\0\0\0";
+
+    private const string Headers = "\0\0\u0001\u0001\u0004\0\0\0\u0001\u0088";
+
+    private const string HalfOfData = "\0\0\u000a\0\0\0\0\0\u0001hello";
+
     public TestContext TestContext { get; set; } = null!;
 
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
@@ -107,6 +113,51 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
             ],
             lines.SkipWhile(line => line != "* " + reset).ToArray(),
             string.Join(" | ", lines));
+    }
+
+    [TestMethod]
+    [DataRow("", DisplayName = "nothing")]
+    [DataRow(Settings, DisplayName = "SETTINGS")]
+    [DataRow(Settings + Headers, DisplayName = "HEADERS")]
+    [DataRow(Settings + Headers + HalfOfData, DisplayName = "half of DATA")]
+    public async Task ExecuteAsync_ResetAfterWhatTheServerSent_WritesCurlsLinesAndKeepsTheErrorNumber(string sent)
+    {
+        // Measured, BL-7593: curl 8.24.0 writes the same lines however much the server said before the reset.
+        IOException failure = ResetByPeer();
+        PriorKnowledgeConnection connection = new() { Answer = sent, IsResetWhenDrained = true, Failure = failure };
+
+        (TransferResult result, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        string reset = CurlSocketErrorText.ReceiveFailure(failure)!;
+        long errorNumber = ((SocketException)failure.InnerException!).NativeErrorCode;
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        Diagnostics.Assert("error number", errorNumber, result.Report!.OsErrno);
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
+        Assert.AreEqual(errorNumber, result.Report!.OsErrno);
+        CollectionAssert.AreEqual(
+            (string[])
+            [
+                "* " + reset,
+                "* " + HttpTransferMessages.Http2SocketReceiveFailed,
+                "* " + HttpTransferMessages.SendFailureAfter(reset),
+                "* Connection #0 to host h:80 left intact",
+            ],
+            lines.SkipWhile(line => line != "* " + reset).ToArray(),
+            string.Join(" | ", lines));
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ResetPartWayThroughData_WritesWhatArrivedThenFailsWithExit56()
+    {
+        // Measured, BL-7593: curl 8.24.0 writes the five bytes of a ten byte DATA frame before it reports the reset.
+        PriorKnowledgeConnection connection = new() { Answer = Settings + Headers + HalfOfData, IsResetWhenDrained = true, Failure = ResetByPeer() };
+        MemoryStream output = new();
+
+        (TransferResult result, _) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge, output);
+
+        Diagnostics.Assert("body", "hello", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.AreEqual("hello", Encoding.ASCII.GetString(output.ToArray()));
+        Assert.AreEqual(CurlExitCode.RecvError, result.ExitCode);
     }
 
     [TestMethod]
@@ -211,13 +262,13 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
         Assert.AreEqual("* closing connection #0", lines[refused + 2]);
     }
 
-    private static async Task<(TransferResult Result, string[] Lines)> ExecuteAsync(PriorKnowledgeConnection connection, HttpVersionPreference version)
+    private static async Task<(TransferResult Result, string[] Lines)> ExecuteAsync(PriorKnowledgeConnection connection, HttpVersionPreference version, MemoryStream? output = null)
     {
         RecordingTransferEvents events = new();
         TransferContext context = new()
         {
             Url = CurlUrl.Parse("http://h/x"),
-            Output = new MemoryStream(),
+            Output = output ?? new MemoryStream(),
             Events = events,
             Http = new HttpRequestOptions { Version = version },
             TimeProvider = new FakeTimeProvider(DateTimeOffset.UnixEpoch),
@@ -283,7 +334,7 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
 
             if (!isSent && Answer.Length > 0)
             {
-                unread = Encoding.ASCII.GetBytes(Answer);
+                unread = Encoding.Latin1.GetBytes(Answer);
                 isSent = true;
             }
 

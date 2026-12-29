@@ -606,7 +606,7 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         await Task.WhenAny(read, connectionShutDown.Task).ConfigureAwait(false);
         if (connectionFailure is null)
         {
-            await ReportingResetOfASilentServerAsync(read).ConfigureAwait(false);
+            await ReportingSocketResetAsync(read).ConfigureAwait(false);
         }
 
         await frameLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -624,20 +624,20 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         }
     }
 
-    // A plain socket reset by a server that never sent a byte ends as curl 8.24.0 ends it: its -v lines, and the
-    // connection said to be left intact (measured, BL-7582).
-    private async ValueTask ReportingResetOfASilentServerAsync(Task read)
+    // A reset of a plain socket ends as curl 8.24.0 ends it, whether the server said nothing or sent SETTINGS,
+    // HEADERS or DATA first: its -v lines, and the connection said to be left intact (measured, BL-7582, BL-7593).
+    private async ValueTask ReportingSocketResetAsync(Task read)
     {
         try
         {
             await read.ConfigureAwait(false);
         }
-        catch (IOException failed) when (IsPlainSocket && incoming.HasReceivedNothing && CurlSocketErrorText.ReceiveFailure(failed) is { } reset)
+        catch (IOException failed) when (IsPlainSocket && CurlSocketErrorText.ReceiveFailure(failed) is { } reset)
         {
-            string refusedWrite = HttpTransferMessages.SendFailureAfter(reset);
             throw new HttpTransferException(CurlExitCode.RecvError, reset)
             {
-                InfoLines = [HttpTransferMessages.Http2SocketReceiveFailed, refusedWrite],
+                OsErrno = HttpTransferException.OfReceiveFailure(failed).OsErrno,
+                InfoLines = [HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset)],
                 LeavesConnectionIntact = true,
             };
         }
