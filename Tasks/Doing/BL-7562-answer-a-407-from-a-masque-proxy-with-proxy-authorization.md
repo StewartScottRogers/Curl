@@ -24,15 +24,20 @@ Reported by Surly on 2026-12-28 against v0.4.0-preview.33 (message 20261229T0052
 
 ## Acceptance criteria
 
-- [ ] After a 407 that offers Basic, the upgrade is sent once more with `Proxy-Authorization: Basic`; after a 401 the login goes in `Authorization`. A second refusal ends with exit 7 and the status, without a loop.
-- [ ] The login goes to the template's proxy only, never to the target, and never appears in the request line, an error or `-v` output.
-- [ ] Holds for CONNECT-UDP and CONNECT-IP, and with the proxy closing the connection after its 407 as well as keeping it open.
-- [ ] Surly's command against Surl's MASQUE proxy ends with exit 0, measured, or Notes say why it could not be run.
-- [ ] The Masque `CLAUDE.md`, the ADR and `--ai-help` say what is sent when.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] After a 407 that offers Basic, the upgrade is sent once more with `Proxy-Authorization: Basic`; after a 401 the login goes in `Authorization`. A second refusal ends with exit 7 and the status, without a loop.
+- [x] The login goes to the template's proxy only, never to the target, and never appears in the request line, an error or `-v` output.
+- [x] Holds for CONNECT-UDP and CONNECT-IP, and with the proxy closing the connection after its 407 as well as keeping it open.
+- [x] Surly's command against Surl's MASQUE proxy ends with exit 0, measured, or Notes say why it could not be run.
+- [x] The Masque `CLAUDE.md`, the ADR and `--ai-help` say what is sent when.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Measured on loopback with Surl v0.4.0-preview.38 (nuget.org tool Surly.Surl.Console in a scratch folder, certificate made in PEM files): `curl --http3-only -k --masque "https://alice:s3cret@127.0.0.1:28444/.well-known/masque/udp/{target_host}/{target_port}/" https://127.0.0.1:28443/` ended with exit 0 (HTTP 404: Surl served no file), and the connect-ip template too. Wrong password: exit 7, status 407, for both. The -v output held no login.
+- ADR-2032. --ai-help takes the text from MasqueExtension.Description (seen in --ai-help extensions).
+- A proxy that closes after its 407 or sends a body: the retry always uses a new connection, so neither is read.
+- TftpMasqueRequest sends Proxy-Authorization to the -x proxy only, which is what a proxy named by -x reads; no reverse fault there.
 
 ## Log
 
