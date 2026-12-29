@@ -59,6 +59,11 @@ public sealed class HttpRequestAfterAChallengeDiesTests
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode, result.ErrorMessage);
         Assert.IsFalse(result.Report!.FailedBeforeRequest);
         CollectionAssert.AreEqual(challenge is null ? [] : new[] { challenge }, result.Report.ChallengesLeftUnanswered.ToArray());
+        CollectionAssert.AreEqual(challenge is null ? new[] { "Basic realm=\"r\"" } : [], result.Report.ProxyChallengesLeftUnanswered?.Challenges.ToArray() ?? []);
+        Assert.AreEqual(challenge is null ? 407 : 401, result.Report.ResponseCode);
+        Assert.AreEqual(3, result.Report.HeaderCount);
+        Assert.IsGreaterThan(0, result.Report.HeaderSize);
+        Assert.IsGreaterThan(0, result.Report.RequestSize);
     }
 
     [TestMethod]

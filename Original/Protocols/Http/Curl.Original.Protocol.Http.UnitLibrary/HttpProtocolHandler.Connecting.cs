@@ -230,7 +230,7 @@ public sealed partial class HttpProtocolHandler
     private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
         TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
-            Report = WithAuthenticationOf(earlier, plan, FailedConnectReport(plan, connect, target)),
+            Report = WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target)),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
 
@@ -272,32 +272,51 @@ public sealed partial class HttpProtocolHandler
 
     /// <summary>
     /// Gives the report of a connect that failed after an <paramref name="earlier" /> exchange of this transfer, such as
-    /// after a 401 with <c>Connection: close</c>, that exchange's authentication: the answer it sent, the scheme picked
-    /// for the answer that never left, and a 401's challenges, which curl 8.24.0 answers on the handle's next transfer
-    /// (measured, BL-7614). Without an earlier exchange the report is unchanged.
+    /// after a 401 or 407 with <c>Connection: close</c>, what curl 8.24.0 still knows of that exchange. Its <c>-w</c>
+    /// values stay: status, version, content type, header count and size, request size, connections and resends (BL-7622);
+    /// <c>%header{}</c> shows none of its headers. So does its authentication: the answer it sent, the scheme picked for
+    /// the answer that never left, and a 401's or a forward proxy's 407's challenges, which curl answers on the handle's
+    /// next transfer (BL-7614, BL-7622). Without an earlier exchange the report is unchanged.
     /// </summary>
-    private static TransferReport WithAuthenticationOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
+    private static TransferReport WithWhatIsLeftOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
         earlier is null
             ? failed
             : failed with
             {
+                ResponseCode = earlier.ResponseCode,
+                HttpVersion = earlier.HttpVersion,
+                ContentType = earlier.ContentType,
+                FollowedHeaderCount = earlier.HeaderCount,
+                HeaderSize = earlier.HeaderSize,
+                RequestSize = earlier.RequestSize,
+                ConnectionCount = earlier.ConnectionCount + failed.ConnectionCount,
+                RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
                 FailedBeforeRequest = false,
                 AuthSchemePicked = AuthSchemePickedBy(plan),
+                ProxyAuthSchemePicked = plan.ProxyAuthorizationAnswersChallenge ? SchemeOfAuthorization(plan.ProxyAuthorization) : plan.Options.ProxyAuthSchemePicked,
                 DigestAuthorizationSent = earlier.DigestAuthorizationSent,
+                ProxyDigestAuthorizationSent = earlier.ProxyDigestAuthorizationSent,
                 HoldsDigestNonce = earlier.HoldsDigestNonce,
+                HoldsProxyDigestNonce = earlier.HoldsProxyDigestNonce,
                 DigestStaysAvailable = earlier.DigestStaysAvailable,
                 KeepsSentDigestAnswer = earlier.KeepsSentDigestAnswer,
-                ChallengesLeftUnanswered = ChallengesOf401(earlier),
+                ChallengesLeftUnanswered = ChallengesOf(earlier, 401, "WWW-Authenticate"),
+                ProxyChallengesLeftUnanswered = ProxyChallengesOf(earlier, plan.ForwardProxy),
             };
 
-    private static IReadOnlyList<string> ChallengesOf401(TransferReport report) =>
-        report.ResponseCode == 401
-            ? [.. report.ResponseHeaders.Where(header => string.Equals(header.Key, "WWW-Authenticate", StringComparison.OrdinalIgnoreCase)).Select(header => header.Value.Trim())]
+    private static IReadOnlyList<string> ChallengesOf(TransferReport report, int status, string headerName) =>
+        report.ResponseCode == status
+            ? [.. report.ResponseHeaders.Where(header => string.Equals(header.Key, headerName, StringComparison.OrdinalIgnoreCase)).Select(header => header.Value.Trim())]
             : [];
 
     // A CONNECT-UDP attempt that failed says so without the time its TCP connection opened.
     private static int ConnectionCountOf(ConnectResult failed) =>
         failed.IsTcpConnectedBeforeFailure || ReachedAPeer(failed) ? 1 : 0;
+
+    private static UnansweredProxyChallenges? ProxyChallengesOf(TransferReport report, ProxyEndpoint? forwardProxy) =>
+        forwardProxy is not null && ChallengesOf(report, 407, "Proxy-Authenticate") is { Count: > 0 } challenges
+            ? new UnansweredProxyChallenges(forwardProxy.Host, forwardProxy.Port, challenges)
+            : null;
 
     /// <summary>
     /// Whether a failed connect had made a connection curl counts in <c>%{num_connects}</c>: the TCP connect completed before a
