@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Security/Authentication/Curl.Authentication.UnitLibrary]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-29
 completed:
@@ -29,6 +29,27 @@ Left over from BL-7596, which settled the server login: the Windows (SSPI) build
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Session lane 2, 2026-12-29. Fixed in two commits (`fix(http)` and `fix(networking)`, both BL-7609); ADR-2024 amended.
+
+Measured with curl 8.24.0 (Windows: the official build; Linux: `i81b4u/byo-curl:8.24.0`, OpenSSL), a loopback proxy answering 407s that name a new
+nonce each time. Each entry is the nonce and count of every `Proxy-Authorization`; `G` is a GET and `C` a CONNECT. Digest and anyauth gave the same.
+
+| Case | Windows | Linux |
+| --- | --- | --- |
+| `--retry 3`, always refused, `-x` | a1, a2 ... a7 | a1, b1, b2, d1, d2, f1, f2 |
+| the same, CONNECT (`-p`) | a1, a2 ... a7 | a1, b1, b2, d1, d2, f1, f2 |
+| `stale=true` on the second 407, `-x` | a1, b1, b2, b3 | a1, b1, c1, c2 |
+| the same, CONNECT | a1, b1, b2, b3 | a1, b1, c1, c2 |
+| three URLs, one handle each, `-x` and CONNECT | a1, c1 (e1) | a1, c1 (e1) |
+| Basic offered, `--retry`, reconnect refused | basic | basic |
+| reconnect refused after the answer, `-x` | a1 | a1 |
+
+Curl matches every row on both platforms. The one difference measured: a CONNECT whose reconnect to send its answer is refused; curl's retry answers
+that 407 at once, Curl's does not (filed as BL-7632).
+
+Cause: Curl kept the nonce on every platform for a forwarded request, did not send a refused kept answer once more, and kept nothing of the proxy's
+login across a refused CONNECT.
 
 ## Log
 
