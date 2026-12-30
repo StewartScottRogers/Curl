@@ -22,9 +22,15 @@ Measured in BL-7640 on Windows: `--anyauth -u u:p -p -x <proxy> http://h.invalid
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin `%{http_code}` for a silent server on a second tunnel and on the same connection, as measured.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Unit tests pin `%{http_code}` for a silent server on a second tunnel and on the same connection, as measured.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 ## Notes
+
+Session lane 3, 2026-12-30. Fixed in 0e24677d08. No ADR.
+
+Measured with curl 8.24.0 on Windows: a new tunnel that meets silence gives 000 (version and content type kept); a direct retry keeps 401, on a new
+connection or after a kept one says nothing. curl retries a silent kept connection on a new one, so through a tunnel "the same connection" also ends 000.
+Curl built here matches. Tests: `HttpTunnelAuthRetryReportTests.cs`. All four gates: CI run 52799682607.
 
 ## Log
 
