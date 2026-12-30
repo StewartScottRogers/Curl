@@ -207,6 +207,24 @@ public sealed partial class HttpProtocolHandler
             || (sentNtlmAuthorization && challenges.Any(challenge => challenge.Trim().Equals("NTLM", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
+    /// Gives <paramref name="report" /> what a proxy's <c>407</c> with <paramref name="challenges" /> leaves of its Digest
+    /// login for the handle's next transfer. curl's SSPI build keeps the answer's nonce and counts on; its OpenSSL build,
+    /// and either after <c>stale=true</c>, takes the 407's nonce, which the next transfer answers from 1 (measured, BL-7609).
+    /// </summary>
+    private static TransferReport WithRefusedProxyDigest(TransferReport report, ProxyEndpoint? proxy, bool heldNonce, bool keepsRefusedNonce, string[] challenges)
+    {
+        if (!OffersDigest(challenges))
+        {
+            return report;
+        }
+
+        report = report with { ProxyDigestStaysAvailable = SetsAuthProblem(heldNonce, sentNtlmAuthorization: false, challenges) };
+        return report.ProxyDigestAuthorizationSent is not null && proxy is not null && (!keepsRefusedNonce || HttpDigestStaleChallenge.IsOfferedIn(challenges))
+            ? report with { ProxyDigestAuthorizationSent = null, ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, challenges) }
+            : report;
+    }
+
+    /// <summary>
     /// Makes the <c>Authorization</c> value <paramref name="plan" /> sent as
     /// <see cref="IHttpAuthenticator.RepeatAuthorization" /> sends it again, so a Digest answer
     /// counts its nonce on as in curl 8.21.0 (BL-869); <see langword="null" /> when it sent none.

@@ -221,8 +221,12 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastWrittenReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastWrittenReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization).WithProxyRefusingChallenges(RefusingChallengesOf(reply)), null) : (null, redialAuthorization);
     }
+
+    // What the handle's next transfer is told of a tunnel a 407 ended (BL-7609).
+    private static IReadOnlyList<string> RefusingChallengesOf(HttpProxyTunnelReply reply) =>
+        reply.StatusCode == 407 ? reply.ProxyAuthenticate : [];
 
     /// <summary>
     /// Sends one CONNECT and reads the proxy's reply, whose complete head goes to the

@@ -36,6 +36,9 @@ public sealed partial class HttpProtocolHandler
             : urlTarget with
             {
                 Proxy = plan.Options.ForwardProxy,
+                ProxyAuthorizationKept = plan.RedirectsFollowed == 0 ? plan.Options.KeptProxyDigestAuthorization : null,
+                ProxyChallengesKept = plan.RedirectsFollowed == 0 ? KeptTunnelChallengesOf(plan.Options) : [],
+                ProxyDigestStaysAvailable = plan.RedirectsFollowed == 0 && plan.Options.ProxyDigestStaysAvailable,
                 SpeaksHttp = true,
                 AltSvcRoute = RouteOfThisConnect(plan.Options.AltSvcRoute),
                 ApplicationProtocols = plan.DowngradedToHttp11 ? Http11ApplicationProtocols : AltSvcApplicationProtocols.Of(plan.Options.AltSvcRoute),
@@ -50,6 +53,13 @@ public sealed partial class HttpProtocolHandler
             AllowsNegotiate = (plan.AuthRequest.AllowedSchemes & HttpAuthSchemes.Negotiate) != 0,
         };
     }
+
+    // The challenges an earlier transfer kept, for the proxy that made them and no other (BL-7609).
+    private static IReadOnlyList<string> KeptTunnelChallengesOf(HttpRequestOptions options) =>
+        options.KeptProxyChallenges is { } kept && options.ForwardProxy is { } proxy
+            && string.Equals(kept.Host, proxy.Host, StringComparison.OrdinalIgnoreCase) && kept.Port == proxy.Port
+            ? kept.Challenges
+            : [];
 
     // A copy for each target built: the connector writes curl's Alt-svc line once for each route object, so once for the
     // QUIC and TCP attempts of one connect and again for a later connect (BL-7393).

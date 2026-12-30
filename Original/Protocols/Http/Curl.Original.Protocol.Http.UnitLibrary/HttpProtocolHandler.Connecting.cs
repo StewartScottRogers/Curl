@@ -227,12 +227,24 @@ public sealed partial class HttpProtocolHandler
     /// Gives the failed connect's result: the connector's own exit code and message. The connector has already decided what
     /// a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own code (STD-125, BL-7588, ADR-2035).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
+    private TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
         TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
-            Report = WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target)),
+            Report = WithProxyDigestLeftByTunnel(plan, connect, WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target))),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
+
+    // What a CONNECT refused with a 407 to a Digest answer leaves of the proxy's login for the handle's next transfer, as a
+    // forwarded request's 407 does (measured, BL-7609).
+    private TransferReport WithProxyDigestLeftByTunnel(HttpRequestPlan plan, ConnectResult connect, TransferReport report) =>
+        connect.ProxyRefusingChallenges.Count > 0 && DigestAuthorizationSentBy(connect.ProxyAuthorizationSent) is { } sent
+            ? WithRefusedProxyDigest(
+                report with { ProxyDigestAuthorizationSent = sent, HoldsProxyDigestNonce = true },
+                plan.Options.ForwardProxy,
+                heldNonce: true,
+                Authenticator.KeepsNonceOfRefusedDigestAnswer,
+                [.. connect.ProxyRefusingChallenges])
+            : report;
 
     /// <summary>
     /// Reports a connect that failed: whether it went to a forward proxy, and the transfer's

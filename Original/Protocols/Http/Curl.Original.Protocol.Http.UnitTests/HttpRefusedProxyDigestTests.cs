@@ -69,6 +69,74 @@ public sealed class HttpRefusedProxyDigestTests
         CollectionAssert.AreEqual(new[] { "a2", "c1" }, nonces);
     }
 
+    // A refused CONNECT leaves what a refused forwarded request does.
+    [TestMethod]
+    [DataRow(true, "Digest nonce=b", "Digest a1", null)]
+    [DataRow(false, "Digest nonce=b", null, "Digest nonce=b")]
+    [DataRow(true, "Digest nonce=b, stale=true", null, "Digest nonce=b, stale=true")]
+    public async Task ExecuteAsync_RefusedDigestTunnel_LeavesThePlatformsNonce(bool keepsNonce, string challenge, string? keptAnswer, string? keptChallenge)
+    {
+        (TransferReport report, _) = await RunTunnelAsync(keepsNonce, new HttpRequestOptions(), Refused("Digest a1", challenge));
+
+        Assert.AreEqual(keptAnswer, report.ProxyDigestAuthorizationSent);
+        Assert.AreEqual(keptChallenge, report.ProxyChallengesLeftUnanswered?.Challenges.Single());
+        Assert.AreEqual(!challenge.Contains("stale", StringComparison.Ordinal), report.ProxyDigestStaysAvailable);
+        Assert.IsTrue(report.HoldsProxyDigestNonce);
+    }
+
+    [TestMethod]
+    [DataRow("Basic dTpw", "Digest nonce=b")]
+    [DataRow("Digest a1", "Basic realm=r")]
+    public async Task ExecuteAsync_TunnelRefusedWithoutADigestExchange_LeavesNoRefusal(string sent, string challenge)
+    {
+        (TransferReport report, _) = await RunTunnelAsync(true, new HttpRequestOptions(), Refused(sent, challenge));
+
+        Assert.IsFalse(report.ProxyDigestStaysAvailable);
+        Assert.IsNull(report.ProxyChallengesLeftUnanswered);
+    }
+
+    [TestMethod]
+    [DataRow("proxy", 8080, 0, true, true)]
+    [DataRow("other", 8080, 0, false, true)]
+    [DataRow("proxy", 8081, 0, false, true)]
+    [DataRow("proxy", 8080, 1, false, false)]
+    public async Task ExecuteAsync_TunnelAfterARefusal_GivesTheConnectWhatTheHandleKept(string host, int port, int redirects, bool givesChallenges, bool givesAnswer)
+    {
+        HttpRequestOptions options = new()
+        {
+            KeptProxyDigestAuthorization = "Digest a1",
+            KeptProxyChallenges = new UnansweredProxyChallenges(host, port, ["Digest nonce=b"]),
+            ProxyDigestStaysAvailable = true,
+            RedirectsFollowed = redirects,
+        };
+
+        (_, ConnectTarget target) = await RunTunnelAsync(true, options, Refused("Digest a2", "Digest nonce=c"));
+
+        Assert.AreEqual(givesAnswer ? "Digest a1" : null, target.ProxyAuthorizationKept);
+        Assert.AreEqual(givesAnswer, target.ProxyDigestStaysAvailable);
+        Assert.AreEqual(givesChallenges ? 1 : 0, target.ProxyChallengesKept.Count);
+    }
+
+    private static ConnectResult Refused(string sent, string challenge) =>
+        ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 407")
+            .WithProxyAuthorizationSent(sent)
+            .WithProxyRefusingChallenges([challenge]);
+
+    private static async Task<(TransferReport Report, ConnectTarget Target)> RunTunnelAsync(bool keepsNonce, HttpRequestOptions options, ConnectResult connect)
+    {
+        QueueConnector connector = new(connect);
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")), ProxyTunnel = true },
+        };
+
+        TransferResult result = await new HttpProtocolHandler(connector, new CountingDigest(keepsNonce), proxyAuthSchemes: HttpAuthSchemes.Digest).ExecuteAsync(context);
+
+        return (result.Report!, connector.Targets.Single());
+    }
+
     private static string Refusal(string nonce) =>
         $"HTTP/1.1 407 Refused\r\nProxy-Authenticate: Digest nonce={nonce}\r\nContent-Length: 0\r\n\r\n";
 
@@ -80,10 +148,10 @@ public sealed class HttpRefusedProxyDigestTests
         {
             Url = CurlUrl.Parse("http://example.com/"),
             Output = new MemoryStream(),
-            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")), ProxyAuthSchemes = HttpAuthSchemes.Digest },
+            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")) },
         };
 
-        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new CountingDigest(keepsNonce)).ExecuteAsync(context);
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new CountingDigest(keepsNonce), proxyAuthSchemes: HttpAuthSchemes.Digest).ExecuteAsync(context);
 
         return (result.Report!, [.. Regex.Matches(connection.Written, @"Proxy-Authorization: Digest (\w+)").Select(match => match.Groups[1].Value)]);
     }

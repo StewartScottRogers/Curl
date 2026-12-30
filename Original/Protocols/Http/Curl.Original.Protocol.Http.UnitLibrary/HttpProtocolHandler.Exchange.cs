@@ -214,24 +214,11 @@ public sealed partial class HttpProtocolHandler
             return WithProxyDigestLeftBy(head, report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce });
         }
 
-        // What a 407 to a Digest answer leaves of the proxy's login for the handle's next transfer. curl's SSPI build keeps the
-        // answer's nonce and counts on; its OpenSSL build, and either after stale=true, takes the 407's nonce, which the next
-        // transfer answers from 1 (measured, BL-7609).
-        private TransferReport WithProxyDigestLeftBy(HttpResponseHead head, TransferReport report)
-        {
-            string[] challenges = ValuesOf(head, "Proxy-Authenticate");
-            if (head.StatusLine.StatusCode != 407 || !OffersDigest(challenges))
-            {
-                return report;
-            }
-
-            report = report with { ProxyDigestStaysAvailable = SetsAuthProblem(HeldProxyDigestNonce, sentNtlmAuthorization: false, challenges) };
-            return ProxyDigestAuthorizationSent is not null && ForwardProxy is { } proxy && TakesRefusingNonce(challenges)
-                ? report with { ProxyDigestAuthorizationSent = null, ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, challenges) }
+        // What a forward proxy's 407 leaves of its login for the handle's next transfer.
+        private TransferReport WithProxyDigestLeftBy(HttpResponseHead head, TransferReport report) =>
+            head.StatusLine.StatusCode == 407
+                ? WithRefusedProxyDigest(report, ForwardProxy, HeldProxyDigestNonce, KeepsRefusedDigestNonce, ValuesOf(head, "Proxy-Authenticate"))
                 : report;
-        }
-
-        private bool TakesRefusingNonce(string[] challenges) => !KeepsRefusedDigestNonce || HttpDigestStaleChallenge.IsOfferedIn(challenges);
 
         /// <summary>
         /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
