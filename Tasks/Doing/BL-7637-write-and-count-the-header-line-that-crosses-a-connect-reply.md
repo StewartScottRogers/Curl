@@ -31,3 +31,4 @@ Found beside BL-7632. Measured 2026-12-29, curl 8.24.0 Windows build (Linux not 
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: c098423d c271975f efc6e1b7.
