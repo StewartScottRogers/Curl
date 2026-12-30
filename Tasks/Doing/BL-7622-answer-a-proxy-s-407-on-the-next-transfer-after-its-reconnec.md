@@ -29,7 +29,7 @@ Left over from BL-7614; the measurements are in its Notes.
 - [x] Kept credentials never go to another host or proxy than the one that asked; a unit test pins it.
 - [x] The BL-7591, BL-7596 and BL-7614 cases still match.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Session lane 1, 2026-12-29.
@@ -40,6 +40,7 @@ Session lane 1, 2026-12-29.
 - Callers of what changed: `HttpProtocolHandler` is built only by `EngineComposition` (the curl tool, `--retry`, `--next`, `-Z`, `Libcurl`, `Curl.Api`, `Curl.Mcp`); `ManagedEasyTransfer` keeps the state for one handle; `RedirectFollower` carries the options to each hop, where the host and port check applies; no extension reads the new members. Tested: `-Z` against curl. Under `-Z` curl's preemptive proxy answer counts `nc=00000002`; Curl sends `00000001`.
 - Not covered: a CONNECT tunnel (`-p` or `https` through a proxy) keeps no proxy login between transfers; curl answers on the next one. It is in Networking (see BL-7609's measurements).
 - Outside `touches`: Protocol.Abstractions, Engine (`KeptHttpAuthentication.cs`, `ManagedEasyTransfer.Parsed.cs`) and their tests.
+- Commits 78b1988d64 and fb5c3d6a3d; no ADR. CI run 52660766510 passed (every fast test on Windows and Linux, all four gates) for the same code before the rebase onto two task-only commits. Follow-ups: BL-7628 (CONNECT), BL-7629 (`-Z` count).
 ## Log
 
 - 2026-12-29: Created.
