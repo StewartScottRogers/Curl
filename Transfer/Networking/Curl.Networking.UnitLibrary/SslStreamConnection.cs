@@ -79,18 +79,18 @@ internal sealed class SslStreamConnection(
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>
-    /// How long a read that decrypted a refusal alert waits to see the connection reset (STD-253, BL-6494): a
-    /// server that resets after its alert, as a Python <c>ssl</c> server does, sends the reset with the alert,
-    /// so it comes within a round trip; a server that keeps the connection open is read no further.
+    /// How long a read that decrypted a refusal alert waits to see the connection reset (STD-253, BL-6494). curl verifies
+    /// the server between the handshake and its request, about 15 ms, and loses the alert only to a reset it has met by
+    /// then; a later one leaves it the alert (BL-7607, ADR-1558; measured, curl 8.24.0).
     /// </summary>
-    internal static readonly TimeSpan AlertResetWait = TimeSpan.FromMilliseconds(250);
+    internal static readonly TimeSpan AlertResetWait = TimeSpan.FromMilliseconds(10);
 
     // The read text of an alert: verifying the server, curl 8.23.0's Schannel build reads after a reset that
     // follows the alert has discarded it, and prints the aborted receive (STD-253, BL-6494; measured).
     // The Schannel build's failf writes the text under -v as well (STD-441).
     private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
     {
-        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
+        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
         if (await AlertIsLostToAResetAsync(failure, cancellationToken).ConfigureAwait(false))
         {
             return TlsFailureMessages.SchannelAbortedReadFailure;
@@ -128,7 +128,7 @@ internal sealed class SslStreamConnection(
     private string? MetByTheReadAhead(IOException failure) =>
         transport.HasReadAheadBytes && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, MatchesSchannelBuild) : null;
 
-    // Inside a proxy's TLS tunnel the Schannel build reports a failed read as aborted (BL-5388), which AlertReadFailure words.
+    // Inside a proxy's TLS tunnel curl was not measured (ADR-1991), so AlertReadFailure words the failure there, exit 56.
     private string? HandshakeMessageReadFailure(IOException failure) =>
         MatchesSchannelBuild && !plaintext.IsSecure ? TlsFailureMessages.SchannelHandshakeMessageReadFailure(failure) : null;
 
@@ -182,6 +182,10 @@ internal sealed class SslStreamConnection(
         {
             read = await ReadRecordsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
+        catch (IOException) when (_requestMetReset && CertificateRequestedBeforeAnyPlaintext)
+        {
+            throw;
+        }
         catch (IOException) when (transport.TransportEnded)
         {
             throw EndedWithoutCloseNotify();
@@ -192,7 +196,7 @@ internal sealed class SslStreamConnection(
             throw RefusedHandshakeMessage(text);
         }
         catch (IOException failure) when (
-            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext) is not null)
+            TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
             throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
@@ -350,6 +354,10 @@ internal sealed class SslStreamConnection(
 
     private bool _isWriteUnfinished;
 
+    // Verifying the server, curl's Schannel build ends with the send that met the reset of a server that refused the client
+    // certificate, exit 55, and reads nothing after it, so a read made for the reason of a failed write gives none (BL-7607).
+    private bool _requestMetReset;
+
     /// <inheritdoc />
     /// <remarks>
     /// A cancelled write returns at once, whatever <see cref="SslStream" /> does with the token: it waits without one
@@ -359,7 +367,16 @@ internal sealed class SslStreamConnection(
     {
         cancellationToken.ThrowIfCancellationRequested();
         _isWriteUnfinished = true;
-        await sslStream.WriteAsync(buffer, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await sslStream.WriteAsync(buffer, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException failure) when (CurlSocketErrorText.SendFailure(failure) is not null)
+        {
+            _requestMetReset = MatchesSchannelBuild && PeerVerified;
+            throw;
+        }
+
         _isWriteUnfinished = false;
     }
 

@@ -48,13 +48,6 @@ public sealed class TlsAutoClientCertificateInsecureRefusalTextTests
         : "An unknown error occurred while processing the certificate.";
 
     [TestMethod]
-    public void AlertReadFailure_SchannelInsecureRefusedInsideATlsTunnel_StaysTheAbortedReceive() =>
-        Assert.AreEqual(
-            "Recv failure: Connection was aborted",
-            TlsFailureMessages.AlertReadFailure(
-                SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: false, insideTlsTunnel: true, serverRequestedClientCertificate: true));
-
-    [TestMethod]
     public void AlertReadFailure_SchannelInsecureCertificatePresentedNoneRequested_IsNull() =>
         Assert.IsNull(TlsFailureMessages.AlertReadFailure(
             SocketAbort(SocketError.ConnectionAborted), matchesSchannelBuild: true, presentedClientCertificate: true, serverRequestedClientCertificate: false));

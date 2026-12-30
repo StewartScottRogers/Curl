@@ -728,7 +728,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             TraceWireVersion = HandBuiltHandshakeMessageTrace.WireVersionOf(handshake.ProtocolVersion),
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
-            AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure),
+            AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false),
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
             ResetAfterAlertTransport = !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
             ReadAheadTransport = handshake.Transport,
