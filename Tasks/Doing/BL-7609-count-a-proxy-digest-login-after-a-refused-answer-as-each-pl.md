@@ -22,10 +22,10 @@ Left over from BL-7596, which settled the server login: the Windows (SSPI) build
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0's OpenSSL build on Linux is measured for refused proxy answers, with `--proxy-digest` and `--proxy-anyauth`, for `http` through `-x` and for a CONNECT, and Curl's nonce and count are the same.
-- [ ] The Windows sequences of BL-7596 still match.
-- [ ] Unit tests pin each platform's answer.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0's OpenSSL build on Linux is measured for refused proxy answers, with `--proxy-digest` and `--proxy-anyauth`, for `http` through `-x` and for a CONNECT, and Curl's nonce and count are the same.
+- [x] The Windows sequences of BL-7596 still match.
+- [x] Unit tests pin each platform's answer.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes

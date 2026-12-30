@@ -198,7 +198,10 @@ internal sealed partial class ManagedEasyTransfer
     // As the server's challenges are: a transfer that sent no request leaves the proxy's standing (BL-7622), unless its
     // CONNECT was refused with new ones (BL-7609).
     private static UnansweredProxyChallenges? ProxyChallengesKeptAfter(TransferResult? result, KeptHttpAuthentication kept) =>
-        result?.Report?.ProxyChallengesLeftUnanswered ?? (result?.Report is { FailedBeforeRequest: false } ? null : kept.ProxyChallenges);
+        ProxyChallengesLeftBy(result?.Report, kept.ProxyChallenges);
+
+    private static UnansweredProxyChallenges? ProxyChallengesLeftBy(TransferReport? report, UnansweredProxyChallenges? before) =>
+        report?.ProxyChallengesLeftUnanswered ?? (report is { FailedBeforeRequest: false } ? null : before);
 
     private static KeptHttpAuthentication AuthenticationStateOf(TransferReport report) => new()
     {
