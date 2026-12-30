@@ -433,15 +433,10 @@ internal static class HttpProxyTunnel
     /// </summary>
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
-    // A line with a CR that is neither its first byte nor the one before its LF; curl 8.24.0 refuses the first line for
-    // one as it does a later line, before it looks for a status (measured, BL-7581).
+    // A line with a CR anywhere but just before its LF, its first byte included; curl 8.24.0 refuses the first line for
+    // one as it does a later line, before it looks for a status (measured, BL-7581, BL-7626).
     private static bool HoldsStrayCarriageReturn(List<byte> header, int lineStart)
     {
-        if (header[lineStart] == '\r')
-        {
-            return false;
-        }
-
         var carriageReturn = header.IndexOf((byte)'\r', lineStart);
         return carriageReturn >= 0 && carriageReturn != header.Count - 2;
     }

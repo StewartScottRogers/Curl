@@ -474,6 +474,9 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\r\n\r\n", "Carriage return found in header", "X: a\rb\r\n")]
     [DataRow("HTTP/1.1 200 OK\r\nX: a\r\r\n\r\n", "Carriage return found in header", "X: a\r\r\n")]
     [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", "Carriage return found in header", "X: a\rb\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\rX: y\r\n\r\n", "Carriage return found in header", "\rX: y\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\r\r\n\r\n", "Carriage return found in header", "\r\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\rX\n\r\n", "Carriage return found in header", "\rX\n")]
     public async Task ReadReplyAsync_WhenAHeaderLineIsRefusedForAByte_KeepsTheStatusAndTheLineForVerbose(string reply, string message, string line)
     {
         // STD-564, measured with curl 8.24.0: %{http_connect} is 200 and -v shows the refused line.
