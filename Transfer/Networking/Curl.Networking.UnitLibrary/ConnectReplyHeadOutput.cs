@@ -16,6 +16,17 @@ internal sealed class ConnectReplyHeadOutput(IConnectReplyHeadWritingEvents? out
     private bool _isStatusLineDecided;
 
     /// <summary>
+    /// Gets whether a byte that does not fold onto the lines before it has arrived after the first
+    /// <paramref name="endedBytes" /> bytes of <paramref name="header" />: curl 8.24.0 takes a line, showing, writing and
+    /// counting it, only then, since a blank would continue it (measured on Windows and Linux, BL-7606).
+    /// </summary>
+    /// <param name="header">The bytes of the head read so far.</param>
+    /// <param name="endedBytes">A length that ends with a line's line feed.</param>
+    /// <returns><see langword="true" /> when curl has taken the lines before <paramref name="endedBytes" />.</returns>
+    public static bool IsFollowedByANewLine(IReadOnlyList<byte> header, int endedBytes) =>
+        header.Count > endedBytes && header[endedBytes] is not ((byte)' ' or (byte)'\t');
+
+    /// <summary>
     /// Writes the reply's first line when the byte just read is the first after it, does not fold onto it, and the line is
     /// an HTTP status line; does nothing otherwise. It is to be called after every byte, and does a fixed amount of work
     /// at each, apart from the one write.
@@ -55,7 +66,7 @@ internal sealed class ConnectReplyHeadOutput(IConnectReplyHeadWritingEvents? out
     }
 
     private static bool IsUnfoldedStatusLine(IReadOnlyList<byte> header, int endedBytes) =>
-        header[endedBytes] is not ((byte)' ' or (byte)'\t')
+        IsFollowedByANewLine(header, endedBytes)
         && endedBytes > 5
         && IsHttpStatusLine(header);
 
@@ -83,16 +94,21 @@ internal sealed class ConnectReplyHeadOutput(IConnectReplyHeadWritingEvents? out
         {
             await output.WriteConnectReplyHeadAsync(bytes, cancellationToken).ConfigureAwait(false);
         }
+        catch (OutputWriteFailedException failure)
+        {
+            // An output that says how many bytes it took: libcurl's line for a callback that took too few (BL-7621).
+            return WriteFailed(string.Create(CultureInfo.InvariantCulture, $"Failure writing output to destination, passed {bytes.Length} returned {failure.BytesAccepted}"));
+        }
         catch (IOException)
         {
-            // The output has said which of its files failed; this is curl's line and exit code for the write.
-            return HttpProxyTunnelReply.Failed(string.Create(CultureInfo.InvariantCulture, $"client returned ERROR on write of {bytes.Length} bytes")) with
-            {
-                FailureExitCode = CurlExitCode.WriteError,
-            };
+            // The output has said which of its files failed; this is curl's line for the write.
+            return WriteFailed(string.Create(CultureInfo.InvariantCulture, $"client returned ERROR on write of {bytes.Length} bytes"));
         }
 
         _writtenBytes += bytes.Length;
         return null;
     }
+
+    private static HttpProxyTunnelReply WriteFailed(string message) =>
+        HttpProxyTunnelReply.Failed(message) with { FailureExitCode = CurlExitCode.WriteError };
 }

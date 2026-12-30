@@ -13,12 +13,13 @@ namespace Curl.Networking;
 public sealed partial class TcpConnectorTests
 {
     private const string StatusLine = "HTTP/1.1 200 OK\r\n";
-    private const string CutReply = StatusLine + "A: 1\r\n";
+    // A line is taken once the next has started, so this leaves the status line and "A: 1" taken.
+    private const string CutReply = StatusLine + "A: 1\r\nB";
 
     [TestMethod]
     [DataRow(StatusLine, "A: 1\r\n\r\n", 17, DisplayName = "a complete reply")]
     [DataRow("HTTP/1.1 403 Forbidden\r\n", "A: 1\r\n\r\n", 24, DisplayName = "a refused reply")]
-    [DataRow(StatusLine, "A: 1\r\n", 17, DisplayName = "a stalled reply")]
+    [DataRow(StatusLine, "A: 1", 17, DisplayName = "a stalled reply")]
     public async Task ConnectAsync_WhenTheStatusLineCannotBeWrittenOut_EndsWithExit23ThereAndTakesNoOtherLine(string statusLine, string rest, int length)
     {
         var events = new HeadRecordingTransferEvents { Write = () => ValueTask.FromException(new IOException("The pipe is being closed.")) };
@@ -35,11 +36,45 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\n", "", 0, DisplayName = "the status line alone")]
+    [DataRow("HTTP/1.1 200 OK\r\n ", "", 0, DisplayName = "a continuation of the status line begun")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1", "HTTP/1.1 200 OK\r\n", 0, DisplayName = "inside a header line")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\n", "HTTP/1.1 200 OK\r\n", 0, DisplayName = "after a whole line")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\nB: 2\r\n", "HTTP/1.1 200 OK\r\nA: 1\r\n", 1, DisplayName = "before the blank line")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\n\r", "HTTP/1.1 200 OK\r\nA: 1\r\n", 1, DisplayName = "inside the blank line")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\n ", "HTTP/1.1 200 OK\r\n", 0, DisplayName = "a continuation begun")]
+    [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\n b\r\n", "HTTP/1.1 200 OK\r\n", 0, DisplayName = "after a continuation")]
+    public async Task ConnectAsync_WhenTheReplyStallsUntilCancelled_WritesAndCountsTheLinesCurlHasTaken(string sent, string taken, int headerCount)
+    {
+        var events = new HeadRecordingTransferEvents();
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(sent)) { ExceptionAfterScript = new OperationCanceledException() };
+        var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
+
+        var canceled = await Assert.ThrowsAsync<OperationCanceledException>(async () => await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None));
+
+        var carried = ConnectResult.CarriedBy(canceled)!;
+        Assert.AreEqual(taken, string.Concat(events.Heads));
+        Assert.AreEqual((headerCount, (long)taken.Length), (carried.ConnectReplyHeadersStored, carried.ProxyConnectHeaderBytes));
+        Assert.AreEqual(taken.Length == 0 ? 0 : 200, carried.ProxyConnectResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ConnectAsync_WhenAnOutputSaysHowManyBytesItTook_WordsTheFailureAsAShortWrite()
+    {
+        var events = new HeadRecordingTransferEvents { Write = () => ValueTask.FromException(new OutputWriteFailedException(0, "No space left on device")) };
+        var connector = CreateProxyConnector(new ScriptedConnection(Encoding.Latin1.GetBytes(StatusLine + "\r\n")), new FakeTlsProvider());
+
+        var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
+
+        Assert.AreEqual((CurlExitCode.WriteError, "Failure writing output to destination, passed 17 returned 0"), (result.ExitCode, result.ErrorMessage));
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_WhenALaterLineCannotBeWrittenOut_EndsWithExit23()
     {
         var writes = 0;
         var events = new HeadRecordingTransferEvents { Write = () => ++writes == 1 ? ValueTask.CompletedTask : ValueTask.FromException(new IOException("The pipe is being closed.")) };
-        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(CutReply + "\r\n"));
+        var proxyConnection = new ScriptedConnection(Encoding.Latin1.GetBytes(StatusLine + "A: 1\r\n\r\n"));
         var connector = CreateProxyConnector(proxyConnection, new FakeTlsProvider());
 
         var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);

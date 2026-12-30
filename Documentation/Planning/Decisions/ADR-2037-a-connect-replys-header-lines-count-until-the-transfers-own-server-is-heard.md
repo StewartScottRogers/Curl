@@ -49,3 +49,7 @@ from curl by the control connection's own lines (BL-7587 Notes).
 **Amended 2026-12-29 (BL-7599):** as curl 8.24.0 was measured to do, a data tunnel that does not open leaves `%{http_code}`
 000, a CONNECT reply that ended drops the control connection's lines from `%{num_headers}`, and replies that broke off add
 their lines together.
+
+**Amended 2026-12-29 (BL-7606):** of a reply a time limit cut short, only the lines curl 8.24.0 has taken are written, shown
+and counted: an ended line, once a byte of the next line has arrived that does not fold onto it (measured on Windows and
+Linux).

@@ -721,7 +721,8 @@ RFC 9297 `DATAGRAM` capsule over the proxy connection. An HTTPS proxy that agree
 extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). The connect's result, or what its cancellation
 carries, holds the replies' status, header lines and bytes (`CarryingConnectUdpReplyAsync`, ADR-2037) and that the proxy was
 connected, which `%{num_connects}` counts (ADR-2039), and
-`TcpConnector.CutShortConnectReply.cs` keeps the ended lines of a CONNECT or CONNECT-UDP reply a time limit cut short. Per ADR-0357's BL-1320 amendment it writes
+`TcpConnector.CutShortConnectReply.cs` keeps the lines of a CONNECT or CONNECT-UDP reply a time limit cut short that curl has taken: an ended line is taken once a byte
+of the next line has arrived that does not fold onto it (`ConnectReplyHeadOutput.IsFollowedByANewLine`, BL-7606). Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through
