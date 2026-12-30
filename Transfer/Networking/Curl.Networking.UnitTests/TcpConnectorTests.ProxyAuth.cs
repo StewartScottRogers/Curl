@@ -262,7 +262,11 @@ public sealed partial class TcpConnectorTests
     private static (TcpConnector Connector, FakeTcpDialer Dialer) CreateAuthenticatingConnector(HttpAuthSchemes schemes, params ScriptedConnection[] connections)
     {
         var queue = new Queue<ScriptedConnection>(connections);
-        var dialer = new FakeTcpDialer { DialOutcome = _ => queue.Dequeue() };
+        // A dial past the scripted connections is refused.
+        var dialer = new FakeTcpDialer
+        {
+            DialOutcome = _ => queue.TryDequeue(out var next) ? next : throw new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused),
+        };
         var connector = new TcpConnector(new FakeDnsResolver(ProxyAddress), dialer, new FakeTlsProvider(), new ManualTimeProvider(), AuthenticatingOptions(schemes));
         return (connector, dialer);
     }

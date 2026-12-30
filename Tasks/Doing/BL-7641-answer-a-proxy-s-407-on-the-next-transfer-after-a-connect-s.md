@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
+touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpRefusedProxyDigestTests.cs, Transfer/Networking/Curl.Networking.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectResult.cs, Record-CurlExchange.ps1, Documentation/Planning/Decisions/ADR-2024-every-attempt-of-one-transfer-keeps-its-handles-http-authentication.md]
 requirement: none
 created: 2026-12-29
 completed:
@@ -25,11 +25,23 @@ is how a CONNECT is given kept challenges, and `ConnectResult.ProxyRefusingChall
 
 ## Acceptance criteria
 
-- [ ] For that exchange Curl's nonce and count are curl 8.24.0's, on Windows and on Linux, with `--proxy-digest` and `--proxy-anyauth`.
-- [ ] Unit tests pin it.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] For that exchange Curl's nonce and count are curl 8.24.0's, on Windows and on Linux, with `--proxy-digest` and `--proxy-anyauth`.
+- [x] Unit tests pin it.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Session lane 2, 2026-12-30. Fixed in `fix(networking): BL-7641`; ADR-2024 amended (ADR-2045 not used).
+
+Cause: a CONNECT whose answer to a 407 needed a new connection that could not be opened reported no 407, so the handle kept nothing; and
+`NumberedConnectFailure` dropped the challenges from a refused dial's result.
+
+Measured with curl 8.24.0, Windows (official build) and Linux (`i81b4u/byo-curl:8.24.0`), `--proxy-digest` and `--proxy-anyauth`: the `--retry`
+attempt's first CONNECT carries `nonce="aaa", nc=00000001`. Curl now sends the same on both (the Linux run used a framework-dependent build in
+`dotnet/runtime:10.0`). The next URL's CONNECT carries no login, as BL-7628's test pins; it passes.
+
+`Record-CurlExchange.ps1 -RefuseAfterConnection` now stops listening before it answers the last connection: before, curl's immediate reconnect
+slipped into the backlog and was reset, not refused, which gave `nc=00000002` under `--proxy-digest`.
 
 ## Log
 

@@ -114,6 +114,7 @@ public sealed partial class TcpConnector
         var replyHeadBytes = new StrongBox<long>();
         var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
         var holdsDigestNonce = new StrongBox<bool>(holdsNonce);
+        var unansweredChallenges = new StrongBox<IReadOnlyList<string>>([]);
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -121,13 +122,14 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce, RepeatsKeptAnswer = repeatsKeptAnswer },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce, RepeatsKeptAnswer = repeatsKeptAnswer, UnansweredChallenges = unansweredChallenges },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);
             if (result is not null)
             {
-                return WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
+                var ended = WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
+                return WithChallengesNeverAnswered(ended, unansweredChallenges.Value!);
             }
 
             target.Events.ReportInfo(ConnectTunnelVerboseLines.ConnectAgain);
@@ -140,6 +142,11 @@ public sealed partial class TcpConnector
             answersChallenge = true;
         }
     }
+
+    // A 407 whose answer never left, connecting again having failed, ended the tunnel too, so the handle's next transfer
+    // answers it (BL-7641).
+    private static ConnectResult WithChallengesNeverAnswered(ConnectResult ended, IReadOnlyList<string> unanswered) =>
+        unanswered.Count > 0 ? ended.WithProxyRefusingChallenges(unanswered) : ended;
 
     // The first CONNECT's Proxy-Authorization, whether it answers an earlier 407, as a kept credential or a kept challenge's
     // answer does, and whether the handle already holds the proxy's Digest nonce (BL-7609).

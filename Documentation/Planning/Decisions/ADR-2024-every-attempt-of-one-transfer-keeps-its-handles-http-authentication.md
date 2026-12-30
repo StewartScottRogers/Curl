@@ -71,3 +71,11 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windo
 - The next transfer of a refused handle sends its first login once more when it is refused (`ProxyDigestStaysAvailable`).
 - So a refused CONNECT's `ConnectResult` carries the 407's challenges, and the next transfer's `ConnectTarget` carries what the handle kept. A hop
   after a redirect carries none of it, as before.
+
+## Amendment, 2026-12-30 (BL-7641): a CONNECT's 407 whose reconnect fails
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows and Linux, `--proxy-digest` and `--proxy-anyauth`: a CONNECT's
+407 closes the connection and connecting again is refused; the `--retry` attempt's first CONNECT answers that 407 with `nc=00000001`.
+
+- Such a `ConnectResult` carries the 407's challenges too, with no `ProxyAuthorizationSent`, which tells it apart from a refused answer.
+- The handle keeps them as unanswered challenges and drops any earlier proxy answer, which would otherwise be sent instead.

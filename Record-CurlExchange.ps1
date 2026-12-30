@@ -90,8 +90,10 @@
 .PARAMETER RefuseAfterConnection
     After serving this many connections, stop listening for RefuseMilliseconds and then
     listen again, so a connect curl makes meanwhile is refused, as for a --retry attempt
-    that cannot connect (BL-7591). HTTP mode only; give Port, and have curl connect again
-    afterwards, or the script waits for a connection that never comes.
+    that cannot connect (BL-7591). Listening stops before the last of those connections is
+    answered, so curl's reconnect on reading that answer is refused too (BL-7641). HTTP mode
+    only; give Port, and have curl connect again afterwards, or the script waits for a
+    connection that never comes.
 
 .PARAMETER RefuseMilliseconds
     How long RefuseAfterConnection stops listening. Default 6000.
@@ -1079,6 +1081,8 @@ $serveConnections = {
             }
             if ($DelayMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DelayMilliseconds) }
             [byte[]] $response = $ResponseBytes[[Math]::Min($served, $ResponseBytes.Count - 1)]
+            # Stopped before the answer: curl can reconnect as soon as it reads it, and must be refused (BL-7641).
+            if ($RefuseAfter -gt 0 -and $served -eq $RefuseAfter - 1) { $Listener.Stop() }
             try {
                 $stream.Write($response, 0, $response.Length)
                 $stream.Flush()

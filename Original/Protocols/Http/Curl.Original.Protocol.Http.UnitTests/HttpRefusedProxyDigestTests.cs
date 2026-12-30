@@ -117,6 +117,33 @@ public sealed class HttpRefusedProxyDigestTests
         Assert.AreEqual(givesChallenges ? 1 : 0, target.ProxyChallengesKept.Count);
     }
 
+    // curl 8.24.0 answers a 407 whose reconnect was refused on the next transfer's first CONNECT, from a count of 1 (BL-7641).
+    [TestMethod]
+    [DataRow("Digest nonce=b", "Digest nonce=b")]
+    [DataRow("NTLM TlRMTVNTUAAC", "NTLM")]
+    public async Task ExecuteAsync_TunnelWhoseAnswerNeverLeft_LeavesTheChallengesAndNoAnswer(string challenge, string kept)
+    {
+        ConnectResult unanswered = ConnectResult.Failed(CurlExitCode.CouldntConnect, "Could not connect to server").WithProxyRefusingChallenges([challenge]);
+
+        (TransferReport report, _) = await RunTunnelAsync(true, new HttpRequestOptions { KeptProxyDigestAuthorization = "Digest a1" }, unanswered);
+
+        Assert.IsNull(report.ProxyDigestAuthorizationSent);
+        UnansweredProxyChallenges left = report.ProxyChallengesLeftUnanswered!;
+        Assert.AreEqual($"proxy:8080 {kept}", $"{left.Host}:{left.Port} {left.Challenges.Single()}");
+    }
+
+    // A connector given its proxy some other way than by the transfer's options leaves nothing to keep challenges for.
+    [TestMethod]
+    public async Task ExecuteAsync_UnansweredChallengesWithoutATransferProxy_LeavesNone()
+    {
+        ConnectResult unanswered = ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused").WithProxyRefusingChallenges(["Digest nonce=b"]);
+        TransferContext context = new() { Url = CurlUrl.Parse("http://example.com/"), Output = new MemoryStream() };
+
+        TransferResult result = await new HttpProtocolHandler(new QueueConnector(unanswered), new CountingDigest(true)).ExecuteAsync(context);
+
+        Assert.IsNull(result.Report!.ProxyChallengesLeftUnanswered);
+    }
+
     private static ConnectResult Refused(string sent, string challenge) =>
         ConnectResult.Failed(CurlExitCode.CouldntConnect, "CONNECT tunnel failed, response 407")
             .WithProxyAuthorizationSent(sent)

@@ -224,7 +224,8 @@ public sealed class ConnectResult
     /// <summary>
     /// Gets the <c>Proxy-Authenticate</c> values of the <c>407</c> that ended this connect's CONNECT tunnel, which the
     /// handle's next transfer answers or repeats against (<see cref="ConnectTarget.ProxyChallengesKept" />, BL-7609);
-    /// empty, the default, when no <c>407</c> ended it.
+    /// empty, the default, when no <c>407</c> ended it. A <c>407</c> whose answer could not be sent because connecting again
+    /// failed ended it too, and then <see cref="ProxyAuthorizationSent" /> is <see langword="null" /> (BL-7641).
     /// </summary>
     public IReadOnlyList<string> ProxyRefusingChallenges { get; private set; } = [];
 

@@ -185,5 +185,11 @@ public sealed partial class TcpConnector
         /// (<see cref="ConnectTarget.ProxyDigestStaysAvailable" />), shared by the redials; the first <c>407</c> ends it (BL-7609).
         /// </summary>
         public StrongBox<bool> RepeatsKeptAnswer { get; init; } = new();
+
+        /// <summary>
+        /// Gets the <c>Proxy-Authenticate</c> values of a <c>407</c> whose answer waits for a new connection, shared by the
+        /// redials; empty once a CONNECT is sent again. Left over when connecting again fails (BL-7641).
+        /// </summary>
+        public StrongBox<IReadOnlyList<string>> UnansweredChallenges { get; init; } = new([]);
     }
 }

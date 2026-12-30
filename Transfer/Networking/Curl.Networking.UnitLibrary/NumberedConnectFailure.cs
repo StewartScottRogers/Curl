@@ -17,6 +17,6 @@ internal static class NumberedConnectFailure
     /// </summary>
     public static ConnectResult Of(ConnectResult failure, long connectionNumber) =>
         failure.IsConnectionRefused
-            ? ConnectResult.Refused(failure.ErrorMessage!, failure.Timings, connectionNumber)
+            ? ConnectResult.Refused(failure.ErrorMessage!, failure.Timings, connectionNumber).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges)
             : ConnectResult.Failed(failure.ExitCode, failure.ErrorMessage!, failure.Timings, connectionNumber, failure.ProxyConnectResponseCode, failure.LastSocketError, failure.ProxyError, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(failure.LocalEndPointBeforeFailure, failure.RemoteEndPointBeforeFailure).WithPeerCertificates(failure.PeerCertificates).WithProxyAuthorizationSent(failure.ProxyAuthorizationSent).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges);
 }

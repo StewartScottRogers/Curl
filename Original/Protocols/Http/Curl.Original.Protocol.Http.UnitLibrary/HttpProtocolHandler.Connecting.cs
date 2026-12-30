@@ -230,8 +230,23 @@ public sealed partial class HttpProtocolHandler
     private TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
         TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
-            Report = WithProxyDigestLeftByTunnel(plan, connect, WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target))),
+            Report = WithProxyLoginLeftByTunnel(plan, connect, WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target))),
             IsConnectionRefused = connect.IsConnectionRefused,
+        };
+
+    // What a CONNECT ended by a 407 leaves of the proxy's login for the handle's next transfer: the challenges when the
+    // answer never left, connecting again having failed (BL-7641), else what a refused Digest answer leaves.
+    private TransferReport WithProxyLoginLeftByTunnel(HttpRequestPlan plan, ConnectResult connect, TransferReport report) =>
+        connect.ProxyRefusingChallenges.Count > 0 && connect.ProxyAuthorizationSent is null && plan.Options.ForwardProxy is { } proxy
+            ? WithTunnelChallengesUnanswered(report, proxy, connect.ProxyRefusingChallenges)
+            : WithProxyDigestLeftByTunnel(plan, connect, report);
+
+    // The next transfer answers the challenges from a count of 1, so no earlier answer is kept to be sent instead.
+    private static TransferReport WithTunnelChallengesUnanswered(TransferReport report, ProxyEndpoint proxy, IReadOnlyList<string> challenges) =>
+        report with
+        {
+            ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, [.. challenges.Select(WithoutConnectionBoundToken)]),
+            ProxyDigestAuthorizationSent = null,
         };
 
     // What a CONNECT refused with a 407 to a Digest answer leaves of the proxy's login for the handle's next transfer, as a
