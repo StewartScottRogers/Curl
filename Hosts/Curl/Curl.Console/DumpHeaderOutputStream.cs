@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using System.Text;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
@@ -23,6 +24,14 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class DumpHeaderOutputStream(Stream destination, string headerFile, Stream? failureReportOutput) : Stream
 {
+    /// <summary>
+    /// Gets a value indicating whether a failed write is a callback that took no bytes, with no failure line: curl 8.24.0's
+    /// OpenSSL build with <c>-D -</c>, which says <c>Failure writing output to destination, passed N returned 0</c>
+    /// (measured with standard output closed and on <c>/dev/full</c>, BL-7621). Its Schannel build, and every build with
+    /// a named file, prints the failure line.
+    /// </summary>
+    public bool FailsAsShortWrite { get; init; }
+
     /// <inheritdoc />
     public override bool CanRead => false;
 
@@ -69,6 +78,10 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
             destination.Write(buffer, offset, count);
             destination.Flush();
         }
+        catch (IOException exception) when (FailsAsShortWrite)
+        {
+            throw new OutputWriteFailedException(0, exception.Message);
+        }
         catch (IOException)
         {
             if (failureReportOutput is not null)
@@ -94,6 +107,10 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
             await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
 
             return;
+        }
+        catch (IOException exception) when (FailsAsShortWrite)
+        {
+            throw new OutputWriteFailedException(0, exception.Message);
         }
         catch (IOException exception)
         {

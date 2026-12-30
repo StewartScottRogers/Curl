@@ -252,11 +252,24 @@ internal static class HttpProxyTunnel
         }
         catch (OperationCanceledException canceled) when (lineStart > 0)
         {
-            canceled.Data[CutShortReplyKey] = GivenUpReply(header, lineStart, ConnectAbortedMessage);
+            canceled.Data[CutShortReplyKey] = GivenUpReply(header, TakenByCurl(header, lineStart), ConnectAbortedMessage);
             throw;
         }
 
         return GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
+    }
+
+    // How many of the ended lines' bytes curl has taken: a line with its continuations is taken once a byte of the next
+    // line has arrived, so a time limit leaves the last one out until then (BL-7606).
+    private static int TakenByCurl(List<byte> header, int endedBytes)
+    {
+        var taken = endedBytes;
+        while (taken > 0 && !ConnectReplyHeadOutput.IsFollowedByANewLine(header, taken))
+        {
+            taken = taken < 2 ? 0 : header.LastIndexOf((byte)'\n', taken - 2) + 1;
+        }
+
+        return taken;
     }
 
     // Where a cancellation that came in the middle of a reply's head carries the lines that had ended.

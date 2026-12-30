@@ -231,7 +231,10 @@ internal sealed partial class CurlCommandRunner
         string headerFile,
         Stream destination)
     {
-        DumpHeaderOutputStream headerOutput = new(destination, headerFile, ShowsErrors(options) ? standardError : null);
+        DumpHeaderOutputStream headerOutput = new(destination, headerFile, ShowsErrors(options) ? standardError : null)
+        {
+            FailsAsShortWrite = headerFile == StandardOutputHeaderFile && !runsOnWindows,
+        };
 
         return await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
     }

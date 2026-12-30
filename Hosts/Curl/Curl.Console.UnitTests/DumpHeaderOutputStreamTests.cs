@@ -60,6 +60,28 @@ public sealed class DumpHeaderOutputStreamTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_FailingAsAShortWrite_PrintsNothingAndSaysNoByteWasTaken()
+    {
+        DumpHeaderOutputStream stream = new(new FailingWriteStream(), "-", standardError) { FailsAsShortWrite = true };
+
+        OutputWriteFailedException failure = await Assert.ThrowsExactlyAsync<OutputWriteFailedException>(async () => await stream.WriteAsync(HeaderLine));
+
+        Assert.AreEqual(0, failure.BytesAccepted);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+    }
+
+    [TestMethod]
+    public void Write_FailingAsAShortWrite_PrintsNothingAndSaysNoByteWasTaken()
+    {
+        DumpHeaderOutputStream stream = new(new FailingWriteStream(), "-", standardError) { FailsAsShortWrite = true };
+
+        OutputWriteFailedException failure = Assert.ThrowsExactly<OutputWriteFailedException>(() => stream.Write(HeaderLine, 0, HeaderLine.Length));
+
+        Assert.AreEqual(0, failure.BytesAccepted);
+        Assert.AreEqual(string.Empty, StandardErrorText);
+    }
+
+    [TestMethod]
     public async Task WriteAsync_DestinationFailsTheWrite_PrintsTheFailureLineAndRethrows()
     {
         DumpHeaderOutputStream stream = new(new FailingWriteStream(), "hd.txt", standardError);
