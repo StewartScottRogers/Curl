@@ -37,7 +37,9 @@ internal sealed class ConnectReplyHeadOutput(IConnectReplyHeadWritingEvents? out
         }
 
         // Not cancellable: curl waits for its write, and a time limit must not leave the line half written.
-        return await WriteAsync(statusLine, CancellationToken.None).ConfigureAwait(false);
+        return await WriteAsync(statusLine, CancellationToken.None).ConfigureAwait(false) is { } failed
+            ? failed with { RefusedLine = statusLine }
+            : null;
     }
 
     // True once, on the call for the byte that follows the first line, and never when nothing takes the head.

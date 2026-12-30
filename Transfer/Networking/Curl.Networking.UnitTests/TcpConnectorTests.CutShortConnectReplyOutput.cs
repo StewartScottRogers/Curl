@@ -30,6 +30,7 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual((CurlExitCode.WriteError, $"client returned ERROR on write of {length} bytes"), (result.ExitCode, result.ErrorMessage));
         Assert.AreEqual((0, 0L), (result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes));
         CollectionAssert.AreEqual(new[] { statusLine }, events.Heads);
+        CollectionAssert.AreEqual(new[] { statusLine }, events.ResponseHeaderLines, "curl's -v still shows the line it could not write");
         Assert.IsTrue(proxyConnection.IsDisposed);
     }
 
