@@ -403,7 +403,8 @@ jobs:
             fi
             mkdir -p "$dir/board"
             cp "$source" "$dir/board/index.html"
-            cp "$counts" "$dir/board/completed.json"            git -C "$dir" config user.name 'github-actions[bot]'
+            cp "$counts" "$dir/board/completed.json"
+            git -C "$dir" config user.name 'github-actions[bot]'
             git -C "$dir" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
             git -C "$dir" add board/index.html board/completed.json
             git -C "$dir" commit -q -m "chore(board): page $(date -u +%Y-%m-%dT%H:%MZ)"
