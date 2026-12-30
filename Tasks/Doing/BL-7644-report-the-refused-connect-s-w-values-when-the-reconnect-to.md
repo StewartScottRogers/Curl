@@ -29,3 +29,4 @@ Measured in BL-7628 on Windows: `-p --proxy-digest -U u:p -x <proxy> -w '%{http_
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 068dc51a c271975f.
