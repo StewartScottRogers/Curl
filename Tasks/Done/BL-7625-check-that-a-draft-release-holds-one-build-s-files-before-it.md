@@ -8,7 +8,7 @@ depends-on: []
 touches: [.github/release]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7625 — Check that a draft release holds one build's files before it is published
 
@@ -40,3 +40,4 @@ The only caller is the release job in `release.yml`, unchanged.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: ab24fc47 af7fed5d 9fb8aa78 efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52653622483 passed
