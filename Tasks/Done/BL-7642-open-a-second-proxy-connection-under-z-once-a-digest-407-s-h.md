@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7642 — Open a second proxy connection under -Z once a Digest 407's headers arrive, as curl does
 
@@ -40,3 +40,4 @@ all five exchanges, and --retry, now open the same connections in the same reque
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 717eb6e1 c271975f.
+- 2026-12-30: Doing -> Done. CI run 52799682607 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests/TcpConnectorTests.ProxyReconnectRefused.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectResult.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ConnectResultConnectReplyTests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7644 — Report the refused CONNECT's -w values when the reconnect to answer a proxy's 407 fails
 
@@ -39,3 +39,4 @@ Measured with curl 8.24.0 on Windows with Digest, `--proxy-anyauth` Basic, `http
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 068dc51a c271975f.
+- 2026-12-30: Doing -> Done. CI run 52799682607 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7645 — Give http_code 000 when a retry's second tunnel opens and the server says nothing
 
@@ -36,3 +36,4 @@ Curl built here matches. Tests: `HttpTunnelAuthRetryReportTests.cs`. All four ga
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: bbf6cca6 c271975f.
+- 2026-12-30: Doing -> Done. CI run 52799682607 passed
