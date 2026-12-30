@@ -25,7 +25,7 @@ Left over from BL-7602, whose Notes and ADR-2043 hold the measurements. The head
 - [ ] curl 8.24.0 is measured on Windows and Linux for `-T -` and `-d @-` with standard input from a file, from a pipe that is ready and from one that is slow, and Curl's first write is the same.
 - [x] The `-v` lines of the BL-7602 cases over TLS are compared, and each difference is fixed or named in Notes with its reason.
 - [x] Unit tests pin the first write.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
