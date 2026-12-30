@@ -80,10 +80,10 @@ public sealed class HttpRefusedProxyDigestTests
         {
             Url = CurlUrl.Parse("http://example.com/"),
             Output = new MemoryStream(),
-            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")), ProxyAuthSchemes = HttpAuthSchemes.Digest },
+            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")) },
         };
 
-        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new CountingDigest(keepsNonce)).ExecuteAsync(context);
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new CountingDigest(keepsNonce), proxyAuthSchemes: HttpAuthSchemes.Digest).ExecuteAsync(context);
 
         return (result.Report!, [.. Regex.Matches(connection.Written, @"Proxy-Authorization: Digest (\w+)").Select(match => match.Groups[1].Value)]);
     }

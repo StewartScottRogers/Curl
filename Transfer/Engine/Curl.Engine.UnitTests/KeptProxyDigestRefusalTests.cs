@@ -28,5 +28,5 @@ public sealed class KeptProxyDigestRefusalTests
         Assert.IsTrue(ManagedEasyTransfer.AuthenticationKeptAfter(result, new KeptHttpAuthentication()).ProxyDigestStaysAvailable);
     }
 
-    private static EasyOptions Through(string proxy) => new() { Proxy = { Proxy = proxy } };
+    private static EasyOptions Through(string proxy) => new() { Proxy = new() { Proxy = proxy } };
 }
