@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7636 — Say the connection was reset when a proxy resets a CONNECT reply after its first line, as curl does
 
@@ -41,3 +41,4 @@ keep `Proxy CONNECT aborted` (not remeasured). Networking.UnitTests 8546 passed,
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 865f675f c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed
