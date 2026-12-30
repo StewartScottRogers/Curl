@@ -81,6 +81,9 @@ internal sealed record WindowsTlsPolicy
     /// <summary>Gets the length in bits of the shortest RSA key a server may have for an RSA key exchange.</summary>
     internal int MinimumRsaKeyExchangeBits { get; init; }
 
+    /// <summary>Gets the settings that exist but could not be read, each as its registry path and the reason (BL-7618).</summary>
+    internal IReadOnlyList<string> UnreadableSettings { get; init; } = [];
+
     /// <summary>Gets this computer's policy for the Schannel build.</summary>
     /// <param name="matchesSchannelBuild">Whether curl's Schannel build is matched; the OpenSSL build does not follow Windows' settings.</param>
     /// <returns>The policy, read once per process; <see cref="None" /> for the OpenSSL build.</returns>
@@ -89,7 +92,16 @@ internal sealed record WindowsTlsPolicy
     /// <summary>Reads the policy.</summary>
     /// <param name="reader">Reads the registry.</param>
     /// <returns>The policy.</returns>
-    internal static WindowsTlsPolicy Read(IWindowsTlsSettingsReader reader) => new()
+    internal static WindowsTlsPolicy Read(IWindowsTlsSettingsReader reader)
+    {
+        var recorder = new RefusalRecorder(reader);
+        var policy = ReadAllowed(recorder);
+        return policy with { UnreadableSettings = [.. recorder.Refusals.Distinct()] };
+    }
+
+    private static bool IsRefusal(Exception exception) => exception is SecurityException or UnauthorizedAccessException or IOException;
+
+    private static WindowsTlsPolicy ReadAllowed(IWindowsTlsSettingsReader reader) => new()
     {
         DisabledVersions = [.. Versions.Where(version => IsOff(reader, version.Name) || IsBelowMinimum(reader, version.Name)).Select(version => version.Version)],
         CipherSuites = PolicyList(reader, GroupPolicyKey, "Functions") ?? PolicyList(reader, DeviceManagementKey, "CipherSuites") ?? NamesIn(ValueOf(reader, LocalKey, "Functions")),
@@ -130,7 +142,7 @@ internal sealed record WindowsTlsPolicy
         {
             return reader.Read(key, name);
         }
-        catch (Exception exception) when (exception is SecurityException or UnauthorizedAccessException or IOException)
+        catch (Exception exception) when (IsRefusal(exception))
         {
             return Unreadable;
         }
@@ -166,4 +178,23 @@ internal sealed record WindowsTlsPolicy
 
     private static string[] Split(string text) =>
         text.Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // Passes each read on, and keeps the path and the reason of one that is refused.
+    private sealed class RefusalRecorder(IWindowsTlsSettingsReader reader) : IWindowsTlsSettingsReader
+    {
+        public List<string> Refusals { get; } = [];
+
+        public object? Read(string key, string name)
+        {
+            try
+            {
+                return reader.Read(key, name);
+            }
+            catch (Exception exception) when (IsRefusal(exception))
+            {
+                Refusals.Add($@"HKEY_LOCAL_MACHINE\{key}\{name}: {exception.Message}");
+                throw;
+            }
+        }
+    }
 }
