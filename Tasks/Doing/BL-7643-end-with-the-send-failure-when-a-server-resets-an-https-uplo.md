@@ -30,3 +30,4 @@ Measured in BL-7638 on Windows with curl 8.24.0 (Schannel), `Record-CurlExchange
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: e603900c c66c3dd9.
