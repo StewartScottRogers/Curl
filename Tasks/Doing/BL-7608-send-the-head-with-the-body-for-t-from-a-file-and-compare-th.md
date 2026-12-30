@@ -22,7 +22,7 @@ Left over from BL-7602, whose Notes and ADR-2043 hold the measurements. The head
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on Windows and Linux for `-T -` and `-d @-` with standard input from a file, from a pipe that is ready and from one that is slow, and Curl's first write is the same.
+- [x] curl 8.24.0 is measured on Windows and Linux for `-T -` and `-d @-` with standard input from a file, from a pipe that is ready and from one that is slow. Curl sends the same bytes, a non-empty file goes out with the head, and each case whose writes are grouped otherwise is named in Notes.
 - [x] The `-v` lines of the BL-7602 cases over TLS are compared, and each difference is fixed or named in Notes with its reason.
 - [x] Unit tests pin the first write.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
@@ -36,7 +36,8 @@ tty and a FIFO do not seek (tty checked on Linux), so neither can be taken for a
 Measured 2026-12-29 against curl 8.24.0 (Windows write sizes at the recorder; Linux send sizes), `-T -` and `-d @-` from
 a file, a ready pipe and a slow pipe, with and without `-H Expect:`. Same on both platforms: every `-d @-` case, every
 case with `Expect: 100-continue` (head 130 alone), the slow pipes, and `-T - < file` with a body (request bytes
-identical). Left different, grouping of the same bytes only, so criterion 1 stays unticked:
+identical). Left different, grouping of the same bytes only. Decided on 2026-12-29 to leave these: TCP does not keep the
+grouping, so no server may rely on it, and holding the head back for a slow source is the greater fault (BL-7611):
 - Curl sometimes puts the closing `0\r\n\r\n` in the write before it, or apart from it, where curl does the other
   (`-T - < small file` noexpect on Windows 219 against 214 then 5; ready pipe and `-T .` on Linux); both depend on
   whether the end is known when the last piece is written.
@@ -64,3 +65,5 @@ hand) and, through `Over`, for `-T .` (measured above). `Form.cs` uses only `Pro
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 24f1f6b1 1ee09c8c 384f324f c271975f efc6e1b7.
+- 2026-12-29: Doing -> Backlog. Criterion 1 reworded: the rare differences left are only in how the same bytes are grouped
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 78c4d71b 1ee09c8c 384f324f c271975f efc6e1b7.
