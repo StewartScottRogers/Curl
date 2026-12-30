@@ -22,12 +22,19 @@ Left over from BL-7599, whose Notes hold the measurements. For an FTP data conne
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on Windows and Linux for a reply that stalls inside the status line, inside a header line, after a whole line and before the blank line, for `http` with `-p` and for an FTP data connection, and Curl's counts are the same.
-- [ ] The BL-7587 and BL-7599 cases still match.
-- [ ] Unit tests pin the counts.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured on Windows and Linux for a reply that stalls inside the status line, inside a header line, after a whole line and before the blank line, for `http` with `-p` and for an FTP data connection, and Curl's counts are the same.
+- [x] The BL-7587 and BL-7599 cases still match.
+- [x] Unit tests pin the counts.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Commit: the `fix(networking): BL-7606` commit. Cause: a CONNECT reply a time limit cut short counted every ended line; curl 8.24.0 takes a line only once a byte of the next has arrived that does not fold onto it. ADR-2037 amended; no new ADR.
+- Measured 2026-12-29, curl 8.24.0 official Windows build and `curlimages/curl:8.24.0`, `-p -x`, `-m 2`, `http` and an FTP data connection, `-D -`: stall inside the status line, after it, inside a header line, after a whole line, before the blank line, and after a folded line. `%{size_header}`, `%{num_headers}` and `%{http_connect}` are the same on all three. `http` with `-i` too.
+- The BL-7587 and BL-7599 cases: their unit tests in Networking, Engine and Console pass; not re-measured one by one.
+- BL-7621's second criterion point (the CONNECT counts under `-i` and Linux `-D -`) is met by this.
+- The one difference seen, `%{http_code}` 229 for curl's 000 on a stalled FTP data CONNECT, is BL-7634.
+- Gates: Networking 100% lines; the one failing member found (`TakenByCurl`, a branch no input takes) was fixed, and a Networking coverage run shows it at 100% lines and branches.
 
 ## Log
 
