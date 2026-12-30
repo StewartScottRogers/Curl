@@ -1,46 +1,68 @@
 using System.ComponentModel;
-using Curl.Networking;
+using System.Net;
+
+using Curl.Networking.Fakes;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Networking.UnitTests;
 
-/// <summary>BL-5388: a TLS alert read after the handshake inside an HTTPS proxy's tunnel is a Recv failure, exit 56.</summary>
+/// <summary>
+/// A TLS alert read after the handshake inside an HTTPS proxy's tunnel names its status, exit 56, as curl 8.24.0's Schannel
+/// build does (BL-7607, ADR-1558); BL-5388 had made every one of them an aborted receive.
+/// </summary>
 [TestClass]
 public sealed class HttpsProxyTlsAlertAfterHandshakeTests
 {
-    private const int SecEIllegalMessage = unchecked((int)0x80090326);
-    private const int SecEDecryptFailure = unchecked((int)0x80090330);
+    private const string DecryptFailure = "schannel: failed to read data from server: SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.";
 
-    private static IOException AlertFailure(int code) => new("read failed", new Win32Exception(code));
-
-    private static void AssertRecvFailure(string? message)
+    [TestMethod]
+    [DataRow(SslProtocolOfTheTunnel.Tls12, DecryptFailure)]
+    [DataRow(SslProtocolOfTheTunnel.Tls13, FitnessStd253Tests.UntrustedRootReadText)]
+    public async Task ReadAsync_RefusalAlertInsideATunnel_IsTheStatusHoweverTheTunnelEnds(SslProtocolOfTheTunnel protocol, string expected)
     {
-        Assert.IsNotNull(message);
-        Assert.IsTrue(
-            message.StartsWith("Recv failure: Connection was aborted", StringComparison.Ordinal)
-            || message.StartsWith("Recv failure: Connection was reset", StringComparison.Ordinal),
-            message);
+        await using var scenario = await FitnessStd253Tests.AlertScenario.ConnectAsync(new ResetTunnel(), peerVerified: true, overTls12: protocol == SslProtocolOfTheTunnel.Tls12);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual(expected, failure.Message);
+        CollectionAssert.AreEqual(new[] { expected }, scenario.Events.Info);
     }
 
     [TestMethod]
-    [DataRow(SecEIllegalMessage)]
-    [DataRow(SecEDecryptFailure)]
-    public void AlertReadFailure_SchannelInsideTlsTunnel_IsRecvFailure(int code) =>
-        AssertRecvFailure(TlsFailureMessages.AlertReadFailure(AlertFailure(code), matchesSchannelBuild: true, presentedClientCertificate: false, insideTlsTunnel: true));
-
-    [TestMethod]
-    public void AlertReadFailure_SchannelDirect_KeepsTheSchannelReadText()
+    public void AlertReadFailure_NoCertificateRequested_NamesTheAlertsStatus()
     {
-        var message = TlsFailureMessages.AlertReadFailure(AlertFailure(SecEIllegalMessage), matchesSchannelBuild: true, presentedClientCertificate: false);
+        var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090326)));
+
+        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false);
 
         Assert.IsNotNull(message);
         Assert.StartsWith("schannel: failed to read data from server: SEC_E_ILLEGAL_MESSAGE (0x80090326)", message);
     }
 
-    [TestMethod]
-    public void SchannelHandBuiltAlertReadFailure_InsideTlsTunnel_IsRecvFailure() =>
-        AssertRecvFailure(TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, insideTlsTunnel: true));
+    /// <summary>The TLS version inside the tunnel.</summary>
+    public enum SslProtocolOfTheTunnel
+    {
+        /// <summary>TLS 1.2.</summary>
+        Tls12,
 
-    [TestMethod]
-    public void SchannelHandBuiltAlertReadFailure_Direct_KeepsTheSchannelReadText() =>
-        Assert.StartsWith("schannel: failed to read data from server", TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false));
+        /// <summary>The newest the computer has.</summary>
+        Tls13,
+    }
+
+    // The tunnel's own TLS connection, which has met a reset.
+    private sealed class ResetTunnel : IConnection
+    {
+        public bool IsSecure => true;
+
+        public EndPoint? RemoteEndPoint => null;
+
+        public ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken) =>
+            ValueTask.FromException<int>(new IOException("read", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset)));
+
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask FlushAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }
