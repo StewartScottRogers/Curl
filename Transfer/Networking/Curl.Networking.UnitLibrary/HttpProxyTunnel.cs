@@ -151,8 +151,9 @@ internal static class HttpProxyTunnel
     public const int MaximumLineBytes = 16383;
 
     /// <summary>
-    /// The most bytes the reply's header block may hold at the end of a line before curl
-    /// 8.21.0 gives up with <c>Too large response headers</c> (measured).
+    /// The most bytes the lines curl has taken of the reply's header block may hold, each with its
+    /// continuations unfolded, before curl 8.24.0 gives up with <c>Too large response headers</c>,
+    /// keeping and counting the line that crossed it (measured on Windows and Linux, BL-7637).
     /// </summary>
     public const int MaximumHeaderBytes = 307200;
 
@@ -165,11 +166,12 @@ internal static class HttpProxyTunnel
     /// <returns>
     /// The status code, with the <c>Proxy-Authenticate</c> values, the body length and whether the
     /// connection can carry another CONNECT; or the exit 56 message when the proxy closed the connection before the
-    /// header block ended or sent more than curl reads. A read that fails with a socket error
-    /// before the reply's first line has ended is <see cref="CurlSocketErrorText.ReceiveFailure(IOException)" />'s
-    /// <c>Recv failure: ...</c>, as curl 8.21.0's socket filter words it (BL-1449, STD-262); one that
-    /// fails with one after a first line has ended is <c>Proxy CONNECT aborted</c>; any other
-    /// exception the read throws escapes.
+    /// header block ended or sent more than curl reads. A read that fails with a socket error,
+    /// wherever in the head it comes, is <see cref="CurlSocketErrorText.ReceiveFailure(IOException)" />'s
+    /// <c>Recv failure: ...</c>, keeping the lines curl had taken, as curl 8.24.0's socket filter words
+    /// it (BL-1449, BL-7636); a TLS end without <c>close_notify</c> after a byte, or a reset on a CONNECT
+    /// resent on a connection the proxy had closed, is <c>Proxy CONNECT aborted</c>; any other exception
+    /// the read throws escapes.
     /// </returns>
     public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, CancellationToken cancellationToken) =>
         ReadReplyAsync(connection, forConnectUdp: false, ignoresHeaderLinesWithoutColon: false, cancellationToken);
@@ -226,12 +228,13 @@ internal static class HttpProxyTunnel
         var header = new List<byte>();
         var oneByte = new byte[1];
         var lineStart = 0;
+        var size = new ConnectReplyHeadSize();
         try
         {
             while (await connection.ReadAsync(oneByte, cancellationToken).ConfigureAwait(false) == 1)
             {
                 header.Add(oneByte[0]);
-                if (ReplyAfterLatestByte(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) is { } reply)
+                if (ReplyAfterLatestByte(header, ref lineStart, size, forConnectUdp, ignoresHeaderLinesWithoutColon) is { } reply)
                 {
                     return reply;
                 }
@@ -242,9 +245,9 @@ internal static class HttpProxyTunnel
                 }
             }
         }
-        catch (IOException failure) when (ResetBeforeFirstLineEnded(header, failure, resendsOnSameConnection) && ReadFailureText(failure) is { } receiveFailure)
+        catch (IOException failure) when (IsWordedAsTheReadFailure(header, failure, resendsOnSameConnection) && ReadFailureText(failure) is { } receiveFailure)
         {
-            return HttpProxyTunnelReply.Failed(receiveFailure);
+            return GivenUpReply(header, TakenByCurl(header, lineStart), receiveFailure);
         }
         catch (IOException failure) when (ReadFailureText(failure) is not null)
         {
@@ -257,7 +260,22 @@ internal static class HttpProxyTunnel
             throw;
         }
 
-        return GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
+        return ReplyAfterClose(header, lineStart, size);
+    }
+
+    // The reply for a proxy that closed before the head ended: curl then takes the lines it was holding back, unless the
+    // close cut a continuation of them, and they may cross the total limit (measured, BL-7637).
+    private static HttpProxyTunnelReply ReplyAfterClose(List<byte> header, int lineStart, ConnectReplyHeadSize size) =>
+        (IsCutInAContinuation(header, lineStart) ? null : TooLargeReply(header, lineStart, size))
+        ?? GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
+
+    // The exit 56 reply when the lines before endedBytes, which curl has just taken, make the head too large, else null.
+    private static HttpProxyTunnelReply? TooLargeReply(List<byte> header, int endedBytes, ConnectReplyHeadSize size)
+    {
+        var bytes = size.Through(header, endedBytes);
+        return bytes > MaximumHeaderBytes
+            ? GivenUpReply(header, endedBytes, string.Create(CultureInfo.InvariantCulture, $"Too large response headers: {bytes} > {MaximumHeaderBytes}"))
+            : null;
     }
 
     // How many of the ended lines' bytes curl has taken: a line with its continuations is taken once a byte of the next
@@ -301,15 +319,14 @@ internal static class HttpProxyTunnel
     private static bool IsCutInAContinuation(List<byte> header, int lineStart) =>
         lineStart < header.Count && header[^1] != '\n' && header[lineStart] is (byte)' ' or (byte)'\t';
 
-    // Whether the read failed before the reply's first line ended: a socket reset then discards
-    // whatever the system had buffered, which curl's one large read would have lost whole, so it
-    // reports the reset as a failed first read, not as a cut-short head (STD-262, measured with
-    // curl 8.23.0 against a proxy that sends junk and resets at once). A TLS end without close_notify keeps
-    // "Proxy CONNECT aborted" once a byte has arrived; so does any reset on a connection the proxy closed after refusing the
-    // CONNECT this one resends, whatever it had left unread of the refusal's body (STD-494, measured with curl 8.24.0).
-    private static bool ResetBeforeFirstLineEnded(List<byte> header, IOException failure, bool resendsOnSameConnection) =>
+    // Whether a failed read is reported in its own words: curl 8.24.0 says Recv failure for a reset wherever in the head
+    // it comes, sent at once or after the bytes were read (STD-262, BL-7636, measured on Windows and Linux). A TLS end
+    // without close_notify keeps "Proxy CONNECT aborted" once a byte has arrived; so does any reset on a connection the
+    // proxy closed after refusing the CONNECT this one resends, whatever it had left unread of the refusal's body
+    // (STD-494, measured with curl 8.24.0).
+    private static bool IsWordedAsTheReadFailure(List<byte> header, IOException failure, bool resendsOnSameConnection) =>
         !resendsOnSameConnection
-        && (header.Count == 0 || (failure is not MissingCloseNotifyException && !header.Contains((byte)'\n')));
+        && (header.Count == 0 || failure is not MissingCloseNotifyException);
 
     // The text curl reports for a failed read of the reply, or null when the failure is neither
     // a socket error nor a TLS end without close_notify (BL-5092: that is exit 56, not 2).
@@ -318,21 +335,27 @@ internal static class HttpProxyTunnel
 
     // The reply once the byte just added ends it, or null while more is to be read; a line
     // holding nothing but an optional CR ends the block, as curl accepts bare LF line endings.
-    private static HttpProxyTunnelReply? ReplyAfterLatestByte(List<byte> header, ref int lineStart, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
+    private static HttpProxyTunnelReply? ReplyAfterLatestByte(List<byte> header, ref int lineStart, ConnectReplyHeadSize size, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
     {
+        // A first byte that folds onto nothing is when curl takes the lines before it, and counts them.
+        if (ConnectReplyHeadOutput.IsFollowedByANewLine(header, lineStart) && TooLargeReply(header, lineStart, size) is { } tooLarge)
+        {
+            return tooLarge;
+        }
+
         var lineBytes = header.Count - lineStart;
         if (lineBytes > MaximumLineBytes)
         {
             return GivenUpReply(header, lineStart, "CONNECT response too large");
         }
 
-        return header[^1] == '\n' ? ReplyAfterLineEnd(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) : null;
+        return header[^1] == '\n' ? ReplyAfterLineEnd(header, ref lineStart, size, forConnectUdp, ignoresHeaderLinesWithoutColon) : null;
     }
 
     // The reply once the LF just added ends a line, or null while more is to be read.
-    private static HttpProxyTunnelReply? ReplyAfterLineEnd(List<byte> header, ref int lineStart, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
+    private static HttpProxyTunnelReply? ReplyAfterLineEnd(List<byte> header, ref int lineStart, ConnectReplyHeadSize size, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon)
     {
-        if (ReplyEndingTheHead(header, lineStart, forConnectUdp) is { } endingReply)
+        if (ReplyEndingTheHead(header, lineStart, size, forConnectUdp) is { } endingReply)
         {
             return endingReply;
         }
@@ -340,18 +363,10 @@ internal static class HttpProxyTunnel
         return ReplyAfterHeaderLine(header, ref lineStart, ignoresHeaderLinesWithoutColon);
     }
 
-    // The reply when the line that just ended makes the head too large, holds a NUL byte or a stray CR, or is
-    // empty - the end of the head, or a refused first line - else null.
-    private static HttpProxyTunnelReply? ReplyEndingTheHead(List<byte> header, int lineStart, bool forConnectUdp)
+    // The reply when the line that just ended holds a NUL byte or a stray CR, or is empty - the end of the head, which
+    // may make it too large, or a refused first line - else null.
+    private static HttpProxyTunnelReply? ReplyEndingTheHead(List<byte> header, int lineStart, ConnectReplyHeadSize size, bool forConnectUdp)
     {
-        if (header.Count > MaximumHeaderBytes)
-        {
-            return GivenUpReply(
-                header,
-                lineStart,
-                string.Create(CultureInfo.InvariantCulture, $"Too large response headers: {header.Count} > {MaximumHeaderBytes}"));
-        }
-
         if (header.IndexOf(0, lineStart) >= 0)
         {
             return RefusedByteReply(header, lineStart, NulByteInHeader);
@@ -367,7 +382,7 @@ internal static class HttpProxyTunnel
             return null;
         }
 
-        return lineStart == 0 ? EmptyFirstLineReply(header) : ParseReply(header, forConnectUdp);
+        return lineStart == 0 ? EmptyFirstLineReply(header) : TooLargeReply(header, header.Count, size) ?? ParseReply(header, forConnectUdp);
     }
 
     // The failure for a line that ended inside the head and is refused, or null after moving
