@@ -108,20 +108,12 @@ public sealed partial class TcpConnector
 
         var nameResolved = timeProvider.GetTimestamp();
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
-        // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
-        var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
-
-        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
-        // reports waits until then (measured, BL-7103).
-        authenticatorEvents.HoldInfoLines();
-        var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, target.ProxyChallengesKept, authenticatorEvents, cancellationToken).ConfigureAwait(false);
-        var answersChallenge = kept is not null || AnswersKeptChallenges(target, proxyAuthorization);
+        var (proxyAuthorization, answersChallenge, holdsNonce) = await CreateFirstConnectAuthorizationAsync(target, destination, proxy, authenticatorEvents, cancellationToken).ConfigureAwait(false);
         var repeatsKeptAnswer = new StrongBox<bool>(target.ProxyDigestStaysAvailable && answersChallenge);
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
-        // Answering kept challenges, the handle already holds the proxy's nonce (BL-7609).
-        var holdsDigestNonce = new StrongBox<bool>(AnswersKeptChallenges(target, proxyAuthorization) && IsDigest(proxyAuthorization));
+        var holdsDigestNonce = new StrongBox<bool>(holdsNonce);
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -149,9 +141,30 @@ public sealed partial class TcpConnector
         }
     }
 
-    // Whether the first CONNECT's value answers the challenges an earlier transfer's refused CONNECT left (BL-7609).
-    private static bool AnswersKeptChallenges(ConnectTarget target, string? proxyAuthorization) =>
-        target.ProxyChallengesKept.Count > 0 && proxyAuthorization is not null;
+    // The first CONNECT's Proxy-Authorization, whether it answers an earlier 407, as a kept credential or a kept challenge's
+    // answer does, and whether the handle already holds the proxy's Digest nonce (BL-7609).
+    private async ValueTask<(string? Authorization, bool AnswersChallenge, bool HoldsDigestNonce)> CreateFirstConnectAuthorizationAsync(
+        ConnectTarget target,
+        ConnectDestination destination,
+        ProxyEndpoint proxy,
+        SspiFailureRecordingTransferEvents authenticatorEvents,
+        CancellationToken cancellationToken)
+    {
+        // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
+        var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
+
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
+        if (kept is not null)
+        {
+            return (kept, true, false);
+        }
+
+        var made = await CreateProxyAuthorizationAsync(destination, proxy, target.ProxyChallengesKept, authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var answersKeptChallenges = target.ProxyChallengesKept.Count > 0 && made is not null;
+        return (made, answersKeptChallenges, answersKeptChallenges && IsDigest(made));
+    }
 
     // The Basic or Digest value of an earlier tunnel of this transfer, sent at once, a Digest one with its nonce counted
     // on (curl 8.24.0, BL-7509). NTLM and Negotiate values belong to their connection and are not sent again.
