@@ -8,7 +8,7 @@ depends-on: []
 touches: [Documentation/Planning/Decisions/ADR-2039-a-broken-connect-udp-tunnel-ends-as-the-connect-it-is-part-of.md, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Connecting.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.QuicRacing.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3BothTunnelsBroken.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectResult.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ConnectResultFirstAttemptTests.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7603 — End --http3 with curl's exit code and connect count when a proxy breaks both tunnels
 
@@ -46,3 +46,4 @@ Fixed by session lane 3 on 2026-12-29 in 2e1a86df2d; ADR-2039 is brought up to d
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 36210775 6fa3df15 8970c151 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 2 reworded: Curl ends at once where curl overlooks that the proxy closed the tunnel
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 36210775 a3af1c3d 8970c151 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52660468914 passed

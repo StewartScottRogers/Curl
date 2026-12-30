@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ConnectReplyHeadOutput.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7623 — Write a folded CONNECT status line whole, and read a long CONNECT reply in linear time
 
@@ -46,3 +46,4 @@ Found by the review before `v1.0.1` (2026-12-29) in `ConnectReplyHeadOutput.cs`.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 915e91ee 482c96b2 5674a5dd 60e95399 1a25ee1f c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52660468914 passed
