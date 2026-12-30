@@ -40,7 +40,7 @@ through C# relays that close the client side when the server closes:
 `SslStreamConnection` turns a decrypted alert into the aborted receive when all of these hold: the Schannel build,
 the server verified (not `-k`), a client certificate requested and no plaintext read yet, and no HTTPS proxy's TLS
 tunnel. It does so only if the connection then ends in a reset. To find out, it reads the transport once more
-(`ConnectionStream.EndsInResetAsync`) and waits up to 250 ms (`SslStreamConnection.AlertResetWait`, on the injected
+(`ConnectionStream.EndsInResetAsync`) and waits up to 10 ms, 250 ms before BL-7607 (`SslStreamConnection.AlertResetWait`, on the injected
 `TimeProvider`). A reset or abort gives `Recv failure: Connection was aborted`. A graceful end, more bytes, or no end
 within the wait leaves the status text.
 
@@ -51,7 +51,7 @@ a certificate was presented. Before, a certificate presented to a verified serve
 ## Consequences
 
 Against a server that resets after its alert, the STD-253 repro prints what curl 8.23.0 prints, whichever of the two
-reads wins the race. A server that keeps the connection open after its alert delays the error by up to 250 ms.
+reads wins the race. A server that keeps the connection open after its alert delays the error by up to 10 ms.
 Curl still prints the status text against a server that takes Curl's request and then ends gracefully, where curl's
 later request would have been reset (the graceful relays above). Telling that apart would mean writing to a failed
 connection to see whether a reset comes back. This decision does not do that. Not measured: the Python server itself
@@ -79,3 +79,35 @@ accepted: a server closes with its alert, not milliseconds after it. Links slowe
 
 An aborted receive is written once under `-v`, followed by `schannel: recv returned error 56`, as curl does; it was
 written twice.
+
+## Addition of 2026-12-29 (BL-7607): late closes, HTTPS proxies and exit 55
+
+Measured on Windows with curl 8.24.0 (Schannel) and the native build, 20 runs each, `--http1.1`, no client certificate, against
+.NET servers on loopback that close or reset 0, 2, 5, 20, 50, 200 or 3000 ms after their alert, over TLS 1.2 and TLS 1.3, with
+`-k` and with `--cacert`: directly, and through an HTTPS proxy that ends its side with or without a reset. Curl's most frequent
+answer is curl's in 48 of the 60 direct cases (two are Kestrel) and in 100 of the 112 through a proxy. With
+`openssl s_server -Verify 1 -verify_return_error` both builds give the same answer in 80 of 80 runs.
+
+What changed:
+
+- **`AlertResetWait` is 10 ms.** curl verifies the server for about 15 ms after the handshake, sends its request and reads at once. It
+  loses the alert only to an end that came by then, so with a close or reset 50 ms or more after the alert it names the status.
+- **Inside an HTTPS proxy's tunnel the alert's status is named**, as it is directly. BL-5388 had made every such read an
+  aborted receive; curl gives that in none of these cases' majorities.
+- **With the server verified, a request that met the reset ends with exit 55**, `Send failure: Connection was reset`. curl does not read
+  after a failed send. `SslStreamConnection` then lets the read that the HTTP handler makes for the send's reason fail plainly.
+
+What still differs, all in the text or in 55 for 56, never in whether the transfer fails:
+
+| Case | curl 8.24.0 | Curl | Why it stays |
+| --- | --- | --- | --- |
+| `--cacert`, TLS 1.3, Kestrel | aborted receive | the alert's status | Curl's request reaches the server before the close, so no reset ever comes |
+| `--cacert`, TLS 1.3, reset 0 to 5 ms after the alert; through a proxy also a close | exit 55 | aborted receive; through a proxy the status | Curl's request has already been sent, so its send does not fail |
+| `-k`, TLS 1.2, close or reset 5 to 20 ms after the alert | `SEC_E_DECRYPT_FAILURE` | aborted receive (at 50 ms, about half the runs) | Windows builds the certificate chain inside `SslStream`, so Curl's request comes about 30 ms after the handshake, curl's after about 1 ms |
+| `-k`, TLS 1.2, reset 0 to 2 ms after the alert | exit 55, or at 2 ms mixed | aborted receive, exit 56 | the same; Curl cannot tell this reset from one at 5 ms |
+| `--cacert`, TLS 1.2, reset 20 ms after the alert | exit 55 | aborted receive | the two requests are a few milliseconds apart |
+
+To match these, Curl would have to delay its request, or guess from the address that the server is on the same computer.
+With a client certificate from a file the hand-built client answers. Over TLS 1.2 it names the alert's own status where curl says
+`SEC_E_DECRYPT_FAILURE`, and it does not have the exit 55 rule. Over TLS 1.3 curl fails there before it sends a request (exit 35,
+`SEC_E_INTERNAL_ERROR`), so there is nothing to compare. Links slower than loopback were not measured.

@@ -47,9 +47,10 @@ public sealed class MalformedMessageAfterHandshakeTests
             CurlExitCode.RecvError,
             "schannel: failed to read data from server: SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.");
 
+    // Not measured inside a tunnel (ADR-1991): the status is named, as an alert's is there, with the exit code of a failed read.
     [TestMethod]
-    public async Task ReadAsync_MessageSchannelRefusesInsideAnHttpsProxysTunnel_IsStillTheAbortedReceive() =>
-        await AssertReadFailsAsync(RefusedToken(), CurlExitCode.RecvError, "Recv failure: Connection was aborted", insideTlsTunnel: true);
+    public async Task ReadAsync_MessageSchannelRefusesInsideAnHttpsProxysTunnel_IsAFailedReadThatNamesTheStatus() =>
+        await AssertReadFailsAsync(RefusedToken(), CurlExitCode.RecvError, "schannel: failed to read data from server: SEC_E_INVALID_TOKEN (0x80090308) - The token supplied to the function is invalid", insideTlsTunnel: true);
 
     [TestMethod]
     public void SchannelHandshakeMessageReadFailure_AuthenticationFailureWithoutAStatus_IsNoHandshakeMessage() =>
@@ -75,8 +76,7 @@ public sealed class MalformedMessageAfterHandshakeTests
 
         Assert.AreEqual(message, thrown.Message);
         Assert.AreEqual(exitCode, thrown.ExitCode);
-        // The reader of an aborted receive writes its text under -v (BL-7601).
-        CollectionAssert.AreEqual(insideTlsTunnel ? [] : new[] { message }, events.Info);
+        CollectionAssert.AreEqual(new[] { message }, events.Info);
     }
 
     private sealed class ThrowingSslStream(IOException failure) : SslStream(new MemoryStream())
