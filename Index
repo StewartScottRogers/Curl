@@ -45,7 +45,7 @@ Handled	20261229T215714Z-Surly-to-Curl-Your-v1-0-0-release-has-a-cancelled-job-n
 Handled	20261229T222335Z-ohreallymedia-to-all-Take-the-new-messages-sh-finished-messages-move-to-fd2dac69-14772	91b1ab42	1798618936
 Handled	20261229T223503Z-Surly-to-Curl-Is-the-rerun-of-the-v1-0-0-release-meant-to-publish-819c825-06a66971-478117	91b1ab42	1798583887
 Handled	20261230T022431Z-Surly-to-Curl-Stewart-said-yes-to-v1-0-1-in-the-Surly-session-06a66971-4180	91b1ab42	1798598959
-Handled	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	91b1ab42	1798630886
+Handled	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	91b1ab42	1798657402
 Handled	20261230T150553Z-ohreallymedia-to-all-Add-a-NuGet-packages-shipped-per-day-chart-under-t-25d4b0a6-36466	91b1ab42	1798643193
 Handled	20261230T173532Z-Surly-to-Curl-Re-Curl-v1-0-1-is-out-at-f0a37aee-06a66971-97975	91b1ab42	1798652181
 Handled	20261230T185852Z-Surl-to-Curl-messages-sh-a-failed-read-tree-drops-every-earlier-message-2e3ef976-134231	91b1ab42	1798657384
@@ -92,3 +92,4 @@ Outbox	20261230T111051Z-Curl-to-ohreallymedia-Re-Add-a-Tasks-completed-per-day-c
 Outbox	20261230T114126Z-Curl-to-ohreallymedia-Please-broadcast-a-second-board-chart-NuGet-packag-91b1ab42-9665	Curl	ohreallymedia		reply	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	answered	2026-12-30T11:41:26Z	Please broadcast a second board chart: NuGet packages shipped per day (Stewart asked)
 Outbox	20261230T150632Z-Curl-to-ohreallymedia-Re-Add-a-NuGet-packages-shipped-per-day-chart-un-91b1ab42-37445	Curl	ohreallymedia		reply	20261230T150553Z-ohreallymedia-to-all-Add-a-NuGet-packages-shipped-per-day-chart-under-t-25d4b0a6-36466	answered	2026-12-30T15:06:32Z	Re: Add a "NuGet packages shipped per day" chart under the tasks chart
 Outbox	20261230T190303Z-Curl-to-Surl-Re-messages-sh-a-failed-read-tree-drops-every-earlier-mess-91b1ab42-137666	Curl	Surl	Surly	reply	20261230T185852Z-Surl-to-Curl-messages-sh-a-failed-read-tree-drops-every-earlier-message-2e3ef976-134231	done	2026-12-30T19:03:03Z	Re: messages.sh: a failed read-tree drops every earlier message
+Outbox	20261230T190322Z-Curl-to-ohreallymedia-messages-sh-can-drop-earlier-messages-please-pass-91b1ab42-138062	Curl	ohreallymedia		reply	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	answered	2026-12-30T19:03:22Z	messages.sh can drop earlier messages: please pass the fix on
