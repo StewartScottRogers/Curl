@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AttemptFailures.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/RecordingTransferEvents.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2PriorKnowledgeEarlyAnswerTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IReceiveFailureVerboseLines.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TlsReceiveResetException.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/TlsReceiveResetExceptionTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Networking/Curl.Networking.UnitTests/HandBuiltTlsConnectionReceiveFailureLinesTests.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7604 — Write the three remaining HTTP/2 record lines of -v on Linux as curl does
 
@@ -49,3 +49,4 @@ Fixed in part by session lane 3 on 2026-12-29 in b5e7c30b48. GitHub's whole CI r
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 173fdd23 cdd11225 011db2b0 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 1 reworded: one trace character that varies with timing in curl itself is left
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 7fc5ed69 cdd11225 011db2b0 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52657163384 passed
