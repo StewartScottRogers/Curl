@@ -1584,15 +1584,47 @@ public sealed class FileProtocolHandler(IFileSystem fileSystem, IConnectionNumbe
         {
             byte[] bytes = Encoding.ASCII.GetBytes(line);
 
-            if (await TryWriteAsync(headerOutput, bytes, context.CancellationToken).ConfigureAwait(false) is not null)
+            if (await TryWriteHeaderLineAsync(headerOutput, bytes, context.CancellationToken).ConfigureAwait(false) is { } failure)
             {
-                return TransferResult.Failure(
-                    CurlExitCode.WriteError,
-                    FileTransferMessages.HeaderWriteFailed(bytes.Length));
+                return TransferResult.Failure(CurlExitCode.WriteError, failure);
             }
         }
 
         return null;
+    }
+
+    /// <summary>Writes one header line, reporting a failure as its exit 23 message rather than an exception.</summary>
+    /// <param name="headerOutput">The header output.</param>
+    /// <param name="line">The line, CRLF included.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <returns>
+    /// <see langword="null" /> when the line was written. A destination that says how many bytes it took
+    /// (<see cref="OutputWriteFailedException" />, <c>-D -</c> off Windows) gets libcurl's
+    /// <c>Failure writing output to destination</c>, as curl 8.24.0's OpenSSL build words it
+    /// (measured 2026-12-29, BL-7621); any other failure gets <see cref="FileTransferMessages.HeaderWriteFailed" />.
+    /// </returns>
+    private static async ValueTask<string?> TryWriteHeaderLineAsync(
+        Stream headerOutput,
+        byte[] line,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await headerOutput.WriteAsync(line, cancellationToken).ConfigureAwait(false);
+
+            return null;
+        }
+        catch (OutputWriteFailedException failure)
+        {
+            return FileTransferMessages.OutputWriteFailed(line.Length, failure.BytesAccepted);
+        }
+        catch (Exception exception) when (exception is IOException or OperationCanceledException)
+        {
+            // As in TryWriteAsync: a cancelled write leaves through the token.
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return FileTransferMessages.HeaderWriteFailed(line.Length);
+        }
     }
 
     /// <summary>
