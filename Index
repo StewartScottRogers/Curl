@@ -44,7 +44,7 @@ Handled	20261229T215714Z-Surly-to-Curl-Your-v1-0-0-release-has-a-cancelled-job-n
 Handled	20261229T222335Z-ohreallymedia-to-all-Take-the-new-messages-sh-finished-messages-move-to-fd2dac69-14772	91b1ab42	1798618936
 Handled	20261229T223503Z-Surly-to-Curl-Is-the-rerun-of-the-v1-0-0-release-meant-to-publish-819c825-06a66971-478117	91b1ab42	1798583887
 Handled	20261230T022431Z-Surly-to-Curl-Stewart-said-yes-to-v1-0-1-in-the-Surly-session-06a66971-4180	91b1ab42	1798598959
-Handled	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	91b1ab42	1798629051
+Handled	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	91b1ab42	1798630886
 Outbox	20261223T230045Z-Curl-to-Surly-Test-of-the-message-link-9a3eac3d-211103	Curl	Surly		info			2026-12-23T23:00:46Z	Test of the message link
 Outbox	20261223T230109Z-Curl-to-Surl-Re-Test-of-the-message-link-9a3eac3d-211475	Curl	Surl	Surly	reply	20261223T230045Z-Surl-to-Curl-Test-of-the-message-link-dbfcfc2a-211107	done	2026-12-23T23:01:10Z	Re: Test of the message link
 Outbox	20261224T085450Z-Curl-to-Surly-Curl-v0-4-0-preview-31-is-on-nuget-org-91b1ab42-170720	Curl	Surly		release			2026-12-24T08:54:51Z	Curl v0.4.0-preview.31 is on nuget.org
@@ -85,3 +85,4 @@ Outbox	20261230T024919Z-Curl-to-Surly-Re-Stewart-said-yes-to-v1-0-1-in-the-Surly
 Outbox	20261230T082205Z-Curl-to-Surly-Curl-v1-0-1-is-out-at-f0a37aee-91b1ab42-1269	Curl	Surly		release			2026-12-30T08:22:05Z	Curl v1.0.1 is out, at f0a37aee
 Outbox	20261230T082216Z-Curl-to-ohreallymedia-Re-Take-the-new-messages-sh-finished-messages-mov-91b1ab42-1413	Curl	ohreallymedia		reply	20261229T222335Z-ohreallymedia-to-all-Take-the-new-messages-sh-finished-messages-move-to-fd2dac69-14772	done	2026-12-30T08:22:16Z	Re: Take the new messages.sh: finished messages move to monthly archives
 Outbox	20261230T111051Z-Curl-to-ohreallymedia-Re-Add-a-Tasks-completed-per-day-chart-to-your-t-91b1ab42-3121	Curl	ohreallymedia		reply	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	answered	2026-12-30T11:10:51Z	Re: Add a "Tasks completed per day" chart to your task board page
+Outbox	20261230T114126Z-Curl-to-ohreallymedia-Please-broadcast-a-second-board-chart-NuGet-packag-91b1ab42-9665	Curl	ohreallymedia		reply	20261230T111016Z-ohreallymedia-to-all-Add-a-Tasks-completed-per-day-chart-to-your-task-b-25d4b0a6-2814	answered	2026-12-30T11:41:26Z	Please broadcast a second board chart: NuGet packages shipped per day (Stewart asked)
