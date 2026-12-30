@@ -62,6 +62,19 @@ public sealed class DnsQuicTransportTests
 
     [TestMethod]
     [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ExchangeAsync_TheQueryIsResentBecauseItsAcknowledgementIsLate_TheServerIsAskedOnce()
+    {
+        using QuicTestServer server = DoqServer();
+        DoqTestChannel channel = new(server) { Answer = Answering, HoldFirstQueryAnswers = true };
+
+        await new DnsQuicTransport(new FakeDatagramConnector(channel), new HandshakingTlsProvider()).ExchangeAsync("dns.example", 853, Query, ContextOf());
+
+        Assert.IsGreaterThan(1, channel.FinFramesReceived, "the probe timeout resent the query");
+        Assert.HasCount(1, channel.Queries);
+    }
+
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task ExchangeAsync_Rfc9250Section4_3_ClosesTheConnectionWithDoqNoError()
     {
         using QuicTestServer server = DoqServer();
