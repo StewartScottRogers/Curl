@@ -71,7 +71,7 @@ public sealed class EveryRequestSettingTests
         "FollowedToAnotherOrigin", "AuthorizationHeaderWithheld", "SendsCookieStrings", "RedirectsFollowed",
         "ResponseHeadersStored", "AuthSchemePicked", "KeptDigestAuthorization", "KeptProxyDigestAuthorization",
         "ProxyAuthSchemePicked", "HoldsDigestNonce", "HoldsProxyDigestNonce",
-        "KeptDigestChallenges", "DigestStaysAvailable", "EarlierResponseWasHttp10", "KeepSendingOnError",
+        "KeptDigestChallenges", "KeptProxyChallenges", "DigestStaysAvailable", "EarlierResponseWasHttp10", "KeepSendingOnError",
         "ResendsOnDeadReusedConnection", "AcceptEncoding", "SaslAuthorizationIdentity", "ServiceName", "HttpSignature",
         "ProxyTransferType", "ProxyTunnel", "ProxyHttp2", "AltSvcRoute", "TcpFirstAttemptVersion", "AltSvcStore", "HstsStore",
         "ContentCodedBodyTap", "TriesTcpBeforeQuic",

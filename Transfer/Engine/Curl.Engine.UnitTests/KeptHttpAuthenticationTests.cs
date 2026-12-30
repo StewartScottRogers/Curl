@@ -121,8 +121,7 @@ public sealed class KeptHttpAuthenticationTests
     public void AuthenticationKeptAfter_ProxyChallengesLeftUnanswered_StayForThatProxyAndItsCredentialsOnly()
     {
         UnansweredProxyChallenges unanswered = new("proxy", 8080, ["Digest p"]);
-        EasyOptions options = new();
-        options.Proxy.Proxy = "http://proxy:8080";
+        EasyOptions options = OptionsOf("u:p", "http://proxy:8080", 8080, "p:p");
 
         KeptHttpAuthentication after = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport { ProxyChallengesLeftUnanswered = unanswered } }, Kept).SetUpWith(options);
         KeptHttpAuthentication unsent = ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport { FailedBeforeRequest = true } }, after);
@@ -130,7 +129,7 @@ public sealed class KeptHttpAuthenticationTests
         Assert.AreSame(unanswered, unsent.ProxyChallenges);
         Assert.AreSame(unanswered, after.ForCredentialsOf(options).ProxyChallenges);
         Assert.AreSame(unanswered, after.ForCredentialsOf(options).ApplyTo(new()).KeptProxyChallenges);
-        options.Proxy.Proxy = "http://other:8080";
+        options = OptionsOf("u:p", "http://other:8080", 8080, "p:p");
         Assert.IsNull(after.ForCredentialsOf(options).ProxyChallenges);
         Assert.IsNull(ManagedEasyTransfer.AuthenticationKeptAfter(TransferResult.Success(0) with { Report = new TransferReport() }, after).ProxyChallenges);
     }
