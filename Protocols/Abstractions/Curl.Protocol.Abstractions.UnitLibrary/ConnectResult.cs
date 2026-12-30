@@ -33,7 +33,7 @@ public sealed class ConnectResult
     /// carries, such as <see cref="CurlExitCode.CouldntResolveHost" /> (6) or
     /// <see cref="CurlExitCode.CouldntConnect" /> (7).
     /// </summary>
-    public CurlExitCode ExitCode { get; }
+    public CurlExitCode ExitCode { get; private set; }
 
     /// <summary>
     /// Gets the message curl prints for the failure, or <see langword="null" /> for a
@@ -349,7 +349,39 @@ public sealed class ConnectResult
     /// reply's bytes too; <c>0</c> when there was no CONNECT, the connection was reused, or the
     /// connect failed before any CONNECT reply was read.
     /// </summary>
-    public long ProxyConnectHeaderBytes { get; private init; }
+    public long ProxyConnectHeaderBytes { get; private set; }
+
+    /// <summary>
+    /// Gets how many connections the race's first attempt made to the proxy before it failed too, which curl counts in
+    /// <c>%{num_connects}</c> besides this one's; <c>0</c> outside a race whose attempts both failed.
+    /// </summary>
+    public int FirstAttemptConnectionCount { get; private set; }
+
+    /// <summary>
+    /// Returns a copy of this failed result, a race's second attempt through a proxy, ending as the
+    /// <paramref name="firstAttempt" /> did: with its exit code, its proxy's reply bytes added to this one's and its
+    /// connections counted. The message and every other property stay this result's.
+    /// </summary>
+    /// <remarks>
+    /// The reply bytes are left as they are when this result has no reply status and the first has one, as when a limit
+    /// ends both: the engine, which recorded every reply, then adds them all to the transfer's report itself.
+    /// </remarks>
+    /// <param name="firstAttempt">The failed result of the race's first attempt.</param>
+    /// <param name="firstAttemptConnectionCount">How many connections the first attempt made.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithFirstAttempt(ConnectResult firstAttempt, int firstAttemptConnectionCount)
+    {
+        ArgumentNullException.ThrowIfNull(firstAttempt);
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ExitCode = firstAttempt.ExitCode;
+        if (ProxyConnectResponseCode != 0 || firstAttempt.ProxyConnectResponseCode == 0)
+        {
+            copy.ProxyConnectHeaderBytes += firstAttempt.ProxyConnectHeaderBytes;
+        }
+
+        copy.FirstAttemptConnectionCount = firstAttemptConnectionCount;
+        return copy;
+    }
 
     /// <summary>
     /// Creates the result of a successful connect that recorded no timings, endpoint or

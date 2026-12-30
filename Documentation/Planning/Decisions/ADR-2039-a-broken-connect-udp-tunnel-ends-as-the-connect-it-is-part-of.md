@@ -1,6 +1,6 @@
 # ADR-2039: A broken CONNECT-UDP tunnel ends as the connect it is part of
 
-Decided by Claude under Stewart's delegation, 2026-12-29 (BL-7598). Supersedes ADR-1987, and in part ADR-1986 (its
+Decided by Claude under Stewart's delegation, 2026-12-29 (BL-7598, BL-7603). Supersedes ADR-1987, and in part ADR-1986 (its
 `--connect-timeout` row).
 
 ## Context
@@ -34,9 +34,17 @@ the connect's start, ngtcp2's from the handshake's. ngtcp2's can be seen first o
   transfer keeps its result and the channel is disposed (BL-7612).
 - A read of the tunnel that the QUIC loop's own cancel aborts keeps `SocketError.OperationAborted`, which the loop takes for
   its cancel (BL-5565). As a broken tunnel it failed 1 of 72 working transfers on Windows with exit 56; with the fix, 0 of 360.
+- `--http3` whose proxy breaks both tunnels ends with the QUIC attempt's exit code and the TCP attempt's message, and
+  `%{num_connects}` and `%{size_header}` count both attempts. curl 8.24.0 did so in 20 runs of each of 24 ways to break
+  them, over HTTP/1.1 and HTTP/2 proxies, on Windows and Linux (BL-7603). An attempt that was refused before it opened anything,
+  as `--ssh-jump` refuses QUIC, leaves the other's result as it is.
 
 ## Consequences
 
 A tunnel the proxy closes cleanly stays exit 56 at once, where curl waits for a time limit
 (`Documentation/Known-Upstream-Curl-Defects.md`). Whether a reset is seen by the read (56) or by the write (55) of an HTTP/1.1
 tunnel depends on which comes first, in curl as in Curl.
+
+With `--http3` the QUIC attempt's code is the transfer's, so both differences reach it too: 56 at once for a tunnel closed cleanly,
+where curl gives 28 at the time limit, and 56 where curl gives 55 on Linux because it writes to a closed HTTP/1.1 tunnel before it
+reads its end.
