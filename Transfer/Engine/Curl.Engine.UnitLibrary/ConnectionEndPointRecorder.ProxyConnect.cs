@@ -104,8 +104,8 @@ internal sealed partial class ConnectionEndPointRecorder
 
     // The HTTP handler reports its own CONNECT replies and counts their lines, also under --suppress-connect-headers.
     private TransferResult WithoutSuppressedConnectHeaders(TransferResult result) =>
-        Current.HeaderCounting == ConnectReplyHeaderCounting.Never && result.Report is { ConnectReplyHeaderCount: > 0 } report
-            ? result with { Report = report with { ConnectReplyHeaderCount = 0 } }
+        Current.HeaderCounting == ConnectReplyHeaderCounting.Never && result.Report is { } report
+            ? result with { Report = report with { ConnectReplyHeaderCount = 0, ConnectReplyReplacedFollowedHeaders = false } }
             : result;
 
     /// <summary>

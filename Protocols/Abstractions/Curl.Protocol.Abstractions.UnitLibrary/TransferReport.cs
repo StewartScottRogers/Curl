@@ -113,10 +113,18 @@ public sealed record TransferReport
     public int FollowedHeaderCount { get; init; }
 
     /// <summary>
+    /// Gets whether a CONNECT reply to this transfer's retry, with at least one ended line, has taken the place of the
+    /// response <see cref="FollowedHeaderCount" /> counts, so <c>%{num_headers}</c> no longer falls back on it, as curl
+    /// 8.24.0 (BL-7640). Cleared under <c>--suppress-connect-headers</c>, where curl keeps the earlier count.
+    /// </summary>
+    public bool ConnectReplyReplacedFollowedHeaders { get; init; }
+
+    /// <summary>
     /// Gets how many headers <c>%{num_headers}</c> prints: <see cref="TrailerCount" /> when above zero;
     /// otherwise the <see cref="ResponseHeaders" />, <see cref="PseudoHeaders" />,
     /// <see cref="ConnectReplyHeaderCount" /> and <see cref="InformationalHeaderCount" /> together, less the
-    /// <see cref="UnwrittenHeaderCount" />, or <see cref="FollowedHeaderCount" /> when those come to zero.
+    /// <see cref="UnwrittenHeaderCount" />, or <see cref="FollowedHeaderCount" /> when those come to zero and
+    /// <see cref="ConnectReplyReplacedFollowedHeaders" /> is not set.
     /// </summary>
     public int HeaderCount => TrailerCount > 0 ? TrailerCount : OwnOrFollowedHeaderCount(
         ResponseHeaders.Count + PseudoHeaders.Count + ConnectReplyHeaderCount + InformationalHeaderCount - UnwrittenHeaderCount);
@@ -467,5 +475,5 @@ public sealed record TransferReport
     /// <returns>The copy.</returns>
     public TransferReport WithDownloadSize(long size) => this with { DownloadSize = size };
 
-    private int OwnOrFollowedHeaderCount(int own) => own > 0 ? own : FollowedHeaderCount;
+    private int OwnOrFollowedHeaderCount(int own) => own > 0 || ConnectReplyReplacedFollowedHeaders ? own : FollowedHeaderCount;
 }

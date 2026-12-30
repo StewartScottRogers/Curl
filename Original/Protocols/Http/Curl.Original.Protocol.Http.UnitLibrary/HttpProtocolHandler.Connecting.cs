@@ -290,7 +290,8 @@ public sealed partial class HttpProtocolHandler
     /// the answer that never left, and a 401's or a forward proxy's 407's challenges, which curl answers on the handle's
     /// next transfer (BL-7614, BL-7622); a kept NTLM or Negotiate challenge loses its token. A connect that failed in a
     /// tunnel's CONNECT reports no response code, as curl prints <c>000</c>, and its reply's bytes are added to the header
-    /// size; <c>%{http_connect}</c> is that reply's status, or the earlier CONNECT's when none arrived (BL-7639).
+    /// size; <c>%{http_connect}</c> is that reply's status, or the earlier CONNECT's when none arrived (BL-7639). Once a line
+    /// of that reply has ended, <c>%{num_headers}</c> counts its header lines alone, none for a reply with none (BL-7640).
     /// Without an earlier exchange the report is unchanged.
     /// </summary>
     private static TransferReport WithWhatIsLeftOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
@@ -303,6 +304,7 @@ public sealed partial class HttpProtocolHandler
                 HttpVersion = earlier.HttpVersion,
                 ContentType = earlier.ContentType,
                 FollowedHeaderCount = earlier.HeaderCount,
+                ConnectReplyReplacedFollowedHeaders = failed.HeaderSize > 0,
                 HeaderSize = earlier.HeaderSize + failed.HeaderSize,
                 RequestSize = earlier.RequestSize,
                 ConnectionCount = earlier.ConnectionCount + failed.ConnectionCount,

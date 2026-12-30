@@ -227,7 +227,7 @@ public sealed partial class HttpProtocolHandler
         /// </summary>
         internal TransferReport WithTunnelHeadersCounted(TransferReport report, ReadOnlySpan<byte> headBytes) =>
             Head is null && newConnection && !connect.IsReused && !headBytes.Contains((byte)'\n')
-                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
+                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored, ConnectReplyReplacedFollowedHeaders = connect.ProxyConnectHeaderBytes > 0 }
                 : report;
 
         // The earlier exchanges' header bytes, and this connection's CONNECT replies where it is new, so a retry that

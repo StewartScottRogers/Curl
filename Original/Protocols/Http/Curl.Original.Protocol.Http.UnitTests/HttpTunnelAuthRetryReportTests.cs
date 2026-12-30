@@ -36,12 +36,39 @@ public sealed class HttpTunnelAuthRetryReportTests
     }
 
     [TestMethod]
+    [DataRow(200, 9L, 200, DisplayName = "garbage")]
+    [DataRow(403, 18L, 403, DisplayName = "a status line and no header")]
+    public async Task ExecuteAsync_SecondConnectRepliesWithNoHeader_ReportsNoHeader(int replyStatus, long replyBytes, int httpConnect)
+    {
+        ConnectResult refused = ConnectResult.Failed(
+            CurlExitCode.WeirdServerReply, "Invalid response header", null, 0, replyStatus == 200 ? 0 : replyStatus, proxyConnectHeaderBytes: replyBytes)
+            .WithTcpConnectedBeforeFailure(true);
+
+        TransferResult result = await ExecuteAsync(refused);
+
+        Assert.AreEqual(0, result.Report!.HeaderCount);
+        Assert.AreEqual(httpConnect, result.Report.ProxyConnectResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_SecondTunnelOpensWithNoHeaderAndTheServerSaysNothing_ReportsNoHeader()
+    {
+        ConnectResult second = ConnectResult.Connected(new TurnTakingConnection(65536, string.Empty), null, proxyConnectResponseCode: 200, proxyConnectHeaderBytes: 19);
+
+        TransferResult result = await ExecuteAsync(second);
+
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        Assert.AreEqual(0, result.Report!.HeaderCount);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_ProxyUnreachableForTheRetry_KeepsTheAnsweredResponseCode()
     {
         TransferResult result = await ExecuteAsync(ConnectResult.Failed(CurlExitCode.CouldntConnect, "refused"));
 
         Assert.AreEqual(401, result.Report!.ResponseCode);
         Assert.AreEqual(39 + Challenge.Length, result.Report.HeaderSize);
+        Assert.AreEqual(4, result.Report.HeaderCount);
     }
 
     [TestMethod]
