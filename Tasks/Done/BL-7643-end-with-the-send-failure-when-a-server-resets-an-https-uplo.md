@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/MissingCloseNotifyException.cs, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Networking/Curl.Networking.UnitTests/FitnessStd253Tests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7643 — End with the send failure when a server resets an HTTPS upload mid-body, as curl's Schannel build does
 
@@ -39,3 +39,4 @@ The `--cert` rows of ADR-1558's BL-7638 table named "curl 8.24.0" for Schannel; 
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: e603900c c66c3dd9.
+- 2026-12-30: Doing -> Done. CI run 52816011621 passed
