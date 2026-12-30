@@ -237,7 +237,24 @@ internal sealed partial class CurlCommandRunner
             FailsAsShortWrite = headerFile == StandardOutputHeaderFile && !runsOnWindows,
         };
 
-        return await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
+        TransferResult result;
+        try
+        {
+            result = await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
+        }
+        catch (OutputWriteFailedException) when (headerOutput.ShortWriteLength is not null)
+        {
+            // POP3 and SMTP let a failed header write out of the handler.
+            result = TransferResult.Success(0);
+        }
+
+        return headerOutput.ShortWriteLength is { } length
+            ? result with
+            {
+                ExitCode = CurlExitCode.WriteError,
+                ErrorMessage = $"Failure writing output to destination, passed {length} returned 0",
+            }
+            : result;
     }
 
     /// <summary>

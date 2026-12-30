@@ -32,6 +32,12 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
     /// </summary>
     public bool FailsAsShortWrite { get; init; }
 
+    /// <summary>
+    /// Gets the length of the first write that failed as a short write, or <see langword="null" /> when none did. The
+    /// runner words the transfer's failure from it, for the handlers that report a failed header write their own way.
+    /// </summary>
+    public int? ShortWriteLength { get; private set; }
+
     /// <inheritdoc />
     public override bool CanRead => false;
 
@@ -69,6 +75,13 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
     /// <inheritdoc />
     public override void SetLength(long value) => throw new NotSupportedException();
 
+    private OutputWriteFailedException ShortWrite(int length, IOException failure)
+    {
+        ShortWriteLength ??= length;
+
+        return new OutputWriteFailedException(0, failure.Message);
+    }
+
     /// <inheritdoc />
     /// <exception cref="IOException">The destination failed the write or its flush.</exception>
     public override void Write(byte[] buffer, int offset, int count)
@@ -80,7 +93,7 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
         }
         catch (IOException exception) when (FailsAsShortWrite)
         {
-            throw new OutputWriteFailedException(0, exception.Message);
+            throw ShortWrite(count, exception);
         }
         catch (IOException)
         {
@@ -110,7 +123,7 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
         }
         catch (IOException exception) when (FailsAsShortWrite)
         {
-            throw new OutputWriteFailedException(0, exception.Message);
+            throw ShortWrite(buffer.Length, exception);
         }
         catch (IOException exception)
         {
