@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/Harness/Curl.Conformance.UnitLibrary/UpstreamTestCertificateGenerator.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/CaseThreadPoolSampler.cs, Conformance/Harness/Curl.Conformance.UnitLibrary/ThreadPoolSample.cs, Conformance/Harness/Curl.Conformance.UnitTests/UpstreamConformanceTests.cs]
 requirement: none
 created: 2026-12-22
-completed:
+completed: 2026-12-29
 ---
 # BL-7071 — Fix CI failure 51029111015: upstream cases 2402, 2404 and 2406 hang on Windows
 
@@ -125,3 +125,4 @@ No cause was found. Measured 2026-12-22 at 724cee8b2a, Release build, on Windows
 - 2026-12-22: Doing -> Blocked. The CI hang is not proven fixed. A defect that stalls HTTPS cases on Windows was found and removed (ADR-1709), but nothing shows it was what hung cases 2402, 2404 and 2406. Clears when 30 Windows CI runs in a row keep Curl.Conformance.UnitTests under 2 minutes, or when a new hang's failure text names the cause; any session that reads the CI logs can clear it.
 - 2026-12-29: Blocked -> Backlog. The cause that fits was recorded and fixed by BL-7535; criteria reworded to it
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 8fff29d6 edbcf7dc b867d7fa c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52641771235 passed
