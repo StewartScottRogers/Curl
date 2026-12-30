@@ -110,6 +110,7 @@ public sealed partial class HttpProtocolHandler
             HeldDigestNonce = plan.HoldsDigestNonce,
             KeepsRefusedDigestNonce = Authenticator.KeepsNonceOfRefusedDigestAnswer,
             HeldProxyDigestNonce = plan.HoldsProxyDigestNonce,
+            ForwardProxy = plan.ForwardProxy,
             SentNtlmAuthorization = SchemeOfAuthorization(plan.Authorization) == HttpAuthSchemes.Ntlm,
         };
 

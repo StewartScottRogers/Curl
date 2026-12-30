@@ -245,6 +245,12 @@ public sealed record HttpRequestOptions
     public bool HoldsProxyDigestNonce { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the handle's previous transfer ended with a forward proxy refusing its Digest answer
+    /// (<see cref="TransferReport.ProxyDigestStaysAvailable" />), so a kept answer the proxy refuses is sent once more (BL-7609).
+    /// </summary>
+    public bool ProxyDigestStaysAvailable { get; init; }
+
+    /// <summary>
     /// Gets the <c>WWW-Authenticate</c> values of the 401 that ended the easy handle's previous
     /// transfer, or empty for none. When Digest is the one scheme <see cref="AuthSchemes" />
     /// allows and there are credentials, the first request answers them before any new

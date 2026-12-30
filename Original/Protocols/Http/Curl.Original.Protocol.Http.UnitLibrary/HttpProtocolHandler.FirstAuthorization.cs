@@ -231,12 +231,22 @@ public sealed partial class HttpProtocolHandler
     /// authenticator's lines going to <paramref name="lines" />; <see langword="null" /> when
     /// there is no forward proxy.
     /// </summary>
-    private async ValueTask<string?> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, ProxyEndpoint? forwardProxy, HttpRequestOptions options, HttpInfoLineRecorder lines, CancellationToken cancellationToken) =>
-        proxyAuthRequest is null
-            ? null
-            : await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false)
-                ?? RepeatKeptProxyDigestAuthorization(proxyAuthRequest, options.KeptProxyDigestAuthorization)
-                ?? await AnswerKeptProxyChallengesAsync(proxyAuthRequest with { Events = lines }, forwardProxy!, options.KeptProxyChallenges, cancellationToken).ConfigureAwait(false);
+    private async ValueTask<(string? Authorization, bool IsKept)> CreateFirstProxyAuthorizationAsync(HttpAuthRequest? proxyAuthRequest, ProxyEndpoint? forwardProxy, HttpRequestOptions options, HttpInfoLineRecorder lines, CancellationToken cancellationToken)
+    {
+        if (proxyAuthRequest is null)
+        {
+            return (null, false);
+        }
+
+        if (await Authenticator.CreateAuthorizationAsync(proxyAuthRequest with { Events = lines }, [], cancellationToken).ConfigureAwait(false) is { } upFront)
+        {
+            return (upFront, false);
+        }
+
+        string? kept = RepeatKeptProxyDigestAuthorization(proxyAuthRequest, options.KeptProxyDigestAuthorization)
+            ?? await AnswerKeptProxyChallengesAsync(proxyAuthRequest with { Events = lines }, forwardProxy!, options.KeptProxyChallenges, cancellationToken).ConfigureAwait(false);
+        return (kept, kept is not null);
+    }
 
     // What the handle's previous transfer could not send its proxy, answered for that proxy alone (BL-7622).
     private async ValueTask<string?> AnswerKeptProxyChallengesAsync(HttpAuthRequest proxyAuthRequest, ProxyEndpoint forwardProxy, UnansweredProxyChallenges? kept, CancellationToken cancellationToken) =>

@@ -429,6 +429,13 @@ public sealed record TransferReport
     public bool KeepsSentDigestAnswer { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the transfer ended with a forward proxy refusing a Digest answer: a 407 offering Digest
+    /// without <c>stale=true</c> while the proxy's nonce was held, after which curl 8.24.0 sends the next transfer's refused
+    /// kept answer once more (BL-7609).
+    /// </summary>
+    public bool ProxyDigestStaysAvailable { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the HTTP transfer sent no request at all, because it failed to connect before its first one and
     /// followed no redirect to get there (BL-7614): its authentication members then
     /// repeat what <see cref="HttpRequestOptions" /> gave it, and the handle keeps its last 401's challenges too (BL-7591).

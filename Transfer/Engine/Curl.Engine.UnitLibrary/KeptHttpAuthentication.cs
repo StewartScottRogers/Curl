@@ -46,6 +46,9 @@ internal sealed record KeptHttpAuthentication
     /// <summary>Gets a value indicating whether the last perform ended holding a Digest nonce of its forward proxy (<see cref="TransferReport.HoldsProxyDigestNonce" />).</summary>
     internal bool HoldsProxyDigestNonce { get; init; }
 
+    /// <summary>Gets a value indicating whether the last perform ended with its forward proxy refusing a Digest answer (<see cref="TransferReport.ProxyDigestStaysAvailable" />).</summary>
+    internal bool ProxyDigestStaysAvailable { get; init; }
+
     /// <summary>Gets the server credentials the last perform was set up with, to which alone <see cref="DigestAuthorization" /> belongs.</summary>
     internal (string? UserPassword, string? UserName, string? Password) Credentials { get; init; }
 
@@ -72,7 +75,7 @@ internal sealed record KeptHttpAuthentication
     internal KeptHttpAuthentication ForCredentialsOf(EasyOptions options)
     {
         KeptHttpAuthentication kept = Credentials.Equals(CredentialsOf(options)) ? this : this with { DigestAuthorization = null, HoldsDigestNonce = false };
-        return ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? kept : kept with { ProxyDigestAuthorization = null, HoldsProxyDigestNonce = false, ProxyChallenges = null };
+        return ProxyCredentials.Equals(ProxyCredentialsOf(options)) ? kept : kept with { ProxyDigestAuthorization = null, HoldsProxyDigestNonce = false, ProxyChallenges = null, ProxyDigestStaysAvailable = false };
     }
 
     private static (string? UserPassword, string? UserName, string? Password) CredentialsOf(EasyOptions options) =>
@@ -95,5 +98,6 @@ internal sealed record KeptHttpAuthentication
         KeptProxyChallenges = ProxyChallenges,
         HoldsDigestNonce = HoldsDigestNonce,
         HoldsProxyDigestNonce = HoldsProxyDigestNonce,
+        ProxyDigestStaysAvailable = ProxyDigestStaysAvailable,
     };
 }
