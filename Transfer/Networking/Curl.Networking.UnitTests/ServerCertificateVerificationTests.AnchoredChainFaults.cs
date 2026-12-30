@@ -204,7 +204,7 @@ public sealed class ServerCertificateVerificationAnchoredChainFaultsTests
                 ReadChainStatus = _ => chainStatus,
                 ReadCertificatesBelowAnchorStatus = _ => [new() { Status = belowAnchor }],
                 FetchRevocationList = fetch ?? ((_, _) => list ?? throw new IOException("no list")),
-                RevocationDiagnosticLog = log ?? NoDiagnosticLog.Instance,
+                DiagnosticLog = log ?? NoDiagnosticLog.Instance,
             };
         var (chainPolicy, _, _) = verification.ReadTrustAnchors();
         chainPolicy!.RevocationMode = X509RevocationMode.NoCheck;

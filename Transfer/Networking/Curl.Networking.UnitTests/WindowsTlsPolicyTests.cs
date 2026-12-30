@@ -135,6 +135,32 @@ public sealed class WindowsTlsPolicyTests
         Assert.AreEqual(int.MaxValue, policy.MinimumRsaKeyExchangeBits);
     }
 
+    // The lowest-version setting is asked for once per version, and is still named once (BL-7618).
+    [TestMethod]
+    public void Read_ValuesThatMayNotBeRead_NamesEachOnceWithItsReason()
+    {
+        var policy = WindowsTlsPolicy.Read(new FakeWindowsTlsSettingsReader()
+            .With(WindowsTlsPolicy.DeviceManagementVersionKey, "OverrideMinimumEnabledTLSVersionClient", new SecurityException("not allowed"))
+            .With(WindowsTlsPolicy.LocalKey, "Functions", new UnauthorizedAccessException("denied")));
+
+        CollectionAssert.AreEquivalent(
+            new[]
+            {
+                $@"HKEY_LOCAL_MACHINE\{WindowsTlsPolicy.DeviceManagementVersionKey}\OverrideMinimumEnabledTLSVersionClient: not allowed",
+                $@"HKEY_LOCAL_MACHINE\{WindowsTlsPolicy.LocalKey}\Functions: denied",
+            },
+            policy.UnreadableSettings.ToArray());
+    }
+
+    // Only a refused read counts as a setting that allows nothing; a fault of the reader is not hidden.
+    [TestMethod]
+    public void Read_TheReaderFailsAnotherWay_ThrowsTheFailure() =>
+        Assert.ThrowsExactly<InvalidOperationException>(() => WindowsTlsPolicy.Read(new FakeWindowsTlsSettingsReader().With(Tls12Client, "Enabled", new InvalidOperationException("fault"))));
+
+    [TestMethod]
+    public void Read_ValuesThatCanBeRead_NamesNone() =>
+        Assert.IsEmpty(WindowsTlsPolicy.Read(new FakeWindowsTlsSettingsReader().With(Tls12Client, "Enabled", 0)).UnreadableSettings);
+
     [TestMethod]
     public void ForBuild_TheOpenSslBuild_AllowsEverything() =>
         Assert.AreSame(WindowsTlsPolicy.None, WindowsTlsPolicy.ForBuild(matchesSchannelBuild: false));
