@@ -33,3 +33,4 @@ reuse when the 200 is slow is not measured: measure that first (the recorder may
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 717eb6e1 c271975f.
