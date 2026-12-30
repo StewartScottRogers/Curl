@@ -1,6 +1,6 @@
 # ADR-2039: A broken CONNECT-UDP tunnel ends as the connect it is part of
 
-Decided by Claude under Stewart's delegation, 2026-12-29 (BL-7598, BL-7603). Supersedes ADR-1987, and in part ADR-1986 (its
+Decided by Claude under Stewart's delegation, 2026-12-29 (BL-7598, BL-7603, BL-7627). Supersedes ADR-1987, and in part ADR-1986 (its
 `--connect-timeout` row).
 
 ## Context
@@ -38,6 +38,12 @@ the connect's start, ngtcp2's from the handshake's. ngtcp2's can be seen first o
   `%{num_connects}` and `%{size_header}` count both attempts. curl 8.24.0 did so in 20 runs of each of 24 ways to break
   them, over HTTP/1.1 and HTTP/2 proxies, on Windows and Linux (BL-7603). An attempt that was refused before it opened anything,
   as `--ssh-jump` refuses QUIC, leaves the other's result as it is.
+- A time limit is the exception to the QUIC code (BL-7627). `-m`, and `--connect-timeout` during the TLS handshake inside the
+  tunnel, end the transfer with 28, curl's own `Connection timed out after N milliseconds`. `--connect-timeout` during the wait
+  for the CONNECT reply ends only the TCP attempt (`Proxy CONNECT aborted due to timeout`), and the QUIC code stands: 7 after a
+  refused CONNECT-UDP, 56 after a reset one (55 on Linux when the write met the reset). Measured with curl 8.24.0 over an HTTP/1.1 proxy, 8 runs each on Windows and 10 on Linux. The same
+  clock keeps 28 without a proxy. `%{num_connects}` is each attempt's own count, taken before the code is picked: 2 when both
+  reached the proxy, 1 when it refused the second.
 
 ## Consequences
 

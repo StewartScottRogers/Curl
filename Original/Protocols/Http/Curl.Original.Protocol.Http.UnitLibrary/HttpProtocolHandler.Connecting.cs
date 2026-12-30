@@ -255,7 +255,7 @@ public sealed partial class HttpProtocolHandler
             ResponseHeadersStored = connect.ConnectReplyHeadersStored,
             ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored,
             Timings = new TransferTimings(plan.Started, connect.Timings, null, null, null, failed),
-            ConnectionCount = connect.FirstAttemptConnectionCount + (ReachedAPeer(connect) ? 1 : 0),
+            ConnectionCount = connect.BothAttemptsConnectionCount ?? (ReachedAPeer(connect) ? 1 : 0),
             PeerCertificates = connect.PeerCertificates,
             // Where no request was made, not even an earlier hop's, what the handle kept of its authentication stays as it
             // was, as curl 8.24.0 keeps it (BL-7591, BL-7614).

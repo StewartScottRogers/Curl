@@ -47,11 +47,11 @@ public sealed partial class HttpProtocolHandler
     }
 
     /// <summary>
-    /// What <c>--http3</c> gives when both attempts failed: the QUIC attempt's exit code, with TCP's message when
+    /// What <c>--http3</c> gives when both attempts failed: the exit code <see cref="ExitCodeOfBothFailed" /> picks, with TCP's message when
     /// <paramref name="tcpErrorStands" /> - it failed first while both were running, and QUIC tried no further address
     /// after it (BL-7342) - or QUIC had failed before TCP started, and QUIC's message otherwise (measured with curl
     /// 8.24.0, BL-7129, ADR-1781, BL-7280, ADR-1852), listing the certificates the QUIC attempt refused (BL-7102). Through
-    /// a proxy it is the QUIC attempt's exit code with the TCP attempt's message, and both attempts' connections and reply
+    /// a proxy the message is the TCP attempt's, and both attempts' connections and reply
     /// bytes count (measured with curl 8.24.0 in every way a proxy can break both tunnels, BL-7603, ADR-2039). An attempt the
     /// connector refused before opening anything, as <c>--masque</c> refuses TCP and <c>--ssh-jump</c> QUIC, leaves the
     /// other's result as it is (ADR-1813).
@@ -68,11 +68,20 @@ public sealed partial class HttpProtocolHandler
             return tcpResult;
         }
 
+        CurlExitCode exitCode = ExitCodeOfBothFailed(quicResult, tcpResult);
         return target.Proxy is null
-            ? ConnectResult.Failed(quicResult.ExitCode, (quicEndedAlone || tcpErrorStands ? tcpResult : quicResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
+            ? ConnectResult.Failed(exitCode, (quicEndedAlone || tcpErrorStands ? tcpResult : quicResult).ErrorMessage!, tcpResult.Timings, tcpResult.ConnectionNumber)
                 .WithPeerCertificates(quicResult.PeerCertificates.Count > 0 ? quicResult.PeerCertificates : tcpResult.PeerCertificates)
-            : tcpResult.WithFirstAttempt(quicResult, ConnectionCountOf(quicResult));
+            : tcpResult.WithFirstAttempt(quicResult, exitCode, ConnectionCountOf(quicResult) + ConnectionCountOf(tcpResult));
     }
+
+    // The QUIC attempt's exit code, unless the transfer's own clock ended the TCP one: -m, or --connect-timeout in the TLS
+    // handshake, which curl ends with 28 itself. A --connect-timeout that ends the wait for the CONNECT reply is the TCP
+    // attempt's alone, "Proxy CONNECT aborted due to timeout", and leaves QUIC's code (measured with curl 8.24.0, BL-7627).
+    private static CurlExitCode ExitCodeOfBothFailed(ConnectResult quicResult, ConnectResult tcpResult) =>
+        tcpResult.ExitCode == CurlExitCode.OperationTimedOut && tcpResult.ErrorMessage!.StartsWith(TimedOutLinePrefix, StringComparison.Ordinal)
+            ? tcpResult.ExitCode
+            : quicResult.ExitCode;
 
     /// <summary>
     /// Races TCP against QUIC for <c>--http3</c> with TCP as the preferred first attempt, as curl
