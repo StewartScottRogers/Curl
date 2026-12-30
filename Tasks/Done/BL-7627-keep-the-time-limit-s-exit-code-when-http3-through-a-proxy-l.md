@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.QuicRacing.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.Connecting.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpProtocolHandlerTests.Http3BothTunnelsBroken.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectResult.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/ConnectResultFirstAttemptTests.cs, Documentation/Planning/Decisions/ADR-2039-a-broken-connect-udp-tunnel-ends-as-the-connect-it-is-part-of.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7627 — Keep the time limit's exit code when --http3 through a proxy loses its TCP tunnel to one
 
@@ -26,7 +26,7 @@ A pre-release review found this fault from BL-7603, and it holds v1.0.1. `Connec
 - [x] Curl gives the same exit code and `%{num_connects}` wherever curl always gives the same one, including a proxy that accepts the first connection and stalls until `--connect-timeout` and refuses the second.
 - [x] Unit tests pin them, and `Http3QuicFailsHalfWayThroughTheConnectTimeout_GivesTcpTheOtherHalf` still passes.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -50,3 +50,4 @@ Measured by session lane 3 on 2026-12-29 with curl 8.24.0 (official Windows buil
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 0cad3073 d669a1f0 ad2991ce c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

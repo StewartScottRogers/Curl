@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7630 — Name a refused handshake with --cert from a file as curl's Schannel build does over TLS 1.2
 
@@ -39,3 +39,4 @@ gained a synchronous `Write`, which `SslStream` uses for a refusing alert.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 66ee4136 3f2ff4aa e5413fb2.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7606 — Count the header bytes of a CONNECT reply that stalls until --connect-timeout as curl does
 
@@ -26,7 +26,7 @@ Left over from BL-7599, whose Notes hold the measurements. For an FTP data conne
 - [x] The BL-7587 and BL-7599 cases still match.
 - [x] Unit tests pin the counts.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 - Commit: the `fix(networking): BL-7606` commit. Cause: a CONNECT reply a time limit cut short counted every ended line; curl 8.24.0 takes a line only once a byte of the next has arrived that does not fold onto it. ADR-2037 amended; no new ADR.
@@ -40,3 +40,4 @@ Left over from BL-7599, whose Notes hold the measurements. For an FTP data conne
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 47022065 72a959b2 a14c359b c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

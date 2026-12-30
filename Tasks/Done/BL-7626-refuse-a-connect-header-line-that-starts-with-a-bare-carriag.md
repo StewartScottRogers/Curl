@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7626 — Refuse a CONNECT header line that starts with a bare carriage return, as curl does
 
@@ -28,7 +28,7 @@ Found by the second review before `v1.0.1` (2026-12-29); `v1.0.0` has it too.
 - [x] Both cases are measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, `%{http_connect}` and stderr are the same; a unit test pins each.
 - [x] The empty line that ends a head, as CRLF and as a bare LF, still ends it.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 - Cause 1: `HoldsStrayCarriageReturn` skipped a line whose first byte is the CR. Cause 2: a refused continuation line kept the line it continues; curl holds that line back, so `-D` and `%{size_header}` lose it, `-v` shows the two joined, and a lost status line leaves `%{http_connect}` 000. The same held for a NUL byte, fixed with it.
@@ -40,3 +40,4 @@ Found by the second review before `v1.0.1` (2026-12-29); `v1.0.0` has it too.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: d2954e3e 06315927 c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

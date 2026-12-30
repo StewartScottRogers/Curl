@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7609 — Count a proxy Digest login after a refused answer as each platform's curl does
 
@@ -26,7 +26,7 @@ Left over from BL-7596, which settled the server login: the Windows (SSPI) build
 - [x] The Windows sequences of BL-7596 still match.
 - [x] Unit tests pin each platform's answer.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -55,3 +55,4 @@ login across a refused CONNECT.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: c7ee7078 84fa382a 944dd7db c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

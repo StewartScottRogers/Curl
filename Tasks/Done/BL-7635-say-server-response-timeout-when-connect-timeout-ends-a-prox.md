@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitLibrary, Original/Protocols/Ftp/Curl.Original.Protocol.Ftp.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7635 — Say server response timeout when --connect-timeout ends a proxied FTP data connection's CONNECT, as curl does
 
@@ -24,7 +24,7 @@ Measured in BL-7634 (Windows only, loopback proxy, `-p -x`, `--connect-timeout 1
 
 - [x] stderr and `-v` output match curl 8.24.0 for a stalled data CONNECT ended by `--connect-timeout`, pinned by a unit test.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Measured in BL-7634 (Windows only, loopback proxy, `-p -x`, `--connect-timeout 1
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: f795d437 c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7631 — Say the connection was reset when an imaps handshake is refused and reset at once on Windows
 
@@ -36,3 +36,4 @@ curl's in 26 of 28 cases; ADR-1558's BL-7631 addition names the other two. Exist
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 90202843 3f2ff4aa ee6985c8.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

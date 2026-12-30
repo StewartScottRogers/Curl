@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7632 — Drop the line a CONNECT reply was cut in the middle of folding, as curl does
 
@@ -24,7 +24,7 @@ Found beside BL-7626, measured with curl 8.24.0 on Windows and Linux: for `HTTP/
 
 - [x] A close in the middle of a continuation of a field, and of the status line, is measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, write-outs and stderr are the same; a unit test pins each.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -37,3 +37,4 @@ Found beside BL-7626, measured with curl 8.24.0 on Windows and Linux: for `HTTP/
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 763f3b7e c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

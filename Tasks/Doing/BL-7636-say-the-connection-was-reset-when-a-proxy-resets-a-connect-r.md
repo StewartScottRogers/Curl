@@ -22,9 +22,9 @@ Found beside BL-7632. Measured 2026-12-29, curl 8.24.0 Windows build (Linux not 
 
 ## Acceptance criteria
 
-- [x] - [x] A reset after the first line, both at once and after curl has read the bytes, is measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output and stderr are the same; a unit test pins each.
+- [x] A reset after the first line, both at once and after curl has read the bytes, is measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output and stderr are the same; a unit test pins each.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
