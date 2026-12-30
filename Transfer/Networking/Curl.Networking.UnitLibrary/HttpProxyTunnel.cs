@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 
 using Curl.Protocol.Abstractions;
@@ -212,7 +213,15 @@ internal static class HttpProxyTunnel
     /// </param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The reply.</returns>
-    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken)
+    public static ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, CancellationToken cancellationToken) =>
+        ReadReplyAsync(connection, forConnectUdp, ignoresHeaderLinesWithoutColon, resendsOnSameConnection, new ConnectReplyHeadOutput(null), cancellationToken);
+
+    /// <summary>
+    /// Reads the proxy's reply to CONNECT as <see cref="ReadReplyAsync(IConnection, bool, bool, bool, CancellationToken)" /> does,
+    /// writing its status line to <paramref name="headOutput" /> as soon as that line has ended (BL-7619).
+    /// </summary>
+    /// <returns>As the other overload, or the exit 23 reply when the status line could not be written.</returns>
+    public static async ValueTask<HttpProxyTunnelReply> ReadReplyAsync(IConnection connection, bool forConnectUdp, bool ignoresHeaderLinesWithoutColon, bool resendsOnSameConnection, ConnectReplyHeadOutput headOutput, CancellationToken cancellationToken)
     {
         var header = new List<byte>();
         var oneByte = new byte[1];
@@ -225,6 +234,11 @@ internal static class HttpProxyTunnel
                 if (ReplyAfterLatestByte(header, ref lineStart, forConnectUdp, ignoresHeaderLinesWithoutColon) is { } reply)
                 {
                     return reply;
+                }
+
+                if (await headOutput.WriteStatusLineAsync(header, lineStart).ConfigureAwait(false) is { } writeFailure)
+                {
+                    return writeFailure;
                 }
             }
         }
@@ -239,11 +253,24 @@ internal static class HttpProxyTunnel
         }
         catch (OperationCanceledException canceled) when (lineStart > 0)
         {
-            canceled.Data[CutShortReplyKey] = GivenUpReply(header, lineStart, ConnectAbortedMessage);
+            canceled.Data[CutShortReplyKey] = GivenUpReply(header, TakenByCurl(header, lineStart), ConnectAbortedMessage);
             throw;
         }
 
         return GivenUpReply(header, lineStart, ConnectAbortedMessage) with { HeadWasCutByClose = true };
+    }
+
+    // How many of the ended lines' bytes curl has taken: a line with its continuations is taken once a byte of the next
+    // line has arrived, so a time limit leaves the last one out until then (BL-7606).
+    private static int TakenByCurl(List<byte> header, int endedBytes)
+    {
+        var taken = endedBytes;
+        while (taken > 0 && !ConnectReplyHeadOutput.IsFollowedByANewLine(header, taken))
+        {
+            taken = CollectionsMarshal.AsSpan(header)[..(taken - 1)].LastIndexOf((byte)'\n') + 1;
+        }
+
+        return taken;
     }
 
     // Where a cancellation that came in the middle of a reply's head carries the lines that had ended.
@@ -257,16 +284,22 @@ internal static class HttpProxyTunnel
         canceled.Data[CutShortReplyKey] as HttpProxyTunnelReply?;
 
     // The exit 56 reply for a head that did not end: curl 8.24.0 keeps the status and the lines that had ended
-    // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564).
+    // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564). One cut in the middle of a
+    // continuation takes the lines it continues with it, which curl was still holding (measured, BL-7632).
     private static HttpProxyTunnelReply GivenUpReply(List<byte> header, int lineStart, string message)
     {
-        var endedLines = header[..lineStart];
-        return new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
+        var keptBytes = IsCutInAContinuation(header, lineStart) ? StartOfFoldedLine(header, lineStart) : lineStart;
+        var endedLines = header[..keptBytes];
+        return new(keptBytes == 0 ? 0 : ParseStatusCode(header), message)
         {
             Head = endedLines.ToArray(),
             ProxyAuthenticate = [.. HeaderFields(endedLines).Where(field => field.Name.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)).Select(field => field.Value)],
         };
     }
+
+    // Whether the line from lineStart has begun, not ended, and starts with a space or tab.
+    private static bool IsCutInAContinuation(List<byte> header, int lineStart) =>
+        lineStart < header.Count && header[^1] != '\n' && header[lineStart] is (byte)' ' or (byte)'\t';
 
     // Whether the read failed before the reply's first line ended: a socket reset then discards
     // whatever the system had buffered, which curl's one large read would have lost whole, so it
@@ -420,28 +453,42 @@ internal static class HttpProxyTunnel
     /// </summary>
     internal const string CarriageReturnInHeader = "Carriage return found in header";
 
-    // A line with a CR that is neither its first byte nor the one before its LF; curl 8.24.0 refuses the first line for
-    // one as it does a later line, before it looks for a status (measured, BL-7581).
+    // A line with a CR anywhere but just before its LF, its first byte included; curl 8.24.0 refuses the first line for
+    // one as it does a later line, before it looks for a status (measured, BL-7581, BL-7626).
     private static bool HoldsStrayCarriageReturn(List<byte> header, int lineStart)
     {
-        if (header[lineStart] == '\r')
-        {
-            return false;
-        }
-
         var carriageReturn = header.IndexOf((byte)'\r', lineStart);
         return carriageReturn >= 0 && carriageReturn != header.Count - 2;
     }
 
     // The exit 8 reply for a header line holding a refused byte: curl 8.24.0 writes the line to -v and keeps the
-    // status of the lines before it, which are the head (measured, STD-564).
-    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message) =>
-        new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
+    // status of the lines before it, which are the head (measured, STD-564). It holds a line back until the next one
+    // shows it is not folded, so a refused continuation takes the lines it continues with it: -v shows them as one
+    // line, the head does not hold them, and a status line lost that way leaves no status (measured, BL-7626).
+    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message)
+    {
+        var refusedStart = StartOfFoldedLine(header, lineStart);
+        var refused = header[refusedStart..].ToArray();
+        return new(refusedStart == 0 ? 0 : ParseStatusCode(header), message)
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
-            Head = header[..lineStart].ToArray(),
-            RefusedLine = header[lineStart..].ToArray(),
+            Head = header[..refusedStart].ToArray(),
+            RefusedLine = refusedStart == lineStart ? refused : ConnectTunnelVerboseLines.UnfoldedHead(refused),
         };
+    }
+
+    // Where the line that the line at lineStart belongs to begins: lineStart itself, unless it starts with a space
+    // or tab and so continues an earlier one.
+    private static int StartOfFoldedLine(List<byte> header, int lineStart)
+    {
+        var start = lineStart;
+        while (start > 0 && header[start] is (byte)' ' or (byte)'\t')
+        {
+            start = header.LastIndexOf((byte)'\n', start - 2) + 1;
+        }
+
+        return start;
+    }
 
     // The line from lineStart to the LF just read follows the status line, does not start with
     // a space or tab, and holds no colon: curl's header list refuses it.

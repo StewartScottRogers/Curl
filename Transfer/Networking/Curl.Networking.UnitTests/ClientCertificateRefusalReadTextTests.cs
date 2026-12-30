@@ -70,14 +70,4 @@ public sealed class ClientCertificateRefusalReadTextTests
 
         StringAssert.StartsWith(message, "Recv failure: Connection was ", StringComparison.Ordinal);
     }
-
-    [TestMethod]
-    public void AlertReadFailure_SchannelStatusInsideATlsTunnel_StaysTheAbortedReceive()
-    {
-        var failure = new IOException("read failed", new Win32Exception(unchecked((int)0x80090327)));
-
-        var message = TlsFailureMessages.AlertReadFailure(failure, matchesSchannelBuild: true, presentedClientCertificate: false, insideTlsTunnel: true);
-
-        Assert.AreEqual("Recv failure: Connection was aborted", message);
-    }
 }

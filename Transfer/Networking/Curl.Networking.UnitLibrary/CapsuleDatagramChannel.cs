@@ -30,7 +30,7 @@ namespace Curl.Networking;
 /// <param name="reportInfo">Takes curl's <c>-v</c> line for a capsule that fails the receive, or <see langword="null" /> to write none.</param>
 /// <param name="isOverHttp2">
 /// Whether <paramref name="connection" /> is a stream on an HTTP/2 proxy, where curl 8.24.0 ends a failed write with exit 56 as
-/// a failed read (measured, BL-7598): the write then throws a <see cref="UdpTunnelBrokenException" />, not an <see cref="IOException" />.
+/// a failed read (measured, BL-7598): the write then throws the read's <see cref="SocketException" />, not an <see cref="IOException" />.
 /// </param>
 internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint serverEndPoint, bool dropsUnknownCapsules = false, Action<string>? reportInfo = null, bool isOverHttp2 = false) : IDatagramChannel
 {
@@ -48,6 +48,9 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
     private int _receivedCount;
     private ulong _skipRemaining;
     private int _disposed;
+
+    /// <summary>Gets the failed read or write that broke the tunnel, or <see langword="null" /> while none has.</summary>
+    internal UdpTunnelBreak? Break { get; private set; }
 
     /// <summary>What <see cref="DecodeDatagram" /> found: curl's <c>CURLcode</c> for the decode.</summary>
     internal enum DecodeStatus
@@ -158,7 +161,7 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         }
         catch (IOException exception) when (isOverHttp2)
         {
-            throw new UdpTunnelBrokenException(exception, isWrite: true);
+            throw BrokenBy(exception, isWrite: true);
         }
         finally
         {
@@ -396,7 +399,14 @@ internal sealed class CapsuleDatagramChannel(IConnection connection, EndPoint se
         }
         catch (IOException exception)
         {
-            throw new UdpTunnelBrokenException(exception, isWrite: false);
+            throw BrokenBy(exception, isWrite: false);
         }
+    }
+
+    // Exactly a SocketException: coap and dns take a subclass for a refused UDP port, exit 7 (DatagramAddressWalk.IsPortUnreachable, BL-7612).
+    private SocketException BrokenBy(IOException failure, bool isWrite)
+    {
+        Break = new UdpTunnelBreak(failure, isWrite);
+        return new SocketException((int)SocketError.ConnectionReset, failure.Message);
     }
 }

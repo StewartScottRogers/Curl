@@ -7,20 +7,32 @@ namespace Curl.Extended.Protocol.DnsQuery.UnitTests.Transport.Quic;
 
 /// <summary>
 /// A datagram channel wired to an in-memory <see cref="QuicTestServer" /> that plays a DoQ server: every client
-/// bidirectional stream the client ends with FIN is handed to <see cref="Answer" />, and the frames it returns go
-/// back to the client in one 1-RTT packet. Keeps what the client sent on each stream and the CONNECTION_CLOSE it ended with.
+/// bidirectional stream the client ends with FIN is handed to <see cref="Answer" /> once, however often a probe
+/// timeout resends it, and the frames it returns go back to the client in one 1-RTT packet. Keeps what the client sent
+/// on each stream and the CONNECTION_CLOSE it ended with.
 /// </summary>
 internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
 {
     private readonly Channel<byte[]> inbound = Channel.CreateUnbounded<byte[]>();
     private readonly Lock gate = new();
     private int framesSeen;
+    private readonly List<byte[]> held = [];
 
     /// <summary>Gets the frames the server answers a finished query stream with.</summary>
     public Func<ulong, byte[], QuicFrame[]> Answer { get; init; } = (_, _) => [];
 
-    /// <summary>Gets the bytes the client sent on each stream, by stream ID, in the order the streams finished.</summary>
+    /// <summary>Gets the bytes the client sent on each stream, one entry a stream, in the order the streams finished.</summary>
     public List<(ulong StreamId, byte[] Query)> Queries { get; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether everything the server says once the first query has finished, its
+    /// acknowledgement among it, is held back until the client has sent the query a second time, as a late
+    /// acknowledgement is: the client's probe timeout resends it.
+    /// </summary>
+    public bool HoldFirstQueryAnswers { get; init; }
+
+    /// <summary>Gets how many STREAM frames with FIN the client has sent, resent ones among them.</summary>
+    public int FinFramesReceived { get; private set; }
 
     /// <summary>Gets the CONNECTION_CLOSE the client sent, if any.</summary>
     public QuicConnectionCloseFrame? Close { get; private set; }
@@ -31,12 +43,20 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     {
         lock (gate)
         {
-            foreach (byte[] answer in server.Receive(datagram.ToArray()))
+            List<byte[]> answers = [.. server.Receive(datagram.ToArray())];
+            answers.AddRange(AnswerFinishedStreams());
+            if (HoldFirstQueryAnswers && FinFramesReceived == 1)
+            {
+                held.AddRange(answers);
+                return ValueTask.CompletedTask;
+            }
+
+            foreach (byte[] answer in held.Concat(answers))
             {
                 inbound.Writer.TryWrite(answer);
             }
 
-            AnswerFinishedStreams();
+            held.Clear();
         }
 
         return ValueTask.CompletedTask;
@@ -51,20 +71,28 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private void AnswerFinishedStreams()
+    private List<byte[]> AnswerFinishedStreams()
     {
+        List<byte[]> datagrams = [];
         List<QuicFrame> frames = [.. server.ClientPackets.Where(packet => packet.Type == QuicPacketType.OneRtt).SelectMany(packet => packet.Frames)];
         Close ??= frames.OfType<QuicConnectionCloseFrame>().FirstOrDefault();
         foreach (QuicStreamFrame finished in frames.Skip(framesSeen).OfType<QuicStreamFrame>().Where(frame => frame.IsFin))
         {
+            FinFramesReceived++;
+            if (Queries.Any(asked => asked.StreamId == finished.StreamId))
+            {
+                continue;
+            }
+
             byte[] query = [.. frames.OfType<QuicStreamFrame>().Where(frame => frame.StreamId == finished.StreamId).OrderBy(frame => frame.Offset).DistinctBy(frame => frame.Offset).SelectMany(frame => frame.Data.ToArray())];
             Queries.Add((finished.StreamId, query));
             if (Answer(finished.StreamId, query) is { Length: > 0 } answer)
             {
-                inbound.Writer.TryWrite(server.Protect(QuicPacketType.OneRtt, answer));
+                datagrams.Add(server.Protect(QuicPacketType.OneRtt, answer));
             }
         }
 
         framesSeen = frames.Count;
+        return datagrams;
     }
 }

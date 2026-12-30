@@ -218,6 +218,13 @@ public sealed record HttpRequestOptions
     public string? KeptProxyDigestAuthorization { get; init; }
 
     /// <summary>
+    /// Gets the challenges the handle's previous transfer left unanswered at a forward proxy
+    /// (<see cref="TransferReport.ProxyChallengesLeftUnanswered" />), which the first request answers when it goes through
+    /// that same host and port and no kept answer is sent; <see langword="null" /> for none (BL-7622).
+    /// </summary>
+    public UnansweredProxyChallenges? KeptProxyChallenges { get; init; }
+
+    /// <summary>
     /// Gets the scheme a forward proxy picked in an earlier hop or <c>--retry</c> attempt of the transfer, its
     /// <see cref="TransferReport.ProxyAuthSchemePicked" />, or <see cref="HttpAuthSchemes.None" /> for none: Basic is
     /// then sent to the proxy before any challenge, as curl 8.24.0 does (measured, BL-7542).

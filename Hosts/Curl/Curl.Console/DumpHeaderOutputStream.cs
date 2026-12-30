@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using System.Text;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Console;
 
@@ -23,6 +24,20 @@ namespace Curl.Console;
 /// </remarks>
 internal sealed class DumpHeaderOutputStream(Stream destination, string headerFile, Stream? failureReportOutput) : Stream
 {
+    /// <summary>
+    /// Gets a value indicating whether a failed write is a callback that took no bytes, with no failure line: curl 8.24.0's
+    /// OpenSSL build with <c>-D -</c>, which says <c>Failure writing output to destination, passed N returned 0</c>
+    /// (measured with standard output on <c>/dev/full</c> and on a pipe whose reader has ended, BL-7621). Its Schannel build, and every build with
+    /// a named file, prints the failure line.
+    /// </summary>
+    public bool FailsAsShortWrite { get; init; }
+
+    /// <summary>
+    /// Gets the length of the first write that failed as a short write, or <see langword="null" /> when none did. The
+    /// runner words the transfer's failure from it, for the handlers that report a failed header write their own way.
+    /// </summary>
+    public int? ShortWriteLength { get; private set; }
+
     /// <inheritdoc />
     public override bool CanRead => false;
 
@@ -60,6 +75,13 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
     /// <inheritdoc />
     public override void SetLength(long value) => throw new NotSupportedException();
 
+    private OutputWriteFailedException ShortWrite(int length, IOException failure)
+    {
+        ShortWriteLength ??= length;
+
+        return new OutputWriteFailedException(0, failure.Message);
+    }
+
     /// <inheritdoc />
     /// <exception cref="IOException">The destination failed the write or its flush.</exception>
     public override void Write(byte[] buffer, int offset, int count)
@@ -68,6 +90,10 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
         {
             destination.Write(buffer, offset, count);
             destination.Flush();
+        }
+        catch (IOException exception) when (FailsAsShortWrite)
+        {
+            throw ShortWrite(count, exception);
         }
         catch (IOException)
         {
@@ -94,6 +120,10 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
             await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
 
             return;
+        }
+        catch (IOException exception) when (FailsAsShortWrite)
+        {
+            throw ShortWrite(buffer.Length, exception);
         }
         catch (IOException exception)
         {

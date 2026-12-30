@@ -474,6 +474,9 @@ public sealed class HttpProxyTunnelTests
     [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\r\n\r\n", "Carriage return found in header", "X: a\rb\r\n")]
     [DataRow("HTTP/1.1 200 OK\r\nX: a\r\r\n\r\n", "Carriage return found in header", "X: a\r\r\n")]
     [DataRow("HTTP/1.1 200 OK\r\nX: a\rb\n\r\n", "Carriage return found in header", "X: a\rb\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\rX: y\r\n\r\n", "Carriage return found in header", "\rX: y\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\r\r\n\r\n", "Carriage return found in header", "\r\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n\rX\n\r\n", "Carriage return found in header", "\rX\n")]
     public async Task ReadReplyAsync_WhenAHeaderLineIsRefusedForAByte_KeepsTheStatusAndTheLineForVerbose(string reply, string message, string line)
     {
         // STD-564, measured with curl 8.24.0: %{http_connect} is 200 and -v shows the refused line.
@@ -487,6 +490,71 @@ public sealed class HttpProxyTunnelTests
         Assert.AreEqual(message, result.FailureMessage);
         Assert.AreEqual(line, Encoding.Latin1.GetString(result.RefusedLine.Span));
         Assert.IsFalse(result.OpensTunnel);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\n a\rb\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK a\rb\r\n", DisplayName = "folded onto the status line")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\r\n b\rc\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK a b\rc\r\n", DisplayName = "the second line folded onto it")]
+    [DataRow("HTTP/1.1 200 OK\r\n\t\r\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK \r\r\n", DisplayName = "folded with a tab")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\0b\r\n\r\n", "NUL byte in header", 0, "", "HTTP/1.1 200 OK a\0b\r\n", DisplayName = "a NUL folded onto the status line")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\rc\r\n\r\n", "Carriage return found in header", 200, "HTTP/1.1 200 OK\r\n", "X: a b\rc\r\n", DisplayName = "folded onto a field")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\nY: b\r\n c\0d\r\n\r\n", "NUL byte in header", 200, "HTTP/1.1 200 OK\r\nX: a\r\n", "Y: b c\0d\r\n", DisplayName = "a NUL folded onto a second field")]
+    public async Task ReadReplyAsync_WhenAFoldedLineIsRefusedForAByte_DropsTheLineItContinues(string reply, string message, int statusCode, string head, string line)
+    {
+        // curl 8.24.0 holds a line back until the next one shows it is not folded, so a refused continuation takes
+        // the line with it (measured on Windows and Linux, BL-7626).
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        ArrangeReply(reply);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(statusCode, result.StatusCode);
+        Assert.AreEqual(message, result.FailureMessage);
+        Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
+        Assert.AreEqual(line, Encoding.Latin1.GetString(result.RefusedLine.Span));
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b", 200, "HTTP/1.1 200 OK\r\n", DisplayName = "in a field's continuation")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n ", 200, "HTTP/1.1 200 OK\r\n", DisplayName = "after the continuation's blank")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\r", 200, "HTTP/1.1 200 OK\r\n", DisplayName = "after the continuation's carriage return")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\r\n\tc", 200, "HTTP/1.1 200 OK\r\n", DisplayName = "in a second continuation")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\nY: b\r\n c", 200, "HTTP/1.1 200 OK\r\nX: a\r\n", DisplayName = "in a second field's continuation")]
+    [DataRow("HTTP/1.1 407 No\r\nProxy-Authenticate: Basic\r\n x", 407, "HTTP/1.1 407 No\r\n", DisplayName = "in a challenge's continuation")]
+    [DataRow("HTTP/1.1 200 OK\r\n fol", 0, "", DisplayName = "in the status line's continuation")]
+    [DataRow("HTTP/1.1 200 OK\r\n\t", 0, "", DisplayName = "after the status line continuation's tab")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\r\n b", 0, "", DisplayName = "in the status line's second continuation")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\r\n", 200, "HTTP/1.1 200 OK\r\nX: a\r\n b\r\n", DisplayName = "after a continuation that ended")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\nY", 200, "HTTP/1.1 200 OK\r\nX: a\r\n", DisplayName = "in a line that is no continuation")]
+    public async Task ReadReplyAsync_WhenTheProxyClosesInTheMiddleOfAContinuation_DropsTheLineItContinues(string reply, int statusCode, string head)
+    {
+        // curl 8.24.0 holds a line back until the next one shows it is not folded (measured on Windows and Linux, BL-7632).
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        ArrangeReply(reply);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+        AssertGivenUpHead(head, statusCode, result);
+        Assert.IsEmpty(result.ProxyAuthenticate);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n ", 200, "HTTP/1.1 200 OK\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\n ", 0, "")]
+    public async Task ReadReplyAsync_WhenALineGrowsTooLargeInAContinuation_DropsTheLineItContinues(string start, int statusCode, string head)
+    {
+        // curl 8.24.0, measured on Windows and Linux, BL-7632.
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(start + new string('b', 20000)));
+        ArrangeReply(start);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual("CONNECT response too large", result.FailureMessage);
+        AssertGivenUpHead(head, statusCode, result);
     }
 
     [TestMethod]

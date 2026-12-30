@@ -10,8 +10,11 @@ namespace Curl.Console;
 /// </summary>
 /// <param name="inner">The opened <c>-T</c> file.</param>
 /// <param name="sizeBeforeTrace">The file's size before the trace file opened.</param>
-internal sealed class UploadSizedBeforeTraceStream(Stream inner, long sizeBeforeTrace) : Stream
+internal sealed class UploadSizedBeforeTraceStream(Stream inner, long sizeBeforeTrace) : Stream, Curl.Protocol.Abstractions.IContentAtHandSource
 {
+    /// <inheritdoc />
+    public bool IsContentAtHand => inner is FileStream { CanSeek: true };
+
     /// <inheritdoc />
     public override bool CanRead => true;
 

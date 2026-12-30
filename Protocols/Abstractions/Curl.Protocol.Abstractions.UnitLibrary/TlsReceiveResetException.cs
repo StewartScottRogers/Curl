@@ -14,4 +14,7 @@ public sealed class TlsReceiveResetException(IOException failure, IReadOnlyList<
 
     /// <inheritdoc />
     public IReadOnlyList<string> RefusedSendVerboseLines { get; init; } = [];
+
+    /// <inheritdoc />
+    public TlsMessageEvent? RefusedSendRecordHeader { get; init; }
 }

@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Curl.Cli;
 
 namespace Curl.Api;
 
@@ -9,9 +11,12 @@ namespace Curl.Api;
 /// packed README that opens with the same statement.
 /// </summary>
 [TestClass]
-public sealed class SurlyPackageMetadataTests
+public sealed partial class SurlyPackageMetadataTests
 {
     private static readonly string[] ProjectNames = ["Curl.Api", "Libcurl", "Curl.Mcp", "Curl.Console"];
+
+    [GeneratedRegex(@"\b(?:lib)?curl(?:/| )(\d+\.\d+\.\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex NamedCurlVersion();
 
     private static string PackagingPath(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "SurlyPackaging", fileName);
@@ -122,6 +127,27 @@ public sealed class SurlyPackageMetadataTests
         StringAssert.Contains(readme, "dotnet tool install -g Surly.Curl");
         Assert.IsFalse(readme.Contains("--prerelease", StringComparison.Ordinal), "a release installs without --prerelease (ADR-2041)");
         StringAssert.Contains(readme, "shadow the system curl on PATH");
+    }
+
+    [TestMethod]
+    public void PackedReadmesAndDescriptions_NameNoCurlVersionButTheOneCurlVGives()
+    {
+        string version = CurlVersionText.Lines(isWindows: true, isMacOS: false)[0].Split(' ')[1];
+        // The repository's own README.md goes into every curl archive of a release.
+        IEnumerable<(string Text, string Source)> texts = ProjectNames
+            .SelectMany(name => new (string, string)[]
+            {
+                (File.ReadAllText(PackagingPath(name + ".README.md")), name + " README.md"),
+                ((string)Properties(name).Element("Description")!, name + " Description"),
+            })
+            .Append((File.ReadAllText(PackagingPath("Archive.README.md")), "root README.md"));
+
+        foreach ((string text, string source) in texts)
+        {
+            string[] named = [.. NamedCurlVersion().Matches(text).Select(match => match.Groups[1].Value).Distinct()];
+
+            CollectionAssert.AreEqual(new[] { version }, named, $"{source} names {string.Join(", ", named)}");
+        }
     }
 
     [TestMethod]

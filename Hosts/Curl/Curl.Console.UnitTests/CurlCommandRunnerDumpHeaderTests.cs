@@ -237,7 +237,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
     {
         FailingWriteStream closedStandardOutput = new();
 
-        int exitCode = await RunAsync(["-sS", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput);
+        int exitCode = await RunAsync(["-sS", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput, runsOnWindows: true);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
         Diagnostics.Diff(
@@ -249,6 +249,18 @@ public sealed class CurlCommandRunnerDumpHeaderTests
             "curl: Failed writing headers to -" + NewLine
             + "curl: (23) client returned ERROR on write of 20 bytes" + NewLine,
             StandardErrorText);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_DumpHeaderToFailingStandardOutputOffWindows_FailsAsAShortWriteWithNoFailedWritingLine()
+    {
+        FailingWriteStream closedStandardOutput = new();
+
+        int exitCode = await RunAsync(["-sS", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput);
+
+        Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual("curl: (23) Failure writing output to destination, passed 20 returned 0" + NewLine, StandardErrorText);
     }
 
     [TestMethod]
@@ -275,7 +287,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
     {
         FailingWriteStream closedStandardOutput = new() { WritesToFail = 0, FailsFlush = true };
 
-        int exitCode = await RunAsync(["-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput);
+        int exitCode = await RunAsync(["-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput, runsOnWindows: true);
 
         Diagnostics.Assert("exit code", 23, exitCode);
         Diagnostics.Assert(
@@ -291,7 +303,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
     {
         FailingWriteStream closedStandardOutput = new();
 
-        int exitCode = await RunAsync(["-v", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput);
+        int exitCode = await RunAsync(["-v", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput, runsOnWindows: true);
 
         Diagnostics.Assert("exit code", (int)CurlExitCode.WriteError, exitCode);
         Diagnostics.Diff(
@@ -300,11 +312,8 @@ public sealed class CurlCommandRunnerDumpHeaderTests
             Lf(StandardErrorText));
         Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
         Assert.AreEqual(
-            "curl: Failed writing headers to -" + NewLine
-            + "* client returned ERROR on write of 20 bytes" + "\n"
-            + "* closing connection #0" + "\n"
-            + "curl: (23) client returned ERROR on write of 20 bytes" + NewLine,
-            StandardErrorText);
+            "curl: Failed writing headers to -\n* client returned ERROR on write of 20 bytes\n* closing connection #0\ncurl: (23) client returned ERROR on write of 20 bytes\n",
+            Lf(StandardErrorText));
     }
 
     [TestMethod]
@@ -312,7 +321,7 @@ public sealed class CurlCommandRunnerDumpHeaderTests
     {
         FailingWriteStream closedStandardOutput = new();
 
-        int exitCode = await RunAsync(["-s", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput);
+        int exitCode = await RunAsync(["-s", "-D", "-", "-o", "body.txt", SourceUrl], fileHandler, standardOutput: closedStandardOutput, runsOnWindows: true);
 
         Diagnostics.Assert("exit code", 23, exitCode);
         Diagnostics.Diff("stderr", string.Empty, StandardErrorText);
@@ -353,6 +362,33 @@ public sealed class CurlCommandRunnerDumpHeaderTests
     private static string Lf(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     private string WrittenText(string path) => Encoding.ASCII.GetString(outputFiles.Written[path].ToArray());
+
+    // FTP and IMAP word a failed header write their own way, and POP3 and SMTP let it out of the handler; the
+    // OpenSSL build of curl words them all the same (measured 2026-12-29, BL-7621).
+    [TestMethod]
+    [DataRow(false, DisplayName = "handler words its own failure")]
+    [DataRow(true, DisplayName = "handler lets the failure out")]
+    public async Task RunAsync_HeaderWriteFailsOffWindows_FailsAsAShortWriteWhateverTheHandlerDoes(bool letsFailureOut)
+    {
+        RecordingProtocolHandler handler = new("ftp", async context =>
+        {
+            try
+            {
+                await context.HeaderOutput!.WriteAsync("220 hi\r\n"u8.ToArray(), context.CancellationToken);
+            }
+            catch (IOException) when (!letsFailureOut)
+            {
+                return TransferResult.Failure(CurlExitCode.WriteError, "its own words");
+            }
+
+            return TransferResult.Success(0);
+        });
+
+        int exitCode = await RunAsync(["-sS", "-D", "-", "ftp://example.test/x"], handler, standardOutput: new FailingWriteStream());
+
+        Assert.AreEqual((int)CurlExitCode.WriteError, exitCode);
+        Assert.AreEqual("curl: (23) Failure writing output to destination, passed 8 returned 0" + NewLine, StandardErrorText);
+    }
 
     private async Task<int> RunAsync(
         IReadOnlyList<string> arguments,

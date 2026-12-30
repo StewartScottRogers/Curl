@@ -15,6 +15,7 @@
                        ?tree=../fixtures/tree.json against .github/gource/serve.cs
     ?status=url        fetch this URL instead of the board branch's status.json, e.g.
                        ?status=../fixtures/status.json
+                       ?completed=../fixtures/completed.json
     ?now=ISO-8601      pin the clock the page reads (the refresh stamp, run times,
                        heartbeat ages and staleness)
     ?auditBranch=name  branch the Audit tab reads findings from (default audit)
@@ -92,6 +93,21 @@
   #messages p { margin: 6px 0; padding: 6px 10px; border-radius: 4px; }
   #messages p.warning { border: 1px solid var(--warn); }
   #messages p.error { border: 1px solid var(--bad); }
+  #completed { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 8px; --bar: #2a78d6; }
+  @media (prefers-color-scheme: dark) { #completed { --bar: #3987e5; } }
+  #completed h2 { font-size: 15px; margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+  #completed h2 span { font-weight: 400; }
+  #completed .plot { position: relative; display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 18px 0 0; border-bottom: 1px solid var(--line); }
+  #completed .day { flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+  #completed .day i { display: block; width: 100%; max-width: 24px; background: var(--bar); border-radius: 4px 4px 0 0; }
+  #completed .day:hover { background: var(--card); }
+  #completed .peak { position: absolute; left: 0; right: 0; top: 0; border-top: 1px solid var(--line); }
+  #completed .peak span { position: absolute; left: 0; bottom: 0; font-size: 12px; }
+  #completed .tip { position: absolute; top: -18px; transform: translateX(-50%); white-space: nowrap; font-size: 12px; pointer-events: none; }
+  #completed .axis { display: flex; justify-content: space-between; font-size: 12px; margin: 2px 0 4px; }
+  #completed table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  #completed td { padding: 1px 12px 1px 0; }
+  #completed td + td { text-align: right; font-variant-numeric: tabular-nums; }
   #lanes:empty { display: none; }
   #lanes { margin-top: 12px; }
   #lanes > p { margin: 6px 0; }
@@ -167,6 +183,7 @@
 </nav>
 <div id="messages"></div>
 <div id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks">
+<section id="completed" aria-label="Tasks completed per day" hidden></section>
 <section id="lanes"></section>
 <main id="board"></main>
 </div>
@@ -281,6 +298,89 @@ function now() { return pinnedNow || new Date(); }
 function resolveOverride(name, fallback) {
   const value = params.get(name);
   return value ? new URL(value, location.href).href : fallback;
+}
+
+// Tasks completed per day, read from completed.json beside the page: {"schema":1,"days":{"2026-09-25":12}}.
+// The Gource workflow counts it from the completed: line of each file under Tasks/Done. It is a
+// static file, not an API call, so it is not one of the sources and costs no rate limit.
+const completedUrl = resolveOverride('completed', 'completed.json');
+let completedText = null;
+
+// Every day from the first to the last counted one, so a day with nothing finished is a gap.
+function completedSeries(days) {
+  const dates = Object.keys(days).filter(key => /^\d{4}-\d{2}-\d{2}$/.test(key)).sort();
+  const series = [];
+  if (!dates.length) return series;
+  const last = Date.parse(dates[dates.length - 1]);
+  for (let time = Date.parse(dates[0]); time <= last; time += dayMs) {
+    const date = new Date(time).toISOString().slice(0, 10);
+    series.push({ date, count: days[date] || 0 });
+  }
+  return series;
+}
+
+function renderCompleted(days) {
+  const section = document.getElementById('completed');
+  const series = completedSeries(days);
+  section.hidden = !series.length;
+  if (!series.length) return;
+  const total = series.reduce((sum, day) => sum + day.count, 0);
+  const peak = Math.max(...series.map(day => day.count));
+  const label = day => `${day.date}: ${day.count} ${day.count === 1 ? 'task' : 'tasks'}`;
+
+  const heading = element('h2', null, 'Tasks completed per day');
+  heading.append(element('span', 'muted', `${total} completed, most in one day ${peak}`));
+  const plot = element('div', 'plot');
+  const gridline = element('div', 'peak');
+  gridline.append(element('span', 'muted', String(peak)));
+  const tip = element('div', 'tip');
+  plot.append(gridline);
+  for (const day of series) {
+    const column = element('div', 'day');
+    const bar = element('i');
+    bar.style.height = day.count ? `max(2px, ${100 * day.count / peak}%)` : '0';
+    column.append(bar);
+    column.addEventListener('pointerenter', () => {
+      tip.textContent = label(day);
+      tip.hidden = false;
+      const half = tip.offsetWidth / 2;
+      const middle = column.offsetLeft + column.offsetWidth / 2;
+      tip.style.left = `${Math.min(Math.max(middle, half), plot.clientWidth - half)}px`;
+    });
+    plot.append(column);
+  }
+  tip.hidden = true;
+  plot.append(tip);
+  plot.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+  const axis = element('div', 'axis muted');
+  axis.append(element('span', null, series[0].date), element('span', null, series[series.length - 1].date));
+  const details = element('details');
+  details.open = section.querySelector('details')?.open || false;
+  const table = element('table');
+  for (const day of [...series].reverse()) {
+    const row = element('tr');
+    row.append(element('td', null, day.date), element('td', null, String(day.count)));
+    table.append(row);
+  }
+  details.append(element('summary', null, 'Table'), table);
+  section.replaceChildren(heading, plot, axis, details);
+}
+
+// A missing or unreadable file keeps what is already drawn: nothing, on the first load.
+async function refreshCompleted() {
+  try {
+    const response = await fetch(completedUrl, { cache: 'no-store' });
+    if (!response.ok) return;
+    const text = await response.text();
+    if (text === completedText) return;
+    const data = JSON.parse(text);
+    if (data.schema !== 1) return;
+    renderCompleted(data.days);
+    completedText = text;
+  } catch {
+    // The next refresh tries again.
+  }
 }
 
 const sources = [
@@ -1152,6 +1252,7 @@ async function refresh() {
   document.getElementById('messages').replaceChildren();
   rateLimit = { remaining: null, resetAt: null, exhausted: false };
   let allSucceeded = true;
+  await refreshCompleted();
   for (const source of sources) {
     try {
       source.render(await source.fetch(source));

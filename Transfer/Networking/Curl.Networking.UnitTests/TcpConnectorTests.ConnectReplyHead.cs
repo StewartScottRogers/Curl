@@ -26,7 +26,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        CollectionAssert.AreEqual(new[] { reply }, events.Heads);
+        Assert.AreEqual(reply, string.Concat(events.Heads));
     }
 
     [TestMethod]
@@ -41,7 +41,7 @@ public sealed partial class TcpConnectorTests
 
         var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { unfolded }, events.Heads);
+        Assert.AreEqual(unfolded, string.Concat(events.Heads));
         Assert.AreEqual(unfolded.Length, result.ProxyConnectHeaderBytes);
     }
     [TestMethod]
@@ -56,7 +56,7 @@ public sealed partial class TcpConnectorTests
 
         var result = await connector.ConnectAsync(PlainTarget with { Events = events }, CancellationToken.None);
 
-        CollectionAssert.AreEqual(new[] { unfolded }, events.Heads);
+        Assert.AreEqual(unfolded, string.Concat(events.Heads));
         Assert.AreEqual(unfolded.Length, result.ProxyConnectHeaderBytes);
     }
     [TestMethod]
@@ -71,7 +71,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
-        CollectionAssert.AreEqual(new[] { "HTTP/1.1 403 Forbidden\r\nContent-Length: 3\r\n\r\n" }, events.Heads);
+        Assert.AreEqual("HTTP/1.1 403 Forbidden\r\nContent-Length: 3\r\n\r\n", string.Concat(events.Heads));
     }
 
     [TestMethod]
@@ -86,7 +86,7 @@ public sealed partial class TcpConnectorTests
 
         Diagnostics.Assert("result.ExitCode", CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
-        CollectionAssert.AreEqual(new[] { challenge, EstablishedReply }, events.Heads);
+        Assert.AreEqual(challenge + EstablishedReply, string.Concat(events.Heads));
     }
 
     [TestMethod]

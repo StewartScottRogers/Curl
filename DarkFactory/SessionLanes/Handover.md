@@ -1,38 +1,51 @@
-# Hand-over
+# Handover, 2026-12-29, 19:10 Arizona time
 
-Where the last session-lane shift stopped, for the next coordinator on any computer. Replace this text at the end of each shift.
-Stopped on 2026-12-25 at about 04:50 Arizona time, because the usage credits ran out. No lane is running.
-Read `Tasks/Doing` and each task's Notes beside it.
+Stewart changed the Claude account in the middle of a shift. This page is the state at that moment. Check each line against
+GitHub before acting on it.
 
-## First, in this order
-1. **v0.4.0-preview.32 is published without macOS** (Stewart, 2026-12-25: skip macOS and complete), at `f010a8253c`, by run 51785571166 of the
-   one-off branch `factory/publish-preview-32`, which must never be merged. 12 of the 16 packages are on nuget.org; Surly and Surl were told.
-   The tag's own run, 51757564253, may still add the four macOS packages if GitHub finds runners; nothing waits for it.
-2. **CI on `work/dark-factory`** passed for `f4c952e243` (run 51779334146), which covers BL-7357 and BL-7332. BL-7332 is closed.
-   BL-7357 has one open box: read why first, then close it.
-3. **BL-7350** passed CI (run 51769889836). Its first criterion is open: measure curl 8.24.0 in the containers `i81b4u/byo-curl:8.24.0-2026121601`
-   and `curlimages/curl:8.24.0`, with and without a UTF-8 locale, then close it.
+## Released
 
-## Unfinished work, on `lane-work/lane-<n>`
-The head of `Save-LaneWork.ps1` says how to take a branch up. Leave its `handoff/` folder out of `work/dark-factory`.
-None of it counts as checked: run the full check, the gates and the comparison with curl again before a push.
+- `v1.0.0` is public: tag on `819c82597f`, 43 files, 16 packages on nuget.org. Surly was told, with its two known faults (BL-7611,
+  BL-7612). Both are fixed on `work/dark-factory`.
+- `master` is `8e7ff9b72a` (pull request 533, 15 audit findings closed by Stewart). It is already merged into `work/dark-factory`.
 
-| Lane | Saved | Holds | Next |
-|---|---|---|---|
-| 1 | `39a4795ff4` | BL-7220, two commits with notes and criteria | Rebase, retest, push; then BL-7354, 7355 |
-| 2 | `56c4037cba` | BL-7312: a change in `PoolingConnector.cs` and its test | Finish, test; then BL-7350 above |
-| 3 | `2bd43c4428` | BL-7363 (High): one commit and later edits that close a race and the echo during the Expect wait | Full check, push; then BL-7323 |
-| 4 | nothing | BL-7332 is pushed (`f4c952e243`); BL-7395 is claimed, not started | BL-7395 |
-| 5 | `e3aa57a6ff` | BL-7139, three commits; it was renumbering a follow-up from BL-7386 to BL-7396 | Check the numbers, retest, push |
-| 6 | `8ae574a789` | BL-7353: in progress, tests written | Finish, Windows and Linux tests; then BL-7346 |
-| 7 | `71dd7ef6d1` | BL-7359, with ADR-1954: in progress | Finish, compare with curl; then BL-7358, 7385, 7245 |
+## Next: `v1.0.1`
 
-## To know
-- For the next preview, already on `work/dark-factory` and not in preview.32: BL-7362 (HTTP/2 uploads that hung), BL-7352 (a crash on a damaged
-  `.p12` file) and BL-7219 (mail lost under `--speed-time` on Linux). BL-7363 should join them.
-- macOS tests are off (`SKIP_MACOS_TESTS`), so nothing since `54289fa69d` was tested there.
-- Upstream case 1792 failed once in CI on time and was never reproduced (BL-7368). Its failure now prints the measured seconds.
-- Write a task's criteria before claiming it, and check that its number is free: lanes used the same numbers several times this shift.
-- A push whose newest commit says `[skip ci]` gets no CI run, even when it carries code.
-- The next free ADR number is 1957. 1946, 1947, 1951 to 1953, 1955 and 1956 were handed to lanes: check before using them.
-- With Stewart: going through the old stashes and local branches. Delete none without asking.
+**Stewart has not approved this merge or this tag yet.** Ask him for both in one question, with the exact commit.
+
+1. The commit must contain BL-7623 (lane 4: `git log origin/work/dark-factory --grep BL-7623`). It was being pushed at 19:06.
+2. CI on that commit must be `success`. Wait with `Wait-CiRun.ps1`, close tasks with `Close-PassedTasks.ps1 -Run <id>`.
+3. Review before the merge: two reviews are done and nothing blocks. A third, of `2e1a86df2d` (BL-7603), `b5e7c30b48` (BL-7604) and
+   `0844e82860` (BL-7625), was running. If its result is lost, repeat it. Code pushed later than these needs a review too.
+4. After his yes: a branch at that commit, a pull request to `master`, merge with `--match-head-commit`, CI on `master`, then tag
+   `v1.0.1`. If a Mac job finds no machine, use `gh run rerun <id> --failed`, never "Re-run all jobs".
+5. Then check the release (public, latest, 43 files) and nuget.org (16 packages), and send Surly the tag and commit. It may be
+   waiting for `v1.0.1` before it verifies its book.
+6. Reply `done` to ohreallymedia's message about the new `messages.sh` once that file is on `master`.
+
+## Lanes
+
+Each lane's work is saved on GitHub by `Save-LaneWork.ps1`. The tasks are in `Tasks/Doing`.
+
+| Lane | Task | State at 19:05 |
+|---|---|---|
+| 1 | BL-7622, login after a proxy's 407 and a failed reconnect | written; full local checks running, then a GitHub check |
+| 2 | BL-7609, proxy Digest count | written, being tested; rebase on BL-7622 before the push |
+| 3 | BL-7603, HTTP/3 with broken tunnels | pushed and settled; closes with the next green CI run |
+| 4 | BL-7623, then BL-7606 | BL-7623 being pushed; BL-7606 half done in local commit `ffc5636f0e` |
+| 5 | BL-7621, error text of a failed `-D -` on Linux | local commit `95762c7511`; tunnel case waits for BL-7623 |
+| 6 | BL-7607 and BL-7618, Windows TLS | written; local checks done or running, then a GitHub check |
+| 7 | BL-7626, bare CR in a CONNECT header line | started; stays out of `ConnectReplyHeadOutput.cs` |
+
+The backlog is empty and nothing is blocked. Rules given to the lanes: read the whole diff as a hostile reviewer before a push, check
+the other callers, and name cosmetic leftovers in Notes instead of filing them. Next free ADR: 2044.
+
+## After the lanes
+
+1. The audit (it was due: about 24 accepted findings wait for a re-audit), then the gap analysis, which needs Mac machines at GitHub.
+2. The macOS fast tests have not run since before 2026-12-22 (`SKIP_MACOS_TESTS`).
+3. Clean up: worktrees `review-20261228` and `review-20261229` beside the lanes, and the session's scratch folder. Branches
+   `factory/merge-2026122*`, `factory/preview-33-header-fix`, `factory/macos-tests-20261229` and `lane-check/release-fix` need
+   Stewart's yes before they are deleted.
+4. Update the factory page, https://www.ohreallymedia.com/factory/, before the shift ends.
+5. Offer without an answer yet: `RunClaude.cmd` still starts Opus; `hrdrClaudeNative.cmd` starts the newest Sonnet.

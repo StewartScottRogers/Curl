@@ -164,6 +164,22 @@ public sealed class QuicClientConnectorTests
         Assert.AreEqual((ulong)QuicTransportErrorCode.NoError, closeCode);
     }
 
+    /// <summary>A handshake given up at the connect limit stays exit 28 when its CONNECTION_CLOSE cannot be sent any more (BL-7612).</summary>
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task RunHandshakeAsync_ConnectTimeoutAndTheCloseCannotBeSent_StaysExit28()
+    {
+        ManualTimerTimeProvider clock = new();
+        QuicTestChannel channel = new(null) { LaterSendFailure = new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset) };
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client();
+
+        Task<QuicHandshakeFailure?> run = new QuicClientConnector(clock).RunHandshakeAsync(handshake, channel, TimeSpan.FromMilliseconds(500), TestContext.CancellationToken);
+        clock.Advance(500);
+        QuicHandshakeFailure? failure = await run;
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, failure!.ExitCode);
+    }
+
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task RunHandshakeAsync_VersionNegotiationWithoutVersion1_FailsWithExit56()

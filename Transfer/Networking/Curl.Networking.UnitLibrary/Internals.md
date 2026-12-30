@@ -57,7 +57,7 @@ a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response build
 implement `ITlsProviderWithWarnings`. `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range
 spanning both, `Tls13ClientConnection` for a TLS 1.3 minimum and `Tls12ClientConnection` for a
-ceiling below TLS 1.3, over the internal `ConnectionStream`, and returns a `HandBuiltTlsConnection`.
+ceiling below TLS 1.3, over the internal `ConnectionStream`, and returns a `HandBuiltTlsConnection`. In the Schannel build, over TLS 1.2, once the server has asked for a client certificate and until plaintext comes, that connection names whichever alert ends a read `SEC_E_DECRYPT_FAILURE`, asks how the connection ends under `-k` too (a reset is the aborted receive), and reads nothing after a send that met the reset, exit 55 (BL-7630, ADR-1558).
 Per ADR-0235 (BL-820) its ClientHello is the platform curl's measured profile, `ClientHelloProfile.Schannel`
 for the Schannel build and `ClientHelloProfile.OpenSsl` for the OpenSSL build, turned into the TLS
 settings by `ClientHelloProfileMapping`: the profile's extension order and fixed extensions, its lists
@@ -685,7 +685,7 @@ after the last start, or at once when no attempt is left running; the first hand
 cancelled. Each attempt has its own 10 s handshake timeout, which `--connect-timeout` replaces and `-m` does not (BL-7354), a connect limit writes its lines once (`QuicRaceReport`), and
 `--masque` and CONNECT-UDP tunnels dial one channel (measured with curl 8.24.0, BL-7298). `Failed to connect to` is written
 Inside a CONNECT-UDP tunnel a failure is worded by its own message alone, with no `Failed to connect to` line (BL-7394, ADR-1986);
-`--connect-timeout` ends the handshake there as `-m` does, exit 28, and `UdpTunnelBrokenException` keeps a failed read, or a failed write to an
+`--connect-timeout` ends the handshake there as `-m` does, exit 28, and `CapsuleDatagramChannel.Break` keeps a failed read, or a failed write to an
 HTTP/2 proxy's stream, so that it is worded through `CurlSocketErrorText` (BL-7598, ADR-2039).
 once, when the last has failed (BL-7283); it is also the error of ngtcp2's own 10 s handshake timeout, exit 55 (BL-7278). With `--cacert` or `-k` the certificate is judged as the OpenSSL
 build judges it on every platform, checking no revocation but `--crlfile`'s; a refused one ends with `Failed to connect to`, after its reason
@@ -721,7 +721,10 @@ RFC 9297 `DATAGRAM` capsule over the proxy connection. An HTTPS proxy that agree
 extended CONNECT instead (`TcpConnector.Http2UdpTunnel.cs`, ADR-2015). The connect's result, or what its cancellation
 carries, holds the replies' status, header lines and bytes (`CarryingConnectUdpReplyAsync`, ADR-2037) and that the proxy was
 connected, which `%{num_connects}` counts (ADR-2039), and
-`TcpConnector.CutShortConnectReply.cs` keeps the ended lines of a CONNECT or CONNECT-UDP reply a time limit cut short. Per ADR-0357's BL-1320 amendment it writes
+`TcpConnector.CutShortConnectReply.cs` keeps the lines of a CONNECT or CONNECT-UDP reply a time limit cut short that curl has taken: an ended line is taken once a byte
+of the next line has arrived that does not fold onto it (`ConnectReplyHeadOutput.IsFollowedByANewLine`, BL-7606). A CONNECT
+reply that is closed, fails or grows too large in the middle of a continuation loses the line it continues too
+(`HttpProxyTunnel.GivenUpReply`, BL-7632). Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through

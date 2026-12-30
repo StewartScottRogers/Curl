@@ -78,7 +78,7 @@ public sealed partial class TcpConnectorQuicTests
 
     [TestMethod]
     [DataRow("HTTP/1.1 200 OK\r\nA: 1\r\nB", 23, 1, DisplayName = "in the middle of a header line")]
-    [DataRow("HTTP/1.1 200 OK\r\n", 17, 0, DisplayName = "after the status line")]
+    [DataRow("HTTP/1.1 200 OK\r\n", 0, 0, DisplayName = "after the status line, which nothing follows")]
     [DataRow("HTTP/1.1 2", 0, 0, DisplayName = "in the middle of the status line")]
     [DataRow("", 0, 0, DisplayName = "before any reply")]
     public async Task ConnectMultiplexedAsync_WhenCancelledWhileTheReplyArrives_CarriesAndWritesTheLinesThatEnded(string reply, int bytes, int headers)

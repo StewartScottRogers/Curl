@@ -143,6 +143,7 @@ internal sealed class HandBuiltTlsConnection(
     /// <exception cref="MissingCloseNotifyException">The connection ended without <c>close_notify</c>.</exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        ThrowWhenTheRequestMetReset();
         int read;
         try
         {
@@ -180,12 +181,21 @@ internal sealed class HandBuiltTlsConnection(
         return read;
     }
 
+    // A plain IOException leaves the failed send as the transfer's reason.
+    private void ThrowWhenTheRequestMetReset()
+    {
+        if (_requestMetReset)
+        {
+            throw new IOException("The request met the server's reset.");
+        }
+    }
+
     // The message a read the server's alert ended fails with: the aborted receive when a reset follows the alert and the
     // Schannel build, reading later, finds the alert discarded (STD-408); else the alert's own message.
     private async ValueTask<string> AlertReadFailureAsync(TlsAlertDescription alert, string alertReadFailureMessage, CancellationToken cancellationToken)
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : WithSchannelStatusOf(alert, alertReadFailureMessage);
+        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : SchannelAlertText(alert, alertReadFailureMessage);
         if (failureText != TlsFailureMessages.SchannelAbortedReadFailure)
         {
             // failf writes the text under -v as well (STD-441); an aborted receive's line comes from its reader.
@@ -196,6 +206,19 @@ internal sealed class HandBuiltTlsConnection(
     }
 
     private bool _plaintextReceived;
+
+    /// <summary>
+    /// Gets whether the connection is TLS 1.2 and the server asked for a client certificate. Until plaintext comes, curl's
+    /// Schannel build then names whichever alert ends a read <c>SEC_E_DECRYPT_FAILURE</c>, and ends with a send that met
+    /// the server's reset, exit 55 (measured with curl 8.24.0, BL-7630).
+    /// </summary>
+    internal bool Tls12CertificateRequested { get; init; }
+
+    private bool MayBeRefusedOverTls12 => Tls12CertificateRequested && !_plaintextReceived;
+
+    // A send met the reset of a server that may have refused the certificate: curl reads nothing after it, so a read made
+    // for the reason of the failed send gives none.
+    private bool _requestMetReset;
 
     // A socket error before any plaintext, met by the read-ahead of -k, ends curl's Schannel build with the failed receive even
     // where its request met the reset too, exit 56, as SslStreamConnection has it (BL-7416).
@@ -232,17 +255,28 @@ internal sealed class HandBuiltTlsConnection(
         return new TlsReceiveResetException(failure, [string.Create(CultureInfo.InvariantCulture, $"OpenSSL SSL_read: {words}, errno {socketError.NativeErrorCode}")])
         {
             RefusedSendVerboseLines = [TlsFailureMessages.OpenSslWriteAfterResetFailure],
+            RefusedSendRecordHeader = TraceEvents is null ? null : RefusedSendRecordHeader(),
         };
     }
+
+    // The header of the record curl's HTTP/2 tries to send after a reset, a frame of 13 bytes: 30 bytes long under TLS 1.3
+    // and 37 under TLS 1.2 (measured with curl 8.24.0 and AES-GCM, BL-7604).
+    private TlsMessageEvent RefusedSendRecordHeader() => new()
+    {
+        ProtocolVersion = TraceWireVersion,
+        ContentType = Protocol.Abstractions.TlsContentType.RecordHeader,
+        Sent = true,
+        Bytes = new byte[] { 23, 3, 3, 0, (byte)(TraceWireVersion == Tls13WireVersion ? 30 : 37) },
+    };
 
     private string? MetByTheReadAhead(IOException failure) =>
         ReadAheadTransport is { ReadsAhead: true } && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, !matchesOpenSslBuild) : null;
 
-    // Schannel turns the alert into the status it has for it in a handshake too (curl 8.24.0, BL-7389, BL-7586); an aborted
-    // receive stays as it is.
-    private static string WithSchannelStatusOf(TlsAlertDescription alert, string alertReadFailureMessage) =>
-        alertReadFailureMessage == TlsFailureMessages.SchannelAbortedReadFailure
-            ? alertReadFailureMessage
+    // Schannel turns the alert into the status it has for it in a handshake too (curl 8.24.0, BL-7389, BL-7586), but over TLS 1.2,
+    // after a certificate request, into SEC_E_DECRYPT_FAILURE (BL-7630); an aborted receive stays as it is.
+    private string SchannelAlertText(TlsAlertDescription alert, string alertReadFailureMessage) =>
+        alertReadFailureMessage == TlsFailureMessages.SchannelAbortedReadFailure ? alertReadFailureMessage
+            : MayBeRefusedOverTls12 ? TlsFailureMessages.SchannelTls12RefusalReadFailure
             : SchannelReceivedAlertStatuses.FatalReadAlertLine(alert) ?? alertReadFailureMessage;
 
     // The OpenSSL build fails the read with SSL_read's error string for the alert, which its failf also writes under -v,
@@ -397,6 +431,8 @@ internal sealed class HandBuiltTlsConnection(
         }
     }
 
+    private const int Tls13WireVersion = 0x0304;
+
     private bool _isWriteUnfinished;
 
     // OpenSSL writes nothing more on a connection that ended without close_notify (BL-7597).
@@ -411,7 +447,16 @@ internal sealed class HandBuiltTlsConnection(
         }
 
         _isWriteUnfinished = true;
-        await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException failure) when (CurlSocketErrorText.SendFailure(failure) is not null)
+        {
+            _requestMetReset = MayBeRefusedOverTls12;
+            throw;
+        }
+
         _isWriteUnfinished = false;
     }
 

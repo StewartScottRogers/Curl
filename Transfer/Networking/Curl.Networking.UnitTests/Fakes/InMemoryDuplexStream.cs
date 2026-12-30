@@ -99,7 +99,7 @@ public sealed class InMemoryDuplexStream : Stream
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => _outgoing.TryEnqueue(buffer.AsSpan(offset, count).ToArray()); // SslStream writes a refusing alert synchronously.
 
     /// <inheritdoc />
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();

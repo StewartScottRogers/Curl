@@ -213,6 +213,7 @@ internal sealed partial class CurlCommandRunner
     /// header write fails, naming the <c>-D</c> value as given, unless <c>-s</c> was given
     /// without <c>-S</c>; curl 8.21.0 prints it before the handler's <c>-v</c> line and the
     /// transfer's <c>curl: (23)</c> line (measured 2026-09-26, BL-111 Notes; BL-388).
+    /// <c>-D -</c> off Windows prints no such line: see <see cref="DumpHeaderOutputStream.FailsAsShortWrite" />.
     /// </summary>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme, after its warning lines.</param>
     /// <param name="options">The accepted command line.</param>
@@ -231,9 +232,29 @@ internal sealed partial class CurlCommandRunner
         string headerFile,
         Stream destination)
     {
-        DumpHeaderOutputStream headerOutput = new(destination, headerFile, ShowsErrors(options) ? standardError : null);
+        DumpHeaderOutputStream headerOutput = new(destination, headerFile, ShowsErrors(options) ? standardError : null)
+        {
+            FailsAsShortWrite = headerFile == StandardOutputHeaderFile && !runsOnWindows,
+        };
 
-        return await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
+        TransferResult result;
+        try
+        {
+            result = await TransferAsync(dispatch, options, url, uploadFile, transfer, headerOutput).ConfigureAwait(false);
+        }
+        catch (OutputWriteFailedException) when (headerOutput.ShortWriteLength is not null)
+        {
+            // POP3 and SMTP let a failed header write out of the handler.
+            result = TransferResult.Success(0);
+        }
+
+        return headerOutput.ShortWriteLength is { } length
+            ? result with
+            {
+                ExitCode = CurlExitCode.WriteError,
+                ErrorMessage = $"Failure writing output to destination, passed {length} returned 0",
+            }
+            : result;
     }
 
     /// <summary>

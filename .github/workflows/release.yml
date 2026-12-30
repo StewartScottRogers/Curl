@@ -506,6 +506,10 @@ jobs:
           ./.github/release/New-ResourcesJson.ps1 -DistDirectory dist -Version $version -Commit $env:GITHUB_SHA -Repository $env:GITHUB_REPOSITORY -Tag $tag
           Get-Content dist/resources.json
 
+      - name: Test the release repair on a made-up release
+        shell: pwsh
+        run: ./.github/release/Test-CompleteGitHubRelease.ps1
+
       - name: Check resources.json against the files
         shell: pwsh
         run: ./.github/release/Test-ResourcesJson.ps1 -DistDirectory dist -CurlPath "$PWD/linux-x64-curl/curl"
@@ -603,6 +607,11 @@ jobs:
       contents: write
       id-token: write   # nuget.org trusted publishing exchanges this token for a short-lived key
     steps:
+      # Before the download: a checkout empties the working folder.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/release
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -621,14 +630,15 @@ jobs:
             exit 0
           fi
           # A rerun of a tag's job (say, after the nuget.org push failed) finds its release made
-          # already: it keeps that release and goes on to the push rather than failing here.
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME exists already; kept as it is."
-            exit 0
+          # already, and does not make it again.
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            flags=(--generate-notes --title "$GITHUB_REF_NAME")
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
           fi
-          flags=(--generate-notes --title "$GITHUB_REF_NAME")
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease --latest=false); else flags+=(--latest); fi
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          # A job that ended part way through "gh release create" can leave a draft or missing
+          # files behind: the release is public and whole before the push to nuget.org, or this fails.
+          pwsh -NoProfile -File .github/release/Complete-GitHubRelease.ps1 -Tag "$GITHUB_REF_NAME" -Repository "$GITHUB_REPOSITORY" -DistDirectory dist
 
       # Pushes every package of a numbered tag to nuget.org (Stewart, 2026-11-26: "do it the same
       # way" as Surl; ADR-1443, BL-2393). Trusted publishing: the nuget.org account StewartRogers86

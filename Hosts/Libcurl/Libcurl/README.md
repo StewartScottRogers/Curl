@@ -120,7 +120,7 @@ Windows uses the Windows thread pool by default, which the switch does not affec
 - `Easy`: `CurlEasy` and its `CurlLibrary.EasyInit` part. `CurlLibrary` is `partial`: each handle
   area adds its public creating method (`EasyInit`, `MultiInit`, `ShareInit`, `UrlInit`,
   `MimeInit`) in its own folder.
-- `Options`: the options table generated from curl 8.22.0's `easyoptions.c` and `curl.h`, and the
+- `Options`: the options table, with the option names of curl 8.24.0's `easyoptions.c`, and the
   `EasyOptionDispatch` that `SetOption` goes through. Each group (`Authentication`, `Behaviour`,
   `Http`, `Network`, `Protocols`, `Proxy`, `Tls`, `Transfer`) holds its setter rows in an
   `EasyOptionSetters` part.

@@ -37,6 +37,24 @@ public sealed class HandBuiltTlsConnectionReceiveFailureLinesTests
         CollectionAssert.AreEqual(
             (string[])["OpenSSL SSL_write: OpenSSL/3.5.5: error:80000020:system library::Broken pipe, errno 32"],
             failure.RefusedSendVerboseLines.ToArray());
+        Assert.IsNull(failure.RefusedSendRecordHeader, "nothing is traced");
+    }
+
+    [TestMethod]
+    [DataRow(0x0304, "170303001E", DisplayName = "TLS 1.3")]
+    [DataRow(0x0303, "1703030025", DisplayName = "TLS 1.2")]
+    public async Task ReadAsync_TracedOpenSslBuildSocketReset_CarriesTheHeaderOfTheRecordCurlTriesToSend(int wireVersion, string expected)
+    {
+        var connection = new HandBuiltTlsConnection(new FailingReadStream(Reset()), new StallingConnection(), null, string.Empty, matchesOpenSslBuild: true)
+        {
+            TraceEvents = new RecordingTransferEvents(),
+            TraceWireVersion = wireVersion,
+        };
+
+        var failure = await Assert.ThrowsExactlyAsync<TlsReceiveResetException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+
+        var header = failure.RefusedSendRecordHeader!;
+        Assert.AreEqual((expected, true, wireVersion, TlsContentType.RecordHeader), (Convert.ToHexString(header.Bytes.Span), header.Sent, header.ProtocolVersion, header.ContentType));
     }
 
     [TestMethod]

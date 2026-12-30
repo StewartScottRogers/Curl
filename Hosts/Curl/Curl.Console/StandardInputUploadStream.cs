@@ -15,8 +15,15 @@ namespace Curl.Console;
 /// (<see cref="CanRewind" />).
 /// </summary>
 /// <param name="inner">Standard input.</param>
-internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUpload
+internal class StandardInputUploadStream(Stream inner) : Stream, IRewindableUpload, IContentAtHandSource
 {
+    /// <summary>
+    /// Gets a value indicating whether a read waits on nothing but the disk. No here: a pipe or a terminal may be silent for
+    /// any length of time, and the request head must not wait for it. <see cref="RewindableStandardInputUploadStream" />, over a
+    /// file, says otherwise.
+    /// </summary>
+    public virtual bool IsContentAtHand => false;
+
     /// <summary>
     /// Gets a value indicating whether <see cref="Read(byte[], int, int)" /> or
     /// <see cref="ReadAsync(Memory{byte}, CancellationToken)" /> has been called.

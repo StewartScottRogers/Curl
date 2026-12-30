@@ -23,12 +23,20 @@ internal sealed class QuicTestChannel(QuicTestServer? server) : IDatagramChannel
     /// <summary>Gets every datagram the client sent, in order.</summary>
     public List<byte[]> Sent { get; } = [];
 
+    /// <summary>When set, every send after the first fails with it, as on a tunnel the proxy has ended.</summary>
+    public Exception? LaterSendFailure { get; init; }
+
     /// <summary>Queues a datagram for the client to receive, as if <paramref name="from" /> sent it.</summary>
     public void Enqueue(byte[] datagram, EndPoint from) => inbound.Enqueue((datagram, from));
 
     public ValueTask SendAsync(ReadOnlyMemory<byte> datagram, EndPoint destination, CancellationToken cancellationToken)
     {
         Assert.AreEqual(ServerAddress, destination);
+        if (Sent.Count > 0 && LaterSendFailure is { } failure)
+        {
+            return ValueTask.FromException(failure);
+        }
+
         Sent.Add(datagram.ToArray());
         foreach (byte[] answer in server?.Receive(datagram.ToArray()) ?? [])
         {

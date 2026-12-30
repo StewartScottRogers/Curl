@@ -63,7 +63,26 @@ public sealed class FtpProtocolHandlerProxyDataRefusalReportTests
         Assert.HasCount(1, result.Report.PseudoHeaders);
     }
 
-    private static TransferContext ContextThrough(ProxyKind kind, TimeProvider? clock = null) =>
+    // -m cancels the transfer's own token; the report travels on the cancellation (BL-7634, measured with a 200 and a
+    // 403 reply that stall).
+    [TestMethod]
+    [DataRow(ProxyKind.Http, 0, DisplayName = "an HTTP proxy")]
+    [DataRow(ProxyKind.Https, 0, DisplayName = "an HTTPS proxy")]
+    [DataRow(ProxyKind.Socks5, 227, DisplayName = "a SOCKS proxy")]
+    public async Task ExecuteAsync_MaxTimeEndsTheDataConnectThroughAProxy_ReportsAsCurlDoes(ProxyKind kind, int responseCode)
+    {
+        using CancellationTokenSource maxTime = new();
+        var connector = new StallingDataConnector(ConnectResult.Connected(new ScriptedConnection(Encoding.Latin1.GetBytes(Login))), maxTime.Cancel);
+        TransferContext context = ContextThrough(kind, cancellationToken: maxTime.Token);
+
+        OperationCanceledException cancelled = await Assert.ThrowsAsync<OperationCanceledException>(
+            async () => await new FtpProtocolHandler(connector).ExecuteAsync(context));
+
+        var report = (TransferReport)cancelled.Data["Curl.Engine.TransferReport"]!;
+        Assert.AreEqual(responseCode, report.ResponseCode);
+    }
+
+    private static TransferContext ContextThrough(ProxyKind kind, TimeProvider? clock = null, CancellationToken cancellationToken = default) =>
         new()
         {
             Url = CurlUrl.Parse("ftp://example.test/x"),
@@ -72,6 +91,7 @@ public sealed class FtpProtocolHandlerProxyDataRefusalReportTests
             FtpDisableEpsv = true,
             ConnectTimeout = TimeSpan.FromSeconds(1),
             TimeProvider = clock ?? TimeProvider.System,
+            CancellationToken = cancellationToken,
         };
 
     /// <summary>Gives the control connection, then lets the data connect's time pass and waits to be cancelled.</summary>

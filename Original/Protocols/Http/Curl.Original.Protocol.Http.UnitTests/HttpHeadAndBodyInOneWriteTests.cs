@@ -52,10 +52,10 @@ public sealed class HttpHeadAndBodyInOneWriteTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_UploadedFileReadLate_SendsTheHeadWithIt()
+    public async Task ExecuteAsync_UploadSayingItIsAtHandReadLate_SendsTheHeadWithIt()
     {
         WriteRecorder server = new(3);
-        LateStream content = new("abc"u8.ToArray());
+        LateStream content = new SayingLateStream("abc"u8.ToArray(), atHand: true);
 
         Task<TransferResult> transfer = Execute(server, Context(new HttpRequestOptions(), content));
         await content.Asked.WaitAsync(NeverArrives);
@@ -65,6 +65,43 @@ public sealed class HttpHeadAndBodyInOneWriteTests
 
         Assert.AreEqual(1, server.Writes.Count);
         Assert.EndsWith("\r\n\r\nabc", Encoding.ASCII.GetString(server.Writes[0]));
+    }
+
+    [TestMethod]
+    [DataRow(false, DisplayName = "a stream that is no file")]
+    [DataRow(true, DisplayName = "a wrapper that says it is not at hand")]
+    public async Task ExecuteAsync_SeekableUploadNotAtHandReadLate_SendsTheHeadFirst(bool wrapper)
+    {
+        WriteRecorder server = new(3);
+        LateStream content = wrapper ? new SayingLateStream("abc"u8.ToArray(), atHand: false) : new LateStream("abc"u8.ToArray());
+
+        Task<TransferResult> transfer = Execute(server, Context(new HttpRequestOptions(), content));
+        await content.Asked.WaitAsync(NeverArrives);
+        Assert.AreEqual(1, server.Writes.Count);
+        Assert.EndsWith("\r\n\r\n", Encoding.ASCII.GetString(server.Writes[0]));
+        content.Arrive();
+        await AssertSucceedsAsync(transfer);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_UploadedFileOnDisk_SendsTheHeadWithIt()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, "abc");
+            WriteRecorder server = new(3);
+            await using FileStream file = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, useAsync: true);
+
+            await AssertSucceedsAsync(Execute(server, Context(new HttpRequestOptions(), file)));
+
+            Assert.AreEqual(1, server.Writes.Count);
+            Assert.EndsWith("\r\n\r\nabc", Encoding.ASCII.GetString(server.Writes[0]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private static TransferContext Context(HttpRequestOptions http, Stream? upload) => new()
@@ -88,7 +125,7 @@ public sealed class HttpHeadAndBodyInOneWriteTests
     }
 
     /// <summary>A seekable stream whose reads finish only once the test lets the content arrive.</summary>
-    private sealed class LateStream(byte[] content) : MemoryStream(content, writable: false)
+    private class LateStream(byte[] content) : MemoryStream(content, writable: false)
     {
         private readonly TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -104,6 +141,11 @@ public sealed class HttpHeadAndBodyInOneWriteTests
             await arrived.Task.WaitAsync(cancellationToken);
             return Read(buffer.Span);
         }
+    }
+
+    private sealed class SayingLateStream(byte[] content, bool atHand) : LateStream(content), IContentAtHandSource
+    {
+        public bool IsContentAtHand => atHand;
     }
 
     /// <summary>Records each write on its own and answers 200 once the whole body has been written.</summary>

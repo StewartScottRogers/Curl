@@ -98,7 +98,19 @@ public sealed partial class TcpConnectorQuicTests
         Assert.AreEqual("CONNECT-UDP tunnel failed, response 403", result.ErrorMessage);
         Assert.IsNull(result.Connection);
         Assert.IsTrue(proxy.IsDisposed);
-        CollectionAssert.AreEqual(new[] { refusal }, events.Heads);
+        Assert.AreEqual(refusal, string.Concat(events.Heads));
+    }
+
+    [TestMethod]
+    public async Task ConnectMultiplexedAsync_WhenTheUdpTunnelsStatusLineIsFolded_WritesTheUnfoldedHead()
+    {
+        var proxy = new CapsuleQuicProxyConnection("HTTP/1.1 200 OK\r\n folded\r\nX: y\r\n\r\n", Server());
+        var events = new HeadRecordingTransferEvents();
+
+        var result = await ConnectMultiplexedAsync(TunnelConnector(_ => proxy), TunnelTarget() with { Events = events });
+
+        await using var connection = result.Connection!;
+        Assert.AreEqual("HTTP/1.1 200 OK folded\r\nX: y\r\n\r\n", string.Concat(events.Heads));
     }
 
     [TestMethod]

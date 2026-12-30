@@ -46,7 +46,7 @@ local one. The other settings were not measured in force, because that needs a c
    the groups and signature algorithms Windows lists that the client has; the versions that are left. The handshakes already
    refuse a server that picks anything that was not offered.
 3. Where the documentation leaves a doubt, the strict side is taken:
-   - a value that exists but cannot be read, or has an unexpected type, allows nothing of its kind;
+   - a value that exists but cannot be read, or has an unexpected type, allows nothing of its kind; one that cannot be read is named with the reason in Curl's own diagnostic log, at `warning` as `tls`, by each handshake of the hand-built client, and never under `-v` (BL-7618);
    - `DisabledByDefault` turns a version off, also with `--ciphers`, where curl's older credential may still ask for it;
    - an MDM lowest version whose value holds no version number leaves TLS 1.3 alone;
    - a version below a gap is not offered: with TLS 1.2 off, `--tlsv1.0` offers TLS 1.3 only;

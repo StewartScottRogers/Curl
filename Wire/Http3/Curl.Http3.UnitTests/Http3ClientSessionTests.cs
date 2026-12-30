@@ -212,6 +212,18 @@ public sealed class Http3ClientSessionTests
     }
 
     [TestMethod]
+    public async Task DisposeAsync_TheCloseFailsWithASocketError_StillDisposesTheConnection()
+    {
+        InMemoryMultiplexedConnection connection = new() { CloseFailure = new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionReset) };
+        connection.FailAccepting(new MultiplexedConnectionFailedException(CurlExitCode.RecvError, "lost"));
+        Http3ClientSession session = new(connection, LocalSettings);
+
+        await session.DisposeAsync();
+
+        Assert.IsTrue(connection.IsDisposed);
+    }
+
+    [TestMethod]
     public async Task PeerStreams_ConnectionHandsOutNone_StopsReading()
     {
         InMemoryMultiplexedConnection connection = new();
