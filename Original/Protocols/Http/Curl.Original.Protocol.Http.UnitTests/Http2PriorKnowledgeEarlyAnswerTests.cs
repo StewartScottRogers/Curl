@@ -204,6 +204,34 @@ public sealed class Http2PriorKnowledgeEarlyAnswerTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_OverTlsReset_WritesTheRefusedRecordsHeaderBeforeSendFailureAndSendsNoGoAway()
+    {
+        // Measured, BL-7604: curl 8.24.0's OpenSSL build shows the header of the record it tries to send before Send failure,
+        // and nothing after the transfer's end, where a GOAWAY sent to the dead peer would show its own.
+        const string Refused = "OpenSSL SSL_write: Broken pipe";
+        TlsMessageEvent header = new() { ProtocolVersion = 0x0304, ContentType = TlsContentType.RecordHeader, Sent = true, Bytes = new byte[] { 23, 3, 3, 0, 30 } };
+        TlsReceiveResetException failure = new(ResetByPeer(), ["OpenSSL SSL_read: reset"]) { RefusedSendVerboseLines = [Refused], RefusedSendRecordHeader = header };
+        PriorKnowledgeConnection connection = new() { Answer = Settings + Headers, IsResetWhenDrained = true, Failure = failure, IsSecure = true };
+
+        (_, string[] lines) = await ExecuteAsync(connection, HttpVersionPreference.Http2PriorKnowledge);
+
+        Diagnostics.Act("lines", string.Join(" | ", lines));
+        CollectionAssert.AreEqual(
+            (string[])
+            [
+                "* OpenSSL SSL_read: reset",
+                "* " + HttpTransferMessages.Http2SocketReceiveFailed,
+                "} 170303001E",
+                "* " + HttpTransferMessages.SendFailureAfter(HttpTransferMessages.ReceiveFailure(failure)),
+                "* " + Refused,
+                "* Connection #0 to host h:80 left intact",
+            ],
+            lines.SkipWhile(line => line != "* OpenSSL SSL_read: reset").ToArray(),
+            string.Join(" | ", lines));
+        Assert.IsFalse(connection.Writes.Any(write => write.Length > 3 && write[3] == 7), "no GOAWAY");
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_OverTlsFailedByAnAlert_IsNotSaidToBeAFailedHttp2Receive()
     {
         PriorKnowledgeConnection connection = new() { Answer = Settings + Headers, IsResetWhenDrained = true, Failure = new MissingCloseNotifyException("alert"), IsSecure = true };

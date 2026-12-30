@@ -636,20 +636,22 @@ internal sealed class Http2Session : IHttpStreamSession, IConnectionSession
         catch (IOException failed) when (Connection.SocketHandle is not null && IsResetOrEndWithoutCloseNotify(failed))
         {
             HttpTransferException failure = HttpTransferException.OfReceiveFailure(failed);
+            IReceiveFailureVerboseLines? backend = failed as IReceiveFailureVerboseLines;
+            IReadOnlyList<string> backendLines = backend?.RefusedSendVerboseLines ?? [];
+            string? reset = HttpTransferMessages.ResetReadFailure(failed);
+
+            // A reset connection takes no GOAWAY, and trying to send one would trace its record after the transfer's end (BL-7604).
+            isClosingGoAwaySkipped |= reset is not null;
             throw new HttpTransferException(failure.ExitCode, failure.Message)
             {
                 OsErrno = failure.OsErrno,
-                InfoLines = HttpTransferMessages.ResetReadFailure(failed) is { } reset
-                    ? [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, HttpTransferMessages.SendFailureAfter(reset), .. RefusedSendLines(failed)]
-                    : [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed, .. RefusedSendLines(failed)],
+                InfoLines = [.. failure.InfoLines, HttpTransferMessages.Http2SocketReceiveFailed],
+                RefusedSendRecordHeader = backend?.RefusedSendRecordHeader,
+                RefusedSendLines = reset is null ? backendLines : [HttpTransferMessages.SendFailureAfter(reset), .. backendLines],
                 LeavesConnectionIntact = true,
             };
         }
     }
-
-    // The TLS backend's lines for the write curl's HTTP/2 makes on its way out, which the ended connection refuses.
-    private static IReadOnlyList<string> RefusedSendLines(IOException failed) =>
-        failed is IReceiveFailureVerboseLines lines ? lines.RefusedSendVerboseLines : [];
 
     private static bool IsResetOrEndWithoutCloseNotify(IOException failed) =>
         failed is MissingCloseNotifyException { IsEndWithoutCloseNotify: true } || HttpTransferMessages.ResetReadFailure(failed) is not null;

@@ -5,7 +5,7 @@ namespace Curl.Original.Protocol.Http.Fakes;
 
 /// <summary>
 /// An <see cref="ITransferEvents" /> that records the information lines and the header and
-/// data events it is given, and the connections reused; it ignores the other connection and
+/// data events it is given, the TLS messages and the connections reused; it ignores the other connection and
 /// TLS events.
 /// </summary>
 public sealed class RecordingTransferEvents : ITransferEvents
@@ -16,7 +16,7 @@ public sealed class RecordingTransferEvents : ITransferEvents
     /// <summary>
     /// Gets every recorded event, in order, as <c>-v</c> marks them: <c>* </c> and the info
     /// text, <c>&gt; </c> and <c>&lt; </c> and the header bytes, <c>} </c> and <c>{ </c> and the
-    /// data bytes, the bytes as Latin-1 text.
+    /// data bytes, the bytes as Latin-1 text, a TLS message's as hex.
     /// </summary>
     public List<string> Events { get; } = [];
 
@@ -55,6 +55,9 @@ public sealed class RecordingTransferEvents : ITransferEvents
     public void ReportTlsData(ReadOnlySpan<byte> bytes, bool sent)
     {
     }
+
+    /// <inheritdoc />
+    public void ReportTlsMessage(TlsMessageEvent message) => Events.Add((message.Sent ? "} " : "{ ") + Convert.ToHexString(message.Bytes.Span));
 
     /// <inheritdoc />
     public void ReportRequestHeader(ReadOnlySpan<byte> bytes) => Events.Add("> " + Encoding.Latin1.GetString(bytes));
