@@ -55,7 +55,11 @@ internal sealed class ConnectReplyHeadOutput(IConnectReplyHeadWritingEvents? out
     private static bool IsUnfoldedStatusLine(IReadOnlyList<byte> header, int endedBytes) =>
         header[endedBytes] is not ((byte)' ' or (byte)'\t')
         && endedBytes > 5
-        && header[0] == 'H' && header[1] == 'T' && header[2] == 'T' && header[3] == 'P' && header[4] == '/';
+        && IsHttpStatusLine(header);
+
+    // Whether a first line of more than five bytes begins "HTTP/"; spelled out so that only those are read.
+    private static bool IsHttpStatusLine(IReadOnlyList<byte> header) =>
+        header[0] == 'H' && header[1] == 'T' && header[2] == 'T' && header[3] == 'P' && header[4] == '/';
 
     /// <summary>
     /// Writes what <see cref="WriteStatusLineAsync" /> has not written of the head.
