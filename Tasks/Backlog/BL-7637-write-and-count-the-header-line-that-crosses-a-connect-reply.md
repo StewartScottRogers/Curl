@@ -1,5 +1,5 @@
 ---
-id: BL-7635
+id: BL-7637
 title: Write and count the header line that crosses a CONNECT reply's total size limit, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-29
 completed:
 ---
-# BL-7635 — Write and count the header line that crosses a CONNECT reply's total size limit, as curl does
+# BL-7637 — Write and count the header line that crosses a CONNECT reply's total size limit, as curl does
 
 ## Goal
 
