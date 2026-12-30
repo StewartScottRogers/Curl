@@ -114,6 +114,30 @@ public sealed class HttpUploadEndedByServerTests
         }
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_ReadAfterTheFailedWriteMeetsOnlyTheReset_EndsWithTheSendFailure()
+    {
+        EndingConnection connection = new(string.Empty) { ReadFailure = new RequestMetResetException(new IOException("alert")) };
+
+        (TransferResult result, _, _) = await UploadAsync(connection, expects: false);
+
+        Diagnostics.Assert("exit code", CurlExitCode.SendError, result.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, result.ExitCode);
+        Assert.StartsWith("Send failure: ", result.ErrorMessage);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ResponseWaitingBehindTheFailedWrite_DeliversIt()
+    {
+        EndingConnection connection = new("HTTP/1.1 413 Too Large\r\nContent-Length: 3\r\n\r\nno\n") { ReadFailure = new RequestMetResetException(new IOException("alert")) };
+
+        (TransferResult result, _, string body) = await UploadAsync(connection, expects: false);
+
+        Diagnostics.Assert("exit code, body", "Ok, no", $"{result.ExitCode}, {body}");
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
+        Assert.AreEqual("no\n", body);
+    }
+
     private void AssertEnd(CurlExitCode exitCode, string[] lines, TransferResult result, List<string> info)
     {
         string[] actual = [.. info.Where(line => lines.Contains(line) || line.StartsWith("abort upload", StringComparison.Ordinal))];
@@ -153,6 +177,9 @@ public sealed class HttpUploadEndedByServerTests
 
         public bool TakesWrites { get; init; }
 
+        /// <summary>What a read fails with once the answer is given, instead of meeting the connection's end.</summary>
+        public IOException? ReadFailure { get; init; }
+
         public int FirstWriteLength { get; private set; }
 
         public bool IsSecure => false;
@@ -164,6 +191,11 @@ public sealed class HttpUploadEndedByServerTests
             int length = Math.Min(buffer.Length, answer.Length - given);
             Encoding.Latin1.GetBytes(answer.AsSpan(given, length), buffer.Span);
             given += length;
+            if (length == 0 && ReadFailure is not null)
+            {
+                return ValueTask.FromException<int>(ReadFailure);
+            }
+
             return ValueTask.FromResult(length);
         }
 

@@ -723,7 +723,6 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     // alert ends with its own message.
     private HandBuiltTlsConnection SchannelConnectionOver(HandBuiltHandshake handshake, HandshakeRun run)
     {
-        var tls12CertificateRequested = handshake.Stream is Tls12ClientStream { Handshake.ClientCertificateRequested: true };
         return new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(matchesSchannelBuild: true), matchesOpenSslBuild: false)
         {
             TicketEvents = run.Events,
@@ -731,10 +730,10 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
             AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false),
-            Tls12CertificateRequested = tls12CertificateRequested,
+            Tls12CertificateRequested = IsTls12CertificateRequested(handshake),
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
             // It does so under -k too once a TLS 1.2 server asked for a certificate, as from a server that closes at once (BL-7630).
-            ResetAfterAlertTransport = (!_options.Insecure || tls12CertificateRequested) && !run.Plaintext.IsSecure ? handshake.Transport : null,
+            ResetAfterAlertTransport = (!_options.Insecure || IsTls12CertificateRequested(handshake)) && !run.Plaintext.IsSecure ? handshake.Transport : null,
             ReadAheadTransport = handshake.Transport,
             Clock = _timeProvider,
         };
@@ -1539,17 +1538,24 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     // Under -k curl's Schannel build is reading by the time a TLS 1.3 server that refuses the client certificate sends its
-    // alert and resets the socket, as SslStreamTlsProvider.ReadAheadUnderInsecure says. After TLS 1.2 it is the aborted
-    // receive that curl prints (measured with curl 8.24.0 and a .NET server, 15 of 15, BL-7586).
+    // alert and resets the socket, as SslStreamTlsProvider.ReadAheadUnderInsecure says. After TLS 1.2 it reads so early only
+    // once a certificate was asked for, as that method does: without a read waiting, the reset also discards a response the
+    // server sent before it, such as a 413 to an upload (measured with curl 8.24.0, BL-7638).
     private void ReadAheadUnderInsecure(ConnectionStream transport, bool insideTlsTunnel, HandBuiltHandshake handshake)
     {
-        if (_matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && Completed(handshake) && IsTls13(handshake))
+        if (_matchesSchannelBuild && _options.Insecure && !insideTlsTunnel && IsCompletedAndMayBeRefused(handshake))
         {
             transport.StartReadAhead();
         }
     }
 
     private static bool IsTls13(HandBuiltHandshake handshake) => handshake.ProtocolVersion == SslProtocols.Tls13;
+
+    private static bool IsCompletedAndMayBeRefused(HandBuiltHandshake handshake) =>
+        Completed(handshake) && (IsTls13(handshake) || IsTls12CertificateRequested(handshake));
+
+    private static bool IsTls12CertificateRequested(HandBuiltHandshake handshake) =>
+        handshake.Stream is Tls12ClientStream { Handshake.ClientCertificateRequested: true };
 
     // With --cacert curl's Schannel build validates the server certificate once the handshake is
     // over, so the verifier held its rejection back; a handshake that completed is then refused with it (STD-250, BL-6385).
