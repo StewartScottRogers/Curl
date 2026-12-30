@@ -40,6 +40,8 @@ public sealed partial class TcpConnectorTests
     [DataRow("\rHTTP/1.1 200 OK\r\n\r\n", "Carriage return found in header")]
     [DataRow("\r\r\n\r\n", "Carriage return found in header")]
     [DataRow("HTTP/2 200 O\0K\r\n\r\n", "NUL byte in header")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\rb\r\n\r\n", "Carriage return found in header")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\0b\r\n\r\n", "NUL byte in header")]
     public async Task ConnectAsync_ConnectReplysFirstLineHoldsARefusedByte_WritesAndCountsNothing(string reply, string message)
     {
         var connector = CreateProxyConnector(new ScriptedConnection(Encoding.Latin1.GetBytes(reply)), new FakeTlsProvider());
@@ -67,6 +69,7 @@ public sealed partial class TcpConnectorTests
     [DataRow("HTTP/2 200 OK\r\n", "< HTTP/2 200 OK|* Invalid response header")]
     [DataRow("HTTP/1.1 200 O\0K\r\n", "< HTTP/1.1 200 O\0K|* NUL byte in header")]
     [DataRow("\r\n", "< ")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\rb\r\n\r\n", "< HTTP/1.1 200 OK a\rb|* Carriage return found in header")]
     public async Task ConnectAsync_ConnectReplyIsRefusedAtItsFirstLine_ShowsTheLineOnceUnderVerbose(string reply, string expected)
     {
         var connector = CreateProxyConnector(new ScriptedConnection(Encoding.Latin1.GetBytes(reply)), new FakeTlsProvider());

@@ -493,6 +493,29 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
+    [DataRow("HTTP/1.1 200 OK\r\n a\rb\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK a\rb\r\n", DisplayName = "folded onto the status line")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\r\n b\rc\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK a b\rc\r\n", DisplayName = "the second line folded onto it")]
+    [DataRow("HTTP/1.1 200 OK\r\n\t\r\r\n\r\n", "Carriage return found in header", 0, "", "HTTP/1.1 200 OK \r\r\n", DisplayName = "folded with a tab")]
+    [DataRow("HTTP/1.1 200 OK\r\n a\0b\r\n\r\n", "NUL byte in header", 0, "", "HTTP/1.1 200 OK a\0b\r\n", DisplayName = "a NUL folded onto the status line")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\rc\r\n\r\n", "Carriage return found in header", 200, "HTTP/1.1 200 OK\r\n", "X: a b\rc\r\n", DisplayName = "folded onto a field")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\nY: b\r\n c\0d\r\n\r\n", "NUL byte in header", 200, "HTTP/1.1 200 OK\r\nX: a\r\n", "Y: b c\0d\r\n", DisplayName = "a NUL folded onto a second field")]
+    public async Task ReadReplyAsync_WhenAFoldedLineIsRefusedForAByte_DropsTheLineItContinues(string reply, string message, int statusCode, string head, string line)
+    {
+        // curl 8.24.0 holds a line back until the next one shows it is not folded, so a refused continuation takes
+        // the line with it (measured on Windows and Linux, BL-7626).
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+        ArrangeReply(reply);
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(statusCode, result.StatusCode);
+        Assert.AreEqual(message, result.FailureMessage);
+        Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
+        Assert.AreEqual(line, Encoding.Latin1.GetString(result.RefusedLine.Span));
+    }
+
+    [TestMethod]
     public async Task ReadReplyAsync_WhenTheProxyClosesBeforeTheHeadEnds_ReturnsTheLinesThatEnded()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\n"));

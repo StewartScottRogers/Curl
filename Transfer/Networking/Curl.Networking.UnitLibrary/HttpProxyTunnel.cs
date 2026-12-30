@@ -442,14 +442,33 @@ internal static class HttpProxyTunnel
     }
 
     // The exit 8 reply for a header line holding a refused byte: curl 8.24.0 writes the line to -v and keeps the
-    // status of the lines before it, which are the head (measured, STD-564).
-    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message) =>
-        new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
+    // status of the lines before it, which are the head (measured, STD-564). It holds a line back until the next one
+    // shows it is not folded, so a refused continuation takes the lines it continues with it: -v shows them as one
+    // line, the head does not hold them, and a status line lost that way leaves no status (measured, BL-7626).
+    private static HttpProxyTunnelReply RefusedByteReply(List<byte> header, int lineStart, string message)
+    {
+        var refusedStart = StartOfFoldedLine(header, lineStart);
+        var refused = header[refusedStart..].ToArray();
+        return new(refusedStart == 0 ? 0 : ParseStatusCode(header), message)
         {
             FailureExitCode = CurlExitCode.WeirdServerReply,
-            Head = header[..lineStart].ToArray(),
-            RefusedLine = header[lineStart..].ToArray(),
+            Head = header[..refusedStart].ToArray(),
+            RefusedLine = refusedStart == lineStart ? refused : ConnectTunnelVerboseLines.UnfoldedHead(refused),
         };
+    }
+
+    // Where the line that the line at lineStart belongs to begins: lineStart itself, unless it starts with a space
+    // or tab and so continues an earlier one.
+    private static int StartOfFoldedLine(List<byte> header, int lineStart)
+    {
+        var start = lineStart;
+        while (start > 0 && header[start] is (byte)' ' or (byte)'\t')
+        {
+            start = header.LastIndexOf((byte)'\n', start - 2) + 1;
+        }
+
+        return start;
+    }
 
     // The line from lineStart to the LF just read follows the status line, does not start with
     // a space or tab, and holds no colon: curl's header list refuses it.
