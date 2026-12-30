@@ -29,6 +29,6 @@ For `SEC_E_INVALID_PARAMETER`, which it has no name for, it wraps a `System.Net.
 
 ## Consequences
 
-- Inside an HTTPS proxy's TLS tunnel nothing changes: a failed read there stays the aborted receive of BL-5388. It was not measured.
+- Inside an HTTPS proxy's TLS tunnel such a read stays exit 56. Since BL-7607 (ADR-1558) its text names the status, no longer the aborted receive of BL-5388. It was not measured.
 - The status in an `InternalException` is read from its message, as Curl already did for `CRYPT_E_REVOKED` (STD-444). If .NET rewords that
   message, the text falls back to the one Curl gave before.
