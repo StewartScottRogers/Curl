@@ -31,3 +31,4 @@ Measured in BL-7606 (curl 8.24.0, Windows and Linux, `-p -m 2`, proxy answering 
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 457f57c3 c271975f efc6e1b7.
