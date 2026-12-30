@@ -42,16 +42,28 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 ## Acceptance criteria
 
-- [ ] The session-lane scripts write logs that `Audit/Tools/Measure-FactoryProcess.ps1` reads as it is now: a claim, a requeue, a finished task and the lane minutes of each lane.
-- [ ] Tokens and cost come from the lanes' own records where these exist; where a number cannot be known, the log says so and never gives a made-up 0.
-- [ ] The measurement, run over logs that the new scripts wrote for real or test lanes, gives tasksDone, requeues and laneMinutes that match what happened; Notes give the command and the numbers.
-- [ ] The logs stay out of git, hold no secret and no prompt text, and a failure to write one never stops a lane or a closing.
-- [ ] `DarkFactory/SessionLanes/README.md` says which script writes what, and where.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] The session-lane scripts write logs that `Audit/Tools/Measure-FactoryProcess.ps1` reads as it is now: a claim, a requeue, a finished task and the lane minutes of each lane.
+- [x] Tokens and cost come from the lanes' own records where these exist; where a number cannot be known, the log says so and never gives a made-up 0.
+- [x] The measurement, run over logs that the new scripts wrote for real or test lanes, gives tasksDone, requeues and laneMinutes that match what happened; Notes give the command and the numbers.
+- [x] The logs stay out of git, hold no secret and no prompt text, and a failure to write one never stops a lane or a closing.
+- [x] `DarkFactory/SessionLanes/README.md` says which script writes what, and where.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 ## Notes
 
 - 2026-12-29: since 2026-12-02 the work runs in session lanes, not in `RunDarkFactory.ps1`, so the missing logs are theirs. `touches` and the criteria were reworded to that while the task was in the Backlog. No audit file changes. The finding itself closes only at a re-audit.
-
+- 2026-12-29, lane 2: `SessionLaneLog.ps1` (new) writes `<clone>.logs`; `Set-LaneStatus.ps1` and `Close-PassedTasks.ps1` call it.
+  Proof on a stand-in clone and origin of its own (nothing real published or moved), in Windows PowerShell 5.1 and in pwsh:
+  lanes 1, 2, 3 claimed BL-9001, 9002, 9003; lane 3 moved on to BL-9004; BL-9003 was sent back and taken again by lane 2;
+  BL-9001 was closed by `Close-PassedTasks.ps1`; BL-9004 was moved to Blocked. Then
+  `Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-12-29 -LogRoot <stand-in>.logs -CiRunsJson <[]> -CiJobsJson <[]>` gave
+  tasksDone 1, requeues 1, tasksClaimedMoreThanOnce 1, and laneMinutes 4.83 (5.1) and 3.53 (pwsh): each the sum of its four
+  stretches' first-to-last line times. A claim from `RunDarkFactory.ps1`'s old logs was left alone, and with a file in the
+  log folder's place each script printed a warning and exit 0.
+- Unknown, not measured: session lanes keep no record of tokens or cost, so claims say `tokens=unknown cost=unknown`. The
+  measurement still prints 0 for both, because it has no way to show unknown; changing that is the audit office's.
+- Limits: a task moved by hand is timed when `Close-PassedTasks.ps1` next sees it, so task minutes include the wait for CI;
+  a lane whose session dies and resumes within 12 hours counts the gap as lane time.
+- The logs start with this change: no past period gains lines.
 
 ## Log
 

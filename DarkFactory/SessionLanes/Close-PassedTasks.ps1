@@ -4,6 +4,8 @@
 param([Parameter(Mandatory)][string]$Run)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'SessionLanePaths.ps1')
+. (Join-Path $PSScriptRoot 'SessionLaneState.ps1')
+. (Join-Path $PSScriptRoot 'SessionLaneLog.ps1')
 $branch = 'work/dark-factory'; $root = Get-MainCheckout
 $ci = gh run view $Run -R (Get-RepositorySlug) --json headSha,status,conclusion | ConvertFrom-Json
 if ($ci.status -cne 'completed' -or $ci.conclusion -cne 'success') { throw "CI run $Run is $($ci.status)/$($ci.conclusion), not completed/success." }
@@ -34,9 +36,13 @@ foreach ($path in [IO.Directory]::GetFiles((Join-Path $tree 'Tasks/Doing'), 'BL-
     if ($LASTEXITCODE) { throw "The board refused to close $id." }
     $closed += $id; "$id  closed"
 }
-if (-not $closed) { 'nothing to close'; return }
+if (-not $closed) {
+    if (-not $WhatIfPreference) { Write-SessionLaneOutcomeLog $tree }
+    'nothing to close'; return
+}
 git -C $tree add -A Tasks
 git -C $tree commit -q -m "chore(tasks): close $($closed.Count) fixes CI passed" -m ($closed -join ', ') -m '[skip ci]'
 Push-WithRebase $tree $branch
 "pushed $($closed.Count) closed"
+Write-SessionLaneOutcomeLog $tree
 & (Join-Path $PSScriptRoot 'Publish-LaneBoard.ps1')
