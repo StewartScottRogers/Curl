@@ -2621,30 +2621,27 @@ internal sealed class FtpSession(
         return null;
     }
 
-    // Dials the passive data connection, then forgets what curl forgets once its proxy answered.
+    // Dials the passive data connection, forgetting what curl forgets as it asks its proxy and once that answered.
     private async ValueTask<ConnectResult?> ConnectDataTunnelAsync(ConnectTarget target)
     {
+        // curl 8.24.0's CONNECT through an HTTP proxy resets %{http_code} to 000 until the next reply, so a data tunnel
+        // that does not open, or stalls until -m or --connect-timeout, reports 000 (measured, BL-7599, BL-7634).
+        // A SOCKS proxy sends no CONNECT and keeps the control connection's code.
+        if (AsksWithConnect(context.Proxy))
+        {
+            lastReplyCode = 0;
+        }
+
         ConnectResult? dialled = await ConnectDataWithinTimeoutAsync(target).ConfigureAwait(false);
         ForgetWhatTheDataTunnelForgets(dialled);
         return dialled;
     }
 
-    // What curl 8.24.0's CONNECT through an HTTP proxy forgets (measured, BL-7599): %{http_code} stays 000 when the data
-    // tunnel does not open, and a CONNECT reply that ended, opening or refusing the tunnel, drops the control connection's
-    // lines with a colon from %{num_headers}. A SOCKS proxy sends no CONNECT and forgets neither.
+    // A CONNECT reply that ended, opening or refusing the tunnel, drops the control connection's lines with a colon from
+    // %{num_headers}, as curl 8.24.0 does (measured, BL-7599). A SOCKS proxy sends no CONNECT and drops none.
     private void ForgetWhatTheDataTunnelForgets(ConnectResult? dialled)
     {
-        if (!AsksWithConnect(context.Proxy))
-        {
-            return;
-        }
-
-        if (dialled?.Connection is null)
-        {
-            lastReplyCode = 0;
-        }
-
-        if (dialled is not null && HasEndedConnectReply(dialled))
+        if (AsksWithConnect(context.Proxy) && dialled is not null && HasEndedConnectReply(dialled))
         {
             control.ColonReplyLines.Clear();
         }

@@ -50,6 +50,9 @@ from curl by the control connection's own lines (BL-7587 Notes).
 000, a CONNECT reply that ended drops the control connection's lines from `%{num_headers}`, and replies that broke off add
 their lines together.
 
+**Amended 2026-12-29 (BL-7634):** the 000 holds from the moment the data CONNECT is asked, so it is also the report of one
+that `-m` ends while its reply stalls (curl 8.24.0 measured on Windows, a stalled 200 and a stalled 403).
+
 **Amended 2026-12-29 (BL-7606):** of a reply a time limit cut short, only the lines curl 8.24.0 has taken are written, shown
 and counted: an ended line, once a byte of the next line has arrived that does not fold onto it (measured on Windows and
 Linux).
