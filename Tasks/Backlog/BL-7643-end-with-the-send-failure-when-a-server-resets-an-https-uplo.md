@@ -1,5 +1,5 @@
 ---
-id: BL-7642
+id: BL-7643
 title: End with the send failure when a server resets an HTTPS upload mid-body, as curl's Schannel build does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-30
 completed:
 ---
-# BL-7642 — End with the send failure when a server resets an HTTPS upload mid-body, as curl's Schannel build does
+# BL-7643 — End with the send failure when a server resets an HTTPS upload mid-body, as curl's Schannel build does
 
 ## Goal
 

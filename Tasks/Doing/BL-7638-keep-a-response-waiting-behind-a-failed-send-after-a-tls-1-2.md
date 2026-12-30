@@ -38,7 +38,7 @@ Abstractions), and `HttpEarlyResponseConnection` then keeps the failed write as 
 under `-k` over TLS 1.2 the hand-built client had no read waiting, so a reset discarded the response; it now reads ahead once a
 certificate was asked for, as the `SslStream` route does. ADR-1558's BL-7638 addition holds the measurements (no new ADR; 2044 unused).
 Measured, curl 8.24.0 and Curl: early `413` then reset, exit 0 with the `413` (30 of 30 each). No response: reset after the head, both
-exit 56; reset after 100000 body bytes, curl 55 and Curl 56 (the pending read meets the reset first; also without `--cert`): BL-7642.
+exit 56; reset after 100000 body bytes, curl 55 and Curl 56 (the pending read meets the reset first; also without `--cert`): BL-7643.
 A unit test pins exit 55 where the write fails first. `Record-CurlExchange.ps1` gained `-TlsRequestClientCertificate` and
 `-ResetWithoutDraining`.
 
