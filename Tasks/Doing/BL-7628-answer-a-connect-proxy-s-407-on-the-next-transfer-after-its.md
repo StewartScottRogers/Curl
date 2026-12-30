@@ -24,7 +24,7 @@ Found during BL-7622, which covers `-x` without a tunnel. A CONNECT tunnel (`-p`
 
 - [x] curl 8.24.0 and Curl send the same CONNECT requests, Digest and Basic, on the next transfer, pinned by a unit test.
 - [ ] The kept login goes only to the proxy at the same host and port, pinned by a unit test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
@@ -34,6 +34,8 @@ Session lane 3, 2026-12-30. Does not reproduce for the next URL; no product code
 Measured with curl 8.24.0 on Windows, `-p -U u:p -x <proxy> http://h.invalid/ <url2>` with `--rate 6/m`, a 407 with `Connection: close` and the reconnect refused: the second URL's CONNECT carries no `Proxy-Authorization` with Digest or Basic (`--proxy-anyauth`, `--proxy-digest`; NTLM and another target host the same), and Curl's is the same. Pinned by `CurlCompositionProxyTests.RunAsync_TunnelReconnectRefused_SendsTheNextUrlsConnectWithNoProxyAuthorization`.
 
 curl does answer the 407 when the next attempt is a `--retry` on the same handle (measured again: `Proxy-Authorization` Basic, and Digest with `nc=00000002` on the reconnect-reset path). That case is BL-7641, claimed by another lane, and is what BL-7609 had noted. BL-7641's fix must not carry the login to the next URL: the test above guards it.
+
+GitHub check passed for c05adf93eb (run 52748174157): every fast test on Windows and Linux and all four gates.
 
 Second criterion left unticked: curl keeps no login for the next URL here, so there is none whose host and port a test could pin. Not measured on Linux.
 
