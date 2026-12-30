@@ -284,16 +284,22 @@ internal static class HttpProxyTunnel
         canceled.Data[CutShortReplyKey] as HttpProxyTunnelReply?;
 
     // The exit 56 reply for a head that did not end: curl 8.24.0 keeps the status and the lines that had ended
-    // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564).
+    // before, so %{http_connect}, %{num_headers}, -v and -i show them (measured, STD-564). One cut in the middle of a
+    // continuation takes the lines it continues with it, which curl was still holding (measured, BL-7632).
     private static HttpProxyTunnelReply GivenUpReply(List<byte> header, int lineStart, string message)
     {
-        var endedLines = header[..lineStart];
-        return new(lineStart == 0 ? 0 : ParseStatusCode(header), message)
+        var keptBytes = IsCutInAContinuation(header, lineStart) ? StartOfFoldedLine(header, lineStart) : lineStart;
+        var endedLines = header[..keptBytes];
+        return new(keptBytes == 0 ? 0 : ParseStatusCode(header), message)
         {
             Head = endedLines.ToArray(),
             ProxyAuthenticate = [.. HeaderFields(endedLines).Where(field => field.Name.Equals("Proxy-Authenticate", StringComparison.OrdinalIgnoreCase)).Select(field => field.Value)],
         };
     }
+
+    // Whether the line from lineStart has begun, not ended, and starts with a space or tab.
+    private static bool IsCutInAContinuation(List<byte> header, int lineStart) =>
+        lineStart < header.Count && header[^1] != '\n' && header[lineStart] is (byte)' ' or (byte)'\t';
 
     // Whether the read failed before the reply's first line ended: a socket reset then discards
     // whatever the system had buffered, which curl's one large read would have lost whole, so it
