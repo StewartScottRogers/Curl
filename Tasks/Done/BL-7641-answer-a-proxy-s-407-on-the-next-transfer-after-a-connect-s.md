@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/HttpRefusedProxyDigestTests.cs, Transfer/Networking/Curl.Networking.UnitTests, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/ConnectResult.cs, Record-CurlExchange.ps1, Documentation/Planning/Decisions/ADR-2024-every-attempt-of-one-transfer-keeps-its-handles-http-authentication.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7641 — Answer a proxy's 407 on the next transfer after a CONNECT's reconnect failed, as curl does
 
@@ -47,3 +47,4 @@ slipped into the backlog and was reset, not refused, which gave `nc=00000002` un
 
 - 2026-12-29: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 94170bfa 5703cfaf c271975f.
+- 2026-12-30: Doing -> Done. CI run 52756603134 passed

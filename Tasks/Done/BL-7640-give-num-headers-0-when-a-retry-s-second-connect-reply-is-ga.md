@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7640 — Give num_headers 0 when a retry's second CONNECT reply is garbage or has no headers
 
@@ -35,3 +35,4 @@ The cause: `HeaderCount` fell back on `FollowedHeaderCount` whenever the reply c
 
 - 2026-12-29: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 1923e83e.
+- 2026-12-30: Doing -> Done. CI run 52756603134 passed
