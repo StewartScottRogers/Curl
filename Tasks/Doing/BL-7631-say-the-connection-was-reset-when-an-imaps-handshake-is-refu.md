@@ -31,3 +31,4 @@ Left over from BL-7607 (its Notes): measured on loopback, Curl says the receive 
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 90202843 3f2ff4aa ee6985c8.
