@@ -52,6 +52,15 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     internal IReadOnlyList<string> InfoLines { get; init; } = [];
 
     /// <summary>
+    /// Gets the header of the TLS record curl's build makes for the write the ended connection refuses, reported after
+    /// <see cref="InfoLines" />, or <see langword="null" /> for none (BL-7604).
+    /// </summary>
+    internal TlsMessageEvent? RefusedSendRecordHeader { get; init; }
+
+    /// <summary>Gets the <c>-v</c> lines of the write the ended connection refuses, reported after its record's header.</summary>
+    internal IReadOnlyList<string> RefusedSendLines { get; init; } = [];
+
+    /// <summary>
     /// Gets a value indicating whether the failure was found only after every byte the response's framing declared
     /// had arrived, so curl keeps the connection as after a success (measured with curl 8.24.0, STD-564).
     /// </summary>
