@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/WindowsTlsPolicy.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.AnchorRevocation.cs, Transfer/Networking/Curl.Networking.UnitTests, Documentation/Planning/Decisions/ADR-2042-the-hand-built-tls-client-follows-the-tls-settings-an-administrator-set-in-windows.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7618 — Say under -v which Windows TLS setting could not be read
 
@@ -50,3 +50,4 @@ that take none, and an FTP data connection that resumes its control connection's
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: e17a62e5 2c7da3dc c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52667463751 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/TlsFailureMessages.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsProvider.cs, Transfer/Networking/Curl.Networking.UnitTests, Documentation/Planning/Decisions/ADR-1558-a-verified-schannel-read-that-decrypted-a-refusal-alert-is-the-aborted-receive-when-a-reset-follows.md, Documentation/Planning/Decisions/ADR-1991-a-malformed-handshake-message-once-connected-is-exit-35-on-the-schannel-build.md]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7607 — Name a refused TLS handshake on Windows as curl does when the close comes late or through a proxy
 
@@ -72,3 +72,4 @@ Curl.Networking that the measurement lists are unchanged ones that other project
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 27af20a2 b6429b12 540d15f0 b709743e c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52667463751 passed

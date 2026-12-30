@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7622 — Answer a proxy's 407 on the next transfer after its reconnect failed, and keep the 401's -w values
 
@@ -29,7 +29,7 @@ Left over from BL-7614; the measurements are in its Notes.
 - [x] Kept credentials never go to another host or proxy than the one that asked; a unit test pins it.
 - [x] The BL-7591, BL-7596 and BL-7614 cases still match.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Session lane 1, 2026-12-29.
@@ -45,3 +45,4 @@ Session lane 1, 2026-12-29.
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 10a46f60 4a4f52b7 7098c292 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52667463751 passed
