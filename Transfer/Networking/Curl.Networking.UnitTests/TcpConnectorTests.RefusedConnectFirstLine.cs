@@ -37,6 +37,8 @@ public sealed partial class TcpConnectorTests
     [DataRow("HTTP/2 200 O\rK\r\n\r\n", "Carriage return found in header")]
     [DataRow("HTTP/1.1 200 O\rK\r\n\r\n", "Carriage return found in header")]
     [DataRow("HTTP/1.1 200 OK\r\r\n\r\n", "Carriage return found in header")]
+    [DataRow("\rHTTP/1.1 200 OK\r\n\r\n", "Carriage return found in header")]
+    [DataRow("\r\r\n\r\n", "Carriage return found in header")]
     [DataRow("HTTP/2 200 O\0K\r\n\r\n", "NUL byte in header")]
     public async Task ConnectAsync_ConnectReplysFirstLineHoldsARefusedByte_WritesAndCountsNothing(string reply, string message)
     {
