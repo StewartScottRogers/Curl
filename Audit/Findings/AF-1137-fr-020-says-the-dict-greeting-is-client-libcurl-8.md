@@ -3,12 +3,12 @@ id: AF-1137
 title: FR-020 says the DICT greeting is CLIENT libcurl 8.22.0, but the code sends 8.24.0
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Documentation/Product/Requirements.md:FR-020:false-statement
 reproduction: none
-task: none
-tasks:
+task: BL-7679
+tasks: BL-7679
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Documentation/Product/Requirements.md,Original/Protocols/Dic
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

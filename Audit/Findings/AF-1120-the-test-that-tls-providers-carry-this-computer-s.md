@@ -3,12 +3,12 @@ id: AF-1120
 title: The test that TLS providers carry this computer's policy checks only that one is present
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Transfer/Networking/Curl.Networking.UnitTests/WindowsTlsPolicyTests.cs:PublicConstructors_OnWindows_CarryThisComputersPolicy:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7662
+tasks: BL-7662
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/WindowsTlsPoli
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

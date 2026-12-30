@@ -3,12 +3,12 @@ id: AF-1119
 title: EveryPort_OnACleanedUpLibrary_StopsAtItsInit does not check every port
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1940To1960Tests.cs:EveryPort_OnACleanedUpLibrary_StopsAtItsInit:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-7661
+tasks: BL-7661
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Run from the repository root:
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

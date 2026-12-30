@@ -3,12 +3,12 @@ id: AF-1138
 title: Failed CI run 52803494811 has no filing or covering task on record and stayed red for 62 minutes
 auditor: process
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:ci-run-52803494811:ci-red
 reproduction: none
-task: none
-tasks:
+task: BL-7680
+tasks: BL-7680
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

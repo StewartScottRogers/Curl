@@ -3,12 +3,12 @@ id: AF-1118
 title: The Lib3595 test promises the nested MIME parts are freed but never checks it
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib3595Tests.cs:RunAsync_FiftyNestedLevels_AreBuiltAndFreed:name-lies
 reproduction: none
-task: none
-tasks:
+task: BL-7660
+tasks: BL-7660
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib35
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

@@ -3,12 +3,12 @@ id: AF-1121
 title: The RFC 9579 PKCS#12 test never checks which RSA key was loaded
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Transfer/Networking/Curl.Networking.UnitTests/Pkcs12Pbmac1Tests.cs:AValidFileOfRfc9579_IsLoadedWithItsRsaKey:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7663
+tasks: BL-7663
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/Pkcs12Pbmac1Te
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

@@ -3,12 +3,12 @@ id: AF-1108
 title: No test opens an SMB file whose name fills the byte limit exactly
 auditor: quality
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs:Encode-gt:surviving-mutant
 reproduction: mutation Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs:70:>
-task: none
-tasks:
+task: BL-7650
+tasks: BL-7650
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/P
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

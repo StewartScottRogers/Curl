@@ -3,12 +3,12 @@ id: AF-1134
 title: -v omits '* Gzip stream ended before completion' after a corrupt gzip header
 auditor: conformance
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: conformance:--compressed:corrupt-gzip-end-line:stderr
 reproduction: none
-task: none
-tasks:
+task: BL-7676
+tasks: BL-7676
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ foreach ($c in $env:CURL_8_24_0, (Resolve-Path 'Hosts\Curl\Curl.Console\bin\Rele
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

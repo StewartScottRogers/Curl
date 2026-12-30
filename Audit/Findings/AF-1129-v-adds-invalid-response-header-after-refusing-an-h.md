@@ -3,12 +3,12 @@ id: AF-1129
 title: -v adds '* Invalid response header' after refusing an HTTP/0.9 first line that contains a colon
 auditor: conformance
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: conformance:--verbose:http09-refusal-line-with-colon:stderr
 reproduction: none
-task: none
-tasks:
+task: BL-7671
+tasks: BL-7671
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ foreach ($c in 'C:\Program Files\Git\ucrt64\bin\curl.exe', (Resolve-Path 'Hosts\
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

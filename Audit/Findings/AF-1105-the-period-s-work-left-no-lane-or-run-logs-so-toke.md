@@ -7,8 +7,8 @@ status: accepted
 reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: process:logs:DarkFactory-logs:unmeasured
 reproduction: none
-task: BL-7579
-tasks: BL-7579
+task: BL-7647
+tasks: BL-7579, BL-7647
 found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md

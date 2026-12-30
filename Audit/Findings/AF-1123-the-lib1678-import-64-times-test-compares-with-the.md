@@ -3,12 +3,12 @@ id: AF-1123
 title: The Lib1678 import-64-times test compares with the production constant, not 64
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib1649To1906Tests.cs:Lib1678_LibraryWithSslsExport_ImportsThePacket64TimesOverASharedSessionCache:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7665
+tasks: BL-7665
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Conformance/LibTest/Curl.Conformance.LibTest.UnitTests/Lib16
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

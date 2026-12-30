@@ -3,12 +3,12 @@ id: AF-1111
 title: No test pins that a good OCSP staple does not clear a chain error that carries no status
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs:HasOnlyRevocationStatusAGoodStapleAnswers-gt:surviving-mutant
 reproduction: mutation Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs:752:>
-task: none
-tasks:
+task: BL-7653
+tasks: BL-7653
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Transfer/N
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

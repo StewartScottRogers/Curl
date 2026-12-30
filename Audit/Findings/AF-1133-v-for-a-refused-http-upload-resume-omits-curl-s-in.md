@@ -3,12 +3,12 @@ id: AF-1133
 title: -v for a refused HTTP upload resume omits curl's info line and says 'closing connection' where curl leaves it intact
 auditor: conformance
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: conformance:--continue-at:refused-upload-verbose-lines:stderr
 reproduction: none
-task: none
-tasks:
+task: BL-7675
+tasks: BL-7675
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Set-Content $env:TEMP\cf10.txt 'file body'; foreach ($c in $env:CURL_8_24_0, (Re
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

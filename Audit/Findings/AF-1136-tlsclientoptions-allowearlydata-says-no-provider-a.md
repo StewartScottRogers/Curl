@@ -3,12 +3,12 @@ id: AF-1136
 title: TlsClientOptions.AllowEarlyData says no provider applies it, but the hand-built provider does
 auditor: truthfulness
 severity: High
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: truthfulness:Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientOptions.cs:AllowEarlyData:false-doc-comment
 reproduction: none
-task: none
-tasks:
+task: BL-7678
+tasks: BL-7678
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitLibrary/TlsClientOpt
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

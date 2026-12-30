@@ -3,12 +3,12 @@ id: AF-1128
 title: -v omits '* Resolve IP address 'bad' found is illegal' for a --resolve entry with a bad address
 auditor: conformance
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: conformance:--resolve:illegal-address-line:stderr
 reproduction: none
-task: none
-tasks:
+task: BL-7670
+tasks: BL-7670
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ foreach ($c in 'C:\Program Files\Git\ucrt64\bin\curl.exe', (Resolve-Path 'Hosts\
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

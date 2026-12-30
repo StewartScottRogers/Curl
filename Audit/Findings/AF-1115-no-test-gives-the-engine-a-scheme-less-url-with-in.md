@@ -3,12 +3,12 @@ id: AF-1115
 title: No test gives the engine a scheme-less URL with :// in its query
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Context.cs:IsSchemeText-and:surviving-mutant
 reproduction: mutation Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Context.cs:384:&&
-task: none
-tasks:
+task: BL-7657
+tasks: BL-7657
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Transfer/E
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

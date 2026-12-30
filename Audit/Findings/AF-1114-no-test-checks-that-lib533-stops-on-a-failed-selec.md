@@ -3,12 +3,12 @@ id: AF-1114
 title: No test checks that Lib533 stops on a failed select or on the test timeout alone
 auditor: quality
 severity: Medium
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib533.cs:TransferBothAsync-or:surviving-mutant
 reproduction: mutation Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib533.cs:70:||
-task: none
-tasks:
+task: BL-7656
+tasks: BL-7656
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Conformanc
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.

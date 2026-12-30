@@ -3,12 +3,12 @@ id: AF-1122
 title: The exit code of a QUIC write after a connection failure is logged but never asserted
 auditor: quality
 severity: Low
-status: proposed
-reason:
+status: accepted
+reason: Accepted under Stewart's standing accept of 2026-11-02.
 key: quality:Wire/Quic/Curl.Quic.UnitTests/QuicConnectionTests.cs:ReadAsync_ServerBreaksFlowControl_FailsTheConnectionWithRecvError:weak-assertion
 reproduction: none
-task: none
-tasks:
+task: BL-7664
+tasks: BL-7664
 found: 2026-12-30
 found-at: 5fd42a007a198f5149f144b147922c76a2b0bf26
 scorecard: 2026-12-30_1323.md
@@ -45,3 +45,4 @@ Run from the repository root:
 ## Log
 
 - 2026-12-30: filed proposed.
+- 2026-12-30: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
