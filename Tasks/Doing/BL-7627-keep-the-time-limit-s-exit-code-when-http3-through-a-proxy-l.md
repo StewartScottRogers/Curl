@@ -22,14 +22,30 @@ A pre-release review found this fault from BL-7603, and it holds v1.0.1. `Connec
 
 ## Acceptance criteria
 
-- [ ] curl 8.24.0 is measured on the stalled-CONNECT and stalled-handshake cases with `-m 3` and with `--connect-timeout 3`, and Notes give its exit codes, messages and `%{num_connects}`.
-- [ ] Curl gives the same exit code and `%{num_connects}` wherever curl always gives the same one, including a proxy that accepts the first connection and stalls until `--connect-timeout` and refuses the second.
-- [ ] Unit tests pin them, and `Http3QuicFailsHalfWayThroughTheConnectTimeout_GivesTcpTheOtherHalf` still passes.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] curl 8.24.0 is measured on the stalled-CONNECT and stalled-handshake cases with `-m 3` and with `--connect-timeout 3`, and Notes give its exit codes, messages and `%{num_connects}`.
+- [x] Curl gives the same exit code and `%{num_connects}` wherever curl always gives the same one, including a proxy that accepts the first connection and stalls until `--connect-timeout` and refuses the second.
+- [x] Unit tests pin them, and `Http3QuicFailsHalfWayThroughTheConnectTimeout_GivesTcpTheOtherHalf` still passes.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
+Fixed in the commit `fix(http): BL-7627` (ADR-2039 brought up to date); GitHub's whole CI run 52673802018 passed, quality gates included, and `dotnet format --verify-no-changes` is clean on the changed projects.
+
+Measured by session lane 3 on 2026-12-29 with curl 8.24.0 (official Windows build; `i81b4u/byo-curl:8.24.0-2026121601` on Linux), `--http3 -k -x http://` a loopback HTTP/1.1 proxy, 8 runs of each on Windows and 10 on Linux. "refused" and "reset" are what the proxy did to CONNECT-UDP; the second word is what it did to the CONNECT.
+
+| Case | `-m 3` (and with `-f`) | `--connect-timeout 3` | `%{num_connects}` |
+| --- | --- | --- | --- |
+| 403, then CONNECT stalls | 28 `Connection timed out after N ms` | 7 `Proxy CONNECT aborted due to timeout` | 2 |
+| reset, then CONNECT stalls | 28 | 56 (same words) | 2 |
+| 200 then reset, CONNECT stalls | 28 | Windows 56, Linux 55 | 2 |
+| 403 or reset, then the TLS handshake stalls | 28 | 28 `Connection timed out after N ms` | 2 |
+| both stall | 28 | 28 `Proxy CONNECT aborted due to timeout` | 2 |
+| first accepted and silent, second refused | 28 | 28 | 1 |
+
+- So curl's answer is not "always 28": `--connect-timeout` that ends the wait for the CONNECT reply leaves the QUIC code (7, 56, 55). A time limit of the transfer's own clock gives 28. Curl now does both.
+- Without a proxy, a refused UDP port with a stalled TLS handshake gave 28 in curl (both platforms, both limits) and 56 in Curl; fixed by the same rule.
+- Curl after the fix gave curl's exit code, `%{num_connects}` and `%{size_header}` in every case above on Windows, except where curl's own answer varies with timing (a write or a read meeting the reset, 55 or 56), which this task did not change.
 ## Log
 
 - 2026-12-29: Created.
