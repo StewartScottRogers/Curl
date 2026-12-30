@@ -200,6 +200,47 @@ public sealed partial class HandBuiltTlsProviderTests
         Assert.IsTrue(hello.CipherSuites.Contains((ushort)0x1302));
     }
 
+    private const string UnreadableSuites = "Windows TLS setting could not be read, so nothing of its kind is allowed: "
+        + @"HKEY_LOCAL_MACHINE\" + WindowsTlsPolicy.LocalKey + @"\Functions: denied";
+
+    // A certificate from memory takes the SslStream provider's way to the hand-built client, so the log has to go with it (BL-7618).
+    [TestMethod]
+    [DataRow(false, SchannelBuild, DiagnosticLogLevel.Warning, 1, DisplayName = "hand-built provider")]
+    [DataRow(true, SchannelBuild, DiagnosticLogLevel.Warning, 1, DisplayName = "SslStream provider, --cert")]
+    [DataRow(false, SchannelBuild, DiagnosticLogLevel.Error, 0, DisplayName = "log below warning")]
+    [DataRow(false, OpenSslBuild, DiagnosticLogLevel.Warning, 0, DisplayName = "OpenSSL build")]
+    public async Task AuthenticateAsClientAsync_AWindowsSettingThatCannotBeRead_IsNamedInTheDiagnosticLogOnly(bool viaSslStreamProvider, bool schannelBuild, DiagnosticLogLevel level, int lines)
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await server.DisposeAsync();
+        var policy = WindowsTlsPolicy.Read(new FakeWindowsTlsSettingsReader().With(WindowsTlsPolicy.LocalKey, "Functions", new UnauthorizedAccessException("denied")));
+        var (pkcs12, _) = ClientCertificateHandshake.ClientPkcs12("RSA");
+        IHandshakeReportingTlsProvider provider = viaSslStreamProvider
+            ? new SslStreamTlsProvider(new TlsClientOptions(ClientCertificateBlob: pkcs12, CertificateType: "P12", Passphrase: ClientCertificateHandshake.Passphrase), schannelBuild, TimeProvider.System, new FakeClientCertificateStore(), policy)
+            : Provider(new TlsClientOptions(), schannelBuild, windowsPolicy: policy);
+        var log = new RecordingDiagnosticLog(level);
+        var events = new RecordingTransferEvents();
+
+        await provider.AuthenticateAsClientAsync(new StreamConnection(client, ServerEndPoint), CertificateHost, events, isProxy: false, [], log, sessionPeer: null, CancellationToken.None);
+
+        CollectionAssert.AreEqual(Enumerable.Repeat(UnreadableSuites, lines).ToArray(), log.At(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls));
+        Assert.IsFalse(events.Info.Any(line => line.Contains("could not be read", StringComparison.Ordinal)));
+    }
+
+    // A provider made without a policy has none to name.
+    [TestMethod]
+    public async Task AuthenticateAsClientAsync_NoWindowsPolicy_WarnsOfNoSetting()
+    {
+        var (client, server) = InMemoryDuplexStream.CreatePair();
+        await server.DisposeAsync();
+        var log = new RecordingDiagnosticLog(DiagnosticLogLevel.Warning);
+
+        await Provider(new TlsClientOptions(), SchannelBuild).AuthenticateAsClientAsync(
+            new StreamConnection(client, ServerEndPoint), CertificateHost, new RecordingTransferEvents(), isProxy: false, [], log, sessionPeer: null, CancellationToken.None);
+
+        Assert.IsEmpty(log.At(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls));
+    }
+
     // A copy made for another trust keeps the policy, or it would offer what Windows turned off.
     [TestMethod]
     public void CopiesOfAProvider_KeepWindowsSettings()

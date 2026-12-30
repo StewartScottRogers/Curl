@@ -37,8 +37,11 @@ internal sealed partial class ServerCertificateVerification
     /// </summary>
     internal TimeSpan RevocationFetchBudget { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Where a failed list or OCSP response fetch is written, at <c>warning</c> as <c>tls</c>.</summary>
-    internal IDiagnosticLog RevocationDiagnosticLog { get; init; } = NoDiagnosticLog.Instance;
+    /// <summary>
+    /// The handshake's diagnostic log: a failed list or OCSP response fetch is written to it, and by the hand-built client a
+    /// Windows TLS setting that could not be read, at <c>warning</c> as <c>tls</c>.
+    /// </summary>
+    internal IDiagnosticLog DiagnosticLog { get; init; } = NoDiagnosticLog.Instance;
 
     /// <summary>
     /// Ends every list and OCSP response fetch of the verification when it is cancelled; the connect's limit, so a
@@ -64,7 +67,7 @@ internal sealed partial class ServerCertificateVerification
             FetchRevocationList = FetchRevocationList,
             FetchOcspResponse = FetchOcspResponse,
             RevocationFetchBudget = RevocationFetchBudget,
-            RevocationDiagnosticLog = diagnosticLog,
+            DiagnosticLog = diagnosticLog,
             RevocationLimit = limit,
             ReadChainStatus = ReadChainStatus,
             ReadCertificatesBelowAnchorStatus = ReadCertificatesBelowAnchorStatus,
@@ -77,7 +80,7 @@ internal sealed partial class ServerCertificateVerification
     /// proxy, whose <see cref="IsProxy" /> is set (BL-5828).
     /// </summary>
     /// <returns>A verification for the proxy's handshake.</returns>
-    internal ServerCertificateVerification ForProxy() => ForHandshake(RevocationDiagnosticLog, RevocationLimit, isProxy: true);
+    internal ServerCertificateVerification ForProxy() => ForHandshake(DiagnosticLog, RevocationLimit, isProxy: true);
 
     private readonly ConditionalWeakTable<X509Chain, BelowAnchorRevocationAnswer> _belowAnchorAnswers = new();
 
@@ -236,9 +239,9 @@ internal sealed partial class ServerCertificateVerification
         // UriFormatException and ArgumentException: HttpClient follows a redirect to a file or opaque address and fails opening it (STD-205).
         catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException or InvalidOperationException or UriFormatException or ArgumentException)
         {
-            if (RevocationDiagnosticLog.IsEnabled(DiagnosticLogLevel.Warning))
+            if (DiagnosticLog.IsEnabled(DiagnosticLogLevel.Warning))
             {
-                RevocationDiagnosticLog.Write(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls, FetchFailureWarning(kind, uri, exception.Message));
+                DiagnosticLog.Write(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls, FetchFailureWarning(kind, uri, exception.Message));
             }
 
             return null;
