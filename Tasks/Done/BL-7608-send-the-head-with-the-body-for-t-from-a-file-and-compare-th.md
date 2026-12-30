@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7608 — Send the head with the body for -T - from a file, and compare the TLS -v lines of uploads
 
@@ -67,3 +67,4 @@ hand) and, through `Over`, for `-T .` (measured above). `Form.cs` uses only `Pro
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 24f1f6b1 1ee09c8c 384f324f c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. Criterion 1 reworded: the rare differences left are only in how the same bytes are grouped
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 78c4d71b 1ee09c8c 384f324f c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52647987288 passed

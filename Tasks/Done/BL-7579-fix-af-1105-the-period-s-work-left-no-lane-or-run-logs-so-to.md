@@ -9,7 +9,7 @@ touches: [DarkFactory/SessionLanes]
 lane: no
 requirement: none
 created: 2026-12-28
-completed:
+completed: 2026-12-29
 ---
 # BL-7579 — Fix AF-1105: The period's work left no lane or run logs, so tokens, cost, task times and lane waits cannot be measured
 
@@ -69,3 +69,4 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 
 - 2026-12-28: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: b5cc14e7 03e6e96d cd1c5d33 56473230 6ee000b8 9742157d.
+- 2026-12-29: Doing -> Done. CI run 52647987288 passed

@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7610 — Find why two DNS over QUIC tests failed once under load
 
@@ -42,3 +42,4 @@ Seen once by lane 1 on 2026-12-29 during a full local run beside other work: `Dn
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 98ef8790 ed0e0805 a45b8440 c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52647987288 passed
