@@ -10,10 +10,15 @@
   uploaded, publishes a draft (latest for a tag without a hyphen, never latest for one with),
   then reads the release again and throws unless it is public and holds every file.
 
-  A release that is already public and holds every file is left as it is, whatever the bytes of
-  -DistDirectory: "Re-run all jobs" builds the files again, and they differ from the released ones.
-  For the same reason nothing is uploaded, and the script throws, when a file the release holds
-  is not byte for byte the one in -DistDirectory: SHA256SUMS would not fit a mix of two builds.
+  "Re-run all jobs" builds the files again, and they differ from the released ones. So before
+  anything is uploaded or published the script throws when a file the release holds is not byte
+  for byte the one in -DistDirectory, or when a draft holds a file -DistDirectory lacks:
+  SHA256SUMS would not fit a mix of two builds, and a draft of another build stays a draft.
+
+  A release that is already public and holds every file is left as it is when its bytes are those
+  of -DistDirectory. When they are not, it is left as it is only if nuget.org already lists the
+  tag's version of every .nupkg in -DistDirectory, so the push that follows adds no package;
+  otherwise the script throws, so that no package of another build than the release's is pushed.
 #>
 [CmdletBinding()]
 param(
@@ -53,14 +58,41 @@ function Get-OtherBuildFile($release, $files) {
     }
 }
 
-# Throws when uploading to $release, or having uploaded to it, would leave it with files of two builds.
+# Throws when $release is a draft holding a file this build lacks, or holds a file of $files with other
+# bytes: publishing it, or uploading to it, would make public another build's files or a mix of two.
 function Assert-OneBuild($release, $files) {
-    $other = @(Get-OtherBuildFile $release $files)
+    $other = @(Get-OtherBuildFile $release $files | ForEach-Object Name)
+    if ($release.isDraft) { $other += @($release.assets | ForEach-Object name | Where-Object { $_ -cnotin $files.Name }) }
     if ($other.Count -gt 0) {
-        throw ("The release $Tag is unfinished and holds files of another build: $($other.Name -join ', '). Nothing more is put beside them. " +
+        throw ("The release $Tag is unfinished and holds files of another build: $($other -join ', '). Nothing more is put beside them. " +
             "Run 'Re-run failed jobs' on the run that made the release, which keeps its files; or, with the repository owner's approval, " +
             "delete the release (not the tag) and run this job again.")
     }
+}
+
+# Tells whether nuget.org lists the tag's version of the package $file holds. No answer counts as no.
+function Test-OnNugetOrg([IO.FileInfo]$file) {
+    $version = $Tag.TrimStart('v').ToLowerInvariant()
+    $name = $file.Name.ToLowerInvariant()
+    if (-not $name.EndsWith(".$version.nupkg")) { return $false }
+    $id = $name.Substring(0, $name.Length - ".$version.nupkg".Length)
+    try { $listed = Invoke-RestMethod -Uri "https://api.nuget.org/v3-flatcontainer/$id/index.json" -TimeoutSec 30 }
+    catch { return $false }
+    $listed.versions -contains $version
+}
+
+# Throws when the public, complete $release holds other bytes than $files and the push to nuget.org
+# that follows would still add a package.
+function Assert-NothingOfAnotherBuildIsPushed($release, $files) {
+    if (@(Get-OtherBuildFile $release $files).Count -eq 0) { return }
+    $unlisted = @($files | Where-Object { $_.Extension -eq '.nupkg' -and -not (Test-OnNugetOrg $_) })
+    if ($unlisted.Count -gt 0) {
+        throw ("The release $Tag is public and holds another build's files, and nuget.org does not have: $($unlisted.Name -join ', '). " +
+            "Nothing is pushed. Run 'Re-run failed jobs' on the run that made the release, which pushes that build's packages; if they " +
+            "were pushed moments ago, run this job again once nuget.org lists them; or, with the repository owner's approval, " +
+            "delete the release (not the tag) and run this job again.")
+    }
+    Write-Host "The release $Tag holds another build's files, and nuget.org already has every package of this version"
 }
 
 $files = @(Get-ChildItem -LiteralPath $DistDirectory -File)
@@ -69,11 +101,12 @@ if ($files.Count -eq 0) { throw "$DistDirectory holds no files to release" }
 $release = Read-Release
 $lacking = @(Get-LackingFile $release $files)
 if (-not $release.isDraft -and $lacking.Count -eq 0) {
+    Assert-NothingOfAnotherBuildIsPushed $release $files
     Write-Host "The release $Tag is public and holds all $($files.Count) files; left as it is"
     return
 }
+Assert-OneBuild $release $files
 if ($lacking.Count -gt 0) {
-    Assert-OneBuild $release $files
     Write-Host "Uploading $($lacking.Count) files the release $Tag lacks: $($lacking.Name -join ', ')"
     Invoke-Gh (@('release', 'upload', $Tag) + @($lacking.FullName) + @('--repo', $Repository, '--clobber'))
 }
