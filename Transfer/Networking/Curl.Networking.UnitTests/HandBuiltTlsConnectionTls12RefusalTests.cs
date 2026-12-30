@@ -76,15 +76,51 @@ public sealed class HandBuiltTlsConnectionTls12RefusalTests
         Assert.AreEqual(readsAlert, await ReadFailureAsync(connection) is MissingCloseNotifyException);
     }
 
-    // Gives one byte at each of the first reads, then the server's unknown_ca alert; a write may meet the reset.
+    [TestMethod]
+    public async Task ReadAsync_AfterASendThatMetTheReset_ReadsAResponseAlreadyWaiting()
+    {
+        var connection = Connection(new RefusingStream { PlaintextReads = 1, FailsWrites = true }, certificateRequested: true);
+        await Assert.ThrowsExactlyAsync<IOException>(async () => await connection.WriteAsync(new byte[1], CancellationToken.None));
+
+        Assert.AreEqual(1, await connection.ReadAsync(new byte[8], CancellationToken.None));
+        Assert.AreEqual(UntrustedRootText, (await ReadFailureAsync(connection)).Message);
+    }
+
+    [TestMethod]
+    [DataRow(RefusingEnd.Alert, DisplayName = "alert")]
+    [DataRow(RefusingEnd.Reset, DisplayName = "reset")]
+    [DataRow(RefusingEnd.BareEnd, DisplayName = "end without close_notify")]
+    public async Task ReadAsync_AfterASendThatMetTheReset_LeavesTheSendFailureStanding(RefusingEnd end)
+    {
+        var connection = Connection(new RefusingStream { FailsWrites = true, End = end }, certificateRequested: true);
+        await Assert.ThrowsExactlyAsync<IOException>(async () => await connection.WriteAsync(new byte[1], CancellationToken.None));
+
+        await Assert.ThrowsExactlyAsync<RequestMetResetException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
+    }
+
+    public enum RefusingEnd
+    {
+        Alert,
+        Reset,
+        BareEnd,
+    }
+
+    // Gives one byte at each of the first reads, then ends as End says; a write may meet the reset.
     private sealed class RefusingStream : MemoryStream
     {
         public int PlaintextReads { get; set; }
 
         public bool FailsWrites { get; init; }
 
+        public RefusingEnd End { get; init; }
+
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
-            PlaintextReads-- > 0 ? ValueTask.FromResult(1) : throw new TlsAlertException(TlsAlertDescription.UnknownCa, isFromServer: true);
+            PlaintextReads-- > 0 ? ValueTask.FromResult(1) : End switch
+            {
+                RefusingEnd.Reset => throw new IOException("read", new SocketException((int)SocketError.ConnectionReset)),
+                RefusingEnd.BareEnd => ValueTask.FromResult(0),
+                _ => throw new TlsAlertException(TlsAlertDescription.UnknownCa, isFromServer: true),
+            };
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
             FailsWrites ? throw new IOException("write", new SocketException((int)SocketError.ConnectionReset)) : ValueTask.CompletedTask;
