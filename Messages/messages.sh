@@ -286,8 +286,8 @@ END
 
 # publish <what> [<message id>]: puts the files listed in $work/files, as "<path> <file>" lines, on this
 # repository's messages branch. A push that lost a race is made again on top of the winner, so of two
-# computers claiming one message exactly one succeeds. Returns 3 when another computer holds the message, and 4,
-# with nothing pushed, when git could not build the commit.
+# computers claiming one message exactly one succeeds. Returns 3 when another computer holds the message,
+# and 4, with nothing pushed, when git could not build the commit.
 publish() {
     author=$(git -C "$here" config user.name) || author="Oh Really Media messages"
     email=$(git -C "$here" config user.email) || email="messages@localhost"
