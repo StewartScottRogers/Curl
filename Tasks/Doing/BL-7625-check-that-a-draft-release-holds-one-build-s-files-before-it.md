@@ -22,11 +22,19 @@ Found by the second review before `v1.0.1` (2026-12-29) in `Complete-GitHubRelea
 
 ## Acceptance criteria
 
-- [ ] The check runs before any draft is published; a test with a stand-in `gh` pins the order.
-- [ ] When the public release holds other files than this build's, the job stops before the push to nuget.org and says what to do, unless nuget.org already has every package of that version.
-- [ ] A first release and "Re-run failed jobs" work as before.
+- [x] The check runs before any draft is published; a test with a stand-in `gh` pins the order.
+- [x] When the public release holds other files than this build's, the job stops before the push to nuget.org and says what to do, unless nuget.org already has every package of that version.
+- [x] A first release and "Re-run failed jobs" work as before.
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+`Complete-GitHubRelease.ps1` checks a draft (other bytes, or a file this build lacks) before any upload or publish. A
+public, complete release of another build is accepted only when nuget.org lists the tag's version of all of this
+build's `.nupkg` files (flat container index; no answer counts as not listed). `Test-CompleteGitHubRelease.ps1` passes
+its 15 cases with stand-in `gh` and `Invoke-RestMethod`; no release, tag or package was touched. Criterion 4 is left
+unticked: only a script changed, so no local solution build or test ran; CI on the pushed commit runs them.
+Cosmetic leftover: after "Re-run all jobs" the two `.snupkg` are still offered with `--skip-duplicate`.
+The only caller is the release job in `release.yml`, unchanged.
 
 ## Log
 
