@@ -195,8 +195,8 @@ internal sealed class HandBuiltTlsConnection(
     private async ValueTask<string> AlertReadFailureAsync(TlsAlertDescription alert, string alertReadFailureMessage, CancellationToken cancellationToken)
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : SchannelAlertText(alert, alertReadFailureMessage);
-        if (failureText != TlsFailureMessages.SchannelAbortedReadFailure)
+        var failureText = TlsFailureMessages.SchannelReceiveTextAfter(lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : SchannelAlertText(alert, alertReadFailureMessage), _sentAnything);
+        if (!TlsFailureMessages.IsReceiveFailure(failureText))
         {
             // failf writes the text under -v as well (STD-441); an aborted receive's line comes from its reader.
             TicketEvents?.ReportInfo(failureText);
@@ -206,6 +206,9 @@ internal sealed class HandBuiltTlsConnection(
     }
 
     private bool _plaintextReceived;
+
+    // Whether anything was written, which decides how a refused handshake's lost receive is worded (BL-7631).
+    private bool _sentAnything;
 
     /// <summary>
     /// Gets whether the connection is TLS 1.2 and the server asked for a client certificate. Until plaintext comes, curl's
@@ -447,6 +450,7 @@ internal sealed class HandBuiltTlsConnection(
         }
 
         _isWriteUnfinished = true;
+        _sentAnything = true;
         try
         {
             await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);

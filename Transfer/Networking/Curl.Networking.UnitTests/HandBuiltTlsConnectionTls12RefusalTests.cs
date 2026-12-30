@@ -41,13 +41,19 @@ public sealed class HandBuiltTlsConnectionTls12RefusalTests
         Assert.AreEqual(expected, (await ReadFailureAsync(Connection(new RefusingStream(), certificateRequested))).Message);
 
     [TestMethod]
-    public async Task ReadAsync_ServerAlertThenReset_IsTheAbortedReceive()
+    [DataRow(true, "Recv failure: Connection was aborted", DisplayName = "something sent: aborted")]
+    [DataRow(false, "Recv failure: Connection was reset", DisplayName = "nothing sent: reset (BL-7631)")]
+    public async Task ReadAsync_ServerAlertThenReset_IsTheFailedReceive(bool sends, string expected)
     {
         await using var transport = new ConnectionStream(new ResettingConnection());
 
-        var failure = await ReadFailureAsync(Connection(new RefusingStream(), certificateRequested: true, transport));
+        var connection = Connection(new RefusingStream(), certificateRequested: true, transport);
+        if (sends)
+        {
+            await connection.WriteAsync(new byte[1], CancellationToken.None);
+        }
 
-        Assert.AreEqual("Recv failure: Connection was aborted", failure.Message);
+        Assert.AreEqual(expected, (await ReadFailureAsync(connection)).Message);
     }
 
     [TestMethod]

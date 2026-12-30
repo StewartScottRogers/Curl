@@ -234,6 +234,34 @@ public sealed class FitnessStd253Tests
         AssertAbortedReceiveWithCurlsVerboseLines(failure, scenario);
     }
 
+    // BL-7631: with nothing sent, as imaps before its greeting, curl 8.24.0 says the connection was reset, not aborted.
+    [TestMethod]
+    public async Task ReadAsync_SchannelVerifiedRefusalAlertThenResetWithNothingSent_IsTheResetReceive()
+    {
+        var transport = new DiscardingOnResetConnection();
+        transport.Reset();
+        await using var scenario = await AlertScenario.ConnectAsync(transport, peerVerified: true, sendsRequest: false);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual("Recv failure: Connection was reset", failure.Message);
+        CollectionAssert.AreEqual(new[] { "schannel: recv returned error 56" }, failure.VerboseLines.ToArray());
+        Assert.IsEmpty(scenario.Events.Info);
+    }
+
+    // BL-7631: under -k curl is waiting when the alert comes, so with nothing sent it reads it and names it.
+    [TestMethod]
+    public async Task ReadAsync_SchannelInsecureTls12RefusalAlertWithNothingSent_IsTheDecryptFailureDespiteTheReset()
+    {
+        var transport = new DiscardingOnResetConnection();
+        transport.Reset();
+        await using var scenario = await AlertScenario.ConnectAsync(transport, peerVerified: false, readsAheadOverTls12: true, sendsRequest: false);
+
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
+
+        Assert.Contains("SEC_E_DECRYPT_FAILURE", failure.Message);
+    }
+
     // BL-7601: the handler that reports the failure writes its text under -v, so the connection must not write it too.
     private static void AssertAbortedReceiveWithCurlsVerboseLines(MissingCloseNotifyException failure, AlertScenario scenario)
     {
@@ -471,7 +499,7 @@ public sealed class FitnessStd253Tests
     {
         public RecordingTransferEvents Events => events;
 
-        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified, bool readsAheadOverTls12 = false, bool overTls12 = false, ManualTimeProvider? clock = null, bool matchesSchannelBuild = true)
+        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified, bool readsAheadOverTls12 = false, bool overTls12 = false, ManualTimeProvider? clock = null, bool matchesSchannelBuild = true, bool sendsRequest = true)
         {
             using var key = RSA.Create(2048);
             var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -504,6 +532,11 @@ public sealed class FitnessStd253Tests
                 PeerVerified = peerVerified,
                 Clock = clock ?? new ManualTimeProvider(),
             };
+            if (sendsRequest)
+            {
+                await connection.WriteAsync(new byte[] { 1 }, CancellationToken.None);
+            }
+
             return new AlertScenario(connection, alertStream, serverStream, certificate, events);
         }
 

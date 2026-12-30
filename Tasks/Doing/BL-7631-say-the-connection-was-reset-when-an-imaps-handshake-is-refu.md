@@ -22,11 +22,15 @@ Left over from BL-7607 (its Notes): measured on loopback, Curl says the receive 
 
 ## Acceptance criteria
 
-- [ ] The case is measured again with curl 8.24.0's Schannel build, at least 20 runs.
-- [ ] Curl gives the answer curl gives in most runs, or ADR-1558 names why it cannot.
-- [ ] Unit tests pin the rule, and the changed libraries stay inside the four quality gates.
+- [x] The case is measured again with curl 8.24.0's Schannel build, at least 20 runs.
+- [x] Curl gives the answer curl gives in most runs, or ADR-1558 names why it cannot.
+- [x] Unit tests pin the rule, and the changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Commit: `fix(tls): BL-7631 ...`. Measured with curl 8.24.0 (Schannel) and the native build, 20 runs a case, `imaps://` against a refusing .NET TLS 1.2
+server on loopback. Cause: the lost receive was always worded `aborted`; curl says `reset` when nothing was sent. Curl's most frequent answer is now
+curl's in 26 of 28 cases; ADR-1558's BL-7631 addition names the other two. Existing tests of the aborted receive now send a byte first, as https does.
 
 ## Log
 

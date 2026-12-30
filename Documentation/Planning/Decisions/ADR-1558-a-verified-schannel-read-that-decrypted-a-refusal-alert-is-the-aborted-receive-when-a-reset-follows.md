@@ -127,3 +127,16 @@ request.
 | --- | --- | --- | --- |
 | `--cacert`, close 2 or 5 ms after the alert | aborted receive in 13 and 11 of 20 | `SEC_E_DECRYPT_FAILURE` | Curl's request reaches the server before the close, so no reset comes |
 | `-k` and `--cacert`, reset at once; `--cacert`, reset 2 ms later | exit 55 in 20, 20 and 13 of 20 | aborted receive; at 2 ms the status | Curl's request has already been sent, so its send does not fail |
+
+## Addition of 2026-12-29 (BL-7631): nothing sent
+
+An `imaps` client sends nothing before the server's greeting. There curl 8.24.0 (Schannel) words the lost receive
+`Recv failure: Connection was reset`, not `aborted`: Winsock aborts a connection whose own bytes the reset refused. So both clients now
+word it `reset` while nothing has been written on the TLS connection. Under `-k` over TLS 1.2 they also no longer ask whether the
+read-ahead has met a reset then, because curl is waiting when the alert comes and reads it.
+
+Measured as for BL-7601, 20 runs a case, `imaps://`, close and reset after 0 to 3000 ms, `-k` and `--cacert`. Curl's most frequent answer
+is curl's in 26 of 28 cases without a certificate (before: the reset cases at 0 to 5 ms were all worded `aborted`). The two left are
+`-k` with a reset 2 or 5 ms after the alert, where curl names the status and Curl, reading later, has lost the alert to the reset and says
+`reset`. With `--cert` from a file (resets after 0, 2, 5 and 20 ms) it is curl's in 7 of 8: `--cacert` at 2 ms is `reset` in 14 of 20
+in curl and the status in Curl.

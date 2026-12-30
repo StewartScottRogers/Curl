@@ -29,6 +29,7 @@ public sealed class FitnessStd408Tests
             ResetAfterAlertTransport = withTransport ? transport : null,
         };
 
+        await connection.WriteAsync(new byte[1], CancellationToken.None);
         var failure = await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await connection.ReadAsync(new byte[8], CancellationToken.None));
         return failure.Message;
     }
@@ -130,6 +131,8 @@ public sealed class FitnessStd408Tests
 
     private sealed class ServerAlertStream(TlsAlertDescription alert) : Stream
     {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
+
         public override bool CanRead => true;
 
         public override bool CanSeek => false;
