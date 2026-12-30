@@ -22,8 +22,14 @@ Measured in BL-7639: `--anyauth -u u:p -p -x <proxy> http://h/`, 401 with `Conne
 
 ## Acceptance criteria
 
-- [ ] Unit tests pin `%{num_headers}` 0 for both replies and the earlier count for an empty and a suppressed reply.
+- [x] Unit tests pin `%{num_headers}` 0 for both replies and the earlier count for an empty and a suppressed reply.
 ## Notes
+
+Session lane 3, 2026-12-30. Fixed in "fix(http): BL-7640 ...". No ADR.
+
+Measured with curl 8.24.0 on Windows, the second CONNECT answered: `garbage\r\n\r\n` 0; a bare 403 (also under `-f`), bare 407, bare 200, a blank line and a status line alone 0; no reply, `garbage` or a status line with no line ending 4 (the 401's count in this exchange); under `--suppress-connect-headers` 4. So the rule is: once one line of the reply has ended, unless suppressed. Curl built here matches every case's `num_headers`; the one other difference, `http_code` on a bare 200 followed by silence, is BL-7645.
+
+The cause: `HeaderCount` fell back on `FollowedHeaderCount` whenever the reply counted none. New `TransferReport.ConnectReplyReplacedFollowedHeaders` stops that; the Engine recorder clears it under `--suppress-connect-headers`. Outside `touches`: Protocol.Abstractions, Engine and its tests.
 
 ## Log
 
