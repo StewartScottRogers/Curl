@@ -385,6 +385,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         ArgumentException.ThrowIfNullOrWhiteSpace(targetHost);
         ArgumentNullException.ThrowIfNull(applicationProtocols);
 
+        WarnOfUnreadableWindowsSettings(verification.DiagnosticLog);
         var offeredApplicationProtocols = OfferedApplicationProtocols(applicationProtocols);
         var messageTrace = NewMessageTrace(events, offeredApplicationProtocols);
         var (prepared, preparationFailure, alertRecord) = await PrepareWithEchAsync(verification, events, messageTrace, targetHost, offeredApplicationProtocols, plaintext.RemoteEndPoint, isProxy, cancellationToken).ConfigureAwait(false);
@@ -688,6 +689,20 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             : described with { PeerCertificateChain = [.. verifier.PeerCertificates.Select(der => X509CertificateLoader.LoadCertificate(der.Span))] };
     }
 
+    // Such a setting allows nothing of its kind (ADR-2042), so without this a handshake it ends gives no reason for it (BL-7618).
+    private void WarnOfUnreadableWindowsSettings(IDiagnosticLog diagnosticLog)
+    {
+        if (!_matchesSchannelBuild || _windowsPolicy is null || !diagnosticLog.IsEnabled(DiagnosticLogLevel.Warning))
+        {
+            return;
+        }
+
+        foreach (var setting in _windowsPolicy.UnreadableSettings)
+        {
+            diagnosticLog.Write(DiagnosticLogLevel.Warning, DiagnosticLogComponents.Tls, $"Windows TLS setting could not be read, so nothing of its kind is allowed: {setting}");
+        }
+    }
+
     // Whether the failed handshake got as far as loading the CA file: the verifier was presented a chain, and neither
     // a refused pin nor a broken-digest signature ended the handshake before the Schannel build loads it (BL-6497, BL-6640).
     private static bool LoadedCaCertificates(HandBuiltCertificateVerifier verifier, ServerCertificateChain? presented) =>
@@ -713,7 +728,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
             TraceWireVersion = HandBuiltHandshakeMessageTrace.WireVersionOf(handshake.ProtocolVersion),
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
-            AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false, run.Plaintext.IsSecure),
+            AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false),
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
             ResetAfterAlertTransport = !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
             ReadAheadTransport = handshake.Transport,

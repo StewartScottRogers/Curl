@@ -215,7 +215,7 @@ public sealed class FitnessStd253Tests
         Assert.IsFalse(connection.ReadPending);
     }
 
-    private const string UntrustedRootReadText =
+    internal const string UntrustedRootReadText =
         "schannel: failed to read data from server: SEC_E_UNTRUSTED_ROOT (0x80090325) - The certificate chain was issued by an authority that is not trusted.";
 
     private const string AbortedReadText = "Recv failure: Connection was aborted";
@@ -343,6 +343,37 @@ public sealed class FitnessStd253Tests
         CollectionAssert.AreEqual(new[] { UntrustedRootReadText }, scenario.Events.Info);
     }
 
+    // Verifying the server, curl 8.24.0 (Schannel) ends with the send that met the reset, exit 55, and reads no more: the read the
+    // HTTP handler makes for the reason of a failed send must then give none, which a plain IOException says (BL-7607).
+    [TestMethod]
+    [DataRow(true, false, DisplayName = "verified: the failed send stands")]
+    [DataRow(false, true, DisplayName = "-k: the alert is named")]
+    public async Task ReadAsync_RefusalAlertAfterAWriteThatMetTheReset_NamesTheAlertOnlyUnderInsecure(bool peerVerified, bool namesTheAlert)
+    {
+        await using var scenario = await AlertScenario.ConnectAsync(new DiscardingOnResetConnection(), peerVerified);
+        await scenario.WriteToAResetSocketAsync();
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => scenario.ReadAsync());
+
+        Assert.AreEqual(namesTheAlert, failure is MissingCloseNotifyException);
+    }
+
+    // A reset later than curl's request leaves curl the alert, so the wait for one is short (BL-7607).
+    [TestMethod]
+    public async Task ReadAsync_SchannelVerifiedRefusalAlertAndNoResetWithinTheWait_IsTheAlertsStatus()
+    {
+        var clock = new ManualTimeProvider();
+        await using var scenario = await AlertScenario.ConnectAsync(new StallingConnection(), peerVerified: true, clock: clock);
+
+        var read = scenario.ReadAsync();
+        Assert.IsFalse(read.IsCompleted);
+        clock.Advance((int)SslStreamConnection.AlertResetWait.TotalMilliseconds);
+        var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => read);
+
+        Assert.AreEqual(UntrustedRootReadText, failure.Message);
+        Assert.IsLessThanOrEqualTo(20, SslStreamConnection.AlertResetWait.TotalMilliseconds);
+    }
+
     [TestMethod]
     public void AlertIsLostToAFollowingReset_SchannelVerifiedCertificateRequestedOutsideATunnelAlertDecrypted_IsTrue() =>
         Assert.IsTrue(TlsFailureMessages.AlertIsLostToAFollowingReset(
@@ -423,11 +454,11 @@ public sealed class FitnessStd253Tests
     /// A finished TLS session whose next read fails as SslStream fails a read that decrypted the server's
     /// <c>unknown_ca</c> alert, over a transport that ends as the test chooses.
     /// </summary>
-    private sealed class AlertScenario(SslStreamConnection connection, SslStream serverStream, X509Certificate2 certificate, RecordingTransferEvents events) : IAsyncDisposable
+    internal sealed class AlertScenario(SslStreamConnection connection, AlertAfterHandshakeStream alertStream, SslStream serverStream, X509Certificate2 certificate, RecordingTransferEvents events) : IAsyncDisposable
     {
         public RecordingTransferEvents Events => events;
 
-        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified, bool readsAheadOverTls12 = false)
+        public static async Task<AlertScenario> ConnectAsync(IConnection transport, bool peerVerified, bool readsAheadOverTls12 = false, bool overTls12 = false, ManualTimeProvider? clock = null)
         {
             using var key = RSA.Create(2048);
             var request = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
@@ -441,7 +472,7 @@ public sealed class FitnessStd253Tests
             await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions
             {
                 TargetHost = "localhost",
-                EnabledSslProtocols = readsAheadOverTls12 ? SslProtocols.Tls12 : SslProtocols.None,
+                EnabledSslProtocols = readsAheadOverTls12 || overTls12 ? SslProtocols.Tls12 : SslProtocols.None,
             });
             await serverTask;
             alertStream.FailReads = true;
@@ -458,9 +489,16 @@ public sealed class FitnessStd253Tests
                 MatchesSchannelBuild = true,
                 ServerRequestedClientCertificate = static () => true,
                 PeerVerified = peerVerified,
-                Clock = new ManualTimeProvider(),
+                Clock = clock ?? new ManualTimeProvider(),
             };
-            return new AlertScenario(connection, serverStream, certificate, events);
+            return new AlertScenario(connection, alertStream, serverStream, certificate, events);
+        }
+
+        // The write fails as one on a socket the server reset does.
+        public async Task<IOException> WriteToAResetSocketAsync(SocketError error = SocketError.ConnectionReset)
+        {
+            alertStream.WriteFailure = new IOException("write", new SocketException((int)error));
+            return await Assert.ThrowsAsync<IOException>(() => connection.WriteAsync(new byte[] { 1 }, CancellationToken.None).AsTask());
         }
 
         public Task<int> ReadAsync() => connection.ReadAsync(new byte[16], CancellationToken.None).AsTask();
@@ -473,9 +511,11 @@ public sealed class FitnessStd253Tests
     }
 
     // Passes everything through until FailReads, then a read fails as a decrypted unknown_ca alert does.
-    private sealed class AlertAfterHandshakeStream(Stream inner) : Stream
+    internal sealed class AlertAfterHandshakeStream(Stream inner) : Stream
     {
         public bool FailReads { get; set; }
+
+        public IOException? WriteFailure { get; set; }
 
         public override bool CanRead => true;
 
@@ -495,7 +535,7 @@ public sealed class FitnessStd253Tests
             FailReads ? throw DecryptedUntrustedRootAlert() : inner.ReadAsync(buffer, cancellationToken);
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
-            inner.WriteAsync(buffer, cancellationToken);
+            WriteFailure is null ? inner.WriteAsync(buffer, cancellationToken) : throw WriteFailure;
 
         public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
 
