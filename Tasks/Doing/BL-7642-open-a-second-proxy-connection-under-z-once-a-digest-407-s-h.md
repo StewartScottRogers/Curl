@@ -25,10 +25,16 @@ reuse when the 200 is slow is not measured: measure that first (the recorder may
 
 ## Acceptance criteria
 
-- [ ] For that exchange with a delayed 200, Curl opens as many proxy connections as curl 8.24.0, pinned by a unit test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] For that exchange with a delayed 200, Curl opens as many proxy connections as curl 8.24.0, pinned by a unit test.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 
 ## Notes
+
+Session lane 2, 2026-12-30. Reproduced against curl 8.24.0 with the 200 delayed 500 ms (`Record-CurlExchange.ps1 -ServeConcurrently`, added here): curl opened 2
+connections, Curl 1. The same held for an origin Digest 401, a --proxy-anyauth Basic 407 and a -L 302 (three URLs under Digest: 3 connections against 2).
+Cause: the -Z host queue freed waiting transfers only when a transfer ended; curl also retries them when a follow-up request is sent. Fixed (ADR-2045);
+all five exchanges, and --retry, now open the same connections in the same request order as curl. Linux was not measured. Curl.Console gates: 100/100,
+0 failing. Console, Conformance and Extended conformance unit tests pass.
 
 ## Log
 

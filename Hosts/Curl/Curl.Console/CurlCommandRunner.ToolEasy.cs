@@ -82,7 +82,8 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Gives the events an attempt reports to and the token that aborts it: under <c>-Z</c> the transfer's events
-    /// watched for its connecting (<see cref="ConnectWatchingTransferEvents" />) and its own part in the
+    /// watched for its connecting (<see cref="ConnectWatchingTransferEvents" />) and for a follow-up request being sent
+    /// (<see cref="FollowUpRequestReportingTransferEvents" />), and its own part in the
     /// <c>--fail-early</c> abort (<see cref="ParallelRun.AbortOf" />).
     /// </summary>
     /// <param name="state">The running transfer.</param>
@@ -95,7 +96,17 @@ internal sealed partial class CurlCommandRunner
         }
 
         ParallelTransferAbort abort = parallelRun.AbortOf(state);
-        return (new ConnectWatchingTransferEvents(state.Events, abort), abort.Token);
+        ParallelHostQueue hosts = parallelRun.Hosts;
+        ITransferEvents watched = new ConnectWatchingTransferEvents(state.Events, abort);
+        return (new FollowUpRequestReportingTransferEvents(watched, () => StartTransfersFreedByAFollowUp(hosts)), abort.Token);
+    }
+
+    /// <summary>Starts the <c>-Z</c> transfers that a transfer's follow-up request stops holding for their host.</summary>
+    /// <param name="hosts">The run's host queue.</param>
+    private static void StartTransfersFreedByAFollowUp(ParallelHostQueue hosts)
+    {
+        hosts.NoteFollowUpRequestSent();
+        hosts.StartReleased();
     }
 
     /// <summary>Tells whether <paramref name="scheme" /> is <c>http</c> or <c>https</c>.</summary>

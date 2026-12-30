@@ -307,7 +307,10 @@ transfer past `--parallel-max`: that one is not started, ends with the first fai
 `CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
 scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
-comes first (BL-6163, ADR-1515). A result that ends a serial run without
+comes first (BL-6163, ADR-1515). A transfer that sends a follow-up request, answering a challenge or following
+a redirect, stops the queue holding transfers for their host's first to end once that request is sent
+(`FollowUpRequestReportingTransferEvents`, `ParallelHostQueue.NoteFollowUpRequestSent`), so they open
+connections of their own beside its busy one, as curl 8.24.0 does (BL-7642, ADR-2045). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
