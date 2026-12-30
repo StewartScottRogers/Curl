@@ -721,19 +721,24 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
 
     // The Schannel build reports tickets and the close it takes in through TicketEvents, and fails a read the server's
     // alert ends with its own message.
-    private HandBuiltTlsConnection SchannelConnectionOver(HandBuiltHandshake handshake, HandshakeRun run) =>
-        new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(matchesSchannelBuild: true), matchesOpenSslBuild: false)
+    private HandBuiltTlsConnection SchannelConnectionOver(HandBuiltHandshake handshake, HandshakeRun run)
+    {
+        var tls12CertificateRequested = handshake.Stream is Tls12ClientStream { Handshake.ClientCertificateRequested: true };
+        return new(handshake.Stream!, run.Plaintext, run.Prepared.ClientCertificate, TlsFailureMessages.MissingCloseNotify(matchesSchannelBuild: true), matchesOpenSslBuild: false)
         {
             TicketEvents = run.Events,
             TraceWireVersion = HandBuiltHandshakeMessageTrace.WireVersionOf(handshake.ProtocolVersion),
             HasUnreadTransportBytes = HasUnreadTransportBytes,
             TicketMessage = SessionTicketRecordDetector.NewSessionTicketReceived with { RenegotiatedHandshake = run.ReportedHandshake },
             AlertReadFailureMessage = TlsFailureMessages.SchannelHandBuiltAlertReadFailure(peerVerified: false),
+            Tls12CertificateRequested = tls12CertificateRequested,
             // Verifying the server, curl's Schannel build reads only after a reset that follows the alert has discarded it (STD-253, STD-408).
-            ResetAfterAlertTransport = !_options.Insecure && !run.Plaintext.IsSecure ? handshake.Transport : null,
+            // It does so under -k too once a TLS 1.2 server asked for a certificate, as from a server that closes at once (BL-7630).
+            ResetAfterAlertTransport = (!_options.Insecure || tls12CertificateRequested) && !run.Plaintext.IsSecure ? handshake.Transport : null,
             ReadAheadTransport = handshake.Transport,
             Clock = _timeProvider,
         };
+    }
 
     // The OpenSSL build traces the alerts a read takes in through TraceEvents, and fails a read the server's alert ends
     // with SSL_read's text for that alert (STD-401).

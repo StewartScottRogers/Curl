@@ -204,8 +204,8 @@ internal static class TlsFailureMessages
     }
 
     // curl 8.24.0 over TLS 1.2, against a server that refuses the client certificate, or the want of one, once the handshake
-    // is over (.NET's validation callback), whichever alert it sends (measured, BL-7389).
-    private const string SchannelTls12RefusalReadFailure =
+    // is over (.NET's validation callback), whichever alert it sends (measured, BL-7389; with --cert from a file, BL-7630).
+    internal const string SchannelTls12RefusalReadFailure =
         "schannel: failed to read data from server: SEC_E_DECRYPT_FAILURE (0x80090330) - The specified data could not be decrypted.";
 
     /// <summary>Gets the Schannel build's exit 56 text for a receive the server's reset aborted.</summary>

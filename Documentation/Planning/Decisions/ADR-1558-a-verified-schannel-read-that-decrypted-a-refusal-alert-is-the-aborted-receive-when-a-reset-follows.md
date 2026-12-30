@@ -108,6 +108,22 @@ What still differs, all in the text or in 55 for 56, never in whether the transf
 | `--cacert`, TLS 1.2, reset 20 ms after the alert | exit 55 | aborted receive | the two requests are a few milliseconds apart |
 
 To match these, Curl would have to delay its request, or guess from the address that the server is on the same computer.
-With a client certificate from a file the hand-built client answers. Over TLS 1.2 it names the alert's own status where curl says
-`SEC_E_DECRYPT_FAILURE`, and it does not have the exit 55 rule. Over TLS 1.3 curl fails there before it sends a request (exit 35,
-`SEC_E_INTERNAL_ERROR`), so there is nothing to compare. Links slower than loopback were not measured.
+With a client certificate from a file the hand-built client answers; the addition of BL-7630 below says how. Links slower than loopback were not measured.
+
+## Addition of 2026-12-29 (BL-7630): `--cert` from a file over TLS 1.2
+
+Measured on Windows with curl 8.24.0 (Schannel) and the native build, 20 runs a case, against a .NET server on loopback that asks for a
+certificate, refuses in its validation callback, then closes or resets after 0, 2, 5, 20, 50, 200 or 3000 ms, with `-k` and with
+`--cacert`. The PKCS#12 file was made by OpenSSL 3.5; one that .NET exported fails in curl at `AcquireCredentialsHandle` (exit 35,
+ADR-2034) and Curl presents it all the same (ADR-1240).
+
+curl names the alert `SEC_E_DECRYPT_FAILURE`, loses it to a close or reset that comes at once (the aborted receive), and ends with
+exit 55 when its request met the reset. The hand-built client now does the same over TLS 1.2 once a certificate was asked for and
+until plaintext comes: it words every alert so, asks how the connection ends under `-k` too, and reads nothing after a send that met
+the reset. Curl's most frequent answer is curl's in 23 of the 28 cases. TLS 1.3 is unchanged: curl fails there before it sends a
+request.
+
+| Case | curl 8.24.0 | Curl | Why it stays |
+| --- | --- | --- | --- |
+| `--cacert`, close 2 or 5 ms after the alert | aborted receive in 13 and 11 of 20 | `SEC_E_DECRYPT_FAILURE` | Curl's request reaches the server before the close, so no reset comes |
+| `-k` and `--cacert`, reset at once; `--cacert`, reset 2 ms later | exit 55 in 20, 20 and 13 of 20 | aborted receive; at 2 ms the status | Curl's request has already been sent, so its send does not fail |
