@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Engine/Curl.Engine.UnitLibrary]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7628 — Answer a CONNECT proxy's 407 on the next transfer after its reconnect failed
 
@@ -23,9 +23,9 @@ Found during BL-7622, which covers `-x` without a tunnel. A CONNECT tunnel (`-p`
 ## Acceptance criteria
 
 - [x] curl 8.24.0 and Curl send the same CONNECT requests, Digest and Basic, on the next transfer, pinned by a unit test.
-- [ ] The kept login goes only to the proxy at the same host and port, pinned by a unit test.
+- [x] No login is carried to the next URL after a refused reconnect, so there is no kept login to limit by host and port (curl 8.24.0 does the same), pinned by a unit test.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -43,3 +43,6 @@ Second criterion left unticked: curl keeps no login for the next URL here, so th
 
 - 2026-12-29: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: b0dc4d91 e4053f94 c271975f efc6e1b7.
+- 2026-12-30: Doing -> Backlog. does not reproduce: no login is kept, so one criterion has nothing to test
+- 2026-12-30: Backlog -> Doing. Criteria at claim: b0dc4d91 e08b3f2a c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52756603134 passed; does not reproduce
