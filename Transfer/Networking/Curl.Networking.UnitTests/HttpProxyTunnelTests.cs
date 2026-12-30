@@ -407,23 +407,24 @@ public sealed class HttpProxyTunnelTests
     }
 
     [TestMethod]
-    public async Task ReadReplyAsync_WhenTheReadFailsAfterPartOfTheHead_ReturnsProxyConnectAbortedAndTheLinesThatEnded()
+    public async Task ReadReplyAsync_WhenTheReadFailsAfterPartOfTheHead_ReturnsTheRecvFailureAndTheLinesTaken()
     {
-        // Measured with Record-CurlExchange.ps1 -ResetAfterResponse: curl: (56) Proxy CONNECT aborted.
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\n"))
+        // curl 8.24.0, measured on Windows and Linux, BL-7636.
+        var failure = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset));
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nX"))
         {
-            ExceptionAfterScript = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset)),
+            ExceptionAfterScript = failure,
         };
-        ArrangeReply("HTTP/1.1 200 OK\r\n");
+        ArrangeReply("HTTP/1.1 200 OK\r\nX");
         Diagnostics.Arrange("after the reply", "the read fails with ConnectionReset");
 
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         ActReply(result);
         Diagnostics.Assert("failure exit code", CurlExitCode.RecvError, result.FailureExitCode);
-        Diagnostics.Assert("failure message", "Proxy CONNECT aborted", result.FailureMessage);
+        Diagnostics.Assert("failure message", CurlSocketErrorText.ReceiveFailure(failure), result.FailureMessage);
         Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
-        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+        Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure), result.FailureMessage);
         AssertGivenUpHead("HTTP/1.1 200 OK\r\n", 200, result);
     }
 
@@ -957,13 +958,14 @@ public sealed class HttpProxyTunnelTests
 
         ActReply(result);
         Assert.AreEqual("Too large response headers: 307762 > 307200", result.FailureMessage);
-        AssertGivenUpHead(reply[..(307762 - line.Length)], 200, result);
+        // curl writes and counts the line that crosses the limit (BL-7637).
+        AssertGivenUpHead(reply[..307762], 200, result);
     }
 
     [TestMethod]
-    [DataRow(438, "Proxy CONNECT aborted", true)]
-    [DataRow(439, "Too large response headers: 307201 > 307200", false)]
-    public async Task ReadReplyAsync_WhenALineEndsTheHeaderBlockAt307200Bytes_KeepsReading(int lastPadding, string expected, bool keepsTheLastLine)
+    [DataRow(438, "Proxy CONNECT aborted")]
+    [DataRow(439, "Too large response headers: 307201 > 307200")]
+    public async Task ReadReplyAsync_WhenALineEndsTheHeaderBlockAt307200Bytes_KeepsReading(int lastPadding, string expected)
     {
         // 17 status bytes + 304 lines of 1009 bytes + a last line of 9 + lastPadding bytes:
         // exactly 307200 bytes is still within the limit, one more is over it.
@@ -977,7 +979,91 @@ public sealed class HttpProxyTunnelTests
 
         ActReply(result);
         Assert.AreEqual(expected, result.FailureMessage);
-        AssertGivenUpHead(keepsTheLastLine ? reply : reply[..^(9 + lastPadding)], 200, result);
+        AssertGivenUpHead(reply, 200, result);
+    }
+
+    // 17 status bytes and 307 lines of 1000 bytes (307017), then "Y: a" (307023): what follows crosses 307200. curl 8.24.0
+    // writes and counts the crossing line, unfolded, and names the bytes it then holds (measured on Windows and Linux,
+    // BL-7637).
+    private static readonly string _headNearTheLimit =
+        "HTTP/1.1 200 OK\r\n" + string.Concat(Enumerable.Repeat("X: " + new string('a', 995) + "\r\n", 307));
+
+    private static readonly string _continuation = " " + new string('b', 298) + "\r\n";
+
+    [TestMethod]
+    [DataRow(1, "\r\n", 307322, DisplayName = "a continuation, then the empty line")]
+    [DataRow(2, "\r\n", 307621, DisplayName = "two continuations, then the empty line")]
+    [DataRow(1, "", 307322, DisplayName = "a continuation, then a close")]
+    [DataRow(1, "Z", 307322, DisplayName = "a continuation, then part of a line")]
+    public async Task ReadReplyAsync_WhenAContinuationCrossesTheTotalLimit_KeepsTheFoldedLineAndCountsItUnfolded(int continuations, string end, int counted)
+    {
+        var folded = "Y: a\r\n" + string.Concat(Enumerable.Repeat(_continuation, continuations));
+        var reply = _headNearTheLimit + folded + end;
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
+        Assert.AreEqual($"Too large response headers: {counted} > 307200", result.FailureMessage);
+        AssertGivenUpHead(_headNearTheLimit + folded, 200, result);
+        Assert.AreEqual(counted, ConnectTunnelVerboseLines.UnfoldedHead(result.Head.Span).Length);
+    }
+
+    [TestMethod]
+    [DataRow("\r\n")]
+    [DataRow("")]
+    public async Task ReadReplyAsync_WhenALineCrossesTheTotalLimit_KeepsThatLine(string end)
+    {
+        var line = "Y: a\r\nZ: " + new string('a', 300) + "\r\n";
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(_headNearTheLimit + line + end));
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual("Too large response headers: 307328 > 307200", result.FailureMessage);
+        AssertGivenUpHead(_headNearTheLimit + line, 200, result);
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_WhenTheEmptyLineCrossesTheTotalLimit_KeepsIt()
+    {
+        var reply = _headNearTheLimit + "P: " + new string('a', 178) + "\r\n\r\n";
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual("Too large response headers: 307202 > 307200", result.FailureMessage);
+        AssertGivenUpHead(reply, 200, result);
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_WhenTheConnectionResetsBeforeTheCrossingLineIsTaken_ReturnsTheRecvFailure()
+    {
+        var failure = new IOException("x", new SocketException((int)SocketError.ConnectionReset));
+        var reply = _headNearTheLimit + "Z: " + new string('a', 300) + "\r\n";
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply)) { ExceptionAfterScript = failure };
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        ActReply(result);
+        Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(failure), result.FailureMessage);
+        AssertGivenUpHead(_headNearTheLimit, 200, result);
+    }
+
+    [TestMethod]
+    public async Task ReadReplyAsync_WhenFoldingKeepsTheHeadWithinTheTotalLimit_OpensTheTunnel()
+    {
+        // The head as read passes 307200 bytes; unfolded, each continuation loses its line's CR LF and stays within it.
+        var reply = "HTTP/1.1 200 OK\r\n" + string.Concat(Enumerable.Repeat("X: a\r\n" + string.Concat(Enumerable.Repeat(" b\r\n", 4000)), 30)) + "\r\n";
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply));
+
+        var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
+
+        Assert.IsGreaterThan(HttpProxyTunnel.MaximumHeaderBytes, reply.Length);
+        Assert.IsNull(result.FailureMessage);
+        Assert.AreEqual(200, result.StatusCode);
     }
 
     // The status and the lines that had ended before curl gave the head up (measured with curl 8.24.0, STD-564).

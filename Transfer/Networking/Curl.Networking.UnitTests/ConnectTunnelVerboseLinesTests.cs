@@ -155,13 +155,8 @@ public sealed class ConnectTunnelVerboseLinesTests
     public async Task ReportReplyFailure_ReplyHeadCutShort_WritesProxyConnectAbortedAfterTheLinesRead()
     {
         var events = new RecordingTransferEvents();
-        // Measured with Record-CurlExchange.ps1 -ResetAfterResponse: * Proxy CONNECT aborted (BL-1455 Notes).
-        var connection = new ScriptedConnection("HTTP/1.1 200 OK\r\n"u8.ToArray())
-        {
-            ExceptionAfterScript = new IOException("Unable to read data from the transport connection.", new SocketException((int)SocketError.ConnectionReset)),
-        };
-        Diagnostics.Bytes("scripted reply before the reset", "HTTP/1.1 200 OK\r\n"u8);
-        Diagnostics.Arrange("failure after the script", "IOException wrapping a connection reset");
+        var connection = new ScriptedConnection("HTTP/1.1 200 OK\r\n"u8.ToArray());
+        Diagnostics.Bytes("scripted reply before the close", "HTTP/1.1 200 OK\r\n"u8);
         HttpProxyTunnelReply reply;
         using (Diagnostics.Phase("read reply"))
         {

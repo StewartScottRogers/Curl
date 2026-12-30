@@ -724,7 +724,11 @@ connected, which `%{num_connects}` counts (ADR-2039), and
 `TcpConnector.CutShortConnectReply.cs` keeps the lines of a CONNECT or CONNECT-UDP reply a time limit cut short that curl has taken: an ended line is taken once a byte
 of the next line has arrived that does not fold onto it (`ConnectReplyHeadOutput.IsFollowedByANewLine`, BL-7606). A CONNECT
 reply that is closed, fails or grows too large in the middle of a continuation loses the line it continues too
-(`HttpProxyTunnel.GivenUpReply`, BL-7632). Per ADR-0357's BL-1320 amendment it writes
+(`HttpProxyTunnel.GivenUpReply`, BL-7632). A socket error wherever in the head is `Recv failure: ...` and keeps only the
+lines taken; a TLS end without `close_notify` after a byte, or a reset on a CONNECT resent on a connection the proxy had
+closed, is `Proxy CONNECT aborted` (BL-7636). The 307200-byte total (`Too large response headers`) counts the lines taken,
+unfolded (`ConnectReplyHeadSize`), so the line that crosses it is written and counted; one with a NUL, a stray CR or no
+colon is refused for that first (BL-7637). Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through
