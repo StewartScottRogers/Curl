@@ -3,8 +3,8 @@ id: AF-1082
 title: Surviving mutant in SendWithinWindowAsync (GrpcHttp2Call.cs:64): isEndStream: true -> isEndStream: false
 auditor: quality
 severity: High
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
 key: quality:Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcHttp2Call.cs:SendWithinWindowAsync-true:surviving-mutant
 reproduction: mutation Extended/Protocols/Grpc/Curl.Extended.Protocol.Grpc.UnitLibrary/Client/GrpcHttp2Call.cs:64:true
 task: BL-7566
@@ -13,9 +13,9 @@ found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: mechanical
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1082 - Surviving mutant in SendWithinWindowAsync (GrpcHttp2Call.cs:64): isEndStream: true -> isEndStream: false
 
@@ -42,7 +42,10 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/P
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Ran the -Site command: killed (GrpcHttp2Call.cs:64 `true`, SendWithinWindowAsync). Runner's targeted mutation rerun on the clean audited commit: killed.
+
 ## Log
 
 - 2026-12-28: filed proposed.
 - 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.

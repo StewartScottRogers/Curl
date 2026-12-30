@@ -42,6 +42,8 @@ Select-String -Path 'Transfer/Core/Curl.Core.UnitLibrary/Internals.md' -Pattern 
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Internals.md:18 now says 3 s, the same as MaxTimeWatchdog.cs:155.
+
 ## Log
 
 - 2026-12-28: filed proposed.

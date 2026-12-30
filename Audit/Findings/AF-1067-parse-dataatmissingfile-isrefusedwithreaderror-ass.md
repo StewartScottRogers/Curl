@@ -3,8 +3,8 @@ id: AF-1067
 title: Parse_DataAtMissingFile_IsRefusedWithReadError... asserts UploadFailed (25), hiding that Curl exits 25 where curl exits 26
 auditor: quality
 severity: Critical
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.
 key: quality:CommandLine/Cli/Curl.Cli.UnitTests/CommandLineDataFileTests.cs:Parse_DataAtMissingFile_IsRefusedWithReadErrorInCurlsThreeLines:name-lies
 reproduction: none
 task: BL-7563
@@ -13,9 +13,9 @@ found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: reliable-reaudit
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1067 - Parse_DataAtMissingFile_IsRefusedWithReadError... asserts UploadFailed (25), hiding that Curl exits 25 where curl exits 26
 
@@ -42,7 +42,10 @@ Select-String -Path CommandLine/Cli/Curl.Cli.UnitTests/CommandLineDataFileTests.
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | CommandLineDataFileTests.cs:92 asserts CurlExitCode.ReadError against result.Refusal!.ExitCode and curl's three lines; UploadFailed no longer appears.
+
 ## Log
 
 - 2026-12-28: filed proposed.
 - 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.

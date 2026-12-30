@@ -42,6 +42,8 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-1807-*.md' -Pattern '\
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | ADR-1807 now says 3 s, through its BL-7496 amendment (point 4). MaxTimeWatchdog.cs:155 uses TimeSpan.FromSeconds(3).
+
 ## Log
 
 - 2026-12-28: filed proposed.

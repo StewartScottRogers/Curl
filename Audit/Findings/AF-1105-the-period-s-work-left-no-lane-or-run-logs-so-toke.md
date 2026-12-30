@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: yes | Ran with -Since 2026-12-19 -LogRoot ..\logs: tokensInput, tokensOutput and costUsd are all 0, laneIdleMinutes is 0, and ..\logs holds no BL-*.jsonl. Claim lines read 'tokens=unknown cost=unknown', traces hold no wait lines, and DONE is stamped when the coordinator sees it on the board, so task times are only upper bounds.
+
 ## Log
 
 - 2026-12-28: filed proposed.

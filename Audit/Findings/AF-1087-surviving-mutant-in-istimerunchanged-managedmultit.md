@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Transfer/E
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: yes (runner rerun on clean commit) | Ran the -Site command: survived (ManagedMultiTransfer.Timer.cs:53 `>`, IsTimerUnchanged; `timer > 0` changed to `timer >= 0`). Runner's targeted mutation rerun on the clean audited commit: survived.
+
 ## Log
 
 - 2026-12-28: filed proposed.

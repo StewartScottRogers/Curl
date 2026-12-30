@@ -42,6 +42,8 @@ $l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0); $l.Start(); $c=S
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | The reproduction gives 'curl: (8) Version mismatch (from HTTP/1 to HTTP/2)' and exit 8, as ADR-0788 now records.
+
 ## Log
 
 - 2026-12-28: filed proposed.
