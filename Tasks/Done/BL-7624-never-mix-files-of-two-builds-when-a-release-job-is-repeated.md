@@ -8,7 +8,7 @@ depends-on: []
 touches: [.github/release]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-29
 ---
 # BL-7624 — Never mix files of two builds when a release job is repeated in full
 
@@ -40,3 +40,4 @@ Found by the review before `v1.0.1` (2026-12-29) in `Complete-GitHubRelease.ps1`
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: f9caafc3 7b43cc67 4e48c4ff c271975f efc6e1b7.
+- 2026-12-29: Doing -> Done. CI run 52643915253 passed
