@@ -22,13 +22,21 @@ Seen once by lane 1 on 2026-12-29 during a full local run beside other work: `Dn
 
 ## Acceptance criteria
 
-- [ ] The failure is reproduced under load, or the tests' and the transport's waits on real time are read through, and the cause is named in Notes.
-- [ ] The cause is removed without a retry or a longer limit; if it is in the transport, a focused unit test pins it.
-- [ ] Both tests pass 50 times in a row under the same load.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The failure is reproduced under load, or the tests' and the transport's waits on real time are read through, and the cause is named in Notes.
+- [x] The cause is removed without a retry or a longer limit; if it is in the transport, a focused unit test pins it.
+- [x] Both tests pass 50 times in a row under the same load.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Cause: the tests run on `TimeProvider.System`, so the client's loss detection timer is real. When the server's acknowledgement is not read before the probe timeout, as on a busy computer, the client resends the query's STREAM frame, as QUIC should. `DoqTestChannel` handed every FIN frame to the server as a new query, so `channel.Queries` held two and the `Single()` and `HasCount(1)` of the two tests failed.
+- The transport is not at fault. The handshake's 10-second limit and the idle timeout were read and are far from what these in-memory tests take.
+- Reproduced without load: with the answers held back until the query is resent, the old channel counted 2 queries.
+- Fix, in the test channel only: a stream's query is answered and counted once. `ExchangeAsync_TheQueryIsResentBecauseItsAcknowledgementIsLate_TheServerIsAskedOnce` pins it.
+- Load: one busy loop a processor (32) beside the other lanes; the two tests and the new one passed 50 of 50.
+- The original failure text was not kept, so that this was that failure is inferred: it is the one assertion the two tests share.
+- No library changed, so `Measure-CodeQuality.ps1` was not run.
 
 ## Log
 
