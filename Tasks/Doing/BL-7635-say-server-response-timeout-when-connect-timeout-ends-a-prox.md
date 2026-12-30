@@ -31,3 +31,4 @@ Measured in BL-7634 (Windows only, loopback proxy, `-p -x`, `--connect-timeout 1
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: f795d437 c271975f efc6e1b7.
