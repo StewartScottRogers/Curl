@@ -1,5 +1,5 @@
 ---
-id: BL-7638
+id: BL-7639
 title: Report -w values as curl does when the second CONNECT of an authentication retry fails
 priority: High
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-29
 completed:
 ---
-# BL-7638 — Report -w values as curl does when the second CONNECT of an authentication retry fails
+# BL-7639 — Report -w values as curl does when the second CONNECT of an authentication retry fails
 
 ## Goal
 
