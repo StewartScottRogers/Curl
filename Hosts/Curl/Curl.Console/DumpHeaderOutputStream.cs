@@ -27,7 +27,7 @@ internal sealed class DumpHeaderOutputStream(Stream destination, string headerFi
     /// <summary>
     /// Gets a value indicating whether a failed write is a callback that took no bytes, with no failure line: curl 8.24.0's
     /// OpenSSL build with <c>-D -</c>, which says <c>Failure writing output to destination, passed N returned 0</c>
-    /// (measured with standard output closed and on <c>/dev/full</c>, BL-7621). Its Schannel build, and every build with
+    /// (measured with standard output on <c>/dev/full</c> and on a pipe whose reader has ended, BL-7621). Its Schannel build, and every build with
     /// a named file, prints the failure line.
     /// </summary>
     public bool FailsAsShortWrite { get; init; }

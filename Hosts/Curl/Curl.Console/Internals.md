@@ -238,7 +238,7 @@ transfers and a refused `--interface` or `--ech` included, BL-6122), except a `-
 ended run reports without having held it in the first batch, which opens no alt-svc cache.
 `-D -` sends the handler's header lines to standard output and `-D %` to standard error, even
 under `-s` - the stream the runner was given, or a `--stderr` file, but never standard output
-for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815); any other `-D` name is opened
+for `--stderr -`, as curl 8.21.0's `freopen`ed C `stderr` does (BL-1815). Off Windows a header line that `-D -` cannot write ends the transfer with exit 23 and `Failure writing output to destination, passed N returned 0`, with no `Failed writing headers` line, whatever the handler made of the failed write (`DumpHeaderOutputStream.FailsAsShortWrite`, curl 8.24.0's OpenSSL build, BL-7621); any other `-D` name is opened
 (unsanitized, truncated for the first transfer and appended for the rest) before the transfer,
 its leading directories first made under `--create-dirs` as for `-o` (upstream test 3031, BL-1852),
 one that cannot be opened truncated (a hidden file on Windows) opens for appending instead (BL-7175),
