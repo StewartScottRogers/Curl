@@ -693,7 +693,7 @@ public sealed class IntermediateOnlyProxyCacertTests
         var verification = new ServerCertificateVerification(new TlsClientOptions(CaCertificateFile: caFile), true, clock ?? TimeProvider.System)
         {
             FetchRevocationList = fetch,
-            RevocationDiagnosticLog = viaHandshake ? NoDiagnosticLog.Instance : log,
+            DiagnosticLog = viaHandshake ? NoDiagnosticLog.Instance : log,
             RevocationFetchBudget = budget,
             ReadChainStatus = _ => partial,
             ReadCertificatesBelowAnchorStatus = _ => unknown,
