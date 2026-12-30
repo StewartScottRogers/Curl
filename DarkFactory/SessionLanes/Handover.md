@@ -6,9 +6,8 @@ Check each line against GitHub before acting on it.
 
 - `v1.0.1`: Stewart approved candidate `f43c53e791`; merged to `master` as `f0a37aee` (pull request 534), CI passed there
   (run 52698082882), tag pushed. `master` is merged back into `work/dark-factory`.
-- To finish: release run 52698933744 (waiting on Mac machines). Then check the release (public, latest, 43 files) and nuget.org
-  (16 packages), send Surly the tag and commit, and reply `done` to ohreallymedia's message about the new `messages.sh`.
-- Restart the `preview` build, run 52698082910, cancelled for the Mac queue: `gh run rerun 52698082910`.
+- Done: the release is public and latest with 43 files, the 16 packages are on nuget.org, Surly and ohreallymedia were told,
+  and the preview build (run 52698082910) was restarted.
 
 ## Unfinished
 
