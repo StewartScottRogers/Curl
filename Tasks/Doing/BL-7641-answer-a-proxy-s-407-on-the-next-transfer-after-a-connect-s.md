@@ -34,3 +34,4 @@ is how a CONNECT is given kept challenges, and `ConnectResult.ProxyRefusingChall
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 94170bfa 5703cfaf c271975f.
