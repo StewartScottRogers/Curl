@@ -102,6 +102,18 @@ public sealed partial class TcpConnectorQuicTests
     }
 
     [TestMethod]
+    public async Task ConnectMultiplexedAsync_WhenTheUdpTunnelsStatusLineIsFolded_WritesTheUnfoldedHead()
+    {
+        var proxy = new CapsuleQuicProxyConnection("HTTP/1.1 200 OK\r\n folded\r\nX: y\r\n\r\n", Server());
+        var events = new HeadRecordingTransferEvents();
+
+        var result = await ConnectMultiplexedAsync(TunnelConnector(_ => proxy), TunnelTarget() with { Events = events });
+
+        await using var connection = result.Connection!;
+        Assert.AreEqual("HTTP/1.1 200 OK folded\r\nX: y\r\n\r\n", string.Concat(events.Heads));
+    }
+
+    [TestMethod]
     public async Task ConnectMultiplexedAsync_WhenTheProxyAnswers200_OpensTheTunnel()
     {
         // curl 8.22.0 takes a 200 as it takes a 101: "CONNECT-UDP tunnel established, response 200".
