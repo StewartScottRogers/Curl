@@ -1,5 +1,5 @@
 ---
-id: BL-7632
+id: BL-7641
 title: Answer a proxy's 407 on the next transfer after a CONNECT's reconnect failed, as curl does
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-29
 completed:
 ---
-# BL-7632 — Answer a proxy's 407 on the next transfer after a CONNECT's reconnect failed, as curl does
+# BL-7641 — Answer a proxy's 407 on the next transfer after a CONNECT's reconnect failed, as curl does
 
 ## Goal
 

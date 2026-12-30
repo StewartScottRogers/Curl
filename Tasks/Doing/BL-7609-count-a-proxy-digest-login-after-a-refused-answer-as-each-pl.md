@@ -46,7 +46,7 @@ nonce each time. Each entry is the nonce and count of every `Proxy-Authorization
 | reconnect refused after the answer, `-x` | a1 | a1 |
 
 Curl matches every row on both platforms. The one difference measured: a CONNECT whose reconnect to send its answer is refused; curl's retry answers
-that 407 at once, Curl's does not (filed as BL-7632).
+that 407 at once, Curl's does not (filed as BL-7641).
 
 Cause: Curl kept the nonce on every platform for a forwarded request, did not send a refused kept answer once more, and kept nothing of the proxy's
 login across a refused CONNECT.
