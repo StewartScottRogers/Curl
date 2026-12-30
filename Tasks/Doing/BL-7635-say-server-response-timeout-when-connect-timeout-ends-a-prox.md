@@ -22,11 +22,14 @@ Measured in BL-7634 (Windows only, loopback proxy, `-p -x`, `--connect-timeout 1
 
 ## Acceptance criteria
 
-- [ ] stderr and `-v` output match curl 8.24.0 for a stalled data CONNECT ended by `--connect-timeout`, pinned by a unit test.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] stderr and `-v` output match curl 8.24.0 for a stalled data CONNECT ended by `--connect-timeout`, pinned by a unit test.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+- Reproduced against curl 8.24.0 (Windows, `-p -x`, data CONNECT answered by nothing, one line of a 200, or an unfinished 403). curl depends on how the data connection was asked for: after `EPSV` it says `Proxy CONNECT aborted due to timeout`, `Failed EPSV attempt. Disabling EPSV`, sends `PASV` and exits 28 `server response timeout`; under `--disable-epsv` it exits 28 `Proxy CONNECT aborted due to timeout`. Curl now does both.
+- Cause: `FtpSession` handled the ended dial as a direct one. Fixed in `fix(ftp): BL-7635 ...`; ADR-1738 amended, ADR 2047 not used. Not measured: Linux, SOCKS, an HTTPS proxy.
 
 ## Log
 

@@ -2485,6 +2485,11 @@ internal sealed class FtpSession(
             return TransferResult.Failure(CurlExitCode.WeirdServerReply, dialFailure.ErrorMessage!, bytesTransferred);
         }
 
+        if (dialFailure.ErrorMessage == FtpTransferMessages.ProxyConnectTimedOut)
+        {
+            return await AskPassiveModeWithNoTimeLeftAsync().ConfigureAwait(false);
+        }
+
         if (dialFailure.ExitCode == CurlExitCode.OperationTimedOut)
         {
             // --connect-timeout has run out, so there is no time for PASV.
@@ -2496,6 +2501,22 @@ internal sealed class FtpSession(
         context.Events.ReportInfo(FtpTransferMessages.EpsvFailed);
         log.EpsvDataConnectFailed();
         return await EnterPassiveModeAsync(afterSent: null).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Answers an <c>EPSV</c> data connection whose CONNECT <c>--connect-timeout</c> ended, as curl 8.24.0 does: it falls
+    /// back to <c>PASV</c>, sends it, and has no time left to wait for the reply, so the transfer ends with exit 28
+    /// <c>server response timeout</c> and no <c>QUIT</c> (measured, BL-7635).
+    /// </summary>
+    private async ValueTask<TransferResult?> AskPassiveModeWithNoTimeLeftAsync()
+    {
+        context.Events.ReportInfo(FtpTransferMessages.EpsvFailed);
+        log.EpsvDataConnectFailed();
+        await SendAsync("PASV").ConfigureAwait(false);
+        trace.Sent("PASV");
+        context.Events.ReportInfo(FtpTransferMessages.ServerResponseTimeout);
+        ReportConnectionEnd(FtpTransferMessages.ShuttingDownConnection(controlName.Number));
+        return TransferResult.Failure(CurlExitCode.OperationTimedOut, FtpTransferMessages.ServerResponseTimeout, bytesTransferred);
     }
 
     /// <summary>
@@ -2674,9 +2695,16 @@ internal sealed class FtpSession(
         }
     }
 
-    // Exit 28 for a dial --connect-timeout ended, after curl 8.24.0's two -v lines. N counts from the operation's start.
+    // Exit 28 for a dial --connect-timeout ended. While a proxy's reply to the CONNECT is awaited curl 8.24.0 says that
+    // the CONNECT was aborted (BL-7635); otherwise it writes two -v lines, N counting from the operation's start.
     private TransferResult DataConnectTimedOut(FtpDataConnectFailure failure, string host, int port)
     {
+        if (dataConnectEvents!.HasAskedConnect)
+        {
+            context.Events.ReportInfo(FtpTransferMessages.ProxyConnectTimedOut);
+            return TransferResult.Failure(CurlExitCode.OperationTimedOut, FtpTransferMessages.ProxyConnectTimedOut, bytesTransferred);
+        }
+
         long milliseconds = MillisecondsSinceOperationStarted();
         string message = FtpTransferMessages.DataConnectionTimeout(milliseconds);
         context.Events.ReportInfo(message);
