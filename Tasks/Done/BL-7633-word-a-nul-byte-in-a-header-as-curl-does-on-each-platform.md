@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferMessages.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7633 — Word a NUL byte in a header as curl does on each platform
 
@@ -24,7 +24,7 @@ Measured while doing BL-7626 with a CONNECT reply `HTTP/1.1 200 OK\r\n a\0b\r\n\
 
 - [x] A response head and a CONNECT reply with a NUL byte give the same stderr and `-v` line as curl on Windows and on Linux, each pinned by a unit test.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -44,3 +44,4 @@ Already pinned by platform-neutral tests, run here: `Cgr116Tests`, `Cgr236Tests`
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: cc7809a4 c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed; does not reproduce, no code change
