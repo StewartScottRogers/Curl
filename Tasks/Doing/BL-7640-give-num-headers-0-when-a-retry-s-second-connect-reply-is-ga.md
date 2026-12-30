@@ -28,3 +28,4 @@ Measured in BL-7639: `--anyauth -u u:p -p -x <proxy> http://h/`, 401 with `Conne
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 1923e83e.
