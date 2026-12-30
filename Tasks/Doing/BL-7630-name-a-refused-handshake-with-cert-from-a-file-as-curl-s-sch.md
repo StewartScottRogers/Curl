@@ -31,3 +31,4 @@ Left over from BL-7607 (its Notes). Read from the code and the BL-7607 work: the
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 66ee4136 3f2ff4aa e5413fb2.
