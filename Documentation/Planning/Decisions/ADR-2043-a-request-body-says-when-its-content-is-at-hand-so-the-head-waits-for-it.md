@@ -25,4 +25,5 @@ source that may be silent.
 ## Consequences
 
 - A file on a slow disk or network share delays the head until its first piece has been read, as in curl.
-- Standard input redirected from a file is still treated as standard input: its head goes alone if the read pends.
+- Standard input redirected from a file with bytes in it is at hand too (BL-7608, `RewindableStandardInputUploadStream`);
+  a pipe, a terminal, a socket or an empty file is not, so its head goes alone if the read pends.

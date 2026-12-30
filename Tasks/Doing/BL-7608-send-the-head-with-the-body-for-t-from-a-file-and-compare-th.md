@@ -26,7 +26,7 @@ Left over from BL-7602, whose Notes and ADR-2043 hold the measurements. The head
 - [x] The `-v` lines of the BL-7602 cases over TLS are compared, and each difference is fixed or named in Notes with its reason.
 - [x] Unit tests pin the first write.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 Change: `RewindableStandardInputUploadStream` (standard input that is a file) says it is at hand when the file has bytes
