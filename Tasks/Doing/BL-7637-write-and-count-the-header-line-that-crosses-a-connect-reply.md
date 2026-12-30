@@ -22,11 +22,19 @@ Found beside BL-7632. Measured 2026-12-29, curl 8.24.0 Windows build (Linux not 
 
 ## Acceptance criteria
 
-- [ ] - [ ] Both cases are measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, write-outs and stderr are the same; a unit test pins each.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] - [x] Both cases are measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, write-outs and stderr are the same; a unit test pins each.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit "fix(networking): BL-7636 BL-7637" (no ADR: it matches curl). Measured 2026-12-29, curl 8.24.0 Windows and Linux: the
+limit counts the lines taken, unfolded, so the crossing line (or empty line) is written and counted: 307322 for `Y: a` plus
+a 301-byte continuation (the task's 307324 was the bytes as read for another length), 307328/309 for a 305-byte line.
+A crossing line with no colon or a NUL is refused for that first (exit 43 / 8), which Curl also got wrong, and a reset
+before the line is taken is `Recv failure`. Cause: the check ran on the raw bytes at each line end, before the other
+refusals (`ConnectReplyHeadSize`). All cases matched curl on both platforms (exit, `-D` size, write-outs, stderr; `-v` on
+Windows for four of them). Networking.UnitTests 8546 passed, 0 failing members in the gates.
 
 ## Log
 

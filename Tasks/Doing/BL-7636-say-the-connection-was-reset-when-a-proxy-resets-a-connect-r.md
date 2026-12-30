@@ -22,11 +22,20 @@ Found beside BL-7632. Measured 2026-12-29, curl 8.24.0 Windows build (Linux not 
 
 ## Acceptance criteria
 
-- [ ] - [ ] A reset after the first line, both at once and after curl has read the bytes, is measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output and stderr are the same; a unit test pins each.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] - [x] A reset after the first line, both at once and after curl has read the bytes, is measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output and stderr are the same; a unit test pins each.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
+
+Commit "fix(networking): BL-7636 BL-7637" (no ADR: it matches curl). Measured 2026-12-29, curl 8.24.0 on Windows (official
+build) and Linux (curlimages/curl:8.24.0), reset at once and after 500 ms: always `Recv failure: ...`, exit 56, and only the
+lines curl had taken (followed by a byte that folds onto nothing), the status line included. Cause: Curl said `Proxy CONNECT
+aborted` once a line had ended, and kept every ended line (`HttpProxyTunnel.IsWordedAsTheReadFailure`, `TakenByCurl`).
+Curl matched curl in every case on Linux and with the 500 ms hold on Windows. Sent at once on Windows, exit and stderr match
+but `-D` is a race: the reset discards unread bytes. In one run curl gave 17, 0 or 23 bytes for `status, X: a, Y: b`, and an
+AOT Curl gave 0 or what curl gave; this is not a rule to copy. STD-494's resent CONNECT and a TLS end without close_notify
+keep `Proxy CONNECT aborted` (not remeasured). Networking.UnitTests 8546 passed, 0 failing members in the gates.
 
 ## Log
 
