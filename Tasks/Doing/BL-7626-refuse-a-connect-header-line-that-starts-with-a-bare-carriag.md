@@ -25,11 +25,16 @@ Found by the second review before `v1.0.1` (2026-12-29); `v1.0.0` has it too.
 
 ## Acceptance criteria
 
-- [ ] Both cases are measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, `%{http_connect}` and stderr are the same; a unit test pins each.
-- [ ] The empty line that ends a head, as CRLF and as a bare LF, still ends it.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] Both cases are measured with curl 8.24.0 on Windows and Linux, and Curl's exit code, `-D` output, `%{http_connect}` and stderr are the same; a unit test pins each.
+- [x] The empty line that ends a head, as CRLF and as a bare LF, still ends it.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
 - [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Cause 1: `HoldsStrayCarriageReturn` skipped a line whose first byte is the CR. Cause 2: a refused continuation line kept the line it continues; curl holds that line back, so `-D` and `%{size_header}` lose it, `-v` shows the two joined, and a lost status line leaves `%{http_connect}` 000. The same held for a NUL byte, fixed with it.
+- Measured with curl 8.24.0 (official Windows build, and an OpenSSL build in WSL) against Curl built from this tree: 14 replies, identical on Linux; on Windows identical but for `Nul byte` against `NUL byte` (BL-7633).
+- A close inside a folded line is BL-7632. No ADR: the behaviour is curl's.
+- Commits `fix(networking): BL-7626 ...` (two). Networking tests 8495 passed, 39 skipped; gates 0 failing members.
 
 ## Log
 
