@@ -44,6 +44,8 @@ that take none, and an FTP data connection that resumes its control connection's
 
 **Checks.** As in BL-7607: build 0 warnings, 72,803 fast tests, no changed member outside a gate.
 
+**GitHub check.** The whole CI run passed (run 52663139811) for these commits rebased onto BL-7623. They were then rebased onto BL-7622, which changes no Networking file; Curl.Networking was rebuilt and retested here before the push.
+
 ## Log
 
 - 2026-12-29: Created.

@@ -66,6 +66,8 @@ its status, exit 56; that was not measured, before or now.
 **Checks.** Build 0 warnings; 72,803 fast tests; 25 Networking Integration tests. No changed member is outside a gate; the ten members of
 Curl.Networking that the measurement lists are unchanged ones that other projects' tests cover.
 
+**GitHub check.** The whole CI run passed (run 52663139811) for these commits rebased onto BL-7623. They were then rebased onto BL-7622, which changes no Networking file; Curl.Networking was rebuilt and retested here before the push. The two leftovers are filed as BL-7630 (`--cert`) and BL-7631 (`imaps`).
+
 ## Log
 
 - 2026-12-29: Created.
