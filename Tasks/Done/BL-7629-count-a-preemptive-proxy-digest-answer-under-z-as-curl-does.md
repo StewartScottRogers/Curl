@@ -8,7 +8,7 @@ depends-on: []
 touches: [Security/Authentication/Curl.Authentication.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Hosts/Curl/Curl.Console.UnitTests/CurlCompositionProxyTests.ParallelDigest.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7629 — Count a preemptive proxy Digest answer under -Z as curl does
 
@@ -24,7 +24,7 @@ Measured during BL-7622: under `-Z` curl's preemptive proxy answer counts `nc=00
 
 - [x] The `nc` values of curl 8.24.0 and Curl are the same for two `-Z` transfers through one Digest proxy, pinned by a unit test.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 
 ## Notes
 
@@ -41,3 +41,4 @@ Separate difference in connection count filed as BL-7642.
 
 - 2026-12-29: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 3fe8797a c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52744836850 passed

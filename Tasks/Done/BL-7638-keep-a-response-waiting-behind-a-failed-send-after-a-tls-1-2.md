@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Networking/Curl.Networking.UnitLibrary/SslStreamConnection.cs, Transfer/Networking/Curl.Networking.UnitTests, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpEarlyResponseConnection.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests, Record-CurlExchange.ps1]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7638 — Keep a response waiting behind a failed send after a TLS 1.2 certificate request with --cert from a file
 
@@ -46,3 +46,4 @@ A unit test pins exit 55 where the write fails first. `Record-CurlExchange.ps1` 
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 7f01ea3e 977d980a d0248152 83920249 63188280.
+- 2026-12-30: Doing -> Done. CI run 52744836850 passed
