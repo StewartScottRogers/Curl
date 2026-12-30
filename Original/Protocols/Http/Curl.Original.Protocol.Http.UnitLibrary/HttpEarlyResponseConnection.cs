@@ -181,7 +181,8 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     {
         if (IsWindows && IsSecure && receivedLength == 0 && SocketFailureOfTheRead is { } failure)
         {
-            throw HttpConnectionSend.SendFailed(failure);
+            // Worded as on Windows from the flag, not from the process's platform, so the rule reads the same wherever it is tested.
+            throw HttpTransferException.Failf(CurlExitCode.SendError, CurlSocketErrorText.SendFailure(failure, IsWindows)!);
         }
     }
 
