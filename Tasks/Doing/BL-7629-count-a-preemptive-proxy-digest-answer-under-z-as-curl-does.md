@@ -31,3 +31,4 @@ Measured during BL-7622: under `-Z` curl's preemptive proxy answer counts `nc=00
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 3fe8797a c271975f efc6e1b7.
