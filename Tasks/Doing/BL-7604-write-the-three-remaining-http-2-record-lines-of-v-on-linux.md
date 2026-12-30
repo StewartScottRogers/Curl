@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Transfer/Networking/Curl.Networking.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary]
+touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/Http2Session.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpProtocolHandler.AttemptFailures.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpTransferException.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Fakes/RecordingTransferEvents.cs, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests/Http2PriorKnowledgeEarlyAnswerTests.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/IReceiveFailureVerboseLines.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/TlsReceiveResetException.cs, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitTests/TlsReceiveResetExceptionTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/HandBuiltTlsConnection.cs, Transfer/Networking/Curl.Networking.UnitTests/HandBuiltTlsConnectionReceiveFailureLinesTests.cs]
 requirement: none
 created: 2026-12-29
 completed:
@@ -27,11 +27,21 @@ Left over from BL-7597, whose Notes hold the measurements; exit codes, output by
 ## Acceptance criteria
 
 - [ ] The three cases are measured again with curl 8.24.0's OpenSSL build on Linux, and Curl's lines are the same.
-- [ ] The BL-7597 cases still match on Windows and Linux.
-- [ ] Unit tests pin each line.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] The BL-7597 cases still match on Windows and Linux.
+- [x] Unit tests pin each line.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+Fixed in part by session lane 3 on 2026-12-29 in b5e7c30b48. GitHub's whole CI run 52654762217 passed, quality gates included.
+
+- Measured with curl 8.24.0 and OpenSSL 3.5.10 on Linux, 17 ways to end a connection, HTTP/1.1 and HTTP/2, TLS 1.2 and 1.3.
+- Case 2 is fixed: the record's header comes before `Send failure`, 30 bytes long under TLS 1.3 and 37 under TLS 1.2. The stray last line was the GOAWAY Curl tried to send to a peer that had reset; it is not sent any more.
+- Case 3 no longer occurs: after a close the lines are the same, already before this change.
+- Case 1 is not changed, so criterion 1 is left open. The direction of the line after `Request completely sent off` depends on timing in curl itself (4 of 10 runs one way, 6 the other). Only when the SETTINGS and the response head come in one TLS record does curl always write `}`: it acknowledges the SETTINGS after showing the head. Curl acknowledges before it. Matching that would delay a frame on the wire for one trace character.
+- BL-7597's cases on Windows: 17 HTTP/2 cases through the native build print the same lines as before the change. On Linux nothing else changed.
+- Other users of what changed: `MissingCloseNotifyException` implements the interface too and gives no header; HTTP/1.1 does not read it; the header is made only when a trace is asked for. With `-Z`, all streams of a reset connection end with it, so the GOAWAY is missed by none.
+- Left, cosmetic: Curl writes one more `} [5 bytes data]` at the end of ordinary HTTPS transfers on Linux; after a GOAWAY with an error curl also says `HTTP/2 stream 1 reset by curl`; a close directly followed by a reset gives `Send failure: Broken pipe` in curl and `Unexpected TLS EOF` in Curl, exit 56 in both.
 
 ## Log
 
