@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7639 — Report -w values as curl does when the second CONNECT of an authentication retry fails
 
@@ -67,3 +67,4 @@ Checks: Http 3986 passed, Console 4406, Conformance 4725; Measure-CodeQuality on
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 8ddcd523 32220889 05b8079a.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed

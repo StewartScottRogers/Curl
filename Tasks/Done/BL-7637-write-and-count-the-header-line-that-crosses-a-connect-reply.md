@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/HttpProxyTunnel.cs]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7637 — Write and count the header line that crosses a CONNECT reply's total size limit, as curl does
 
@@ -40,3 +40,4 @@ Windows for four of them). Networking.UnitTests 8546 passed, 0 failing members i
 
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: c098423d c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52703436527 passed
