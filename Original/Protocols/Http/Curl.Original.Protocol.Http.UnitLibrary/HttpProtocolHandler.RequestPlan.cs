@@ -87,6 +87,12 @@ public sealed partial class HttpProtocolHandler
         public bool ProxyAuthorizationAnswersChallenge { get; init; }
 
         /// <summary>
+        /// Gets a value indicating whether <see cref="ProxyAuthorization" /> is what the handle's previous transfer kept for the
+        /// proxy. Only the transfer's first request has it: no plan made from that one does (BL-7609).
+        /// </summary>
+        public bool ProxyAuthorizationIsKept { get; init; }
+
+        /// <summary>
         /// Gets the <c>-v</c> lines the authenticator reported while it made the
         /// <see cref="ProxyAuthorization" /> value before any challenge, written just before
         /// <c>Proxy auth using ...</c> each time that value is sent, as curl 8.21.0 writes a

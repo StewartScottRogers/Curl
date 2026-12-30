@@ -206,6 +206,7 @@ internal sealed partial class ManagedEasyTransfer
         ProxySchemePicked = report.ProxyAuthSchemePicked,
         HoldsDigestNonce = report.HoldsDigestNonce,
         HoldsProxyDigestNonce = report.HoldsProxyDigestNonce,
+        ProxyDigestStaysAvailable = report.ProxyDigestStaysAvailable,
     };
 
     private static bool OffersDigest(string challenge) => challenge.StartsWith("Digest ", StringComparison.OrdinalIgnoreCase);
