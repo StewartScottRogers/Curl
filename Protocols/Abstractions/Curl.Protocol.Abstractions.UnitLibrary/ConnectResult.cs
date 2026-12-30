@@ -90,7 +90,7 @@ public sealed class ConnectResult
     /// failed connect's last CONNECT reply, the source of <c>%{http_connect}</c>; <c>0</c> when
     /// there was no CONNECT or no reply status.
     /// </summary>
-    public int ProxyConnectResponseCode { get; private init; }
+    public int ProxyConnectResponseCode { get; private set; }
 
     /// <summary>
     /// The key in an <see cref="OperationCanceledException" />'s <see cref="Exception.Data" /> whose
@@ -177,6 +177,23 @@ public sealed class ConnectResult
     {
         var copy = (ConnectResult)MemberwiseClone();
         copy.ReconnectCount = reconnectCount;
+        return copy;
+    }
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ProxyConnectResponseCode" />, <see cref="ConnectReplyHeadersStored" />
+    /// and <see cref="ProxyConnectHeaderBytes" /> set, every other property as it is.
+    /// </summary>
+    /// <param name="statusCode">The status of the proxy's reply to the CONNECT.</param>
+    /// <param name="headersStored">How many header lines that reply held.</param>
+    /// <param name="headerBytes">How many bytes the CONNECT replies' heads held.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithConnectReply(int statusCode, int headersStored, long headerBytes)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ProxyConnectResponseCode = statusCode;
+        copy.ConnectReplyHeadersStored = headersStored;
+        copy.ProxyConnectHeaderBytes = headerBytes;
         return copy;
     }
 
@@ -360,7 +377,7 @@ public sealed class ConnectResult
     /// headers (measured, BL-1609 Notes); <c>0</c> when there was no CONNECT, the connection was
     /// reused, or the connect failed before any CONNECT reply was read.
     /// </summary>
-    public int ConnectReplyHeadersStored { get; private init; }
+    public int ConnectReplyHeadersStored { get; private set; }
 
     /// <summary>
     /// Gets how many bytes the heads of the proxy's replies to the CONNECTs that opened a tunnel

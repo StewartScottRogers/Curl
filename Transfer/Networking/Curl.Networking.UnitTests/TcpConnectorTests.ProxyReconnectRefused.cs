@@ -35,6 +35,22 @@ public sealed partial class TcpConnectorTests
         Assert.AreEqual("a1", NonceAndCountOf(next));
     }
 
+    // curl 8.24.0 prints -w "%{http_connect} %{num_connects} %{size_header}" as "407 1 100" for this exchange (BL-7644):
+    // the refused CONNECT's status and bytes, and the one connection that was opened.
+    [TestMethod]
+    public async Task ConnectAsync_AfterARefusedReconnect_KeepsTheRefusedConnectsReplyAndConnection()
+    {
+        var reply = DigestChallengeWithNonce("a", stale: false);
+        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Digest, new ScriptedConnection(Encoding.Latin1.GetBytes(reply)));
+
+        var failed = await ConnectLoggedAsync(connector, AuthenticatingTarget);
+
+        Assert.AreEqual(407, failed.ProxyConnectResponseCode);
+        Assert.AreEqual(Encoding.Latin1.GetByteCount(reply), failed.ProxyConnectHeaderBytes);
+        Assert.AreEqual(3, failed.ConnectReplyHeadersStored);
+        Assert.IsTrue(failed.IsTcpConnectedBeforeFailure);
+    }
+
     [TestMethod]
     public async Task ConnectAsync_AnsweredOnANewConnectionThatRefusesWithoutA407_ReportsNoEarlier407()
     {

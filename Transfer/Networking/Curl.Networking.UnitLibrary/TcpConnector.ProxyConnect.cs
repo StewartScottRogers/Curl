@@ -129,7 +129,8 @@ public sealed partial class TcpConnector
             if (result is not null)
             {
                 var ended = WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
-                return WithChallengesNeverAnswered(ended, unansweredChallenges.Value!);
+                var (statusCode, headerCount) = lastWrittenReply.Value;
+                return WithChallengesNeverAnswered(ended, unansweredChallenges.Value!, new ConnectReply(statusCode, headerCount, replyHeadBytes.Value));
             }
 
             target.Events.ReportInfo(ConnectTunnelVerboseLines.ConnectAgain);
@@ -144,9 +145,14 @@ public sealed partial class TcpConnector
     }
 
     // A 407 whose answer never left, connecting again having failed, ended the tunnel too, so the handle's next transfer
-    // answers it (BL-7641).
-    private static ConnectResult WithChallengesNeverAnswered(ConnectResult ended, IReadOnlyList<string> unanswered) =>
-        unanswered.Count > 0 ? ended.WithProxyRefusingChallenges(unanswered) : ended;
+    // answers it (BL-7641). curl 8.24.0 still reports that 407's status, header lines and bytes, and counts the
+    // connection it came on (BL-7644).
+    private static ConnectResult WithChallengesNeverAnswered(ConnectResult ended, IReadOnlyList<string> unanswered, ConnectReply reply) =>
+        unanswered.Count > 0
+            ? ended.WithConnectReply(reply.StatusCode, reply.HeaderCount, reply.HeadBytes)
+                .WithTcpConnectedBeforeFailure(true)
+                .WithProxyRefusingChallenges(unanswered)
+            : ended;
 
     // The first CONNECT's Proxy-Authorization, whether it answers an earlier 407, as a kept credential or a kept challenge's
     // answer does, and whether the handle already holds the proxy's Digest nonce (BL-7609).

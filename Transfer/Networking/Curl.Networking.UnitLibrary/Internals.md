@@ -352,7 +352,8 @@ CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `Conne
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
 and `Connect me again please` before a redial. When that redial fails before a CONNECT is sent, the failed result carries the
 `407`'s challenges as `ProxyRefusingChallenges` with no `ProxyAuthorizationSent`, so the handle's next transfer answers them
-(BL-7641). Per ADR-0342 (BL-964) a `2xx` reply is followed by
+(BL-7641). That result also carries the `407`'s status, header lines and head bytes, with `IsTcpConnectedBeforeFailure`
+set, so `-w` prints curl 8.24.0's `http_connect`, `num_headers`, `size_header` and `num_connects` (BL-7644). Per ADR-0342 (BL-964) a `2xx` reply is followed by
 `CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>` (curl 8.24.0 writes no `allocate connect buffer` line in
 either build, BL-6907). `--connect-timeout` passing while a CONNECT reply is awaited is `Proxy CONNECT aborted due to timeout`, and during a SOCKS handshake `Connection timed out after N milliseconds` (ADR-1793). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
 `Socks5Hostname`) `SocksProxyTunnel` runs curl 8.21.0's handshake, measured byte for byte
