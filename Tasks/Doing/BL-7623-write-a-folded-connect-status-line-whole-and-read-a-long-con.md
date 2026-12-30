@@ -26,14 +26,21 @@ Found by the review before `v1.0.1` (2026-12-29) in `ConnectReplyHeadOutput.cs`.
 
 ## Acceptance criteria
 
-- [ ] A folded status line, and a folded later line, give curl's bytes under `-D -` and `-i`; a unit test pins each.
-- [ ] A test shows that the work for a long head grows in step with its length, with and without a header output, by counting and not by the clock.
-- [ ] BL-7619's exit 23 on a closed `-D -` still matches curl's.
-- [ ] The libcurl header callback and a CONNECT-UDP tunnel are tested with a folded head too.
-- [ ] Point 3 matches curl, or Notes say why it stays.
-- [ ] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] A folded status line, and a folded later line, give curl's bytes under `-D -` and `-i`; a unit test pins each.
+- [x] A test shows that the work for a long head grows in step with its length, with and without a header output, by counting and not by the clock.
+- [x] BL-7619's exit 23 on a closed `-D -` still matches curl's.
+- [x] The libcurl header callback and a CONNECT-UDP tunnel are tested with a folded head too.
+- [x] Point 3 matches curl, or Notes say why it stays.
+- [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
+
+- Fix: the status line is written only when the first byte of the next line has arrived and is no space or tab; a folded one is written with the rest, unfolded. Nothing is decided without a header output, and it is decided once, so each byte costs a fixed amount.
+- curl 8.24.0 also writes nothing for a status line that nothing follows (measured, BL-7606), so that stall now gives exit 28 with a closed `-D -`, not 23. A complete, a refused and a two-line stalled reply still give 23, as curl (checked against the built `curl.exe`).
+- `-D -` and `-i` are one output here (`IConnectReplyHeadWritingEvents`); the folded-line tests pin it, the libcurl header callback and a CONNECT-UDP tunnel. The long-head test counts the bytes `ConnectReplyHeadOutput` reads.
+- Callers of the changed class: CONNECT, CONNECT-UDP and the cut-short path, so the curl tool, libcurl easy and multi (tested), extensions that tunnel, and `-Z` (a new object for every reply, no shared state).
+- Point 3 stays: with `-i -v --stderr -` curl 8.24.0 alternates each `< ` line with its header line; Curl writes the status line, then the `< ` lines, then the rest. Matching needs `-v` lines reported line by line as they are read, and curl prints no `< ` line when the write fails. Cosmetic, only under `-v`.
+- A failed status-line write still shows that line as a `< ` line under `-v`, as curl does with a closed `-D -` (second review; a test pins it).
 
 ## Log
 
