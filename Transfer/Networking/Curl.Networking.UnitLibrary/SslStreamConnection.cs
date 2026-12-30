@@ -118,8 +118,8 @@ internal sealed class SslStreamConnection(
     }
 
     // The handler that reports the failed read writes an aborted receive's text under -v itself, then these lines (BL-7601).
-    internal static MissingCloseNotifyException AlertReadFailureOf(string text) =>
-        new(text) { VerboseLines = TlsFailureMessages.IsReceiveFailure(text) ? SchannelReceiveErrorLines : [] };
+    internal static MissingCloseNotifyException AlertReadFailureOf(string text, IOException? readFailure = null) =>
+        new(text) { VerboseLines = TlsFailureMessages.IsReceiveFailure(text) ? SchannelReceiveErrorLines : [], ReadFailure = readFailure };
 
     // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
     // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
@@ -198,11 +198,11 @@ internal sealed class SslStreamConnection(
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
-            throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
+            throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false), failure);
         }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
-            throw new MissingCloseNotifyException(received) { VerboseLines = SchannelReceiveErrorLines };
+            throw new MissingCloseNotifyException(received) { VerboseLines = SchannelReceiveErrorLines, ReadFailure = failure };
         }
         catch (IOException failure) when (MatchesSchannelBuild && CurlSocketErrorText.ReceiveFailure(failure, isWindows: true) is not null)
         {

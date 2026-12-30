@@ -158,3 +158,17 @@ Measured on Windows with curl 8.24.0 (Schannel), 10 runs a case, `-k --cert` fro
 | 100000 body bytes, with no answer | exit 55, `Send failure: Connection was reset` | exit 56, `Recv failure: Connection was reset` |
 
 The last case differs because Curl's pending read meets the reset before a write fails. It does so with no certificate request too.
+
+## Addition of 2026-12-30 (BL-7643): a reset that meets an HTTPS upload part way
+
+Measured on Windows with `Record-CurlExchange.ps1 -Tls -RespondAfterBodyBytes <n> -ResetWithoutDraining`, an empty response, `-k -T` of
+8 MB, against curl 8.23.0 (Schannel). curl ends with exit 55, `Send failure: Connection was reset`, once any body byte is being sent:
+after 1000, 100000 and 2000000 bytes (20 of 20 each), with `-H Expect:` after the head alone, and when the server stopped reading for 3 s
+before the reset. After the head alone with the `100 Continue` wait it ends with exit 56. The official curl 8.24.0 (LibreSSL) gives 56
+after 100000 bytes (20 of 20), and is the reference off Windows.
+
+So on Windows, over TLS, when a socket error failed the read of the response with nothing received and it is what stops a piece of the
+body, `HttpEarlyResponseConnection` fails the send, exit 55. After a certificate request the TLS connection words that read itself
+(`Recv failure: Connection was aborted`, or the read-ahead's `reset`), so `MissingCloseNotifyException.ReadFailure` carries the failed
+read for the send to be worded from. Curl then gives curl's answer in 20 of 20 runs without a certificate, 20 of 20 with one requested
+(curl 19 of 20), and 8 of 8 with `--cert` from a PKCS#12 file. This replaces the last row of the BL-7638 addition.

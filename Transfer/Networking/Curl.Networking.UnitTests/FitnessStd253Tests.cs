@@ -232,6 +232,8 @@ public sealed class FitnessStd253Tests
         var failure = await Assert.ThrowsAsync<MissingCloseNotifyException>(() => scenario.ReadAsync());
 
         AssertAbortedReceiveWithCurlsVerboseLines(failure, scenario);
+        // BL-7643: the HTTP handler words this socket error as the send's when it met it while uploading.
+        Assert.IsNotNull(failure.ReadFailure);
     }
 
     // BL-7631: with nothing sent, as imaps before its greeting, curl 8.24.0 says the connection was reset, not aborted.

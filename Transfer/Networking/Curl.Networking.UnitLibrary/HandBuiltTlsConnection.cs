@@ -232,7 +232,7 @@ internal sealed class HandBuiltTlsConnection(
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
             // Only the Schannel build reads ahead.
-            throw new MissingCloseNotifyException(received) { VerboseLines = SslStreamConnection.SchannelReceiveErrorLines };
+            throw new MissingCloseNotifyException(received) { VerboseLines = SslStreamConnection.SchannelReceiveErrorLines, ReadFailure = failure };
         }
         catch (IOException failure) when (failure.InnerException is SocketException socketError)
         {

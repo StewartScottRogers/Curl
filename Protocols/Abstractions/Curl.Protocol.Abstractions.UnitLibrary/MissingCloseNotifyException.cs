@@ -29,6 +29,12 @@ public sealed class MissingCloseNotifyException(string message) : IOException(me
     /// </summary>
     public bool IsEndWithoutCloseNotify { get; init; }
 
+    /// <summary>
+    /// Gets the failed read this exception words, when the read threw one, so that a socket error in it can still be worded as a
+    /// failed send's (BL-7643); <see langword="null" /> when the connection only ended, or the message stands for something else.
+    /// </summary>
+    public IOException? ReadFailure { get; init; }
+
     /// <inheritdoc />
     public IReadOnlyList<string> VerboseLines { get; init; } = [];
 

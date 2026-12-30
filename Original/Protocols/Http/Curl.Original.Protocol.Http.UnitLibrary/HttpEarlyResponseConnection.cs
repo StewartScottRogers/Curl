@@ -151,19 +151,52 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     /// <param name="keepsSendingOnError">Whether a status of 300 or above lets the body go on.</param>
     /// <param name="cancellationToken">Cancels the write.</param>
     /// <returns><see langword="true" /> when the piece was written; <see langword="false" /> when sending stopped.</returns>
-    /// <exception cref="HttpTransferException">The connection failed the write (exit 55).</exception>
+    /// <exception cref="HttpTransferException">The connection failed the write, or a reset counts as its failure (<see cref="ThrowIfAResetFailsTheSend" />; exit 55).</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken" /> was cancelled.</exception>
     internal async ValueTask<bool> SendUnlessStoppedAsync(ReadOnlyMemory<byte> bytes, bool keepsSendingOnError, CancellationToken cancellationToken)
     {
-        if (StopsSending(keepsSendingOnError))
+        if (!StopsSending(keepsSendingOnError))
         {
-            return false;
+            isWriting = true;
+            bool isSent = await WriteUnlessStoppedAsync(bytes, keepsSendingOnError, cancellationToken).ConfigureAwait(false);
+            isWriting = false;
+            if (isSent)
+            {
+                return true;
+            }
         }
 
-        isWriting = true;
-        bool isSent = await WriteUnlessStoppedAsync(bytes, keepsSendingOnError, cancellationToken).ConfigureAwait(false);
-        isWriting = false;
-        return isSent;
+        ThrowIfAResetFailsTheSend();
+        return false;
+    }
+
+    /// <summary>
+    /// Fails the send when the server's reset, met over TLS on Windows with nothing received, is what stopped a piece: curl 8.23.0's
+    /// Schannel build meets such a reset in its write, exit 55, also when its server stopped reading, where Curl's pending read
+    /// meets it first (measured, BL-7643 Notes). Without TLS, off Windows, or with the reset met elsewhere, the response's reader
+    /// reports it.
+    /// </summary>
+    /// <exception cref="HttpTransferException">The reset is the send's failure (exit 55).</exception>
+    private void ThrowIfAResetFailsTheSend()
+    {
+        if (IsWindows && IsSecure && receivedLength == 0 && SocketFailureOfTheRead is { } failure)
+        {
+            throw HttpConnectionSend.SendFailed(failure);
+        }
+    }
+
+    /// <summary>
+    /// Gets the failed read of the response when a socket error failed it, also one the TLS connection worded as curl words that
+    /// read (<see cref="MissingCloseNotifyException.ReadFailure" />, as after a certificate request); otherwise <see langword="null" />.
+    /// </summary>
+    private IOException? SocketFailureOfTheRead
+    {
+        get
+        {
+            Exception? failed = statusLineRead!.Exception?.InnerException;
+            IOException? read = failed is MissingCloseNotifyException worded ? worded.ReadFailure : failed as IOException;
+            return read is not null && CurlSocketErrorText.SendFailure(read, isWindows: true) is not null ? read : null;
+        }
     }
 
     /// <summary>Writes one piece of the body as <see cref="SendUnlessStoppedAsync" /> says, once nothing has stopped the upload before it.</summary>
