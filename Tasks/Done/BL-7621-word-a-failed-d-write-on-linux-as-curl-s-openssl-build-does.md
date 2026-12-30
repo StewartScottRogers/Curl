@@ -8,7 +8,7 @@ depends-on: [BL-7606]
 touches: [Hosts/Curl/Curl.Console]
 requirement: none
 created: 2026-12-29
-completed:
+completed: 2026-12-30
 ---
 # BL-7621 — Word a failed -D - write on Linux as curl's OpenSSL build does
 
@@ -28,7 +28,7 @@ Found by lane 4 during BL-7619; the measurements are in its Notes. The exit code
 - [x] curl 8.24.0 is measured on Windows and Linux for both points, and Curl's text and counts are the same on each.
 - [x] Unit tests pin each platform's text.
 - [x] Changed libraries stay inside the four quality gates (`Measure-CodeQuality.ps1`).
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 - Point 1 is done: commits 3e21d5dfa7, 54e2e892af, 18809fbf6f. Off Windows, a `-D -` write that fails is a short write (`DumpHeaderOutputStream.FailsAsShortWrite`), and the runner words it for every handler. File's own header loop words it too.
@@ -45,3 +45,5 @@ Found by lane 4 during BL-7619; the measurements are in its Notes. The exit code
 - 2026-12-29: Created.
 - 2026-12-29: Backlog -> Doing. Criteria at claim: 1251311e 81c1a307 c271975f efc6e1b7.
 - 2026-12-29: Doing -> Backlog. -D - text done and pushed; the CONNECT count criterion waits for BL-7606
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 1251311e 81c1a307 c271975f efc6e1b7.
+- 2026-12-30: Doing -> Done. CI run 52756603134 passed
