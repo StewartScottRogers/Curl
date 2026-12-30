@@ -243,9 +243,12 @@ public sealed partial class HttpProtocolHandler
             connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
 
         // An attempt that gets no response leaves the status, version and content type of the challenge it answers, as curl 8.24.0's
-        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes).
+        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes). A new CONNECT tunnel
+        // clears %{http_code} to 000 and keeps the other two (measured, BL-7645).
         private TransferReport StatusSoFar() =>
-            earlier is null ? new() : new() { ResponseCode = earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
+            earlier is null ? new() : new() { ResponseCode = OpenedNewTunnel() ? 0 : earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
+
+        private bool OpenedNewTunnel() => newConnection && !connect.IsReused && connect.ProxyConnectResponseCode != 0;
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 

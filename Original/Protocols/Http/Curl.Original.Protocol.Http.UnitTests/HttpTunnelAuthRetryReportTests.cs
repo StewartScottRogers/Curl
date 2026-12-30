@@ -51,7 +51,7 @@ public sealed class HttpTunnelAuthRetryReportTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SecondTunnelOpensWithNoHeaderAndTheServerSaysNothing_ReportsNoHeader()
+    public async Task ExecuteAsync_SecondTunnelOpensWithNoHeaderAndTheServerSaysNothing_ReportsNoHeaderAndNoResponseCode()
     {
         ConnectResult second = ConnectResult.Connected(new TurnTakingConnection(65536, string.Empty), null, proxyConnectResponseCode: 200, proxyConnectHeaderBytes: 19);
 
@@ -59,6 +59,38 @@ public sealed class HttpTunnelAuthRetryReportTests
 
         Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
         Assert.AreEqual(0, result.Report!.HeaderCount);
+        Assert.AreEqual(0, result.Report.ResponseCode);
+        Assert.AreEqual("text/a", result.Report.ContentType);
+    }
+
+    // curl 8.24.0 retries a kept connection that says nothing on a new one. Through a tunnel that is another CONNECT, and
+    // %{http_code} is 000; without one it stays the 401's (measured, BL-7645).
+    [TestMethod]
+    [DataRow(true, 0, DisplayName = "through a tunnel")]
+    [DataRow(false, 401, DisplayName = "direct")]
+    public async Task ExecuteAsync_KeptConnectionAndItsReplacementSayNothing_ReportsTheResponseCodeCurlDoes(bool tunnelled, int responseCode)
+    {
+        const string KeptChallenge = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=x\r\nContent-Length: 0\r\n\r\n";
+        int connectCode = tunnelled ? 200 : 0;
+        ConnectResult first = ConnectResult.Connected(new TurnTakingConnection(65536, KeptChallenge), null, proxyConnectResponseCode: connectCode);
+        ConnectResult second = ConnectResult.Connected(new TurnTakingConnection(65536, string.Empty), null, proxyConnectResponseCode: connectCode);
+
+        TransferResult result = await ExecuteAsync(first, second, tunnelled);
+
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        Assert.AreEqual(responseCode, result.Report!.ResponseCode);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_NewDirectConnectionForTheRetrySaysNothing_KeepsTheAnsweredResponseCode()
+    {
+        ConnectResult first = ConnectResult.Connected(new TurnTakingConnection(65536, Challenge), null);
+        ConnectResult second = ConnectResult.Connected(new TurnTakingConnection(65536, string.Empty), null);
+
+        TransferResult result = await ExecuteAsync(first, second, tunnelled: false);
+
+        Assert.AreEqual(CurlExitCode.GotNothing, result.ExitCode);
+        Assert.AreEqual(401, result.Report!.ResponseCode);
     }
 
     [TestMethod]
@@ -84,15 +116,20 @@ public sealed class HttpTunnelAuthRetryReportTests
     }
 
     // The first CONNECT answered 200 with a 39-byte head, then the origin's 401 closes the tunnel; the retry meets second.
-    private static async Task<TransferResult> ExecuteAsync(ConnectResult second)
+    private static Task<TransferResult> ExecuteAsync(ConnectResult second) =>
+        ExecuteAsync(
+            ConnectResult.Connected(new TurnTakingConnection(65536, Challenge), null, proxyConnectResponseCode: 200, proxyConnectHeaderBytes: 39),
+            second,
+            tunnelled: true);
+
+    private static async Task<TransferResult> ExecuteAsync(ConnectResult first, ConnectResult second, bool tunnelled)
     {
-        ConnectResult first = ConnectResult.Connected(new TurnTakingConnection(65536, Challenge), null, proxyConnectResponseCode: 200, proxyConnectHeaderBytes: 39);
         TransferContext context = new()
         {
-            Url = CurlUrl.Parse("https://example.com/"),
+            Url = CurlUrl.Parse(tunnelled ? "https://example.com/" : "http://example.com/"),
             Output = new MemoryStream(),
             Credentials = new NetworkCredential("u", "p"),
-            Http = new HttpRequestOptions { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, null) },
+            Http = new HttpRequestOptions { ForwardProxy = tunnelled ? new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, null) : null },
         };
 
         return await new HttpProtocolHandler(new QueueConnector(first, second), new ScriptedAuthenticator(null, "Basic dTpw")).ExecuteAsync(context);
