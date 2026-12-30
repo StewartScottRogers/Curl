@@ -31,3 +31,4 @@ Found beside BL-7626, measured with curl 8.24.0 on Windows and Linux: for `HTTP/
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-29: Backlog -> Doing. Criteria at claim: 763f3b7e c271975f efc6e1b7.
