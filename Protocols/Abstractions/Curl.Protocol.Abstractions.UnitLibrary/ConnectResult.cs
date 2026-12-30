@@ -352,34 +352,35 @@ public sealed class ConnectResult
     public long ProxyConnectHeaderBytes { get; private set; }
 
     /// <summary>
-    /// Gets how many connections the race's first attempt made to the proxy before it failed too, which curl counts in
-    /// <c>%{num_connects}</c> besides this one's; <c>0</c> outside a race whose attempts both failed.
+    /// Gets how many connections a race's two attempts through a proxy made between them before both failed, which curl
+    /// counts in <c>%{num_connects}</c>; <see langword="null" /> outside such a race.
     /// </summary>
-    public int FirstAttemptConnectionCount { get; private set; }
+    public int? BothAttemptsConnectionCount { get; private set; }
 
     /// <summary>
-    /// Returns a copy of this failed result, a race's second attempt through a proxy, ending as the
-    /// <paramref name="firstAttempt" /> did: with its exit code, its proxy's reply bytes added to this one's and its
-    /// connections counted. The message and every other property stay this result's.
+    /// Returns a copy of this failed result, a race's second attempt through a proxy, ending a race both attempts of which
+    /// failed: with <paramref name="exitCode" />, the <paramref name="firstAttempt" />'s proxy reply bytes added to this
+    /// one's and both attempts' connections counted. The message and every other property stay this result's.
     /// </summary>
     /// <remarks>
     /// The reply bytes are left as they are when this result has no reply status and the first has one, as when a limit
     /// ends both: the engine, which recorded every reply, then adds them all to the transfer's report itself.
     /// </remarks>
     /// <param name="firstAttempt">The failed result of the race's first attempt.</param>
-    /// <param name="firstAttemptConnectionCount">How many connections the first attempt made.</param>
+    /// <param name="exitCode">The exit code the race ends with.</param>
+    /// <param name="bothAttemptsConnectionCount">How many connections the two attempts made between them.</param>
     /// <returns>The copy.</returns>
-    public ConnectResult WithFirstAttempt(ConnectResult firstAttempt, int firstAttemptConnectionCount)
+    public ConnectResult WithFirstAttempt(ConnectResult firstAttempt, CurlExitCode exitCode, int bothAttemptsConnectionCount)
     {
         ArgumentNullException.ThrowIfNull(firstAttempt);
         var copy = (ConnectResult)MemberwiseClone();
-        copy.ExitCode = firstAttempt.ExitCode;
+        copy.ExitCode = exitCode;
         if (ProxyConnectResponseCode != 0 || firstAttempt.ProxyConnectResponseCode == 0)
         {
             copy.ProxyConnectHeaderBytes += firstAttempt.ProxyConnectHeaderBytes;
         }
 
-        copy.FirstAttemptConnectionCount = firstAttemptConnectionCount;
+        copy.BothAttemptsConnectionCount = bothAttemptsConnectionCount;
         return copy;
     }
 
