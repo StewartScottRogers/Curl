@@ -46,5 +46,9 @@ A tunnel the proxy closes cleanly stays exit 56 at once, where curl waits for a 
 tunnel depends on which comes first, in curl as in Curl.
 
 With `--http3` the QUIC attempt's code is the transfer's, so both differences reach it too: 56 at once for a tunnel closed cleanly,
-where curl gives 28 at the time limit, and 56 where curl gives 55 on Linux because it writes to a closed HTTP/1.1 tunnel before it
-reads its end.
+where curl gives 28 at the time limit, and 56 where curl gives 55 on Linux for an HTTP/1.1 tunnel the proxy closed altogether.
+Both have one cause. curl reads the tunnel's end, passes over it and goes on until something else ends the transfer: its next QUIC
+probe, 1.5 s later in three traced runs, which Linux refuses with `Broken pipe` once the proxy's socket is gone, or the time limit when the
+proxy closed only its sending side. When the end is read the two look alike; only the answer to a later write tells them
+apart. Giving 55 every time would therefore take a wait of unknown length for every ended tunnel, so Curl ends at once with 56
+for both (BL-7603).
