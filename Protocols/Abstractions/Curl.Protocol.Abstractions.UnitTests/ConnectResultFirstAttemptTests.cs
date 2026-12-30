@@ -11,16 +11,16 @@ public sealed class ConnectResultFirstAttemptTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    public void WithFirstAttempt_TakesItsExitCodeAndAddsItsReplyBytesAndConnections()
+    public void WithFirstAttempt_TakesTheGivenExitCodeAndConnectionCountAndAddsTheReplyBytes()
     {
         var first = ConnectResult.Failed(CurlExitCode.RecvError, "first", null, proxyConnectResponseCode: 200, proxyConnectHeaderBytes: 52);
         var second = ConnectResult.Failed(CurlExitCode.SslConnectError, "second", null, connectionNumber: 3, proxyConnectResponseCode: 403, proxyConnectHeaderBytes: 44);
 
-        var ended = second.WithFirstAttempt(first, 1);
+        var ended = second.WithFirstAttempt(first, CurlExitCode.RecvError, 2);
 
-        Assert.AreEqual((CurlExitCode.RecvError, "second", 96L, 1), (ended.ExitCode, ended.ErrorMessage, ended.ProxyConnectHeaderBytes, ended.FirstAttemptConnectionCount));
+        Assert.AreEqual((CurlExitCode.RecvError, "second", 96L, 2), (ended.ExitCode, ended.ErrorMessage, ended.ProxyConnectHeaderBytes, ended.BothAttemptsConnectionCount));
         Assert.AreEqual((3L, 403), (ended.ConnectionNumber, ended.ProxyConnectResponseCode));
-        Assert.AreEqual((CurlExitCode.SslConnectError, 44L, 0), (second.ExitCode, second.ProxyConnectHeaderBytes, second.FirstAttemptConnectionCount));
+        Assert.AreEqual((CurlExitCode.SslConnectError, 44L, (int?)null), (second.ExitCode, second.ProxyConnectHeaderBytes, second.BothAttemptsConnectionCount));
     }
 
     /// <summary>The engine adds every recorded reply's bytes to a report with no reply status, so the first's must not be on it too.</summary>
@@ -34,7 +34,7 @@ public sealed class ConnectResultFirstAttemptTests
         var first = ConnectResult.Failed(CurlExitCode.OperationTimedOut, "first", null, proxyConnectResponseCode: firstStatus, proxyConnectHeaderBytes: 52);
         var second = ConnectResult.Failed(CurlExitCode.OperationTimedOut, "second", null, proxyConnectResponseCode: secondStatus, proxyConnectHeaderBytes: secondBytes);
 
-        var ended = second.WithFirstAttempt(first, 1);
+        var ended = second.WithFirstAttempt(first, CurlExitCode.RecvError, 2);
 
         Diagnostics.Assert("reply bytes", expected, ended.ProxyConnectHeaderBytes);
         Assert.AreEqual(expected, ended.ProxyConnectHeaderBytes);
