@@ -30,7 +30,7 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent).WithProxyRefusingChallenges(result.ProxyRefusingChallenges);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
@@ -114,12 +114,14 @@ public sealed partial class TcpConnector
         // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
         // reports waits until then (measured, BL-7103).
         authenticatorEvents.HoldInfoLines();
-        var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
-        var answersChallenge = kept is not null;
+        var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, target.ProxyChallengesKept, authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var answersChallenge = kept is not null || AnswersKeptChallenges(target, proxyAuthorization);
+        var repeatsKeptAnswer = new StrongBox<bool>(target.ProxyDigestStaysAvailable && answersChallenge);
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
-        var holdsDigestNonce = new StrongBox<bool>();
+        // Answering kept challenges, the handle already holds the proxy's nonce (BL-7609).
+        var holdsDigestNonce = new StrongBox<bool>(AnswersKeptChallenges(target, proxyAuthorization) && IsDigest(proxyAuthorization));
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -127,7 +129,7 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce, RepeatsKeptAnswer = repeatsKeptAnswer },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);
@@ -146,6 +148,10 @@ public sealed partial class TcpConnector
             answersChallenge = true;
         }
     }
+
+    // Whether the first CONNECT's value answers the challenges an earlier transfer's refused CONNECT left (BL-7609).
+    private static bool AnswersKeptChallenges(ConnectTarget target, string? proxyAuthorization) =>
+        target.ProxyChallengesKept.Count > 0 && proxyAuthorization is not null;
 
     // The Basic or Digest value of an earlier tunnel of this transfer, sent at once, a Digest one with its nonce counted
     // on (curl 8.24.0, BL-7509). NTLM and Negotiate values belong to their connection and are not sent again.

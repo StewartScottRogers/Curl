@@ -121,6 +121,20 @@ public sealed record ConnectTarget(string Host, int Port, bool UseTls)
     public string? ProxyAuthorizationKept { get; init; }
 
     /// <summary>
+    /// Gets the <c>Proxy-Authenticate</c> values of the <c>407</c> that refused an earlier transfer's CONNECT
+    /// (<see cref="ConnectResult.ProxyRefusingChallenges" />), which the first CONNECT answers from a count of 1 when
+    /// there is no <see cref="ProxyAuthorizationKept" />, as curl 8.24.0's OpenSSL build does (BL-7609); empty by default.
+    /// </summary>
+    public IReadOnlyList<string> ProxyChallengesKept { get; init; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether an earlier transfer's CONNECT was refused while the proxy's Digest nonce was held
+    /// (<see cref="TransferReport.ProxyDigestStaysAvailable" />): a <c>407</c> to the first CONNECT's kept answer is then
+    /// answered by sending it once more, counted on, as curl 8.24.0 does (BL-7609).
+    /// </summary>
+    public bool ProxyDigestStaysAvailable { get; init; }
+
+    /// <summary>
     /// Gets where the connector reports connection and TLS events, in the order they
     /// happen; <see cref="NoTransferEvents.Instance" />, the default, when nobody is
     /// listening.

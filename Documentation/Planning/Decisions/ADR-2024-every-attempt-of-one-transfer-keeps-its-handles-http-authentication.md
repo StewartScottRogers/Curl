@@ -60,3 +60,14 @@ Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 and libc
   counted on; the OpenSSL build takes the 401's nonce and counts from 1. Curl follows the platform (`IHttpAuthenticator.KeepsNonceOfRefusedDigestAnswer`).
 - On both, a next transfer whose first answer is refused sends it once more before it gives up.
 - A `stale=true` challenge replaces the nonce and starts the count again on both.
+
+## Amendment, 2026-12-29 (BL-7609): the proxy's login after a refused Digest answer
+
+Decided by Claude under Stewart's delegation. Measured with curl 8.24.0 on Windows and Linux (BL-7609 Notes), with `--proxy-digest` and
+`--proxy-anyauth`, for `http` through `-x` and for a CONNECT (`-p`).
+
+- A proxy's 407 follows the server's rule by platform, for a forwarded request and for a CONNECT: the Windows build keeps the answer's nonce, the
+  Linux build answers the refusing 407's challenge from a count of 1 on the next transfer. After `stale=true` both take the new nonce.
+- The next transfer of a refused handle sends its first login once more when it is refused (`ProxyDigestStaysAvailable`).
+- So a refused CONNECT's `ConnectResult` carries the 407's challenges, and the next transfer's `ConnectTarget` carries what the handle kept. A hop
+  after a redirect carries none of it, as before.

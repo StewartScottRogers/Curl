@@ -147,9 +147,12 @@ public sealed partial class TcpConnector
     {
         try
         {
+            var repeats = TakeRepeatOfKeptAnswer(reply, tunnel, sentAuthorization);
             var answer = sentAuthorization is null || AnswersStaleDigest(sentAuthorization, reply)
                 ? await CreateProxyAuthorizationAsync(tunnel.Destination, tunnel.Proxy, reply.ProxyAuthenticate, tunnel.AuthenticatorEvents, cancellationToken).ConfigureAwait(false)
-                : await AnswerRejectedCredentialAsync(reply, tunnel, sentAuthorization, sentAnswersChallenge, cancellationToken).ConfigureAwait(false);
+                : repeats
+                    ? ProxyAuthenticator.RepeatAuthorization(ProxyAuthRequestOf(tunnel.Destination, tunnel.Proxy) with { Events = tunnel.AuthenticatorEvents }, sentAuthorization)
+                    : await AnswerRejectedCredentialAsync(reply, tunnel, sentAuthorization, sentAnswersChallenge, cancellationToken).ConfigureAwait(false);
             tunnel.HoldsDigestNonce.Value |= IsDigest(sentAuthorization) || IsDigest(answer);
             return (answer, null);
         }
@@ -160,6 +163,16 @@ public sealed partial class TcpConnector
     }
 
     private static bool IsDigest(string? authorization) => ProxyAuthSchemeRetry.SchemeSent(authorization) == HttpAuthSchemes.Digest;
+
+    // Whether this 407, the first CONNECT's, refuses a kept Digest answer that goes once more: an earlier transfer ended
+    // refused and the 407 offers Digest. curl keeps the nonce it sent whatever this 407 names (measured, BL-7609). Only the
+    // first 407 can, so asking uses the chance up.
+    private static bool TakeRepeatOfKeptAnswer(HttpProxyTunnelReply reply, TunnelRequest tunnel, string? sentAuthorization)
+    {
+        var repeats = tunnel.RepeatsKeptAnswer.Value;
+        tunnel.RepeatsKeptAnswer.Value = false;
+        return repeats && IsDigest(sentAuthorization) && ProxyAuthSchemeRetry.AllowedOffered(reply.ProxyAuthenticate, HttpAuthSchemes.Digest) == HttpAuthSchemes.Digest;
+    }
 
     // The authenticator's failure as the tunnel's. A Digest challenge SSPI refuses (exit 94) is, to curl 8.24.0's Schannel
     // build, the CONNECT that could not be sent (STD-563).

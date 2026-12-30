@@ -222,6 +222,26 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Gets the <c>Proxy-Authenticate</c> values of the <c>407</c> that ended this connect's CONNECT tunnel, which the
+    /// handle's next transfer answers or repeats against (<see cref="ConnectTarget.ProxyChallengesKept" />, BL-7609);
+    /// empty, the default, when no <c>407</c> ended it.
+    /// </summary>
+    public IReadOnlyList<string> ProxyRefusingChallenges { get; private set; } = [];
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ProxyRefusingChallenges" /> set to
+    /// <paramref name="proxyRefusingChallenges" />, every other property as it is.
+    /// </summary>
+    /// <param name="proxyRefusingChallenges">The refusing <c>407</c>'s values, or empty.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithProxyRefusingChallenges(IReadOnlyList<string> proxyRefusingChallenges)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ProxyRefusingChallenges = proxyRefusingChallenges;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets the server the connection was opened for and its route there, which a pool keeps with the connection for the TLS
     /// handshakes made over it later (<see cref="IConnection.TlsSessionPeer" />, ADR-1877); <see langword="null" /> when the
     /// connector does not say and for a failed connect.

@@ -13,10 +13,10 @@ internal static class NumberedConnectFailure
     /// Returns <paramref name="failure" /> with <paramref name="connectionNumber" /> as its
     /// <see cref="ConnectResult.ConnectionNumber" />, keeping its exit code, message, timings,
     /// last socket error, SOCKS proxy error, peer certificates, whether it was refused, whether its TCP connection was open (STD-231) and the
-    /// <c>Proxy-Authorization</c> its CONNECT carried (BL-7557).
+    /// <c>Proxy-Authorization</c> its CONNECT carried (BL-7557) and the challenges that refused it (BL-7609).
     /// </summary>
     public static ConnectResult Of(ConnectResult failure, long connectionNumber) =>
         failure.IsConnectionRefused
             ? ConnectResult.Refused(failure.ErrorMessage!, failure.Timings, connectionNumber)
-            : ConnectResult.Failed(failure.ExitCode, failure.ErrorMessage!, failure.Timings, connectionNumber, failure.ProxyConnectResponseCode, failure.LastSocketError, failure.ProxyError, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(failure.LocalEndPointBeforeFailure, failure.RemoteEndPointBeforeFailure).WithPeerCertificates(failure.PeerCertificates).WithProxyAuthorizationSent(failure.ProxyAuthorizationSent);
+            : ConnectResult.Failed(failure.ExitCode, failure.ErrorMessage!, failure.Timings, connectionNumber, failure.ProxyConnectResponseCode, failure.LastSocketError, failure.ProxyError, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(failure.LocalEndPointBeforeFailure, failure.RemoteEndPointBeforeFailure).WithPeerCertificates(failure.PeerCertificates).WithProxyAuthorizationSent(failure.ProxyAuthorizationSent).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges);
 }
