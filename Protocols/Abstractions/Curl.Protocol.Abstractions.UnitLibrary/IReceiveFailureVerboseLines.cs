@@ -14,4 +14,10 @@ public interface IReceiveFailureVerboseLines
     /// on its way out.
     /// </summary>
     IReadOnlyList<string> RefusedSendVerboseLines { get; }
+
+    /// <summary>
+    /// Gets the header of the record curl's build makes for that write, traced before the write is refused, or
+    /// <see langword="null" /> when none is made.
+    /// </summary>
+    TlsMessageEvent? RefusedSendRecordHeader => null;
 }

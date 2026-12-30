@@ -19,10 +19,13 @@ public sealed partial class HttpProtocolHandler
             events.ReportInfo(failure.Message);
         }
 
-        foreach (string line in failure.InfoLines)
+        ReportInfoLines(events, failure.InfoLines);
+        if (failure.RefusedSendRecordHeader is { } recordHeader)
         {
-            events.ReportInfo(line);
+            events.ReportTlsMessage(recordHeader);
         }
+
+        ReportInfoLines(events, failure.RefusedSendLines);
     }
 
     /// <summary>

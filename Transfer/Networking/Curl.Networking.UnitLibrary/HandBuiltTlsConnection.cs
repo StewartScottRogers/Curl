@@ -232,8 +232,19 @@ internal sealed class HandBuiltTlsConnection(
         return new TlsReceiveResetException(failure, [string.Create(CultureInfo.InvariantCulture, $"OpenSSL SSL_read: {words}, errno {socketError.NativeErrorCode}")])
         {
             RefusedSendVerboseLines = [TlsFailureMessages.OpenSslWriteAfterResetFailure],
+            RefusedSendRecordHeader = TraceEvents is null ? null : RefusedSendRecordHeader(),
         };
     }
+
+    // The header of the record curl's HTTP/2 tries to send after a reset, a frame of 13 bytes: 30 bytes long under TLS 1.3
+    // and 37 under TLS 1.2 (measured with curl 8.24.0 and AES-GCM, BL-7604).
+    private TlsMessageEvent RefusedSendRecordHeader() => new()
+    {
+        ProtocolVersion = TraceWireVersion,
+        ContentType = Protocol.Abstractions.TlsContentType.RecordHeader,
+        Sent = true,
+        Bytes = new byte[] { 23, 3, 3, 0, (byte)(TraceWireVersion == Tls13WireVersion ? 30 : 37) },
+    };
 
     private string? MetByTheReadAhead(IOException failure) =>
         ReadAheadTransport is { ReadsAhead: true } && !_plaintextReceived ? CurlSocketErrorText.ReceiveFailure(failure, !matchesOpenSslBuild) : null;
@@ -396,6 +407,8 @@ internal sealed class HandBuiltTlsConnection(
             TicketEvents.ReportTlsMessage(TicketMessage);
         }
     }
+
+    private const int Tls13WireVersion = 0x0304;
 
     private bool _isWriteUnfinished;
 
