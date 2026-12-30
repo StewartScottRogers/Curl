@@ -127,3 +127,21 @@ request.
 | --- | --- | --- | --- |
 | `--cacert`, close 2 or 5 ms after the alert | aborted receive in 13 and 11 of 20 | `SEC_E_DECRYPT_FAILURE` | Curl's request reaches the server before the close, so no reset comes |
 | `-k` and `--cacert`, reset at once; `--cacert`, reset 2 ms later | exit 55 in 20, 20 and 13 of 20 | aborted receive; at 2 ms the status | Curl's request has already been sent, so its send does not fail |
+
+## Addition of 2026-12-29 (BL-7638): a response waiting behind a failed upload write
+
+BL-7630 had the hand-built client read nothing after a send that met the reset, which lost a response already received. It now reads
+first, as `SslStreamConnection` does. Only a read that finds the alert, a reset or a bare end fails with `RequestMetResetException`, and
+the HTTP handler then keeps the failed write as the reason, for the body as for the head. Under `-k` the hand-built client also reads
+ahead over TLS 1.2 once a certificate was asked for, as `SslStreamTlsProvider` does.
+
+Measured on Windows with curl 8.24.0 (Schannel), 10 runs a case, `-k --cert` from an OpenSSL PKCS#12 file, `-T` of 8 MB, with
+`Record-CurlExchange.ps1 -Tls -TlsRequestClientCertificate -RespondAfterBodyBytes <n> -ResetWithoutDraining`:
+
+| The server resets after | curl 8.24.0 | Curl |
+| --- | --- | --- |
+| a `413`, after the head or after 100000 body bytes, with and without `Expect` | the `413`, exit 0 | the same, 30 of 30 |
+| the head, with no answer | exit 56, `Recv failure: Connection was reset` | the same |
+| 100000 body bytes, with no answer | exit 55, `Send failure: Connection was reset` | exit 56, `Recv failure: Connection was reset` |
+
+The last case differs because Curl's pending read meets the reset before a write fails. It does so with no certificate request too.

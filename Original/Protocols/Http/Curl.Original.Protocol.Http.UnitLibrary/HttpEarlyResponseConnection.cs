@@ -311,8 +311,11 @@ internal sealed class HttpEarlyResponseConnection(IConnection connection) : ICon
     {
         await Task.WhenAny(ReadStatusCodeAsync(cancellationToken)).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
-        return StopsSending(keepsSendingOnError);
+        return !IsSendFailureLeftStanding && StopsSending(keepsSendingOnError);
     }
+
+    /// <summary>Whether the read after the failed write found only the reset that failed it, so the write's failure is the transfer's (BL-7638).</summary>
+    private bool IsSendFailureLeftStanding => statusLineRead?.Exception?.InnerException is RequestMetResetException;
 
     /// <summary>
     /// Whether nothing more of the body is sent: a status of 300 or above has arrived, unless

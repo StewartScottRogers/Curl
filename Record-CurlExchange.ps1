@@ -114,6 +114,14 @@
     later URL or -:/--next option group can reuse the connection (BL-754). Default 0:
     what arrives is only recorded.
 
+.PARAMETER TlsRequestClientCertificate
+    With -Tls in HTTP mode, ask curl for a client certificate in the TLS 1.2 handshake and accept any it sends, as for a
+    server that refuses a request after a certificate request (BL-7638).
+
+.PARAMETER ResetWithoutDraining
+    With RespondAfterBodyBytes, reset the connection right after the response, leaving what curl still sends unread, so
+    its next write fails with the response still waiting (BL-7638).
+
 .PARAMETER RespondAfterBodyBytes
     Instead of reading the whole request, send the response as soon as the header block
     and this many body bytes have arrived, then go on reading (and recording) whatever
@@ -814,6 +822,8 @@ param(
     [ValidateRange(0, 600000)] [int] $ResponseDelayMilliseconds = 0,
     [switch] $Reset,
     [switch] $ResetAfterResponse,
+    [switch] $TlsRequestClientCertificate,
+    [switch] $ResetWithoutDraining,
     [switch] $HalfCloseAfterResponse,
     [ValidateRange(0, 1000)] [int] $RefuseAfterConnection = 0,
     [ValidateRange(1, 600000)] [int] $RefuseMilliseconds = 6000,
@@ -995,7 +1005,7 @@ $readSizes = [System.Collections.Generic.List[string]]::new()
 # The server runs in its own runspace so curl can run in this one. It returns one
 # byte array per connection served.
 $serveConnections = {
-    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes)
+    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes, [bool] $AskForClientCertificate, [bool] $ResetUnread)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1043,10 +1053,11 @@ $serveConnections = {
         try {
             $stream = $client.GetStream()
             if ($null -ne $TlsCertificate) {
-                $stream = New-Object System.Net.Security.SslStream($stream, $false)
+                $acceptAnyCertificate = if ($AskForClientCertificate) { [System.Net.Security.RemoteCertificateValidationCallback] { $true } } else { $null }
+                $stream = New-Object System.Net.Security.SslStream($stream, $false, $acceptAnyCertificate)
                 $stream.ReadTimeout = 5000
                 try {
-                    $stream.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+                    $stream.AuthenticateAsServer($TlsCertificate, $AskForClientCertificate, [System.Security.Authentication.SslProtocols]::Tls12, $false)
                 } catch {
                     # curl refused the certificate or hung up mid-handshake: nothing was sent.
                     $requests.Add([byte[]] @())
@@ -1073,6 +1084,11 @@ $serveConnections = {
                 $stream.Flush()
             } catch [System.IO.IOException] {
                 # curl already closed its end; the request is still worth recording.
+            }
+            if ($ResetUnread) {
+                $requests.Add($received.ToArray())
+                $client.Client.Close(0)
+                continue
             }
             if ($EarlyResponseBodyBytes -ge 0) {
                 # Answered mid-body: record whatever curl goes on sending until it stops.
@@ -3974,7 +3990,7 @@ try {
     } else {
         # One connection per Response entry unless -Connections says otherwise, so a --retry attempt after a 503 is answered with the next entry (BL-3825).
         $serveConnectionCount = if ($PSBoundParameters.ContainsKey('Connections') -or $AnswerHeldRequests -gt 0) { $Connections } else { [Math]::Max(1, $Response.Count) }
-        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes)
+        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes).AddArgument([bool] $TlsRequestClientCertificate).AddArgument([bool] $ResetWithoutDraining)
     }
     if ($null -ne $server) { $serverRun = $server.BeginInvoke() }
 

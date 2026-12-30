@@ -182,9 +182,9 @@ internal sealed class SslStreamConnection(
         {
             read = await ReadRecordsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException) when (_requestMetReset && CertificateRequestedBeforeAnyPlaintext)
+        catch (IOException failure) when (_requestMetReset && CertificateRequestedBeforeAnyPlaintext)
         {
-            throw;
+            throw new RequestMetResetException(failure);
         }
         catch (IOException) when (transport.TransportEnded)
         {
