@@ -1,0 +1,51 @@
+---
+id: BL-7679
+title: Fix AF-1137: FR-020 says the DICT greeting is CLIENT libcurl 8.22.0, but the code sends 8.24.0
+priority: High
+assignee: Claude
+pipeline: docs
+depends-on: []
+touches: [Documentation/Product/Requirements.md]
+requirement: none
+created: 2026-12-30
+completed:
+---
+# BL-7679 — Fix AF-1137: FR-020 says the DICT greeting is CLIENT libcurl 8.22.0, but the code sends 8.24.0
+
+## Goal
+
+The defect the audit office reported as AF-1137 is fixed: its reproduction no longer reproduces, so a re-audit can close the finding.
+
+## Context
+
+Filed from audit finding AF-1137 (High, truthfulness auditor), which Stewart accepted. The finding's file is on the audit office's paths, which a dark factory lane may not read or run; everything this task needs is below.
+
+Location: `Documentation/Product/Requirements.md:68`
+
+Location: `Documentation/Product/Requirements.md:68`
+
+FR-020 states that a dict:// transfer sends `CLIENT libcurl 8.22.0\r\n` and is 'Built'. DictRequest.cs:37 holds `public const string ClientLine = "CLIENT libcurl 8.24.0";`, so the bytes sent differ from the requirement.
+
+Reproduction, from the finding:
+
+Run from the repository root:
+
+```powershell
+Select-String -Path Documentation/Product/Requirements.md,Original/Protocols/Dict/Curl.Original.Protocol.Dict.UnitLibrary/DictRequest.cs -Pattern 'CLIENT libcurl 8'
+```
+
+- Expected: The requirement and the ClientLine constant name the same version.
+- Actual: Requirements.md:68 says 8.22.0 and DictRequest.cs:37 says 8.24.0.
+
+The finding closes only when a later re-audit by the truthfulness auditor confirms the fix, never because this task reaches Done.
+
+## Acceptance criteria
+
+- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+
+## Notes
+
+## Log
+
+- 2026-12-30: Created.
