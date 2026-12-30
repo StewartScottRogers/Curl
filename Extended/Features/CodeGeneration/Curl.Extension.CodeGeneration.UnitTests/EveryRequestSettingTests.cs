@@ -70,8 +70,13 @@ public sealed class EveryRequestSettingTests
         "ExtensionHeaderCount", "AuthProbeHeaders", "ProxyHeaders", "CommandLineTextEncoding", "MaySendStoredCookies",
         "FollowedToAnotherOrigin", "AuthorizationHeaderWithheld", "SendsCookieStrings", "RedirectsFollowed",
         "ResponseHeadersStored", "AuthSchemePicked", "KeptDigestAuthorization", "KeptProxyDigestAuthorization",
+<<<<<<< HEAD
         "ProxyAuthSchemePicked", "HoldsDigestNonce", "HoldsProxyDigestNonce",
         "KeptDigestChallenges", "KeptProxyChallenges", "DigestStaysAvailable", "EarlierResponseWasHttp10", "KeepSendingOnError",
+=======
+        "ProxyAuthSchemePicked", "HoldsDigestNonce", "HoldsProxyDigestNonce", "ProxyDigestStaysAvailable",
+        "KeptDigestChallenges", "DigestStaysAvailable", "EarlierResponseWasHttp10", "KeepSendingOnError",
+>>>>>>> 33b854ae48 (fix(http): BL-7609 count a refused proxy Digest answer as each platform's curl does)
         "ResendsOnDeadReusedConnection", "AcceptEncoding", "SaslAuthorizationIdentity", "ServiceName", "HttpSignature",
         "ProxyTransferType", "ProxyTunnel", "ProxyHttp2", "AltSvcRoute", "TcpFirstAttemptVersion", "AltSvcStore", "HstsStore",
         "ContentCodedBodyTap", "TriesTcpBeforeQuic",

@@ -122,6 +122,9 @@ public sealed partial class HttpProtocolHandler
         /// <summary>Gets a value indicating whether the transfer held a forward proxy's Digest nonce before the exchange's response (<see cref="HttpRequestPlan.HoldsProxyDigestNonce" />, BL-7542).</summary>
         internal bool HeldProxyDigestNonce { get; init; }
 
+        /// <summary>Gets the forward proxy the exchange's request went to, or <see langword="null" />.</summary>
+        internal ProxyEndpoint? ForwardProxy { get; init; }
+
         /// <summary>
         /// Gets a value indicating whether the exchange's request was sent with an NTLM
         /// <c>Authorization</c> value, whose handshake a bare <c>NTLM</c> challenge in the response
@@ -208,8 +211,27 @@ public sealed partial class HttpProtocolHandler
         private TransferReport WithAuthenticationLeftBy(HttpResponseHead head, TransferReport report)
         {
             bool staysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, head);
-            return report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce };
+            return WithProxyDigestLeftBy(head, report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce });
         }
+
+        // What a 407 to a Digest answer leaves of the proxy's login for the handle's next transfer. curl's SSPI build keeps the
+        // answer's nonce and counts on; its OpenSSL build, and either after stale=true, takes the 407's nonce, which the next
+        // transfer answers from 1 (measured, BL-7609).
+        private TransferReport WithProxyDigestLeftBy(HttpResponseHead head, TransferReport report)
+        {
+            string[] challenges = ValuesOf(head, "Proxy-Authenticate");
+            if (head.StatusLine.StatusCode != 407 || !OffersDigest(challenges))
+            {
+                return report;
+            }
+
+            report = report with { ProxyDigestStaysAvailable = SetsAuthProblem(HeldProxyDigestNonce, sentNtlmAuthorization: false, challenges) };
+            return ProxyDigestAuthorizationSent is not null && ForwardProxy is { } proxy && TakesRefusingNonce(challenges)
+                ? report with { ProxyDigestAuthorizationSent = null, ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, challenges) }
+                : report;
+        }
+
+        private bool TakesRefusingNonce(string[] challenges) => !KeepsRefusedDigestNonce || HttpDigestStaleChallenge.IsOfferedIn(challenges);
 
         /// <summary>
         /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel

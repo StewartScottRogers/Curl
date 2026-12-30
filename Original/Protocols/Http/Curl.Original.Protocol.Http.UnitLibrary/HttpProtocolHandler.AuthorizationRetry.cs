@@ -248,8 +248,24 @@ public sealed partial class HttpProtocolHandler
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
     private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, string? sent, bool bodyUnread, ITransferEvents events, CancellationToken cancellationToken) =>
         plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407, bodyUnread)
-            ? AnswerChallengesAsync(proxyRequest with { Events = events }, sent, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
+            ? RepeatsKeptProxyDigestAnswer(plan, head)
+                ? ValueTask.FromResult<string?>(Authenticator.RepeatAuthorization(proxyRequest, plan.ProxyAuthorization!))
+                : AnswerChallengesAsync(proxyRequest with { Events = events }, sent, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
             : ValueTask.FromResult<string?>(null);
+
+    /// <summary>
+    /// Decides whether a 407 to a first request that sent the proxy a kept Digest answer is answered by sending it again,
+    /// counted on: the previous transfer ended refused (<see cref="HttpRequestOptions.ProxyDigestStaysAvailable" />) and the
+    /// 407 offers Digest. curl 8.24.0 does so in each <c>--retry</c> attempt after a refused one, on Windows and on Linux, and
+    /// keeps the nonce it sent whatever this 407 names (measured, BL-7609 Notes).
+    /// </summary>
+    private static bool RepeatsKeptProxyDigestAnswer(HttpRequestPlan plan, HttpResponseHead head) =>
+        plan.ProxyAuthorizationIsKept
+            && plan.Options.ProxyDigestStaysAvailable
+            && plan.RedirectsFollowed == 0
+            && SchemeOfAuthorization(plan.ProxyAuthorization) == HttpAuthSchemes.Digest
+            && OffersDigest(ValuesOf(head, "Proxy-Authenticate"))
+            && !RenewsStaleDigest(plan.ProxyAuthorization!, ValuesOf(head, "Proxy-Authenticate"));
 
     /// <summary>
     /// Asks the authenticator to answer <paramref name="challenges" /> for
