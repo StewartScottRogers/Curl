@@ -70,7 +70,7 @@ public sealed class EveryRequestSettingTests
         "ExtensionHeaderCount", "AuthProbeHeaders", "ProxyHeaders", "CommandLineTextEncoding", "MaySendStoredCookies",
         "FollowedToAnotherOrigin", "AuthorizationHeaderWithheld", "SendsCookieStrings", "RedirectsFollowed",
         "ResponseHeadersStored", "AuthSchemePicked", "KeptDigestAuthorization", "KeptProxyDigestAuthorization",
-        "ProxyAuthSchemePicked", "HoldsDigestNonce", "HoldsProxyDigestNonce",
+        "ProxyAuthSchemePicked", "HoldsDigestNonce", "HoldsProxyDigestNonce", "ProxyDigestStaysAvailable",
         "KeptDigestChallenges", "KeptProxyChallenges", "DigestStaysAvailable", "EarlierResponseWasHttp10", "KeepSendingOnError",
         "ResendsOnDeadReusedConnection", "AcceptEncoding", "SaslAuthorizationIdentity", "ServiceName", "HttpSignature",
         "ProxyTransferType", "ProxyTunnel", "ProxyHttp2", "AltSvcRoute", "TcpFirstAttemptVersion", "AltSvcStore", "HstsStore",

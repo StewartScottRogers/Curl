@@ -302,10 +302,11 @@ public sealed partial class HttpProtocolHandler
                 ProxyDigestAuthorizationSent = earlier.ProxyDigestAuthorizationSent,
                 HoldsDigestNonce = earlier.HoldsDigestNonce,
                 HoldsProxyDigestNonce = earlier.HoldsProxyDigestNonce,
+                ProxyDigestStaysAvailable = earlier.ProxyDigestStaysAvailable,
                 DigestStaysAvailable = earlier.DigestStaysAvailable,
                 KeepsSentDigestAnswer = earlier.KeepsSentDigestAnswer,
                 ChallengesLeftUnanswered = ChallengesOf(earlier, 401, "WWW-Authenticate"),
-                ProxyChallengesLeftUnanswered = ProxyChallengesOf(earlier, plan.ForwardProxy),
+                ProxyChallengesLeftUnanswered = ProxyChallengesOf(earlier, plan.ForwardProxy) ?? earlier.ProxyChallengesLeftUnanswered,
             };
 
     private static IReadOnlyList<string> ChallengesOf(TransferReport report, int status, string headerName) =>

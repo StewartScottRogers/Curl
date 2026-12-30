@@ -327,7 +327,7 @@ public sealed partial class HttpProtocolHandler(
         using HttpTransferDeadline deadline = new(context);
         HttpInfoLineRecorder authorizationLines = new();
         HttpInfoLineRecorder proxyAuthorizationLines = new();
-        string? proxyAuthorization = await CreateFirstProxyAuthorizationAsync(proxyAuthRequest, forwardProxy, options, proxyAuthorizationLines, context.CancellationToken).ConfigureAwait(false);
+        (string? proxyAuthorization, bool proxyAuthorizationIsKept) = await CreateFirstProxyAuthorizationAsync(proxyAuthRequest, forwardProxy, options, proxyAuthorizationLines, context.CancellationToken).ConfigureAwait(false);
         (string? authorization, HttpTransferException? authorizationFailure) = await CreateFirstAuthorizationAsync(authRequest with { Events = authorizationLines }, options, context.CancellationToken).ConfigureAwait(false);
         (string? keptAuthorization, bool answersKeptChallenges) = authorization is null
             ? await KeptDigestAuthorizationAsync(options, authRequest, context.CancellationToken).ConfigureAwait(false)
@@ -348,6 +348,7 @@ public sealed partial class HttpProtocolHandler(
             ForwardProxy = forwardProxy,
             ProxyAuthRequest = proxyAuthRequest,
             ProxyAuthorization = proxyAuthorization,
+            ProxyAuthorizationIsKept = proxyAuthorizationIsKept,
             ProxyAuthorizationInfoLines = proxyAuthorizationLines.Lines,
             RedirectsFollowed = options.RedirectsFollowed,
         };

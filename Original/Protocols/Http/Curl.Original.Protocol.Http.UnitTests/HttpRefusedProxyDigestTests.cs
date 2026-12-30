@@ -1,0 +1,102 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Curl.Original.Protocol.Http.Fakes;
+using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
+
+namespace Curl.Original.Protocol.Http;
+
+/// <summary>
+/// Pins what a forward proxy's refused Digest answer leaves for the handle's next transfer on each platform's curl 8.24.0,
+/// and that a refused kept answer is sent once more (BL-7609).
+/// </summary>
+[TestClass]
+public sealed class HttpRefusedProxyDigestTests
+{
+    // curl's Windows (SSPI) build keeps the answer's nonce and counts on; its Linux build takes the refusing 407's nonce.
+    [TestMethod]
+    [DataRow(true, "a1", "Digest a2", null)]
+    [DataRow(false, "a1", null, "Digest nonce=b")]
+    public async Task ExecuteAsync_RefusedProxyDigestAnswer_LeavesThePlatformsNonce(bool keepsNonce, string sent, string? keptAnswer, string? keptChallenge)
+    {
+        (TransferReport report, string[] nonces) = await RunAsync(keepsNonce, new HttpRequestOptions(), Refusal("a"), Refusal("b"));
+
+        CollectionAssert.AreEqual(new[] { sent }, nonces);
+        Assert.IsTrue(report.ProxyDigestStaysAvailable);
+        Assert.AreEqual(keptAnswer is null ? null : "Digest a1", report.ProxyDigestAuthorizationSent);
+        Assert.AreEqual(keptChallenge, report.ProxyChallengesLeftUnanswered?.Challenges.Single());
+        Assert.AreEqual(keptChallenge is null ? null : "proxy:8080", report.ProxyChallengesLeftUnanswered is { } left ? $"{left.Host}:{left.Port}" : null);
+    }
+
+    // The next transfer of a refused handle: the kept answer, refused, goes once more on the same nonce, on both platforms.
+    [TestMethod]
+    [DataRow(true, "Digest a1", null, "a2 a3")]
+    [DataRow(false, null, "Digest nonce=b", "b1 b2")]
+    public async Task ExecuteAsync_KeptProxyAnswerRefusedAfterARefusal_IsSentOnceMore(bool keepsNonce, string? keptAnswer, string? keptChallenge, string expected)
+    {
+        HttpRequestOptions options = new()
+        {
+            KeptProxyDigestAuthorization = keptAnswer,
+            KeptProxyChallenges = keptChallenge is null ? null : new UnansweredProxyChallenges("proxy", 8080, [keptChallenge]),
+            HoldsProxyDigestNonce = true,
+            ProxyDigestStaysAvailable = true,
+        };
+
+        (TransferReport report, string[] nonces) = await RunAsync(keepsNonce, options, Refusal("c"), Refusal("d"));
+
+        CollectionAssert.AreEqual(expected.Split(' '), nonces);
+        Assert.AreEqual(keepsNonce ? null : "Digest nonce=d", report.ProxyChallengesLeftUnanswered?.Challenges.Single());
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_KeptProxyAnswerRefusedAfterASuccess_IsNotSentAgain()
+    {
+        HttpRequestOptions options = new() { KeptProxyDigestAuthorization = "Digest a1", HoldsProxyDigestNonce = true };
+
+        (TransferReport report, string[] nonces) = await RunAsync(true, options, Refusal("c"), Refusal("d"));
+
+        CollectionAssert.AreEqual(new[] { "a2" }, nonces);
+        Assert.IsTrue(report.ProxyDigestStaysAvailable);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_KeptProxyAnswerMetByAStaleNonce_IsAnsweredWithTheNewOne()
+    {
+        HttpRequestOptions options = new() { KeptProxyDigestAuthorization = "Digest a1", HoldsProxyDigestNonce = true, ProxyDigestStaysAvailable = true };
+
+        (_, string[] nonces) = await RunAsync(true, options, Refusal("c, stale=true"), "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
+
+        CollectionAssert.AreEqual(new[] { "a2", "c1" }, nonces);
+    }
+
+    private static string Refusal(string nonce) =>
+        $"HTTP/1.1 407 Refused\r\nProxy-Authenticate: Digest nonce={nonce}\r\nContent-Length: 0\r\n\r\n";
+
+    // The report, and the nonce and count of each Proxy-Authorization sent.
+    private static async Task<(TransferReport Report, string[] Nonces)> RunAsync(bool keepsNonce, HttpRequestOptions options, params string[] responses)
+    {
+        TurnTakingConnection connection = new(65536, responses);
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://example.com/"),
+            Output = new MemoryStream(),
+            Http = options with { ForwardProxy = new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, new NetworkCredential("u", "p")), ProxyAuthSchemes = HttpAuthSchemes.Digest },
+        };
+
+        TransferResult result = await new HttpProtocolHandler(QueueConnector.For(connection), new CountingDigest(keepsNonce)).ExecuteAsync(context);
+
+        return (result.Report!, [.. Regex.Matches(connection.Written, @"Proxy-Authorization: Digest (\w+)").Select(match => match.Groups[1].Value)]);
+    }
+
+    // A Digest whose answer is its challenge's nonce and the count, which each repeat raises by one.
+    private sealed class CountingDigest(bool keepsNonce) : IHttpAuthenticator
+    {
+        public bool KeepsNonceOfRefusedDigestAnswer => keepsNonce;
+
+        public string? CreateAuthorization(HttpAuthRequest request, IReadOnlyList<string> challenges) =>
+            challenges.Count == 0 ? null : $"Digest {Regex.Match(challenges[0], @"nonce=(\w+)").Groups[1].Value}1";
+
+        public string RepeatAuthorization(HttpAuthRequest request, string sentAuthorization) =>
+            sentAuthorization[..^1] + (char)(sentAuthorization[^1] + 1);
+    }
+}
