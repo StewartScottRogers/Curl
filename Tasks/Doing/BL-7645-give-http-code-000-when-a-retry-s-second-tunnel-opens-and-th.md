@@ -29,3 +29,4 @@ Measured in BL-7640 on Windows: `--anyauth -u u:p -p -x <proxy> http://h.invalid
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: bbf6cca6 c271975f.
