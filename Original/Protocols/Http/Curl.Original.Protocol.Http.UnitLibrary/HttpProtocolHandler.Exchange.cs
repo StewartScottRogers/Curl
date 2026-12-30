@@ -181,7 +181,7 @@ public sealed partial class HttpProtocolHandler
                 UploadSize = upload.BytesSent,
                 DownloadSize = body.BytesWritten,
                 DeliveredSize = body.BytesDelivered,
-                HeaderSize = earlier?.HeaderSize ?? connect.ProxyConnectHeaderBytes,
+                HeaderSize = HeaderSizeSoFar(),
                 ConnectionCount = ConnectionCountSoFar() + (newConnection ? 1 + connect.ReconnectCount : 0),
                 OsErrno = earlier?.OsErrno ?? 0,
                 RedirectCount = RedirectCount,
@@ -220,6 +220,13 @@ public sealed partial class HttpProtocolHandler
             Head is null && newConnection && !connect.IsReused && !headBytes.Contains((byte)'\n')
                 ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
                 : report;
+
+        // The earlier exchanges' header bytes, and this connection's CONNECT replies where it is new, so a retry that
+        // needed a second tunnel counts both, as curl 8.24.0 does (BL-7639).
+        private long HeaderSizeSoFar() =>
+            earlier is null
+                ? connect.ProxyConnectHeaderBytes
+                : earlier.HeaderSize + (newConnection ? connect.ProxyConnectHeaderBytes : 0);
 
         // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
         // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).

@@ -276,18 +276,22 @@ public sealed partial class HttpProtocolHandler
     /// values stay: status, version, content type, header count and size, request size, connections and resends (BL-7622);
     /// <c>%header{}</c> shows none of its headers. So does its authentication: the answer it sent, the scheme picked for
     /// the answer that never left, and a 401's or a forward proxy's 407's challenges, which curl answers on the handle's
-    /// next transfer (BL-7614, BL-7622). Without an earlier exchange the report is unchanged.
+    /// next transfer (BL-7614, BL-7622); a kept NTLM or Negotiate challenge loses its token. A connect that failed in a
+    /// tunnel's CONNECT reports no response code, as curl prints <c>000</c>, and its reply's bytes are added to the header
+    /// size; <c>%{http_connect}</c> is that reply's status, or the earlier CONNECT's when none arrived (BL-7639).
+    /// Without an earlier exchange the report is unchanged.
     /// </summary>
     private static TransferReport WithWhatIsLeftOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
         earlier is null
             ? failed
             : failed with
             {
-                ResponseCode = earlier.ResponseCode,
+                ResponseCode = failed.FailedInTunnelConnect ? 0 : earlier.ResponseCode,
+                ProxyConnectResponseCode = failed.ProxyConnectResponseCode != 0 ? failed.ProxyConnectResponseCode : earlier.ProxyConnectResponseCode,
                 HttpVersion = earlier.HttpVersion,
                 ContentType = earlier.ContentType,
                 FollowedHeaderCount = earlier.HeaderCount,
-                HeaderSize = earlier.HeaderSize,
+                HeaderSize = earlier.HeaderSize + failed.HeaderSize,
                 RequestSize = earlier.RequestSize,
                 ConnectionCount = earlier.ConnectionCount + failed.ConnectionCount,
                 RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
@@ -315,8 +319,17 @@ public sealed partial class HttpProtocolHandler
 
     private static UnansweredProxyChallenges? ProxyChallengesOf(TransferReport report, ProxyEndpoint? forwardProxy) =>
         forwardProxy is not null && ChallengesOf(report, 407, "Proxy-Authenticate") is { Count: > 0 } challenges
-            ? new UnansweredProxyChallenges(forwardProxy.Host, forwardProxy.Port, challenges)
+            ? new UnansweredProxyChallenges(forwardProxy.Host, forwardProxy.Port, [.. challenges.Select(WithoutConnectionBoundToken)])
             : null;
+
+    // An NTLM Type 2 or Negotiate token belongs to the connection that closed, so the next one starts its handshake again.
+    private static string WithoutConnectionBoundToken(string challenge)
+    {
+        string scheme = challenge.Split(' ', 2)[0];
+        return scheme.Equals("NTLM", StringComparison.OrdinalIgnoreCase) || scheme.Equals("Negotiate", StringComparison.OrdinalIgnoreCase)
+            ? scheme
+            : challenge;
+    }
 
     /// <summary>
     /// Whether a failed connect had made a connection curl counts in <c>%{num_connects}</c>: the TCP connect completed before a
