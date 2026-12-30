@@ -32,3 +32,4 @@ Found during BL-7622, which covers `-x` without a tunnel. A CONNECT tunnel (`-p`
 ## Log
 
 - 2026-12-29: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: b0dc4d91 e4053f94 c271975f efc6e1b7.
