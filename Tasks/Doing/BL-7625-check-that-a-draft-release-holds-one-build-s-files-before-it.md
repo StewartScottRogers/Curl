@@ -25,7 +25,7 @@ Found by the second review before `v1.0.1` (2026-12-29) in `Complete-GitHubRelea
 - [x] The check runs before any draft is published; a test with a stand-in `gh` pins the order.
 - [x] When the public release holds other files than this build's, the job stops before the push to nuget.org and says what to do, unless nuget.org already has every package of that version.
 - [x] A first release and "Re-run failed jobs" work as before.
-- [ ] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
+- [x] `dotnet build -warnaserror` is clean and `dotnet test --filter "TestCategory!=Integration"` is green.
 ## Notes
 
 `Complete-GitHubRelease.ps1` checks a draft (other bytes, or a file this build lacks) before any upload or publish. A
