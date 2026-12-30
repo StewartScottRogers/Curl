@@ -51,9 +51,11 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="Ciphers">
 /// curl's <c>--ciphers</c> value, verbatim: the TLS 1.2-and-below suites to offer. The
-/// Schannel build refuses any value with exit 59; the OpenSSL build offers the suites it
-/// names, by IANA or OpenSSL name, as ADR-0011 decides (<see cref="OpenSslCipherSuites" />).
-/// <see langword="null" /> leaves the choice to the platform.
+/// Schannel build reads it as <c>ALG_ID</c> entries (ADR-0896, <see cref="SchannelAlgorithmList" />):
+/// an entry naming no algorithm is exit 59, a list of algorithms Schannel accepts none of is
+/// exit 35, and otherwise only the suites the named algorithms allow are offered. The OpenSSL
+/// build offers the suites it names, by IANA or OpenSSL name, as ADR-0011 decides
+/// (<see cref="OpenSslCipherSuites" />). <see langword="null" /> leaves the choice to the platform.
 /// </param>
 /// <param name="Tls13Ciphers">
 /// curl's <c>--tls13-ciphers</c> value, verbatim: the TLS 1.3 suites to offer. The Schannel
