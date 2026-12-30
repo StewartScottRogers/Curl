@@ -24,13 +24,23 @@ is lost (exit 56, no response). See `HttpEarlyResponseConnection.IsStoppedAfterF
 
 ## Acceptance criteria
 
-- [ ] A unit test with a response waiting behind the failed write reads that response.
-- [ ] An alert, reset or bare end met after the failed send still fails plainly, so a failed head send stays exit 55.
-- [ ] A failed body write with no response waiting ends as the send failure, or the Notes say why not.
-- [ ] curl 8.24.0 is measured on loopback for an early response and for none, and the Notes give the answers.
-- [ ] The changed libraries stay inside the four quality gates.
+- [x] A unit test with a response waiting behind the failed write reads that response.
+- [x] An alert, reset or bare end met after the failed send still fails plainly, so a failed head send stays exit 55.
+- [x] A failed body write with no response waiting ends as the send failure, or the Notes say why not.
+- [x] curl 8.24.0 is measured on loopback for an early response and for none, and the Notes give the answers.
+- [x] The changed libraries stay inside the four quality gates.
 
 ## Notes
+
+Commit: `fix(tls,http): BL-7638 ...`. Cause: BL-7630's `ThrowWhenTheRequestMetReset` failed every read after a failed send before
+looking at the stream. Now only a read that finds the alert, a reset or a bare end fails, with `RequestMetResetException` (new, in
+Abstractions), and `HttpEarlyResponseConnection` then keeps the failed write as the reason. A second, older cause of the lost `413`:
+under `-k` over TLS 1.2 the hand-built client had no read waiting, so a reset discarded the response; it now reads ahead once a
+certificate was asked for, as the `SslStream` route does. ADR-1558's BL-7638 addition holds the measurements (no new ADR; 2044 unused).
+Measured, curl 8.24.0 and Curl: early `413` then reset, exit 0 with the `413` (30 of 30 each). No response: reset after the head, both
+exit 56; reset after 100000 body bytes, curl 55 and Curl 56 (the pending read meets the reset first; also without `--cert`): BL-7642.
+A unit test pins exit 55 where the write fails first. `Record-CurlExchange.ps1` gained `-TlsRequestClientCertificate` and
+`-ResetWithoutDraining`.
 
 ## Log
 
