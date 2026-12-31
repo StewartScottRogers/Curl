@@ -54,6 +54,18 @@ public sealed class CurlCommandRunnerMalformedResolveTests
     }
 
     [TestMethod]
+    public async Task RunAsync_VerboseResolveEntryWithABadAddress_NamesTheAddressBeforeTheEntry()
+    {
+        // curl 8.24.0 -v --resolve ex.test:80:bad (BL-7670)
+        (int exitCode, string error) = await RunAsync("-v", "--resolve", "ex.test:80:bad", "http://127.0.0.1:1/");
+
+        Assert.AreEqual(49, exitCode);
+        StringAssert.Contains(
+            error.Replace("\r\n", "\n"),
+            "* Resolve IP address 'bad' found is illegal\n* Could not parse CURLOPT_RESOLVE entry 'ex.test:80:bad'\n");
+    }
+
+    [TestMethod]
     public async Task RunAsync_WellFormedResolveWithRejectedUrl_StillExits3()
     {
         (int exitCode, _) = await RunAsync("-sS", "--resolve", "x:80:127.0.0.1", "/");
