@@ -149,6 +149,7 @@ public sealed partial class TcpConnector
 
             if (!onThisConnection)
             {
+                HoldUnansweredChallenges(tunnel, answer, reply.ProxyAuthenticate);
                 return await CloseUnopenedTunnelAsync(connection, dialed.LocalEndPoint, dialed.RemoteEndPoint, reply, proxyAuthorization, exception, answer, tunnel.AuthenticatorEvents.FirstSspiFailure, tunnel.Target, tunnel.ReplyHeadBytes.Value, tunnel.LastWrittenReply.Value, negotiate).ConfigureAwait(false);
             }
 
@@ -158,6 +159,10 @@ public sealed partial class TcpConnector
             resendsOnSameConnection = !reply.HasBodyLength;
         }
     }
+
+    // A 407 with an answer to send on a new connection stays unanswered until that connection sends it (BL-7641).
+    private static void HoldUnansweredChallenges(TunnelRequest tunnel, string? answer, IReadOnlyList<string> challenges) =>
+        tunnel.UnansweredChallenges.Value = answer is null ? [] : challenges;
 
     // Says on a cancellation that it came while the proxy's reply to a CONNECT was awaited, over an open TCP connection.
     private static void MarkCanceledAwaitingConnectReply(ExceptionDispatchInfo? exception, DialedSocket dialed, TunnelRequest tunnel)
@@ -221,8 +226,12 @@ public sealed partial class TcpConnector
     {
         await connection.DisposeAsync().ConfigureAwait(false);
         exception?.Throw();
-        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastWrittenReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization), null) : (null, redialAuthorization);
+        return redialAuthorization is null ? (TunnelFailure(reply, firstSspiFailure, target, headBytes, lastWrittenReply, negotiate is { Failed: true }).WithTcpConnectedBeforeFailure(true).WithEndPointsBeforeFailure(localEndPoint, remoteEndPoint).WithProxyAuthorizationSent(proxyAuthorization).WithProxyRefusingChallenges(RefusingChallengesOf(reply)), null) : (null, redialAuthorization);
     }
+
+    // What the handle's next transfer is told of a tunnel a 407 ended (BL-7609).
+    private static IReadOnlyList<string> RefusingChallengesOf(HttpProxyTunnelReply reply) =>
+        reply.StatusCode == 407 ? reply.ProxyAuthenticate : [];
 
     /// <summary>
     /// Sends one CONNECT and reads the proxy's reply, whose complete head goes to the
@@ -251,6 +260,7 @@ public sealed partial class TcpConnector
             trace.ReportSending(events);
             var request = HttpProxyTunnel.BuildConnectRequest(destination.Host, destination.Port, tunnel.Proxy, _proxyTunnelOptions, proxyAuthorization);
             events.ReportRequestHeader(request);
+            tunnel.UnansweredChallenges.Value = [];
             if (await HttpProxyTunnelRequestSender.SendAsync(connection, request, cancellationToken).ConfigureAwait(false) is { } sendFailure)
             {
                 return (sendFailure, null, null);

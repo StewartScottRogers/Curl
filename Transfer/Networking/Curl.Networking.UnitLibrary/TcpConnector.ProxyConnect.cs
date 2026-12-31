@@ -30,7 +30,7 @@ public sealed partial class TcpConnector
     private static ConnectResult WithTimingsWhenFailedWithout(ConnectResult result, ConnectTimings timings) =>
         result.Connection is not null || result.Timings is not null
             ? result
-            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent);
+            : ConnectResult.Failed(result.ExitCode, result.ErrorMessage!, timings, result.ConnectionNumber, result.ProxyConnectResponseCode, result.LastSocketError, result.ProxyError, result.ConnectReplyHeadersStored, result.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(result.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(result.LocalEndPointBeforeFailure, result.RemoteEndPointBeforeFailure).WithPeerCertificates(result.PeerCertificates).WithProxyAuthorizationSent(result.ProxyAuthorizationSent).WithProxyRefusingChallenges(result.ProxyRefusingChallenges);
 
     /// <summary>
     /// Awaits <paramref name="dial" />; a cancellation, such as the connect limit passing after
@@ -108,18 +108,13 @@ public sealed partial class TcpConnector
 
         var nameResolved = timeProvider.GetTimestamp();
         var authenticatorEvents = new SspiFailureRecordingTransferEvents(target.Events);
-        // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
-        var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
-
-        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
-        // reports waits until then (measured, BL-7103).
-        authenticatorEvents.HoldInfoLines();
-        var proxyAuthorization = kept ?? await CreateProxyAuthorizationAsync(destination, proxy, [], authenticatorEvents, cancellationToken).ConfigureAwait(false);
-        var answersChallenge = kept is not null;
+        var (proxyAuthorization, answersChallenge, holdsNonce) = await CreateFirstConnectAuthorizationAsync(target, destination, proxy, authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var repeatsKeptAnswer = new StrongBox<bool>(target.ProxyDigestStaysAvailable && answersChallenge);
         var reconnects = 0;
         var replyHeadBytes = new StrongBox<long>();
         var lastWrittenReply = new StrongBox<(int StatusCode, int HeaderCount)>();
-        var holdsDigestNonce = new StrongBox<bool>();
+        var holdsDigestNonce = new StrongBox<bool>(holdsNonce);
+        var unansweredChallenges = new StrongBox<IReadOnlyList<string>>([]);
         while (true)
         {
             // A 407 answered on a connection the proxy closes is sent again on a new one, as
@@ -127,13 +122,15 @@ public sealed partial class TcpConnector
             var (result, redialAuthorization) = await CarryingTimingsIfCanceledAsync(
                 DialAndOpenThroughProxyAsync(
                     addresses,
-                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce },
+                    new TunnelRequest(target, destination, proxy, started, nameResolved, answersChallenge, authenticatorEvents) { HeadOutput = headOutput, ReplyHeadBytes = replyHeadBytes, LastWrittenReply = lastWrittenReply, HoldsDigestNonce = holdsDigestNonce, RepeatsKeptAnswer = repeatsKeptAnswer, UnansweredChallenges = unansweredChallenges },
                     proxyAuthorization,
                     cancellationToken),
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);
             if (result is not null)
             {
-                return WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
+                var ended = WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
+                var (statusCode, headerCount) = lastWrittenReply.Value;
+                return WithChallengesNeverAnswered(ended, unansweredChallenges.Value!, new ConnectReply(statusCode, headerCount, replyHeadBytes.Value));
             }
 
             target.Events.ReportInfo(ConnectTunnelVerboseLines.ConnectAgain);
@@ -145,6 +142,41 @@ public sealed partial class TcpConnector
             proxyAuthorization = redialAuthorization;
             answersChallenge = true;
         }
+    }
+
+    // A 407 whose answer never left, connecting again having failed, ended the tunnel too, so the handle's next transfer
+    // answers it (BL-7641). curl 8.24.0 still reports that 407's status, header lines and bytes, and counts the
+    // connection it came on (BL-7644).
+    private static ConnectResult WithChallengesNeverAnswered(ConnectResult ended, IReadOnlyList<string> unanswered, ConnectReply reply) =>
+        unanswered.Count > 0
+            ? ended.WithConnectReply(reply.StatusCode, reply.HeaderCount, reply.HeadBytes)
+                .WithTcpConnectedBeforeFailure(true)
+                .WithProxyRefusingChallenges(unanswered)
+            : ended;
+
+    // The first CONNECT's Proxy-Authorization, whether it answers an earlier 407, as a kept credential or a kept challenge's
+    // answer does, and whether the handle already holds the proxy's Digest nonce (BL-7609).
+    private async ValueTask<(string? Authorization, bool AnswersChallenge, bool HoldsDigestNonce)> CreateFirstConnectAuthorizationAsync(
+        ConnectTarget target,
+        ConnectDestination destination,
+        ProxyEndpoint proxy,
+        SspiFailureRecordingTransferEvents authenticatorEvents,
+        CancellationToken cancellationToken)
+    {
+        // A credential kept from an earlier CONNECT answers that one's challenge already, as a stale or refused one shows.
+        var kept = KeptProxyAuthorization(target, destination, proxy, authenticatorEvents);
+
+        // curl makes this value as it builds the CONNECT, after "CONNECT: no ALPN negotiated", so what its making
+        // reports waits until then (measured, BL-7103).
+        authenticatorEvents.HoldInfoLines();
+        if (kept is not null)
+        {
+            return (kept, true, false);
+        }
+
+        var made = await CreateProxyAuthorizationAsync(destination, proxy, target.ProxyChallengesKept, authenticatorEvents, cancellationToken).ConfigureAwait(false);
+        var answersKeptChallenges = target.ProxyChallengesKept.Count > 0 && made is not null;
+        return (made, answersKeptChallenges, answersKeptChallenges && IsDigest(made));
     }
 
     // The Basic or Digest value of an earlier tunnel of this transfer, sent at once, a Digest one with its nonce counted

@@ -26,10 +26,14 @@ internal sealed class PairScriptedWebSocket : IEasyWebSocket
     /// <summary>Gets every send's buffer length and flags, in order.</summary>
     public List<(int Length, long FragmentSize, CurlWebSocketFlags Flags)> Sent { get; } = [];
 
+    /// <summary>Gets how many receives were made.</summary>
+    public int ReceiveCount { get; private set; }
+
     public CurlWebSocketFrame? CurrentFrame => null;
 
     public async ValueTask<CurlWebSocketReceiveResult> ReceiveAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
+        ReceiveCount++;
         (CurlCode code, byte[] wire) = Receives.Count > 0 ? Receives.Dequeue() : (CurlCode.Again, []);
         await WriteWireAsync(wire, cancellationToken);
         return new CurlWebSocketReceiveResult(code, 0, default);

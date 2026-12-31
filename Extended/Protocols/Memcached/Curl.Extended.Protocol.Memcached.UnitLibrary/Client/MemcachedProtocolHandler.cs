@@ -36,10 +36,10 @@ internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocol
             return refusal;
         }
 
-        MemcachedUrlCommand? command = MemcachedUrlCommand.Parse(context.Url.AbsolutePath, context.Url.Query);
+        MemcachedUrlCommand? command = MemcachedUrlCommand.Parse(context.Url.AbsolutePath, context.Url.Query, out string urlRefusal);
         if (command is null)
         {
-            return TransferResult.Failure(CurlExitCode.UrlMalformat, "No memcached command found in the URL");
+            return TransferResult.Failure(CurlExitCode.UrlMalformat, urlRefusal);
         }
 
         return RefusalOf(context, command) ?? await RunAsync(context, command).ConfigureAwait(false);

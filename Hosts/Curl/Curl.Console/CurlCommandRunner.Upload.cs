@@ -53,7 +53,7 @@ internal sealed partial class CurlCommandRunner
         {
             Stream? standardInputUpload = uploadFile is null ? null : StandardInputUploadStream.Over(
                 standardInput, StandardInputUploadStream.OpenSeekableProcessStandardInput, StandardInputUploadStream.ReadsThroughSocket(uploadFile, runsOnWindows), StandardInputUploadStream.BlocksCurl(uploadFile, runsOnWindows, options.MaxTime), StandardInputUploadStream.MaxTimeAbortsReads(runsOnWindows, options.MaxTime));
-            return await TransferUploadingAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
+            return await TransferUploadingUnlessSkippedAsync(dispatch, options, url, standardInputUpload, transfer, headerOutput)
                 .ConfigureAwait(false);
         }
 
@@ -68,7 +68,7 @@ internal sealed partial class CurlCommandRunner
         UpdateLibcurlTransfer(entry => entry with { UploadFileSize = uploadLength });
         await using (sizedUpload.ConfigureAwait(false))
         {
-            return await TransferUploadingAsync(dispatch, options, url, UnsizedWhenDevice(uploadFile, sizedUpload), transfer, headerOutput)
+            return await TransferUploadingUnlessSkippedAsync(dispatch, options, url, UnsizedWhenDevice(uploadFile, sizedUpload), transfer, headerOutput)
                 .ConfigureAwait(false);
         }
     }
@@ -85,7 +85,8 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// Handles a <c>-T</c> path that failed to open: a directory off Windows is uploaded as an empty stream
-    /// (<see cref="UploadsDirectoryAsEmptyStream" />), anything else is refused (<see cref="RefuseUnopenableUploadFileAsync" />).
+    /// (<see cref="UploadsDirectoryAsEmptyStream" />), a transfer <c>--skip-existing</c> skips is skipped, and
+    /// anything else is refused (<see cref="RefuseUnopenableUploadFileAsync" />).
     /// </summary>
     /// <param name="dispatch">Performs the transfer with the handler for its scheme.</param>
     /// <param name="options">The accepted command line.</param>
@@ -104,9 +105,10 @@ internal sealed partial class CurlCommandRunner
         UrlTransfer transfer,
         Stream? headerOutput)
     {
-        if (UploadsDirectoryAsEmptyStream(opened))
+        // curl opens no -T file for a transfer --skip-existing skips (BL-7683).
+        if (UploadsDirectoryAsEmptyStream(opened) || ExistingOutputFileToSkip(options, transfer, url) is not null)
         {
-            return await TransferUploadingAsync(dispatch, options, url, new StandardInputUploadStream(new MemoryStream()), transfer, headerOutput)
+            return await TransferUploadingUnlessSkippedAsync(dispatch, options, url, new StandardInputUploadStream(new MemoryStream()), transfer, headerOutput)
                 .ConfigureAwait(false);
         }
 

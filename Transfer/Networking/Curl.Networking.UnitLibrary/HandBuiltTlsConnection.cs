@@ -143,7 +143,6 @@ internal sealed class HandBuiltTlsConnection(
     /// <exception cref="MissingCloseNotifyException">The connection ended without <c>close_notify</c>.</exception>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
-        ThrowWhenTheRequestMetReset();
         int read;
         try
         {
@@ -181,22 +180,13 @@ internal sealed class HandBuiltTlsConnection(
         return read;
     }
 
-    // A plain IOException leaves the failed send as the transfer's reason.
-    private void ThrowWhenTheRequestMetReset()
-    {
-        if (_requestMetReset)
-        {
-            throw new IOException("The request met the server's reset.");
-        }
-    }
-
     // The message a read the server's alert ended fails with: the aborted receive when a reset follows the alert and the
     // Schannel build, reading later, finds the alert discarded (STD-408); else the alert's own message.
     private async ValueTask<string> AlertReadFailureAsync(TlsAlertDescription alert, string alertReadFailureMessage, CancellationToken cancellationToken)
     {
         var lostToReset = ResetAfterAlertTransport is not null && await ResetAfterAlertTransport.EndsInResetAsync(SslStreamConnection.AlertResetWait, Clock, cancellationToken).ConfigureAwait(false);
-        var failureText = lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : SchannelAlertText(alert, alertReadFailureMessage);
-        if (failureText != TlsFailureMessages.SchannelAbortedReadFailure)
+        var failureText = TlsFailureMessages.SchannelReceiveTextAfter(lostToReset ? TlsFailureMessages.SchannelAbortedReadFailure : SchannelAlertText(alert, alertReadFailureMessage), _sentAnything);
+        if (!TlsFailureMessages.IsReceiveFailure(failureText))
         {
             // failf writes the text under -v as well (STD-441); an aborted receive's line comes from its reader.
             TicketEvents?.ReportInfo(failureText);
@@ -207,6 +197,9 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool _plaintextReceived;
 
+    // Whether anything was written, which decides how a refused handshake's lost receive is worded (BL-7631).
+    private bool _sentAnything;
+
     /// <summary>
     /// Gets whether the connection is TLS 1.2 and the server asked for a client certificate. Until plaintext comes, curl's
     /// Schannel build then names whichever alert ends a read <c>SEC_E_DECRYPT_FAILURE</c>, and ends with a send that met
@@ -216,9 +209,11 @@ internal sealed class HandBuiltTlsConnection(
 
     private bool MayBeRefusedOverTls12 => Tls12CertificateRequested && !_plaintextReceived;
 
-    // A send met the reset of a server that may have refused the certificate: curl reads nothing after it, so a read made
-    // for the reason of the failed send gives none.
+    // A send met the reset of a server that may have refused the certificate. A response already waiting is still read, but
+    // the reset, or the alert before it, is no reason of its own: the failed send stays the transfer's (BL-7630, BL-7638).
     private bool _requestMetReset;
+
+    private bool IsOnlyTheFailedSendLeft => _requestMetReset && !_plaintextReceived;
 
     // A socket error before any plaintext, met by the read-ahead of -k, ends curl's Schannel build with the failed receive even
     // where its request met the reset too, exit 56, as SslStreamConnection has it (BL-7416).
@@ -230,10 +225,14 @@ internal sealed class HandBuiltTlsConnection(
             _plaintextReceived |= read > 0;
             return read;
         }
+        catch (Exception failure) when (IsOnlyTheFailedSendLeft && failure is IOException or TlsAlertException)
+        {
+            throw new RequestMetResetException(failure);
+        }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
             // Only the Schannel build reads ahead.
-            throw new MissingCloseNotifyException(received) { VerboseLines = SslStreamConnection.SchannelReceiveErrorLines };
+            throw new MissingCloseNotifyException(received) { VerboseLines = SslStreamConnection.SchannelReceiveErrorLines, ReadFailure = failure };
         }
         catch (IOException failure) when (failure.InnerException is SocketException socketError)
         {
@@ -294,7 +293,7 @@ internal sealed class HandBuiltTlsConnection(
         if (read == 0 && !bufferIsEmpty && !CloseNotifyReceived(tlsStream))
         {
             ReportMissingCloseNotifyInOpenSslTrace();
-            throw EndedWithoutCloseNotify();
+            throw IsOnlyTheFailedSendLeft ? new RequestMetResetException(EndedWithoutCloseNotify()) : EndedWithoutCloseNotify();
         }
     }
 
@@ -447,6 +446,7 @@ internal sealed class HandBuiltTlsConnection(
         }
 
         _isWriteUnfinished = true;
+        _sentAnything = true;
         try
         {
             await tlsStream.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
@@ -555,5 +555,5 @@ internal sealed class HandBuiltTlsConnection(
     };
 
     private static bool CloseNotifyReceived(Stream tlsStream) =>
-        tlsStream is Tls13ClientStream tls13 ? tls13.CloseNotifyReceived : ((Tls12ClientStream)tlsStream).CloseNotifyReceived;
+        tlsStream is Tls13ClientStream tls13 ? tls13.CloseNotifyReceived : tlsStream is Tls12ClientStream { CloseNotifyReceived: true };
 }

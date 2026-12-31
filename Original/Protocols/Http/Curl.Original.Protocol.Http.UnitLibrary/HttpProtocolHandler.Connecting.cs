@@ -227,12 +227,39 @@ public sealed partial class HttpProtocolHandler
     /// Gives the failed connect's result: the connector's own exit code and message. The connector has already decided what
     /// a CONNECT refused under <c>-f</c> ends with, exit 22 or a broken reply's own code (STD-125, BL-7588, ADR-2035).
     /// </summary>
-    private static TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
+    private TransferResult FailedConnectResult(HttpRequestPlan plan, ConnectResult connect, ConnectTarget target, TransferReport? earlier) =>
         TransferResult.Failure(connect.ExitCode, connect.ErrorMessage!) with
         {
-            Report = WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target)),
+            Report = WithProxyLoginLeftByTunnel(plan, connect, WithWhatIsLeftOf(earlier, plan, FailedConnectReport(plan, connect, target))),
             IsConnectionRefused = connect.IsConnectionRefused,
         };
+
+    // What a CONNECT ended by a 407 leaves of the proxy's login for the handle's next transfer: the challenges when the
+    // answer never left, connecting again having failed (BL-7641), else what a refused Digest answer leaves.
+    private TransferReport WithProxyLoginLeftByTunnel(HttpRequestPlan plan, ConnectResult connect, TransferReport report) =>
+        connect.ProxyRefusingChallenges.Count > 0 && connect.ProxyAuthorizationSent is null && plan.Options.ForwardProxy is { } proxy
+            ? WithTunnelChallengesUnanswered(report, proxy, connect.ProxyRefusingChallenges)
+            : WithProxyDigestLeftByTunnel(plan, connect, report);
+
+    // The next transfer answers the challenges from a count of 1, so no earlier answer is kept to be sent instead.
+    private static TransferReport WithTunnelChallengesUnanswered(TransferReport report, ProxyEndpoint proxy, IReadOnlyList<string> challenges) =>
+        report with
+        {
+            ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, [.. challenges.Select(WithoutConnectionBoundToken)]),
+            ProxyDigestAuthorizationSent = null,
+        };
+
+    // What a CONNECT refused with a 407 to a Digest answer leaves of the proxy's login for the handle's next transfer, as a
+    // forwarded request's 407 does (measured, BL-7609).
+    private TransferReport WithProxyDigestLeftByTunnel(HttpRequestPlan plan, ConnectResult connect, TransferReport report) =>
+        connect.ProxyRefusingChallenges.Count > 0 && DigestAuthorizationSentBy(connect.ProxyAuthorizationSent) is { } sent
+            ? WithRefusedProxyDigest(
+                report with { ProxyDigestAuthorizationSent = sent, HoldsProxyDigestNonce = true },
+                plan.Options.ForwardProxy,
+                heldNonce: true,
+                Authenticator.KeepsNonceOfRefusedDigestAnswer,
+                [.. connect.ProxyRefusingChallenges])
+            : report;
 
     /// <summary>
     /// Reports a connect that failed: whether it went to a forward proxy, and the transfer's
@@ -249,7 +276,7 @@ public sealed partial class HttpProtocolHandler
         return new TransferReport
         {
             UsedProxy = plan.Options.ForwardProxy is not null,
-            FailedInTunnelConnect = connect.IsTcpConnectedBeforeFailure && target is { Proxy: not null, IsForwardProxy: false },
+            FailedInTunnelConnect = FailedInHttpProxyTunnel(connect, target),
             ProxyConnectResponseCode = connect.ProxyConnectResponseCode,
             HeaderSize = connect.ProxyConnectHeaderBytes,
             ResponseHeadersStored = connect.ConnectReplyHeadersStored,
@@ -270,24 +297,35 @@ public sealed partial class HttpProtocolHandler
         };
     }
 
+    // Only an HTTP proxy is sent a CONNECT, so a connect that fails through a SOCKS proxy is not in a tunnel's (BL-7688).
+    private static bool FailedInHttpProxyTunnel(ConnectResult connect, ConnectTarget? target) =>
+        connect.IsTcpConnectedBeforeFailure && target is { Proxy: { } proxy } && IsHttpProxy(proxy);
+
     /// <summary>
     /// Gives the report of a connect that failed after an <paramref name="earlier" /> exchange of this transfer, such as
     /// after a 401 or 407 with <c>Connection: close</c>, what curl 8.24.0 still knows of that exchange. Its <c>-w</c>
     /// values stay: status, version, content type, header count and size, request size, connections and resends (BL-7622);
     /// <c>%header{}</c> shows none of its headers. So does its authentication: the answer it sent, the scheme picked for
     /// the answer that never left, and a 401's or a forward proxy's 407's challenges, which curl answers on the handle's
-    /// next transfer (BL-7614, BL-7622). Without an earlier exchange the report is unchanged.
+    /// next transfer (BL-7614, BL-7622); a kept NTLM or Negotiate challenge loses its token. A connect that failed in a
+    /// tunnel's CONNECT through an HTTP proxy reports no response code, as curl prints <c>000</c> (a SOCKS proxy sends no
+    /// CONNECT, so the earlier code stays, BL-7688), and its reply's bytes are added to the header size;
+    /// <c>%{http_connect}</c> is that reply's status, or the earlier CONNECT's when none arrived (BL-7639). Once a line
+    /// of that reply has ended, <c>%{num_headers}</c> counts its header lines alone, none for a reply with none (BL-7640).
+    /// Without an earlier exchange the report is unchanged.
     /// </summary>
     private static TransferReport WithWhatIsLeftOf(TransferReport? earlier, HttpRequestPlan plan, TransferReport failed) =>
         earlier is null
             ? failed
             : failed with
             {
-                ResponseCode = earlier.ResponseCode,
+                ResponseCode = failed.FailedInTunnelConnect ? 0 : earlier.ResponseCode,
+                ProxyConnectResponseCode = failed.ProxyConnectResponseCode != 0 ? failed.ProxyConnectResponseCode : earlier.ProxyConnectResponseCode,
                 HttpVersion = earlier.HttpVersion,
                 ContentType = earlier.ContentType,
                 FollowedHeaderCount = earlier.HeaderCount,
-                HeaderSize = earlier.HeaderSize,
+                ConnectReplyReplacedFollowedHeaders = failed.HeaderSize > 0,
+                HeaderSize = earlier.HeaderSize + failed.HeaderSize,
                 RequestSize = earlier.RequestSize,
                 ConnectionCount = earlier.ConnectionCount + failed.ConnectionCount,
                 RedirectCount = plan.RedirectsFollowed - plan.Options.RedirectsFollowed,
@@ -298,10 +336,11 @@ public sealed partial class HttpProtocolHandler
                 ProxyDigestAuthorizationSent = earlier.ProxyDigestAuthorizationSent,
                 HoldsDigestNonce = earlier.HoldsDigestNonce,
                 HoldsProxyDigestNonce = earlier.HoldsProxyDigestNonce,
+                ProxyDigestStaysAvailable = earlier.ProxyDigestStaysAvailable,
                 DigestStaysAvailable = earlier.DigestStaysAvailable,
                 KeepsSentDigestAnswer = earlier.KeepsSentDigestAnswer,
                 ChallengesLeftUnanswered = ChallengesOf(earlier, 401, "WWW-Authenticate"),
-                ProxyChallengesLeftUnanswered = ProxyChallengesOf(earlier, plan.ForwardProxy),
+                ProxyChallengesLeftUnanswered = ProxyChallengesOf(earlier, plan.ForwardProxy) ?? earlier.ProxyChallengesLeftUnanswered,
             };
 
     private static IReadOnlyList<string> ChallengesOf(TransferReport report, int status, string headerName) =>
@@ -315,8 +354,17 @@ public sealed partial class HttpProtocolHandler
 
     private static UnansweredProxyChallenges? ProxyChallengesOf(TransferReport report, ProxyEndpoint? forwardProxy) =>
         forwardProxy is not null && ChallengesOf(report, 407, "Proxy-Authenticate") is { Count: > 0 } challenges
-            ? new UnansweredProxyChallenges(forwardProxy.Host, forwardProxy.Port, challenges)
+            ? new UnansweredProxyChallenges(forwardProxy.Host, forwardProxy.Port, [.. challenges.Select(WithoutConnectionBoundToken)])
             : null;
+
+    // An NTLM Type 2 or Negotiate token belongs to the connection that closed, so the next one starts its handshake again.
+    private static string WithoutConnectionBoundToken(string challenge)
+    {
+        string scheme = challenge.Split(' ', 2)[0];
+        return scheme.Equals("NTLM", StringComparison.OrdinalIgnoreCase) || scheme.Equals("Negotiate", StringComparison.OrdinalIgnoreCase)
+            ? scheme
+            : challenge;
+    }
 
     /// <summary>
     /// Whether a failed connect had made a connection curl counts in <c>%{num_connects}</c>: the TCP connect completed before a

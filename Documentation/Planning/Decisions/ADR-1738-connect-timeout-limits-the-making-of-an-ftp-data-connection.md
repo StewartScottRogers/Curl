@@ -36,3 +36,8 @@ The target is now curl 8.24.0 (ADR-1641), which does. Measured 2026-12-22 with t
 - `ftp://` with `--connect-timeout` no longer runs on to the system's connect timeout or to the
   60-second accept timeout.
 - The test that pinned curl 8.21.0's behaviour (CGR-101) is gone.
+
+**Amended 2026-12-29 (BL-7635):** once an HTTP proxy has been sent the data connection's CONNECT, curl 8.24.0 (measured
+on Windows, `-p -x`) says `Proxy CONNECT aborted due to timeout`, not `Connection timeout after N ms`. Under `PASV` that is
+the exit 28 message. After `EPSV` it writes `Failed EPSV attempt. Disabling EPSV`, sends `PASV` and ends at once with
+exit 28 `server response timeout`. Curl does the same; decision 3 stands only for a dial that goes through no HTTP proxy.

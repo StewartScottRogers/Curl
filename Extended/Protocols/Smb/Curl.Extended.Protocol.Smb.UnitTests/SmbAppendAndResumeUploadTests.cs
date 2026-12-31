@@ -14,6 +14,8 @@ public sealed class SmbAppendAndResumeUploadTests
 {
     private const byte OpenCommand = 0xa2;
     private const byte WriteCommand = 0x2f;
+    private const byte CloseCommand = 0x04;
+    private const byte TreeDisconnectCommand = 0x71;
     private const uint OverwriteIf = 5;
     private const uint OpenIf = 3;
     private const uint ShareRead = 1;
@@ -52,13 +54,15 @@ public sealed class SmbAppendAndResumeUploadTests
     }
 
     [TestMethod]
-    public async Task TransferAsync_AppendAnEmptyUpload_SendsNoWrite()
+    public async Task TransferAsync_AppendAnEmptyUpload_SendsNoWriteAndClosesTheFile()
     {
         (TransferResult result, List<byte[]> sent) = await RunAsync(remoteSize: 12, string.Empty, writeCount: null, append: true);
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.AreEqual(0L, result.Report!.UploadSize);
         Assert.IsFalse(sent.Exists(frame => frame[8] == WriteCommand));
+        Assert.IsTrue(sent.Exists(frame => frame[8] == CloseCommand), "no CLOSE request was sent");
+        Assert.IsTrue(sent.Exists(frame => frame[8] == TreeDisconnectCommand), "no TREE_DISCONNECT request was sent");
     }
 
     [TestMethod]

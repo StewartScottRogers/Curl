@@ -31,7 +31,7 @@ public sealed class MemcachedExchangeTests
     [DataRow("/stats", null, "", "stats\r\n", "END\r\n", "", DisplayName = "no statistics")]
     public async Task A_command_sends_its_request_and_writes_its_reply(string path, string? query, string data, string request, string reply, string written)
     {
-        MemcachedUrlCommand command = MemcachedUrlCommand.Parse(path, query)!;
+        MemcachedUrlCommand command = MemcachedUrlCommand.Parse(path, query, out _)!;
 
         byte[] sent = MemcachedRequestEncoding.Encode(command, Encoding.UTF8.GetBytes(data));
 
@@ -74,7 +74,7 @@ public sealed class MemcachedExchangeTests
     [DataRow("/stats", "STAT pid 1\r\n", CurlExitCode.RecvError)]
     public async Task A_reply_that_is_not_the_commands_success_ends_with_the_specifications_exit_code(string path, string reply, CurlExitCode exitCode)
     {
-        MemcachedUrlCommand command = MemcachedUrlCommand.Parse(path.TrimEnd('?'), path.EndsWith('?') ? "exptime=1" : null)!;
+        MemcachedUrlCommand command = MemcachedUrlCommand.Parse(path.TrimEnd('?'), path.EndsWith('?') ? "exptime=1" : null, out _)!;
 
         MemcachedReplyException failure = await Assert.ThrowsExactlyAsync<MemcachedReplyException>(async () => await ReadAsync(command, reply));
         MemcachedReplyException byteByByte = await Assert.ThrowsExactlyAsync<MemcachedReplyException>(async () => await ReadAsync(command, reply, readSize: 1));
@@ -86,7 +86,7 @@ public sealed class MemcachedExchangeTests
     [TestMethod]
     public async Task The_servers_text_is_in_the_message()
     {
-        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/set/k", null)!;
+        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/set/k", null, out _)!;
 
         MemcachedReplyException failure = await Assert.ThrowsExactlyAsync<MemcachedReplyException>(
             async () => await ReadAsync(command, "SERVER_ERROR out of memory storing object\r\n"));
@@ -97,7 +97,7 @@ public sealed class MemcachedExchangeTests
     [TestMethod]
     public async Task A_line_of_8192_bytes_is_read_and_a_longer_one_is_refused_without_waiting_for_its_end()
     {
-        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/version", null)!;
+        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/version", null, out _)!;
         string longest = "VERSION " + new string('1', MemcachedReplyReader.MaximumLineLength - 8);
 
         byte[] written = await ReadAsync(command, longest + "\r\n");
@@ -111,7 +111,7 @@ public sealed class MemcachedExchangeTests
     [TestMethod]
     public async Task Statistics_over_their_limit_are_refused()
     {
-        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/stats", null)!;
+        MemcachedUrlCommand command = MemcachedUrlCommand.Parse("/stats", null, out _)!;
         string line = "STAT name " + new string('v', 8000) + "\r\n";
 
         MemcachedReplyException failure = await Assert.ThrowsExactlyAsync<MemcachedReplyException>(
@@ -126,8 +126,8 @@ public sealed class MemcachedExchangeTests
         var connection = new ScriptedReplyConnection("STORED\r\nVALUE k 0 1\r\nv\r\nEND\r\n");
         var reader = new MemcachedReplyReader(connection, CancellationToken.None);
 
-        byte[] first = await MemcachedReply.ReadAsync(reader, MemcachedUrlCommand.Parse("/set/k", null)!);
-        byte[] second = await MemcachedReply.ReadAsync(reader, MemcachedUrlCommand.Parse("/get/k", null)!);
+        byte[] first = await MemcachedReply.ReadAsync(reader, MemcachedUrlCommand.Parse("/set/k", null, out _)!);
+        byte[] second = await MemcachedReply.ReadAsync(reader, MemcachedUrlCommand.Parse("/get/k", null, out _)!);
 
         Assert.AreEqual("STORED\n", Encoding.UTF8.GetString(first));
         Assert.AreEqual("v", Encoding.UTF8.GetString(second));

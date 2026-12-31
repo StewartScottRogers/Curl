@@ -58,4 +58,61 @@ public sealed partial class HttpProtocolHandlerTests
             Assert.ContainsSingle(line => line == ChunkedFailed, events.Info, $"Chunk size {chunkSize}");
         }
     }
+
+    [TestMethod]
+    [DataRow("gzip", "Error while processing content unencoding: incorrect header check", "Gzip stream ended before completion", DisplayName = "gzip")]
+    [DataRow("deflate", "Error while processing content unencoding: invalid block type", "Deflate stream ended before completion", DisplayName = "deflate")]
+    public async Task ExecuteAsync_BodyZlibRefuses_NamesTheStreamAsEndedAfterTheFailure(string coding, string failure, string ended)
+    {
+        // curl 8.24.0 -v --compressed: the zlib line, the chunked line for a chunked body, then the ended line (BL-7676).
+        const string body = "notdeflate";
+        foreach (bool chunked in new[] { false, true })
+        {
+            string response = $"HTTP/1.1 200 OK\r\nContent-Encoding: {coding}\r\n"
+                + (chunked ? $"Transfer-Encoding: chunked\r\n\r\n{body.Length:x}\r\n{body}\r\n0\r\n\r\n" : $"Content-Length: {body.Length}\r\n\r\n{body}");
+            const string expected = "GET /a HTTP/1.1\r\n" + LoopbackHeaders + "Accept-Encoding: deflate, gzip, br, zstd\r\n\r\n";
+            RecordingTransferEvents events = new();
+            TransferContext context = new()
+            {
+                Url = CurlUrl.Parse(LoopbackUrl),
+                Output = new MemoryStream(),
+                Http = new HttpRequestOptions { Compressed = true },
+                Events = events,
+            };
+            WriteEncodingArrange(1000, response, "--compressed");
+
+            TransferResult result = await Handler(QueueConnector.For(Connection(response, 1000, expected)))
+                .ExecuteAsync(context);
+
+            WriteResult(result);
+            Assert.AreEqual(failure, result.ErrorMessage, $"chunked {chunked}");
+            string[] lines = chunked ? [failure, ChunkedFailed, ended] : [failure, ended];
+            CollectionAssert.AreEqual(lines, events.Info.SkipWhile(line => line != failure).Take(lines.Length).ToArray(), $"chunked {chunked}");
+        }
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_ChunkedBodyOverTheMaximumFileSize_SaysTheChunkedStreamFailedAfterTheLimit()
+    {
+        // curl 8.24.0 -v --max-filesize 2: "* Exceeded ...", "* Failed reading the chunked-encoded stream" (BL-7668).
+        const string response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n";
+        const string exceeded = "Exceeded the maximum allowed file size (2) with 2 bytes";
+        RecordingTransferEvents events = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse(LoopbackUrl),
+            Output = new MemoryStream(),
+            MaxFileSize = 2,
+            Events = events,
+        };
+        WriteEncodingArrange(1000, response, "--max-filesize 2");
+
+        TransferResult result = await Handler(QueueConnector.For(Connection(response, 1000, "GET /a HTTP/1.1\r\n" + LoopbackHeaders + "\r\n")))
+            .ExecuteAsync(context);
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.FilesizeExceeded, result.ExitCode);
+        Assert.AreEqual(exceeded, result.ErrorMessage);
+        CollectionAssert.AreEqual(new[] { exceeded, ChunkedFailed }, events.Info.SkipWhile(line => line != exceeded).Take(2).ToArray());
+    }
 }

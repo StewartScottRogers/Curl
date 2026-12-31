@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
         Api.Info.TransferInfo info = Running.EasyWriteOutInfo is { } easyInfo && easyInfo.Describes(result)
             ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
-        string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
+        string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl, options.DefaultProtocol);
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info), ExtensionListing.Schemes(EnvironmentVariables)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
@@ -142,30 +142,35 @@ internal sealed partial class CurlCommandRunner
         string url = CurlUrl.TryParse(queriedUrl, pathAsIs: false, out _)
             ? UrlEffective.Normalize(queriedUrl, pathAsIs: false)
             : queriedUrl;
-        return UrlSchemeGuesser.AddScheme(givenUrl, options.DefaultProtocol) == givenUrl
+        return WithoutGuessedScheme(url, givenUrl, options.DefaultProtocol);
+    }
+
+    /// <summary><paramref name="url" />, without its scheme when <paramref name="givenUrl" /> was typed without one.</summary>
+    private static string WithoutGuessedScheme(string url, string givenUrl, string? defaultProtocol) =>
+        UrlSchemeGuesser.AddScheme(givenUrl, defaultProtocol) == givenUrl
             ? url
             : url[(url.IndexOf("://", StringComparison.Ordinal) + "://".Length)..];
-    }
 
     /// <summary>
     /// The URL curl's tool holds for a transfer once <c>add_file_name_to_url</c> has run: when a <c>-T</c> file
-    /// name was appended to a URL whose path names no file, curl replaces its URL with the rewritten one, scheme
-    /// guessed and normalised, which <c>%{url}</c> then prints (curl 8.22.0 Schannel:
-    /// <c>-w %{url} -T sub/f.txt http://127.0.0.1:1/</c> prints <c>http://127.0.0.1:1/f.txt</c>, missing file or
-    /// not; AF-0623, BL-4796). Otherwise, and for an upload from standard input or a URL curl could not parse,
+    /// name was appended to a URL whose path names no file, curl replaces its URL with the rewritten one,
+    /// normalised but with no guessed scheme, which <c>%{url}</c> then prints (curl 8.24.0:
+    /// <c>-w %{url} -T sub/f.txt 127.0.0.1:1/</c> prints <c>127.0.0.1:1/f.txt</c>, missing file or
+    /// not; AF-0623, BL-4796, BL-7685). Otherwise, and for an upload from standard input or a URL curl could not parse,
     /// the URL stays as given.
     /// </summary>
     /// <param name="givenUrl">The URL as it was given.</param>
     /// <param name="uploadFile">The transfer's <c>-T</c> value, or <see langword="null" /> for none.</param>
     /// <param name="transferUrl">The URL <see cref="UploadTransferUrl" /> resolved, empty when it could not.</param>
+    /// <param name="defaultProtocol">The <c>--proto-default</c> value, or <see langword="null" /> for none.</param>
     /// <returns>The URL curl's tool holds for the transfer.</returns>
-    private static string UrlWithUploadFileName(string givenUrl, string? uploadFile, string transferUrl)
+    private static string UrlWithUploadFileName(string givenUrl, string? uploadFile, string transferUrl, string? defaultProtocol)
     {
         bool appendsFileName = uploadFile is not null
             && transferUrl.Length > 0
             && !UploadUrl.IsStandardInput(uploadFile)
             && UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(givenUrl, uploadFile) != givenUrl;
-        return appendsFileName ? transferUrl : givenUrl;
+        return appendsFileName ? WithoutGuessedScheme(transferUrl, givenUrl, defaultProtocol) : givenUrl;
     }
 
     /// <summary>
@@ -196,12 +201,14 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// The URL <c>%{url_effective}</c> prints for a transfer its easy handle's answers do not describe: nothing for a
-    /// URL curl rejected (<see cref="RunningTransferState.UrlWasRejected" />), the URL as given for a transfer curl set
+    /// URL curl rejected (<see cref="RunningTransferState.UrlWasRejected" />), and nothing for a transfer never
+    /// performed (<see cref="RunningTransferState.HasNoConnectionSchemeOrReferer" />) whose URL was typed without a scheme,
+    /// which curl 8.24.0 cannot read back (BL-7687); the URL as given for a transfer curl set
     /// up and never added, and <see cref="WriteOutRequestUrl" />'s otherwise.
     /// </summary>
     private string RequestUrlOf(CommandLineOptions options, UrlTransfer transfer, string transferUrl)
     {
-        if (Running.UrlWasRejected)
+        if (Running.UrlWasRejected || (Running.HasNoConnectionSchemeOrReferer && IsTypedWithoutScheme(transfer.Url, options)))
         {
             return string.Empty;
         }
@@ -210,6 +217,9 @@ internal sealed partial class CurlCommandRunner
             ? WriteOutGivenUrl(options, transfer.Url, transferUrl)
             : WriteOutRequestUrl(options, transferUrl, transfer.Url);
     }
+
+    private static bool IsTypedWithoutScheme(string url, CommandLineOptions options) =>
+        UrlSchemeGuesser.AddScheme(url, options.DefaultProtocol) != url;
 
     /// <summary>
     /// The libcurl values <c>-w</c> prints for a transfer its easy handle's answers do not describe - a <c>-Z</c>
@@ -282,13 +292,24 @@ internal sealed partial class CurlCommandRunner
     /// as malformed (exit 3) holds <c>GET</c> whatever <c>-X</c> says, because libcurl turns an upload into <c>PUT</c>
     /// only as it starts the request, which a transfer that fails to connect, resolve or pass a check (exit 1, 6, 7,
     /// 67) did. <c>-d</c>, <c>-F</c>, <c>-I</c> and <c>-X</c> set the method in the options, so they hold on every
-    /// failure. Measured against curl 8.23.0.
+    /// failure. Measured against curl 8.23.0. A transfer <c>--skip-existing</c> skipped holds <c>-X</c>'s text, else
+    /// <c>HEAD</c> for <c>-I</c> and <c>GET</c> otherwise, whatever <c>-d</c>, <c>-F</c> or <c>-T</c> say (curl 8.24.0, BL-7684).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="uploads">Whether the transfer has a <c>-T</c> file.</param>
     /// <param name="result">The transfer's failed result.</param>
     /// <returns>The method.</returns>
-    private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
+    private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result) =>
+        MethodOfATransferNeverPerformed(options)
+            ?? (uploads && result.ExitCode == CurlExitCode.UrlMalformat ? "GET" : RequestMethodOf(options, uploads));
+
+    /// <summary>
+    /// The <c>%{method}</c> of a transfer curl never performed, as <see cref="FailedRequestMethodOf" /> says, or
+    /// <see langword="null" /> for one it did.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <returns>The method, or <see langword="null" />.</returns>
+    private string? MethodOfATransferNeverPerformed(CommandLineOptions options)
     {
         // -C past zero beside a -d or -F body is refused before libcurl sets any method, -X's too (curl 8.24.0, BL-7205).
         if (Running.RefusedBeforeItsMethodWasSet)
@@ -301,8 +322,12 @@ internal sealed partial class CurlCommandRunner
             return options.RequestMethod ?? "GET";
         }
 
-        return uploads && result.ExitCode == CurlExitCode.UrlMalformat ? "GET" : RequestMethodOf(options, uploads);
+        return Running.SkippedExistingOutputFile ? MethodOfASkippedTransfer(options) : null;
     }
+
+    /// <summary>The <c>%{method}</c> of a transfer <c>--skip-existing</c> skipped: <c>-X</c>'s text, else <c>HEAD</c> or <c>GET</c>.</summary>
+    private static string MethodOfASkippedTransfer(CommandLineOptions options) =>
+        options.RequestMethod ?? (options.NoBody ? "HEAD" : "GET");
 
     /// <summary>The method libcurl picks when <c>-X</c> names none: <c>HEAD</c>, <c>PUT</c>, <c>POST</c> or <c>GET</c>.</summary>
     private static string DefaultRequestMethodOf(CommandLineOptions options, bool uploads)
@@ -326,7 +351,7 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// The running transfer's <c>%{xfer_id}</c>:<see cref="NoTransferId" /> when it never became a transfer,
-    /// <see cref="WasRefusedAtSetUp" />, <see cref="LostItsTransferNumberToUnopenedFile" /> or
+    /// <see cref="WasRefusedAtSetUp" />, <see cref="LostItsTransferNumberToUnopenedFile" />, skipped under <c>--skip-existing</c> or
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, else the number of its latest <c>--retry</c>
     /// attempt or its own.
     /// </summary>
@@ -334,7 +359,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
     private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
-        HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
+        HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.WasNeverGivenToAHandle
             ? NoTransferId
             : Running.RetryTransferId ?? transfer.TransferId;
 
@@ -372,7 +397,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Tells whether a transfer got as far as a connection of its own: every transfer does
     /// but one curl refuses before connecting, for a rejected URL (exit 1, 3 or 67), a malformed
-    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022), a proxy curl cannot parse or a
+    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022), a transfer skipped under
+    /// <c>--skip-existing</c> (<c>-1</c>, BL-7672), a proxy curl cannot parse or a
     /// <c>file://</c> source that does not open (<c>-1</c> measured on curl 8.24.0, STD-640, STD-648, BL-7502). curl 8.21.0 printed
     /// <c>conn_id</c> <c>0</c> for a refused connection (exit 7) and <c>-1</c> for a rejected
     /// URL (exit 3); no connection is reused, so each transfer that connects takes the next number
@@ -385,13 +411,18 @@ internal sealed partial class CurlCommandRunner
         result.Report is { RedirectCount: > 0 } || !WasRefusedBeforeConnecting(result);
 
     private bool WasRefusedBeforeConnecting(TransferResult result) =>
-        Running.RefusedBeforeConnecting || EndsBeforeAnyConnection(result) || WasRefusedAtSetUp(result);
+        Running.RefusedBeforeConnecting || Running.SkippedExistingOutputFile || EndsBeforeAnyConnection(result) || WasRefusedAtSetUp(result);
 
+    // A POP3 or SMTP session refuses --login-options with exit 3 after it has connected, which keeps its number (BL-7673).
     private static bool EndsBeforeAnyConnection(TransferResult result) =>
-        result.ExitCode is CurlExitCode.UrlMalformat or CurlExitCode.FileCouldntReadFile
+        RefusesTheUrlOrSourceBeforeConnecting(result)
         || IsUnsupportedProtocolRejection(result)
         || IsMalformedResolveRejection(result)
         || IsIpfsGatewayFailure(result);
+
+    private static bool RefusesTheUrlOrSourceBeforeConnecting(TransferResult result) =>
+        result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
+        || result.ExitCode is CurlExitCode.FileCouldntReadFile;
 
     /// <summary>Tells whether a result is the exit 49 refusal of a malformed <c>--resolve</c> entry, which happens before any connection.</summary>
     /// <param name="result">The transfer's result.</param>

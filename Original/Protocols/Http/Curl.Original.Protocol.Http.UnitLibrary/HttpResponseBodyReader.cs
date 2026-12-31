@@ -746,7 +746,9 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     }
 
     /// <summary>
-    /// Writes one piece of chunk data. A decoding failure that has no message of its own takes
+    /// Writes one piece of chunk data. Whatever fails beneath the chunked decoder - a refused write, the
+    /// <c>--max-filesize</c> limit, a content decoder - also draws the chunked line as a later <c>-v</c> line
+    /// (measured with curl 8.24.0, BL-7668). A decoding failure that has no message of its own takes
     /// the chunked one, which is also a <c>-v</c> line, and keeps its exit code: bytes after the
     /// end of a decoded coding's stream (exit 23, measured with curl 8.21.0, BL-365 Notes), and a
     /// body failing with the generic exit 61 text, such as a corrupt Zstandard stream (measured
@@ -768,6 +770,11 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             {
                 InfoLines = [HttpTransferMessages.ChunkedStreamReadFailed],
             };
+        }
+        catch (HttpTransferException exception)
+        {
+            exception.LinesAfterBodyFailure = [HttpTransferMessages.ChunkedStreamReadFailed, .. exception.LinesAfterBodyFailure];
+            throw;
         }
     }
 
@@ -819,7 +826,8 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// Builds the exit 23 failure of a write of <paramref name="length" /> bytes that the output
     /// accepted <paramref name="accepted" /> of, reported as curl reports the client write of at
     /// most <paramref name="pieceSize" /> bytes it stopped in; the whole pieces before that one
-    /// count as written.
+    /// count as written. The message is also the failure's <c>-v</c> line, which the host words as
+    /// curl does when the output could not be opened (BL-7667).
     /// </summary>
     private HttpTransferException WriteFailed(int length, int accepted, int pieceSize)
     {
@@ -827,7 +835,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         pieceSize = Math.Min(pieceSize, WriteSize);
         int pieceStart = Math.Min(accepted, length - 1) / pieceSize * pieceSize;
         BytesWritten += pieceStart;
-        return new(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(Math.Min(pieceSize, length - pieceStart), accepted - pieceStart));
+        return HttpTransferException.Failf(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(Math.Min(pieceSize, length - pieceStart), accepted - pieceStart));
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]

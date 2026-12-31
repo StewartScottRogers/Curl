@@ -24,7 +24,9 @@ public sealed class MemcachedUrlCommandTests
     [DataRow("/st%61ts", null, "stats", "", 0UL, 0L, 0U)]
     public void Parse_reads_the_command_its_key_and_its_options(string path, string? query, string name, string key, ulong amount, long expTime, uint flags)
     {
-        MemcachedUrlCommand? command = MemcachedUrlCommand.Parse(path, query);
+        MemcachedUrlCommand? command = MemcachedUrlCommand.Parse(path, query, out string refusal);
+
+        Assert.AreEqual(string.Empty, refusal);
 
         Assert.IsNotNull(command);
         Assert.AreEqual(
@@ -76,13 +78,39 @@ public sealed class MemcachedUrlCommandTests
     [DataRow("/touch/k", "exptime=-2147483649")]
     public void Parse_refuses_a_malformed_URL(string path, string? query)
     {
-        Assert.IsNull(MemcachedUrlCommand.Parse(path, query));
+        Assert.IsNull(MemcachedUrlCommand.Parse(path, query, out string refusal));
+        Assert.AreNotEqual(string.Empty, refusal);
     }
 
     [TestMethod]
     public void Parse_takes_a_key_of_250_bytes_and_refuses_one_of_251()
     {
-        Assert.IsNotNull(MemcachedUrlCommand.Parse("/get/" + new string('k', 250), null));
-        Assert.IsNull(MemcachedUrlCommand.Parse("/get/" + new string('k', 251), null));
+        Assert.IsNotNull(MemcachedUrlCommand.Parse("/get/" + new string('k', 250), null, out _));
+        Assert.IsNull(MemcachedUrlCommand.Parse("/get/" + new string('k', 251), null, out _));
+    }
+
+    private const string BadKey = "The memcached key in the URL is not 1 to 250 bytes without spaces or control characters";
+
+    [TestMethod]
+    [DataRow("/", null, "No memcached command found in the URL")]
+    [DataRow("/fetch/k", "nosuch=1", "No memcached command found in the URL")]
+    [DataRow("/get", null, "No memcached command found in the URL")]
+    [DataRow("/get/", null, BadKey)]
+    [DataRow("/set/a%0d%0adelete%20k", null, BadKey)]
+    [DataRow("/incr/two%20words/x", null, BadKey)]
+    [DataRow("/incr/k/x", null, "The number for the memcached command incr is not a whole number from 0 to 18446744073709551615")]
+    [DataRow("/set/k", "nosuch=1", "The memcached command set takes no query key 'nosuch'")]
+    [DataRow("/get/k", "flags=abc", "The memcached command get takes no query key 'flags'")]
+    [DataRow("/delete/k", "exptime=1", "The memcached command delete takes no query key 'exptime'")]
+    [DataRow("/set/k", "exptime=1&exptime=1", "The memcached query key exptime is given twice")]
+    [DataRow("/set/k", "flags=1&flags=2", "The memcached query key flags is given twice")]
+    [DataRow("/set/k", "exptime=99999999999", "The value of the memcached query key exptime is not a whole number from -2147483648 to 2147483647")]
+    [DataRow("/set/k", "flags=abc", "The value of the memcached query key flags is not a whole number from 0 to 4294967295")]
+    [DataRow("/touch/k", null, "The memcached command touch needs the query key exptime")]
+    public void Parse_names_what_is_wrong_with_the_URL(string path, string? query, string expected)
+    {
+        MemcachedUrlCommand.Parse(path, query, out string refusal);
+
+        Assert.AreEqual(expected, refusal);
     }
 }

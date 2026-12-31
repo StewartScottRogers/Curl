@@ -211,4 +211,17 @@ public sealed class CurlCommandRunnerSkipExistingTests
         Diagnostics.Act("stderr", Lf(StandardErrorText));
         return exitCode;
     }
+
+    [TestMethod]
+    public async Task RunAsync_SkipExisting_GivesTheSkippedTransferNoConnectionOrTransferNumber()
+    {
+        // curl 8.24.0 -w "[%{conn_id} %{xfer_id}]": -1 -1 for the skipped transfer, and the next number is not used up (BL-7672).
+        outputFiles.ExistingPaths.Add("one.txt");
+
+        int exitCode = await RunAsync(
+            [Ok], ["-s", "--skip-existing", "-w", "[%{conn_id} %{xfer_id}]", "-o", "one.txt", "http://127.0.0.1:18493/1", "-o", "two.txt", "http://127.0.0.1:18493/2"]);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual("[-1 -1][0 0]", StandardOutputText);
+    }
 }

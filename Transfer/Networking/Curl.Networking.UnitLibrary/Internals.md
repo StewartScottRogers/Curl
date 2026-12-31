@@ -57,7 +57,7 @@ a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response build
 implement `ITlsProviderWithWarnings`. `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range
 spanning both, `Tls13ClientConnection` for a TLS 1.3 minimum and `Tls12ClientConnection` for a
-ceiling below TLS 1.3, over the internal `ConnectionStream`, and returns a `HandBuiltTlsConnection`. In the Schannel build, over TLS 1.2, once the server has asked for a client certificate and until plaintext comes, that connection names whichever alert ends a read `SEC_E_DECRYPT_FAILURE`, asks how the connection ends under `-k` too (a reset is the aborted receive), and reads nothing after a send that met the reset, exit 55 (BL-7630, ADR-1558).
+ceiling below TLS 1.3, over the internal `ConnectionStream`, and returns a `HandBuiltTlsConnection`. In the Schannel build, over TLS 1.2, once the server has asked for a client certificate and until plaintext comes, that connection names whichever alert ends a read `SEC_E_DECRYPT_FAILURE`, asks how the connection ends under `-k` too (a reset is the aborted receive), and, after a send that met the reset, still reads a response already waiting, while a read that finds only the alert or the reset fails with `RequestMetResetException`, so the send failure stands, exit 55, for the request head and for the body; under `-k` it also reads ahead there, as over TLS 1.3, so a response sent just before a reset is not discarded unread (BL-7630, BL-7638, ADR-1558). In either Schannel client a refused handshake's lost receive is `Connection was aborted` once something was written and `Connection was reset` with nothing written, as for an `imaps` greeting (BL-7631). A receive failure either client words itself from a socket error keeps the failed read in `MissingCloseNotifyException.ReadFailure`, so the HTTP handler, on Windows over TLS with nothing received, ends an upload that reset stops with the send failure, exit 55 (BL-7643, ADR-1558).
 Per ADR-0235 (BL-820) its ClientHello is the platform curl's measured profile, `ClientHelloProfile.Schannel`
 for the Schannel build and `ClientHelloProfile.OpenSsl` for the OpenSSL build, turned into the TLS
 settings by `ClientHelloProfileMapping`: the profile's extension order and fixed extensions, its lists
@@ -350,7 +350,10 @@ CONNECT reports curl 8.21.0's `-v` lines on the target's `Events` through `Conne
 `--proxy-digest` or `--proxy-negotiate` CONNECT too), `Establishing HTTP proxy tunnel to <host>:<port>`, the request head
 (`ReportRequestHeader`), each reply line (`ReportResponseHeader`) with `<scheme> authentication
 problem, ignoring.` after a `407`'s `Proxy-Authenticate` line refusing a sent Basic or Digest value,
-and `Connect me again please` before a redial. Per ADR-0342 (BL-964) a `2xx` reply is followed by
+and `Connect me again please` before a redial. When that redial fails before a CONNECT is sent, the failed result carries the
+`407`'s challenges as `ProxyRefusingChallenges` with no `ProxyAuthorizationSent`, so the handle's next transfer answers them
+(BL-7641). That result also carries the `407`'s status, header lines and head bytes, with `IsTcpConnectedBeforeFailure`
+set, so `-w` prints curl 8.24.0's `http_connect`, `num_headers`, `size_header` and `num_connects` (BL-7644). Per ADR-0342 (BL-964) a `2xx` reply is followed by
 `CONNECT phase completed for HTTP proxy` and `CONNECT tunnel established, response <code>` (curl 8.24.0 writes no `allocate connect buffer` line in
 either build, BL-6907). `--connect-timeout` passing while a CONNECT reply is awaited is `Proxy CONNECT aborted due to timeout`, and during a SOCKS handshake `Connection timed out after N milliseconds` (ADR-1793). Through a SOCKS proxy (`Socks4`, `Socks4a`, `Socks5`,
 `Socks5Hostname`) `SocksProxyTunnel` runs curl 8.21.0's handshake, measured byte for byte
@@ -724,7 +727,11 @@ connected, which `%{num_connects}` counts (ADR-2039), and
 `TcpConnector.CutShortConnectReply.cs` keeps the lines of a CONNECT or CONNECT-UDP reply a time limit cut short that curl has taken: an ended line is taken once a byte
 of the next line has arrived that does not fold onto it (`ConnectReplyHeadOutput.IsFollowedByANewLine`, BL-7606). A CONNECT
 reply that is closed, fails or grows too large in the middle of a continuation loses the line it continues too
-(`HttpProxyTunnel.GivenUpReply`, BL-7632). Per ADR-0357's BL-1320 amendment it writes
+(`HttpProxyTunnel.GivenUpReply`, BL-7632). A socket error wherever in the head is `Recv failure: ...` and keeps only the
+lines taken; a TLS end without `close_notify` after a byte, or a reset on a CONNECT resent on a connection the proxy had
+closed, is `Proxy CONNECT aborted` (BL-7636). The 307200-byte total (`Too large response headers`) counts the lines taken,
+unfolded (`ConnectReplyHeadSize`), so the line that crosses it is written and counted; one with a NUL, a stray CR or no
+colon is refused for that first (BL-7637). Per ADR-0357's BL-1320 amendment it writes
 curl's `Establishing HTTP proxy UDP tunnel to`, request head and reply lines, and goes through the
 `[SETUP]` (to proxy) and `[HTTPS-CONNECT]` filters as a direct QUIC connect does, the CONNECT
 tunnel `--http3` tries next going on from its state. Tests run the handshake through

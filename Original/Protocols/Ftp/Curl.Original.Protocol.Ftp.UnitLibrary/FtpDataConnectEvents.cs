@@ -22,6 +22,9 @@ internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDa
     /// <summary>Gets whether the connection's <c>Established</c> line is left to the session, as under <c>PROT P</c>.</summary>
     public bool HoldsInfoLine { get; init; }
 
+    /// <summary>Gets whether a CONNECT asking an HTTP proxy for the data connection's tunnel has been sent.</summary>
+    public bool HasAskedConnect { get; private set; }
+
     /// <summary>Gets the opened connection whose line is held, or <see langword="null" />.</summary>
     public ConnectionOpenedEvent? Held { get; private set; }
 
@@ -55,7 +58,11 @@ internal sealed class FtpDataConnectEvents(ITransferEvents transferEvents, FtpDa
     public void ReportTlsTrust(TlsTrustEvent trust) => transferEvents.ReportTlsTrust(trust);
 
     /// <inheritdoc />
-    public void ReportRequestHeader(ReadOnlySpan<byte> bytes) => transferEvents.ReportRequestHeader(bytes);
+    public void ReportRequestHeader(ReadOnlySpan<byte> bytes)
+    {
+        HasAskedConnect |= bytes.StartsWith("CONNECT "u8);
+        transferEvents.ReportRequestHeader(bytes);
+    }
 
     /// <inheritdoc />
     public void ReportResponseHeader(ReadOnlySpan<byte> bytes) => transferEvents.ReportResponseHeader(bytes);

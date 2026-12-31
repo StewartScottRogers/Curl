@@ -127,6 +127,7 @@ public sealed class Std192ClientCertificateRefusalTests
             };
         }
 
+        await connection.WriteAsync(new byte[] { 1 }, CancellationToken.None);
         return new Scenario(connection, stream, serverStream, certificate);
     }
 

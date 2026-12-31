@@ -58,6 +58,10 @@ public sealed class Pkcs12Pbmac1Tests
             using var key = loaded!.GetRSAPrivateKey();
             Assert.IsNotNull(key);
             Assert.Contains("CN=tt", loaded!.Subject);
+            using var certified = loaded.GetRSAPublicKey()!;
+            CollectionAssert.AreEqual(certified.ExportParameters(false).Modulus, key.ExportParameters(false).Modulus);
+            var signature = key.SignData(Salt, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+            Assert.IsTrue(certified.VerifyData(Salt, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), "the private key is the certificate's");
         }
     }
 

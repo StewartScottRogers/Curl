@@ -100,7 +100,7 @@ gateway or not: `curl: Failed to extract a filename from the URL to use for stor
 `curl: (1) Unsupported protocol` (neither under `-s` alone), `%{xfer_id}` and `%{conn_id}`
 `-1`, exit 1, and the run ends (BL-372 Notes). A URL still without a
 scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and so on), which
-`%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). Measured on curl 8.21.0
+`%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). A `-T` file name appended to a URL whose path names no file makes `%{url}` the rewritten URL, normalised, also without a guessed scheme (curl 8.24.0: `-T f 127.0.0.1:1/` prints `127.0.0.1:1/f`; BL-4796, BL-7685). Appending the name also upper-cases the hex digits of the path's own percent-escapes (BL-7686). A transfer never performed (a `-T` or `-F` file that cannot be opened, a `-C` refusal, `--skip-existing`, a setup abandoned under `-Z`) prints an empty `%{url_effective}` and `%{urle.*}` when its URL was typed without a scheme (curl 8.24.0, BL-7687). Measured on curl 8.21.0
 (BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
 failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to, `http://` without a host included, end the run
 with exit 3; in a `-Z` run's first batch either one, a URL `-O` can take no name from, or a malformed `--interface` or `--ech` starts none of its transfers, and only those held so far are reported (STD-532, BL-7004, BL-7529). A query, even an
@@ -305,9 +305,12 @@ when one fails at once before the later ones have started, as curl adds them all
 (BL-6180, ADR-1524). curl sets up only one
 transfer past `--parallel-max`: that one is not started, ends with the first failure's code and
 `CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
-scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
+scheme or `Referer` and `%{url_effective}` as given (empty when the URL was typed without a scheme), and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
-comes first (BL-6163, ADR-1515). A result that ends a serial run without
+comes first (BL-6163, ADR-1515). A transfer that sends a follow-up request, answering a challenge or following
+a redirect, stops the queue holding transfers for their host's first to end once that request is sent
+(`FollowUpRequestReportingTransferEvents`, `ParallelHostQueue.NoteFollowUpRequestSent`), so they open
+connections of their own beside its busy one, as curl 8.24.0 does (BL-7642, ADR-2045). A result that ends a serial run without
 `--fail-early` (a bad glob, a `-T` or `-D` file that cannot be opened) stops further starts and lets
 the running transfers finish. As curl 8.22.0 sets up `--parallel-max` plus one transfers before it
 performs any, `ParallelRun` holds that first batch unstarted, opening each `-D` file, making each
@@ -685,8 +688,16 @@ followed, so a dangling or looping one is not there, BL-7176), is not
 performed: no connection, no file opened, no progress meter, exit 0, and `-w` still runs with
 `%{http_code}` `000` and `%{filename_effective}` naming the file. Under `-v` or a `--trace`
 option, unless `-s`, standard error gets `Note: skips transfer, "<file>" exists locally`,
-wrapped as a note is. The check comes before the proxy is chosen, so a bad `-x` does not fail a
-skipped transfer; later URLs still run, as in curl 8.21.0 (BL-493 Notes).
+wrapped as a note is. The check (`ExistingOutputFileToSkip`) comes before libcurl would read the URL, so a URL it
+would refuse (port 99999999, a user name under `--disallow-username-in-url`), a malformed `--resolve` entry, a bad
+`-x` and a `-T` file that cannot be opened do not fail a skipped transfer (curl 8.24.0, BL-7683);
+`%{url_effective}` is empty for a URL that cannot be parsed as typed, one without a scheme included; `%{scheme}` and
+`%{referer}` are empty, and `%{method}` is `-X`'s text, else `HEAD` for `-I` and `GET` otherwise, whatever `-d`, `-F`
+or `-T` say (curl 8.24.0, BL-7684). What curl's tool does first still fails it: a `-G` or
+`--url-query` query that cannot be set, `-O` finding no name, and a `-F` file that cannot be opened. Later URLs
+still run (BL-493 Notes). The skipped transfer takes
+no `%{xfer_id}`: serially it gives its number back when skipped (BL-7672), and under `-Z` before it
+starts (`ReturnTransferIdOfTransferToSkip`, BL-7682), so the transfers that run count from 0 without it.
 
 Under `--remove-on-error` a transfer that fails deletes the output file it opened, through
 `IOutputPaths.RemoveFile`, after its failure lines and progress-bar newline and before its

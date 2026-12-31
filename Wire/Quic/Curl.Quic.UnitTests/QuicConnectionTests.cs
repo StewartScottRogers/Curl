@@ -264,6 +264,7 @@ public sealed class QuicConnectionTests
             MultiplexedConnectionFailedException writeError = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => stream.WriteAsync("x"u8.ToArray(), false, TestContext.CancellationToken).AsTask());
             Diagnostics.Act("write after failure exception", writeError.GetType().Name + ": " + writeError.Message);
             Diagnostics.Assert("write after failure exit code", CurlExitCode.RecvError, writeError.ExitCode);
+            Assert.AreEqual(CurlExitCode.RecvError, writeError.ExitCode);
         }
 
         Diagnostics.Assert("CONNECTION_CLOSE frames sent", 1, channel.Sent<QuicConnectionCloseFrame>().Count);

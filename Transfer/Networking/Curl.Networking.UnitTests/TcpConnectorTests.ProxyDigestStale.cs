@@ -121,7 +121,11 @@ public sealed partial class TcpConnectorTests
     {
         var nonces = new Queue<string>(clientNonces);
         var queue = new Queue<ScriptedConnection>(connections);
-        var dialer = new FakeTcpDialer { DialOutcome = _ => queue.Dequeue() };
+        // A dial past the scripted connections is refused.
+        var dialer = new FakeTcpDialer
+        {
+            DialOutcome = _ => queue.TryDequeue(out var next) ? next : throw new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused),
+        };
         var options = HttpProxyTunnelOptions.Default with
         {
             ProxyAuthSchemes = HttpAuthSchemes.Digest,

@@ -298,6 +298,27 @@ public sealed class UploadUrlTests
         Assert.AreEqual("http://host/d%20x/local.txt", result);
     }
 
+    // BL-7686, measured with curl 8.24.0: appending a name rewrites the path, which upper-cases its escapes and nothing else.
+    [TestMethod]
+    [DataRow("http://h/%41%2f/", "http://h/%41%2F/local.txt")]
+    [DataRow("http://%7a:%2f@h/%aB%c3%zz%2/#%2f", "http://%7a:%2f@h/%AB%C3%zz%2/local.txt#%2f")]
+    public void AppendLocalFileNameWhenUrlNamesNoFile_LowerCaseEscapesInPath_UpperCasesThem(string url, string expected)
+    {
+        string result = Append(url, "local.txt");
+
+        Diagnostics.Diff("url", expected, result);
+        Assert.AreEqual(expected, result);
+    }
+
+    [TestMethod]
+    public void AppendLocalFileNameWhenUrlNamesNoFile_PathNamingAFile_KeepsLowerCaseEscapes()
+    {
+        string result = Append("http://h/%41%2f", "local.txt");
+
+        Diagnostics.Diff("url", "http://h/%41%2f", result);
+        Assert.AreEqual("http://h/%41%2f", result);
+    }
+
     [TestMethod]
     public void AppendLocalFileNameWhenUrlNamesNoFile_SpaceInUrlPath_AppendsWithoutValidatingUrl()
     {

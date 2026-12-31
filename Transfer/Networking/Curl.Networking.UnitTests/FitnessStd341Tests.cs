@@ -106,6 +106,22 @@ public sealed class FitnessStd341Tests
     }
 
     [TestMethod]
+    public void Judge_GoodStapleForAChainErrorThatCarriesNoStatus_IsStillRefused()
+    {
+        using var pki = new Pki();
+        ReadOnlyMemory<byte>[] sent = [.. pki.Sent.Select(der => new ReadOnlyMemory<byte>(der))];
+        var staple = pki.StapleFromTheIntermediate();
+
+        // The system store decides here: with --cacert the chain's statuses alone would, whatever the error flags say.
+        (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) JudgeWith(X509ChainStatus[] chainStatus) =>
+            new ServerCertificateVerification(new TlsClientOptions(), true, TimeProvider.System) { ReadChainStatus = _ => chainStatus }
+                .Judge(SslPolicyErrors.RemoteCertificateChainErrors, null, Host, [], null, sent, staple);
+
+        Assert.IsNull(JudgeWith(Revoked).Failure, "the staple must be one that answers a revocation status");
+        Assert.AreEqual(CurlExitCode.PeerFailedVerification, JudgeWith([]).Failure?.ExitCode);
+    }
+
+    [TestMethod]
     public void Judge_NoStapleForALeafItsListRevokes_IsRefused()
     {
         using var pki = new Pki();

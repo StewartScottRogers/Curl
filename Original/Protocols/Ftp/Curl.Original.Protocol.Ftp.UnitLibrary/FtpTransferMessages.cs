@@ -35,6 +35,12 @@ internal static class FtpTransferMessages
     internal static string DataConnectionTimeout(long milliseconds) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Connection timeout after {milliseconds} ms");
 
+    /// <summary>
+    /// curl 8.24.0's <c>-v</c> line, and under <c>PASV</c> its exit 28 message, for <c>--connect-timeout</c> passing while
+    /// an HTTP proxy's reply to the data connection's CONNECT is awaited (measured, BL-7635).
+    /// </summary>
+    internal const string ProxyConnectTimedOut = "Proxy CONNECT aborted due to timeout";
+
     internal const string RangeNotDelivered = "Requested range was not delivered by the server";
 
     /// <summary>

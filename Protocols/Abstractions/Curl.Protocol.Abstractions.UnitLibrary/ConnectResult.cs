@@ -90,7 +90,7 @@ public sealed class ConnectResult
     /// failed connect's last CONNECT reply, the source of <c>%{http_connect}</c>; <c>0</c> when
     /// there was no CONNECT or no reply status.
     /// </summary>
-    public int ProxyConnectResponseCode { get; private init; }
+    public int ProxyConnectResponseCode { get; private set; }
 
     /// <summary>
     /// The key in an <see cref="OperationCanceledException" />'s <see cref="Exception.Data" /> whose
@@ -181,6 +181,23 @@ public sealed class ConnectResult
     }
 
     /// <summary>
+    /// Returns a copy of this result with <see cref="ProxyConnectResponseCode" />, <see cref="ConnectReplyHeadersStored" />
+    /// and <see cref="ProxyConnectHeaderBytes" /> set, every other property as it is.
+    /// </summary>
+    /// <param name="statusCode">The status of the proxy's reply to the CONNECT.</param>
+    /// <param name="headersStored">How many header lines that reply held.</param>
+    /// <param name="headerBytes">How many bytes the CONNECT replies' heads held.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithConnectReply(int statusCode, int headersStored, long headerBytes)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ProxyConnectResponseCode = statusCode;
+        copy.ConnectReplyHeadersStored = headersStored;
+        copy.ProxyConnectHeaderBytes = headerBytes;
+        return copy;
+    }
+
+    /// <summary>
     /// Gets a value indicating whether the CONNECT that opened the connection's tunnel carried a Negotiate
     /// value, so the proxy knows the connection by that identity and a pool hands it out only to a transfer
     /// that may answer the proxy with Negotiate (ADR-1677); <see langword="false" /> otherwise.
@@ -218,6 +235,27 @@ public sealed class ConnectResult
     {
         var copy = (ConnectResult)MemberwiseClone();
         copy.ProxyAuthorizationSent = proxyAuthorizationSent;
+        return copy;
+    }
+
+    /// <summary>
+    /// Gets the <c>Proxy-Authenticate</c> values of the <c>407</c> that ended this connect's CONNECT tunnel, which the
+    /// handle's next transfer answers or repeats against (<see cref="ConnectTarget.ProxyChallengesKept" />, BL-7609);
+    /// empty, the default, when no <c>407</c> ended it. A <c>407</c> whose answer could not be sent because connecting again
+    /// failed ended it too, and then <see cref="ProxyAuthorizationSent" /> is <see langword="null" /> (BL-7641).
+    /// </summary>
+    public IReadOnlyList<string> ProxyRefusingChallenges { get; private set; } = [];
+
+    /// <summary>
+    /// Returns a copy of this result with <see cref="ProxyRefusingChallenges" /> set to
+    /// <paramref name="proxyRefusingChallenges" />, every other property as it is.
+    /// </summary>
+    /// <param name="proxyRefusingChallenges">The refusing <c>407</c>'s values, or empty.</param>
+    /// <returns>The copy.</returns>
+    public ConnectResult WithProxyRefusingChallenges(IReadOnlyList<string> proxyRefusingChallenges)
+    {
+        var copy = (ConnectResult)MemberwiseClone();
+        copy.ProxyRefusingChallenges = proxyRefusingChallenges;
         return copy;
     }
 
@@ -339,7 +377,7 @@ public sealed class ConnectResult
     /// headers (measured, BL-1609 Notes); <c>0</c> when there was no CONNECT, the connection was
     /// reused, or the connect failed before any CONNECT reply was read.
     /// </summary>
-    public int ConnectReplyHeadersStored { get; private init; }
+    public int ConnectReplyHeadersStored { get; private set; }
 
     /// <summary>
     /// Gets how many bytes the heads of the proxy's replies to the CONNECTs that opened a tunnel

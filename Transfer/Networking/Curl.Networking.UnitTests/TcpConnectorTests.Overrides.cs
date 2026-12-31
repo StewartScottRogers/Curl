@@ -69,6 +69,37 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    [DataRow("a:80:bad", "bad")]
+    [DataRow("[::1]:80:x", "x")]
+    [DataRow("a:80:127.0.0.1,[zz],1.1.1.1", "zz")]
+    public async Task ConnectAsync_WithAResolveEntryHoldingABadAddress_ReportsTheAddressBeforeFailing(string entry, string address)
+    {
+        // curl 8.24.0 -v --resolve ex.test:80:bad: * Resolve IP address 'bad' found is illegal, then the exit 49 line (BL-7670)
+        var events = new RecordingTransferEvents();
+        var connector = new TcpConnector(
+            new FakeDnsResolver(Loopback), new FakeTcpDialer(), new FakeTlsProvider(), new ManualTimeProvider(),
+            resolveOverrides: ResolveOverrides.Parse([entry]));
+
+        var result = await ConnectLoggedAsync(connector, new ConnectTarget("a", 80, UseTls: false) { Events = events });
+
+        Assert.AreEqual(CurlExitCode.SetoptOptionSyntax, result.ExitCode);
+        Assert.Contains($"Resolve IP address '{address}' found is illegal", events.Info);
+    }
+
+    [TestMethod]
+    [DataRow("a:80:")]
+    [DataRow("a:80:,")]
+    [DataRow("a:80:[::1")]
+    [DataRow("a:bad:1.1.1.1")]
+    public void Parse_AnEntryRefusedForSomethingElse_NamesNoIllegalAddress(string entry)
+    {
+        // curl 8.24.0 writes no "found is illegal" line for these (measured, BL-7670)
+        var overrides = ResolveOverrides.Parse([entry]);
+
+        Assert.IsNotNull(overrides.ParseError);
+        Assert.IsNull(overrides.IllegalAddress);
+    }
+    [TestMethod]
     public async Task ConnectAsync_WithAConnectToMapping_DialsTheMappedHostAndPortButVerifiesTheUrlsHost()
     {
         // curl --connect-to a:443:b.example:8443 https://a/ : b.example is resolved and dialled on 8443; TLS verifies a

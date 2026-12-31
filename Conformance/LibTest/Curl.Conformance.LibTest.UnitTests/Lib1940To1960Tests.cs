@@ -33,13 +33,33 @@ public sealed class Lib1940To1960Tests
         CurlLibrary library = await PortRun.CleanedUpLibraryAsync();
         var run = new PortRun(new FakeCurlEngine(), 1940, "http://x/", "127.0.0.1", "8990");
 
+        run.Steps.Result = CurlCode.Ok;
         await Lib1940.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result, "lib1940");
+        run.Steps.Result = CurlCode.Ok;
         await Lib1945.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result, "lib1945");
+        run.Steps.Result = CurlCode.Ok;
         await Lib1947.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result, "lib1947");
+        run.Steps.Result = CurlCode.Ok;
         await Lib1948.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
-        Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result);
+        Assert.AreEqual(LibTestErrorCodes.EasyInit, run.Steps.Result, "lib1948");
+        run.Steps.Result = CurlCode.Ok;
         await LibAwsSigV4Headers.Lib1955.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
-        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result);
+        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result, "lib1955");
+        run.Steps.Result = CurlCode.Ok;
+        await LibAwsSigV4Headers.Lib1956.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result, "lib1956");
+        run.Steps.Result = CurlCode.Ok;
+        await LibAwsSigV4Headers.Lib1957.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result, "lib1957");
+        run.Steps.Result = CurlCode.Ok;
+        await LibAwsSigV4Headers.Lib1958.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result, "lib1958");
+        run.Steps.Result = CurlCode.Ok;
+        await LibAwsSigV4Headers.Lib1959.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
+        Assert.AreEqual(LibTestErrorCodes.MajorBad, run.Steps.Result, "lib1959");
         run.Steps.Result = CurlCode.Ok;
         await Lib1960.TestAsync(run.Context, run.Steps, library, CancellationToken.None);
 

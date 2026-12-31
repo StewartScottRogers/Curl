@@ -179,5 +179,17 @@ public sealed partial class TcpConnector
         /// whatever was sent last (curl 8.24.0, BL-7549).
         /// </summary>
         public StrongBox<bool> HoldsDigestNonce { get; init; } = new();
+
+        /// <summary>
+        /// Gets whether the next <c>407</c>, the first CONNECT's, is answered by sending the kept answer once more
+        /// (<see cref="ConnectTarget.ProxyDigestStaysAvailable" />), shared by the redials; the first <c>407</c> ends it (BL-7609).
+        /// </summary>
+        public StrongBox<bool> RepeatsKeptAnswer { get; init; } = new();
+
+        /// <summary>
+        /// Gets the <c>Proxy-Authenticate</c> values of a <c>407</c> whose answer waits for a new connection, shared by the
+        /// redials; empty once a CONNECT is sent again. Left over when connecting again fails (BL-7641).
+        /// </summary>
+        public StrongBox<IReadOnlyList<string>> UnansweredChallenges { get; init; } = new([]);
     }
 }

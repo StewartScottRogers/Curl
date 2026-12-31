@@ -114,10 +114,11 @@ internal sealed class RunningTransferState(
     /// <summary>
     /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
     /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />,
-    /// <see cref="LeftUnperformedForARefusedGroup" />).
+    /// <see cref="LeftUnperformedForARefusedGroup" />, <see cref="SkippedExistingOutputFile" />,
+    /// <see cref="RefusedBeforeItsMethodWasSet" />).
     /// </summary>
     internal bool HasNoConnectionSchemeOrReferer =>
-        NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup;
+        RefusedBeforeItsMethodWasSet || NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup || SkippedExistingOutputFile;
 
     /// <summary>
     /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share
@@ -134,6 +135,12 @@ internal sealed class RunningTransferState(
     internal bool SkippedExistingOutputFile { get; set; }
 
     /// <summary>
+    /// Gets whether <c>-w</c> prints <c>%{xfer_id}</c> -1 because no handle was given the transfer
+    /// (<see cref="NeverAddedAfterEarlyFailure" />, <see cref="SkippedExistingOutputFile" />).
+    /// </summary>
+    internal bool WasNeverGivenToAHandle => NeverAddedAfterEarlyFailure || SkippedExistingOutputFile;
+
+    /// <summary>
     /// Gets or sets whether the transfer ended before curl handed its options to libcurl (a <c>-F</c> or <c>-D</c> file
     /// or an output file that cannot be opened, a URL curl cannot parse), so its report writes no <c>-c</c> jar,
     /// <c>--alt-svc</c> file or <c>--hsts</c> file (BL-6109).
@@ -143,7 +150,8 @@ internal sealed class RunningTransferState(
     /// <summary>
     /// Gets or sets whether curl refused the transfer's URL, or the query appended to it, before it set the URL on its
     /// handle (exit 3, <c>URL rejected: ...</c>): <c>%{url_effective}</c> then prints nothing, as the handle holds no URL
-    /// (curl 8.24.0, measured 2026-12-18, STD-491).
+    /// (curl 8.24.0, measured 2026-12-18, STD-491). Also set for a transfer <c>--skip-existing</c> skipped whose URL
+    /// curl cannot parse as typed, one without a scheme included (BL-7684).
     /// </summary>
     internal bool UrlWasRejected { get; set; }
 

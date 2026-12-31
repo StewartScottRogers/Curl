@@ -90,13 +90,11 @@ internal sealed class SslStreamConnection(
     // The Schannel build's failf writes the text under -v as well (STD-441).
     private async ValueTask<string> AlertReadFailureTextAsync(IOException failure, CancellationToken cancellationToken)
     {
-        var text = TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
-        if (await AlertIsLostToAResetAsync(failure, cancellationToken).ConfigureAwait(false))
-        {
-            return TlsFailureMessages.SchannelAbortedReadFailure;
-        }
-
-        if (MatchesSchannelBuild && text != TlsFailureMessages.SchannelAbortedReadFailure)
+        var text = await AlertIsLostToAResetAsync(failure, cancellationToken).ConfigureAwait(false)
+            ? TlsFailureMessages.SchannelAbortedReadFailure
+            : TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext, IsTls12)!;
+        text = TlsFailureMessages.SchannelReceiveTextAfter(text, _sentAnything);
+        if (MatchesSchannelBuild && !TlsFailureMessages.IsReceiveFailure(text))
         {
             TicketEvents.ReportInfo(text);
         }
@@ -106,21 +104,22 @@ internal sealed class SslStreamConnection(
 
     private async ValueTask<bool> AlertIsLostToAResetAsync(IOException failure, CancellationToken cancellationToken)
     {
-        if (!TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified || IsTls12))
+        if (!TlsFailureMessages.AlertIsLostToAFollowingReset(failure, MatchesSchannelBuild, plaintext.IsSecure, CertificateRequestedBeforeAnyPlaintext, PeerVerified || (IsTls12 && _sentAnything)))
         {
             return false;
         }
 
         // Under -k curl reads as soon as its request is sent, so over TLS 1.2 it loses the alert only to a reset the request
         // has met by then, as from a server that closes with its alert; a later reset leaves it (BL-7601; measured, curl 8.24.0).
+        // With nothing to send, as imaps before its greeting, curl is waiting when the alert comes and reads it (BL-7631).
         return PeerVerified
             ? await transport.EndsInResetAsync(AlertResetWait, Clock, cancellationToken).ConfigureAwait(false)
             : await transport.HasReadAheadMetResetAsync(cancellationToken).ConfigureAwait(false);
     }
 
     // The handler that reports the failed read writes an aborted receive's text under -v itself, then these lines (BL-7601).
-    internal static MissingCloseNotifyException AlertReadFailureOf(string text) =>
-        new(text) { VerboseLines = text == TlsFailureMessages.SchannelAbortedReadFailure ? SchannelReceiveErrorLines : [] };
+    internal static MissingCloseNotifyException AlertReadFailureOf(string text, IOException? readFailure = null) =>
+        new(text) { VerboseLines = TlsFailureMessages.IsReceiveFailure(text) ? SchannelReceiveErrorLines : [], ReadFailure = readFailure };
 
     // A socket error before any plaintext, with a read posted since the handshake as curl's Schannel build has one under
     // -k, is that read's: curl ends with the failed receive even where its request met the reset too, exit 56 (BL-7416;
@@ -182,9 +181,9 @@ internal sealed class SslStreamConnection(
         {
             read = await ReadRecordsAsync(buffer, cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException) when (_requestMetReset && CertificateRequestedBeforeAnyPlaintext)
+        catch (IOException failure) when (_requestMetReset && CertificateRequestedBeforeAnyPlaintext)
         {
-            throw;
+            throw new RequestMetResetException(failure);
         }
         catch (IOException) when (transport.TransportEnded)
         {
@@ -199,11 +198,11 @@ internal sealed class SslStreamConnection(
             TlsFailureMessages.AlertReadFailure(failure, MatchesSchannelBuild, clientCertificate is not null, CertificateRequestedBeforeAnyPlaintext) is not null)
         {
             // MissingCloseNotifyException is the exception whose message the HTTP handler prints as it stands.
-            throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false));
+            throw AlertReadFailureOf(await AlertReadFailureTextAsync(failure, cancellationToken).ConfigureAwait(false), failure);
         }
         catch (IOException failure) when (MetByTheReadAhead(failure) is { } received)
         {
-            throw new MissingCloseNotifyException(received) { VerboseLines = SchannelReceiveErrorLines };
+            throw new MissingCloseNotifyException(received) { VerboseLines = SchannelReceiveErrorLines, ReadFailure = failure };
         }
         catch (IOException failure) when (MatchesSchannelBuild && CurlSocketErrorText.ReceiveFailure(failure, isWindows: true) is not null)
         {
@@ -354,6 +353,9 @@ internal sealed class SslStreamConnection(
 
     private bool _isWriteUnfinished;
 
+    // Whether anything was written, which decides how a refused handshake's lost receive is worded (BL-7631).
+    private bool _sentAnything;
+
     // Verifying the server, curl's Schannel build ends with the send that met the reset of a server that refused the client
     // certificate, exit 55, and reads nothing after it, so a read made for the reason of a failed write gives none (BL-7607).
     private bool _requestMetReset;
@@ -367,6 +369,7 @@ internal sealed class SslStreamConnection(
     {
         cancellationToken.ThrowIfCancellationRequested();
         _isWriteUnfinished = true;
+        _sentAnything = true;
         try
         {
             await sslStream.WriteAsync(buffer, cancellationToken).AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);

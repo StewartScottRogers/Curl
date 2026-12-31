@@ -211,6 +211,22 @@ internal static class TlsFailureMessages
     /// <summary>Gets the Schannel build's exit 56 text for a receive the server's reset aborted.</summary>
     internal static string SchannelAbortedReadFailure => "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionAborted];
 
+    /// <summary>
+    /// Gives the Schannel build's text for a refused handshake's receive on a connection that has or has not sent anything.
+    /// Winsock aborts a connection whose own bytes the server's reset refused; with nothing sent, as when an <c>imaps</c>
+    /// client waits for the greeting, the receive is only reset (measured with curl 8.24.0, BL-7631).
+    /// </summary>
+    /// <param name="text">The text worked out for the failed read.</param>
+    /// <param name="sentAnything">Whether anything was written on the TLS connection.</param>
+    /// <returns><paramref name="text" />, or <c>Recv failure: Connection was reset</c> for an aborted receive with nothing sent.</returns>
+    internal static string SchannelReceiveTextAfter(string text, bool sentAnything) =>
+        !sentAnything && text == SchannelAbortedReadFailure ? "Recv failure: " + SchannelSocketErrorTexts[SocketError.ConnectionReset] : text;
+
+    /// <summary>Tells whether <paramref name="text" /> is a failed receive, which the reader writes under <c>-v</c> itself.</summary>
+    /// <param name="text">The failed read's text.</param>
+    /// <returns><see langword="true" /> for a <c>Recv failure:</c> text.</returns>
+    internal static bool IsReceiveFailure(string text) => text.StartsWith("Recv failure: ", StringComparison.Ordinal);
+
     // DecryptMessage's status as curl prints a failed read: the alert Schannel decrypted is ILLEGAL_MESSAGE, whose own text
     // replaces the system's; a record it could not decrypt, garbage or oversized, is DECRYPT_FAILURE with the system's text
     // (STD-497, measured with curl 8.23.0 against an application data record of 32 and of 0x4801 bytes).

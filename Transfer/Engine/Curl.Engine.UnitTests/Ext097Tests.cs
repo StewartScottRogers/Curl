@@ -112,6 +112,19 @@ public sealed class Ext097Tests
         Assert.AreEqual(timings, recorder.FailedHandshakeTimings);
     }
 
+    [TestMethod]
+    public void RecordFailedHandshake_OtherFailureOverAnOpenTcpConnection_RecordsNothing()
+    {
+        ConnectionEndPointRecorder recorder = new();
+        ConnectResult refusedByProxy = ConnectResult.Failed(CurlExitCode.RecvError, "CONNECT tunnel failed, response 407", new ConnectTimings(1, 2, 3, null))
+            .WithTcpConnectedBeforeFailure(true);
+
+        bool recorded = recorder.RecordFailedHandshake(refusedByProxy);
+
+        Assert.IsFalse(recorded);
+        Assert.IsNull(recorder.FailedHandshakeTimings);
+    }
+
     private static TransferContext ContextFor(string scheme) =>
         new() { Url = CurlUrl.Parse($"{scheme}://127.0.0.1:28950/q"), Output = new MemoryStream() };
 

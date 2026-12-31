@@ -223,6 +223,7 @@ public sealed class HttpResponseBodyReaderTests
         Diagnostics.Assert("BytesWritten", 0L, reader.BytesWritten);
         Assert.AreEqual(CurlExitCode.WriteError, thrown.ExitCode);
         Assert.AreEqual("Failure writing output to destination, passed 16384 returned 0", thrown.Message);
+        CollectionAssert.AreEqual(new[] { thrown.Message }, thrown.InfoLines.ToArray(), "the message is also the -v line");
         Assert.AreEqual(0L, reader.BytesWritten);
     }
 

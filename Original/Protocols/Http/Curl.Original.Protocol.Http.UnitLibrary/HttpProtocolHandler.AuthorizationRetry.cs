@@ -207,6 +207,24 @@ public sealed partial class HttpProtocolHandler
             || (sentNtlmAuthorization && challenges.Any(challenge => challenge.Trim().Equals("NTLM", StringComparison.OrdinalIgnoreCase)));
 
     /// <summary>
+    /// Gives <paramref name="report" /> what a proxy's <c>407</c> with <paramref name="challenges" /> leaves of its Digest
+    /// login for the handle's next transfer. curl's SSPI build keeps the answer's nonce and counts on; its OpenSSL build,
+    /// and either after <c>stale=true</c>, takes the 407's nonce, which the next transfer answers from 1 (measured, BL-7609).
+    /// </summary>
+    private static TransferReport WithRefusedProxyDigest(TransferReport report, ProxyEndpoint? proxy, bool heldNonce, bool keepsRefusedNonce, string[] challenges)
+    {
+        if (!OffersDigest(challenges))
+        {
+            return report;
+        }
+
+        report = report with { ProxyDigestStaysAvailable = SetsAuthProblem(heldNonce, sentNtlmAuthorization: false, challenges) };
+        return report.ProxyDigestAuthorizationSent is not null && proxy is not null && (!keepsRefusedNonce || HttpDigestStaleChallenge.IsOfferedIn(challenges))
+            ? report with { ProxyDigestAuthorizationSent = null, ProxyChallengesLeftUnanswered = new UnansweredProxyChallenges(proxy.Host, proxy.Port, challenges) }
+            : report;
+    }
+
+    /// <summary>
     /// Makes the <c>Authorization</c> value <paramref name="plan" /> sent as
     /// <see cref="IHttpAuthenticator.RepeatAuthorization" /> sends it again, so a Digest answer
     /// counts its nonce on as in curl 8.21.0 (BL-869); <see langword="null" /> when it sent none.
@@ -248,8 +266,24 @@ public sealed partial class HttpProtocolHandler
     /// <exception cref="HttpTransferException">The authenticator fails the transfer (<see cref="HttpAuthenticationFailedException" />).</exception>
     private ValueTask<string?> RetryProxyAuthorizationAsync(HttpRequestPlan plan, HttpResponseHead head, string? sent, bool bodyUnread, ITransferEvents events, CancellationToken cancellationToken) =>
         plan.ProxyAuthRequest is { } proxyRequest && MayRetry(plan, head, 407, bodyUnread)
-            ? AnswerChallengesAsync(proxyRequest with { Events = events }, sent, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
+            ? RepeatsKeptProxyDigestAnswer(plan, head)
+                ? ValueTask.FromResult<string?>(Authenticator.RepeatAuthorization(proxyRequest, plan.ProxyAuthorization!))
+                : AnswerChallengesAsync(proxyRequest with { Events = events }, sent, plan.ProxyAuthorizationAnswersChallenge, ValuesOf(head, "Proxy-Authenticate"), cancellationToken)
             : ValueTask.FromResult<string?>(null);
+
+    /// <summary>
+    /// Decides whether a 407 to a first request that sent the proxy a kept Digest answer is answered by sending it again,
+    /// counted on: the previous transfer ended refused (<see cref="HttpRequestOptions.ProxyDigestStaysAvailable" />) and the
+    /// 407 offers Digest. curl 8.24.0 does so in each <c>--retry</c> attempt after a refused one, on Windows and on Linux, and
+    /// keeps the nonce it sent whatever this 407 names (measured, BL-7609 Notes).
+    /// </summary>
+    private static bool RepeatsKeptProxyDigestAnswer(HttpRequestPlan plan, HttpResponseHead head) =>
+        plan.ProxyAuthorizationIsKept
+            && plan.Options.ProxyDigestStaysAvailable
+            && plan.RedirectsFollowed == 0
+            && SchemeOfAuthorization(plan.ProxyAuthorization) == HttpAuthSchemes.Digest
+            && OffersDigest(ValuesOf(head, "Proxy-Authenticate"))
+            && !RenewsStaleDigest(plan.ProxyAuthorization!, ValuesOf(head, "Proxy-Authenticate"));
 
     /// <summary>
     /// Asks the authenticator to answer <paramref name="challenges" /> for

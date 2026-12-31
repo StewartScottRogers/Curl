@@ -36,15 +36,24 @@ public sealed class HttpProxyTunnelResetAfterJunkTests
         Assert.IsTrue(result.Head.IsEmpty);
     }
 
+    // BL-7636: curl 8.24.0 says Recv failure for a reset wherever in the head it comes, and keeps only the lines it had
+    // taken, those a byte that folds onto nothing has followed (measured on Windows and Linux, sent at once and after 500 ms).
     [TestMethod]
-    public async Task ReadReplyAsync_WhenTheConnectionResetsAfterTheFirstLineEnded_StillReturnsProxyConnectAborted()
+    [DataRow("HTTP/1.1 200 OK\r\n", 0, "")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n", 200, "HTTP/1.1 200 OK\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b", 200, "HTTP/1.1 200 OK\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\n b\r\n", 200, "HTTP/1.1 200 OK\r\n")]
+    [DataRow("HTTP/1.1 200 OK\r\nX: a\r\nY: b", 200, "HTTP/1.1 200 OK\r\nX: a\r\n")]
+    public async Task ReadReplyAsync_WhenTheConnectionResetsAfterTheFirstLineEnded_ReturnsTheRecvFailureAndTheLinesTaken(string reply, int statusCode, string head)
     {
-        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nA: b")) { ExceptionAfterScript = ResetFailure() };
+        var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(reply)) { ExceptionAfterScript = ResetFailure() };
 
         var result = await HttpProxyTunnel.ReadReplyAsync(connection, CancellationToken.None);
 
         Assert.AreEqual(CurlExitCode.RecvError, result.FailureExitCode);
-        Assert.AreEqual("Proxy CONNECT aborted", result.FailureMessage);
+        Assert.AreEqual(CurlSocketErrorText.ReceiveFailure(ResetFailure()), result.FailureMessage);
+        Assert.AreEqual(head, Encoding.Latin1.GetString(result.Head.Span));
+        Assert.AreEqual(statusCode, result.StatusCode);
     }
 
     [TestMethod]

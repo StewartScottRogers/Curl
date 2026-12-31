@@ -120,8 +120,11 @@ public sealed class CurlCommandRunnerParallelFailEarlyReportTests
         AssertRun(exitCode, "x=0 c=0 n=0 e=7 s=[http]\nx=-1 c=-1 n=0 e=7 s=[]\n", http, "/1");
     }
 
+    // Measured with curl 8.24.0: a URL typed without a scheme has no %{url_effective} on this line (BL-7687).
     [TestMethod]
-    public async Task RunAsync_TheTransferSetUp_PrintsItsUrlAsGivenItsOutputFileAndNoReferer()
+    [DataRow("u2.invalid/2", "ue=[]", "uh=[]", DisplayName = "no scheme")]
+    [DataRow("http://u2.invalid/2", "ue=[http://u2.invalid/2]", "uh=[u2.invalid]", DisplayName = "scheme typed")]
+    public async Task RunAsync_TheTransferSetUp_PrintsItsUrlAsGivenItsOutputFileAndNoReferer(string url, string effective, string host)
     {
         HeldTransferHandler http = new();
         const string UrlTemplate =
@@ -129,12 +132,12 @@ public sealed class CurlCommandRunnerParallelFailEarlyReportTests
 
         Task<int> run = RunAsync(
             http,
-            ["-Z", "--fail-early", "--parallel-max", "1", "-s", "-e", "http://r/", "-w", UrlTemplate, "-o", "a.out", "http://h/1", "-o", "b.out", "u2.invalid/2"]);
+            ["-Z", "--fail-early", "--parallel-max", "1", "-s", "-e", "http://r/", "-w", UrlTemplate, "-o", "a.out", "http://h/1", "-o", "b.out", url]);
         await http.WhenStartedAsync("/1");
         http.Fail("/1", CurlExitCode.CouldntConnect, CouldNotConnect);
 
         int exitCode = await run;
-        string skipped = "1 u=[u2.invalid/2] ue=[u2.invalid/2] f=[b.out] ref=[] us=[http] uh=[u2.invalid] m=[Could not connect to server]\n";
+        string skipped = $"1 u=[{url}] {effective} f=[b.out] ref=[] us=[http] {host} m=[Could not connect to server]\n";
         string actual = Lf(standardOutput.Text);
         Diagnostics.Diff("last line", skipped, actual[(actual.IndexOf('\n', StringComparison.Ordinal) + 1)..]);
         Assert.AreEqual(7, exitCode);

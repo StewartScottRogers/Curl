@@ -121,6 +121,12 @@ internal sealed class HttpTransferException(CurlExitCode exitCode, string messag
     internal long OsErrno { get; init; }
 
     /// <summary>
+    /// Gets or sets the <c>-v</c> lines curl writes after the line of a body's failure: the chunked decoder's own
+    /// for anything that failed beneath it (BL-7668) and zlib's end of stream (BL-7676); empty by default.
+    /// </summary>
+    internal IReadOnlyList<string> LinesAfterBodyFailure { get; set; } = [];
+
+    /// <summary>
     /// Builds a failure whose <paramref name="message" /> curl's <c>failf</c> also writes as a <c>-v</c> line (STD-453).
     /// </summary>
     /// <param name="exitCode">The curl exit code the transfer reports.</param>

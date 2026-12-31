@@ -33,7 +33,7 @@ public sealed partial class HttpProtocolHandler
         ConnectTarget urlTarget = TargetOf(plan.Context.Url);
         ConnectTarget target = plan.ForwardProxy is { } proxy
             ? new ConnectTarget(proxy.Host, proxy.Port, proxy.Kind == ProxyKind.Https) { IsForwardProxy = true, ForwardProxy = proxy, ApplicationProtocols = ForwardProxyApplicationProtocols(plan, proxy) }
-            : urlTarget with
+            : WithKeptProxyLogin(urlTarget, plan) with
             {
                 Proxy = plan.Options.ForwardProxy,
                 SpeaksHttp = true,
@@ -50,6 +50,25 @@ public sealed partial class HttpProtocolHandler
             AllowsNegotiate = (plan.AuthRequest.AllowedSchemes & HttpAuthSchemes.Negotiate) != 0,
         };
     }
+
+    // Gives a tunnelled target what an earlier transfer kept of its proxy login, for this transfer's own first URL: a hop
+    // after a redirect carries none of it (BL-7609).
+    private static ConnectTarget WithKeptProxyLogin(ConnectTarget target, HttpRequestPlan plan) =>
+        plan.RedirectsFollowed != 0
+            ? target
+            : target with
+            {
+                ProxyAuthorizationKept = plan.Options.KeptProxyDigestAuthorization,
+                ProxyChallengesKept = KeptTunnelChallengesOf(plan.Options),
+                ProxyDigestStaysAvailable = plan.Options.ProxyDigestStaysAvailable,
+            };
+
+    // The challenges an earlier transfer kept, for the proxy that made them and no other (BL-7609).
+    private static IReadOnlyList<string> KeptTunnelChallengesOf(HttpRequestOptions options) =>
+        options.KeptProxyChallenges is { } kept && options.ForwardProxy is { } proxy
+            && string.Equals(kept.Host, proxy.Host, StringComparison.OrdinalIgnoreCase) && kept.Port == proxy.Port
+            ? kept.Challenges
+            : [];
 
     // A copy for each target built: the connector writes curl's Alt-svc line once for each route object, so once for the
     // QUIC and TCP attempts of one connect and again for a later connect (BL-7393).

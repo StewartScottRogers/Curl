@@ -174,8 +174,34 @@ internal sealed class HttpContentCodingDecoder(HttpContentCoding coding) : IDisp
         {
             HttpContentCoding.Brotli => DecodeBrotli(encoded),
             HttpContentCoding.Zstandard => DecodeZstandard(encoded),
-            _ => DecodeDeflate(encoded),
+            _ => NamingTheEndedStream(DecodeDeflate(encoded)),
         };
+    }
+
+    /// <summary>
+    /// Passes <paramref name="pieces" /> on; a failure zlib words also names the coding's stream as ended before
+    /// completion in a later <c>-v</c> line, as curl 8.24.0 does (measured, BL-7676).
+    /// </summary>
+    private IEnumerable<ReadOnlyMemory<byte>> NamingTheEndedStream(IEnumerable<ReadOnlyMemory<byte>> pieces)
+    {
+        using IEnumerator<ReadOnlyMemory<byte>> reader = pieces.GetEnumerator();
+        while (MoveNextNamingTheEndedStream(reader))
+        {
+            yield return reader.Current;
+        }
+    }
+
+    private bool MoveNextNamingTheEndedStream(IEnumerator<ReadOnlyMemory<byte>> reader)
+    {
+        try
+        {
+            return reader.MoveNext();
+        }
+        catch (HttpTransferException failure) when (HttpTransferMessages.IsContentUnencodingError(failure.Message))
+        {
+            failure.LinesAfterBodyFailure = [EndedBeforeCompletionMessages[coding]];
+            throw;
+        }
     }
 
     /// <summary>

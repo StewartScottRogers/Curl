@@ -40,7 +40,8 @@ public static class UploadUrl
     /// its path is absent or ends in <c>/</c>, returns the URL with the base name of
     /// <paramref name="uploadFile"/> (the text after its last <c>/</c> or <c>\</c>),
     /// percent-encoded as UTF-8 on every platform (BL-4928, ADR-1542), appended to the path; an absent path becomes <c>/</c>,
-    /// an empty <c>?</c> is dropped, and a fragment is kept after the appended name.
+    /// an empty <c>?</c> is dropped, and a fragment is kept after the appended name. The path's own percent-escapes
+    /// then take upper-case hex digits, as curl 8.24.0 writes a path it rewrote (BL-7686).
     /// Returns <paramref name="url"/> unchanged when the upload is from standard input, for a <c>syslog:</c> or
     /// <c>syslogs:</c> URL (ADR-1972),
     /// when the query is non-empty, or when the path already names a file. The URL is
@@ -75,7 +76,7 @@ public static class UploadUrl
         string directoryPath = path.Length == 0 ? "/" : path;
         return string.Concat(
             url[..parts.PathStart],
-            directoryPath,
+            WithUpperCaseEscapes(directoryPath),
             EscapeBaseName(BaseName(uploadFile)),
             url[parts.FragmentStart..]);
     }
@@ -84,6 +85,21 @@ public static class UploadUrl
     private static bool NamesNoFileToAppend(string url, string uploadFile) =>
         IsStandardInput(uploadFile) ||
         url.StartsWith("syslog:", StringComparison.OrdinalIgnoreCase) || url.StartsWith("syslogs:", StringComparison.OrdinalIgnoreCase);
+
+    private static string WithUpperCaseEscapes(string path)
+    {
+        char[] characters = path.ToCharArray();
+        for (int index = 0; index + 2 < characters.Length; index++)
+        {
+            if (characters[index] == '%' && char.IsAsciiHexDigit(characters[index + 1]) && char.IsAsciiHexDigit(characters[index + 2]))
+            {
+                characters[index + 1] = char.ToUpperInvariant(characters[index + 1]);
+                characters[index + 2] = char.ToUpperInvariant(characters[index + 2]);
+            }
+        }
+
+        return new string(characters);
+    }
 
     private static string BaseName(string uploadFile) =>
         uploadFile[(uploadFile.LastIndexOfAny(['/', '\\']) + 1)..];

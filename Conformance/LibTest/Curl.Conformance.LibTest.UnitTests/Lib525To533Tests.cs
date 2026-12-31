@@ -254,6 +254,39 @@ public sealed class Lib533Tests
     }
 
     [TestMethod]
+    public async Task RunAsync_ASelectThatFails_StopsWithNoFurtherPerform()
+    {
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () => performs++;
+        engine.Multi.PerformResults.Enqueue((CurlMultiCode.Ok, 1));
+        engine.Multi.WaitResult = (CurlMultiCode.BadHandle, 0);
+        var run = new PortRun(engine, 533, "http://x/533", "http://x/5330002");
+
+        LibTestResult result = await new Lib533(TimeProvider.System).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)LibTestErrorCodes.Select, result.ExitCode);
+        Assert.AreEqual(1, performs);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_TheTestTimeoutPassingInAWorkingSelect_StopsWithNoFurtherPerform()
+    {
+        var time = new ManualTimeProvider(DateTimeOffset.UnixEpoch);
+        var engine = new FakeCurlEngine();
+        int performs = 0;
+        engine.Multi.Performing = () => performs++;
+        engine.Multi.PerformResult = (CurlMultiCode.Ok, 1);
+        engine.Multi.Waiting = () => time.Advance(TimeSpan.FromSeconds(61));
+        var run = new PortRun(engine, 533, "http://x/533", "http://x/5330002");
+
+        LibTestResult result = await new Lib533(time).RunAsync(run.Context, CancellationToken.None);
+
+        Assert.AreEqual((int)LibTestErrorCodes.RunsForever, result.ExitCode);
+        Assert.AreEqual(1, performs);
+    }
+
+    [TestMethod]
     public async Task TestAsync_ACleanedUpLibraryFailsEasyInit_AndOneCleanedUpAfterItFailsMultiInit()
     {
         var cleaned = new PortRun(null, 533, "http://x/");

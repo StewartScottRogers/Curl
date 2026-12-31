@@ -1,6 +1,7 @@
 # Curl.Extended.Protocol.Memcached.UnitLibrary: how it works
 
-- `Url/MemcachedUrlCommand` reads the URL's path and query into one command, or nothing (exit 3).
+- `Url/MemcachedUrlCommand` reads the URL's path and query into one command, or a refusal (exit 3) that names the bad key, number or query key;
+  a path that names no command with its number of segments gives `No memcached command found in the URL`.
   `MemcachedCommandShape` is the table of commands: what each takes and how its reply is laid out.
 - `Wire/MemcachedRequestEncoding` writes the request. `MemcachedReplyReader` reads lines and data blocks off a
   connection; `MemcachedReply` reads one command's reply and gives what is written, or throws

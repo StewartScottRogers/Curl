@@ -35,7 +35,7 @@ public sealed class PushedBytesConnection : IConnection
     private readonly List<(int Count, TaskCompletionSource Reached)> readWaiters = [];
 
     /// <inheritdoc />
-    public bool IsSecure => false;
+    public bool IsSecure { get; init; }
 
     /// <inheritdoc />
     public EndPoint? RemoteEndPoint => null;

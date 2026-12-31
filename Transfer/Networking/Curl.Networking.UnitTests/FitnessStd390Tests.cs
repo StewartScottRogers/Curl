@@ -48,6 +48,8 @@ public sealed class FitnessStd390Tests
 
         Diagnostics.Assert("mapped", true, destination.IsMapped);
         Assert.IsTrue(destination.IsMapped);
+        Assert.AreEqual("127.0.0.1", destination.Host);
+        Assert.AreEqual(9, destination.Port);
     }
 
     [TestMethod]

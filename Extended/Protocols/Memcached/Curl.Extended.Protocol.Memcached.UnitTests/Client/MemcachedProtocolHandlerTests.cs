@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text;
+using Curl.Extension.Abstractions;
+using Curl.Extension.Abstractions.Transfer;
 using Curl.Protocol.Abstractions;
 
 namespace Curl.Extended.Protocol.Memcached.Client;
@@ -76,6 +78,30 @@ public sealed class MemcachedProtocolHandlerTests
 
         Assert.AreEqual(exitCode, result.ExitCode, result.ErrorMessage);
         Assert.HasCount(connects, connector.Targets);
+    }
+
+    [TestMethod]
+    public void The_request_options_understood_are_data_and_upload()
+    {
+        var handler = new MemcachedProtocolHandler(new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(string.Empty))));
+
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile, handler.UnderstoodRequestOptions);
+    }
+
+    [TestMethod]
+    [DataRow("memcached://cache/set/a%0d%0adelete%20k", "The memcached key in the URL is not 1 to 250 bytes without spaces or control characters")]
+    [DataRow("memcached://cache/set/k?exptime=99999999999", "The value of the memcached query key exptime is not a whole number from -2147483648 to 2147483647")]
+    [DataRow("memcached://cache/set/k?nosuch=1", "The memcached command set takes no query key 'nosuch'")]
+    [DataRow("memcached://cache/get/k?flags=abc", "The memcached command get takes no query key 'flags'")]
+    [DataRow("memcached://cache/fetch/k", "No memcached command found in the URL")]
+    public async Task A_bad_URL_is_refused_naming_what_is_wrong_with_nothing_sent(string url, string message)
+    {
+        var connector = new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(string.Empty)));
+
+        TransferResult result = await ExecuteAsync(connector, new TransferContext { Url = CurlUrl.Parse(url), Output = new MemoryStream() });
+
+        Assert.AreEqual((CurlExitCode.UrlMalformat, message), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(connector.Targets);
     }
 
     [TestMethod]

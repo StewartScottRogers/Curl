@@ -123,6 +123,28 @@ public sealed partial class HttpProtocolHandlerTests
         StringAssert.StartsWith(Latin1(connection.Written), "POST /post HTTP/1.1\r\n");
     }
 
+    [TestMethod]
+    public async Task ExecuteAsync_VerboseResumedFileUpload_SaysTheRefusalAndLeavesTheConnectionIntact()
+    {
+        // curl 8.24.0 -v -C 3 -T file (BL-7675).
+        RecordingTransferEvents events = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("http://127.0.0.1:18364/up"),
+            Output = new MemoryStream(),
+            Upload = ResumeUploadFileStream(),
+            ResumeFrom = 3,
+            Events = events,
+            TimeProvider = TimeProvider.System,
+        };
+
+        await Handler(QueueConnector.For(Connection(EmptyOk, 65536))).ExecuteAsync(context);
+
+        CollectionAssert.IsSubsetOf(
+            new[] { "HTTP upload cannot be resumed", "Connection #0 to host 127.0.0.1:18364 left intact" },
+            events.Info);
+    }
+
     private static MemoryStream ResumeUploadFileStream() => new(Encoding.Latin1.GetBytes(ResumeUploadFile));
 
     private TransferContext ResumedUploadContext(string url, Stream upload, long resumeFrom, TimeProvider? time = null, HttpRequestOptions? http = null)

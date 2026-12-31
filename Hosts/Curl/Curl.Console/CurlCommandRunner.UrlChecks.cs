@@ -68,9 +68,15 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     private static TransferResult? MalformedResolveFailure(CommandLineOptions options, ITransferEvents events)
     {
-        if (ResolveParseErrorOf(options) is not { } parseError)
+        ResolveOverrides overrides = ResolveOverridesOf(options);
+        if (overrides.ParseError is not { } parseError)
         {
             return null;
+        }
+
+        if (overrides.IllegalAddress is { } address)
+        {
+            events.ReportInfo($"Resolve IP address '{address}' found is illegal");
         }
 
         events.ReportInfo(parseError);
@@ -78,8 +84,10 @@ internal sealed partial class CurlCommandRunner
     }
 
     /// <summary>curl's message for the first malformed <c>--resolve</c> entry, or <see langword="null" /> when every entry parses.</summary>
-    private static string? ResolveParseErrorOf(CommandLineOptions options) =>
-        ResolveOverrides.Parse(EasyOptionsFromCommandLine.NetworkOf(options).Resolve).ParseError;
+    private static string? ResolveParseErrorOf(CommandLineOptions options) => ResolveOverridesOf(options).ParseError;
+
+    private static ResolveOverrides ResolveOverridesOf(CommandLineOptions options) =>
+        ResolveOverrides.Parse(EasyOptionsFromCommandLine.NetworkOf(options).Resolve);
 
     /// <summary>
     /// The failure curl ends the run with when <c>-G</c> / <c>--url-query</c> asks for a query, even an empty one, and its URL

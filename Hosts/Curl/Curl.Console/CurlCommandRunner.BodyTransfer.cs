@@ -39,9 +39,8 @@ internal sealed partial class CurlCommandRunner
     /// <param name="upload">The <c>-T</c> source, or <see langword="null" /> without <c>-T</c>.</param>
     /// <returns>
     /// The transfer's result; <see cref="CannotCreateDirectoryFailure" />, with nothing
-    /// transferred, when a <c>--create-dirs</c> directory cannot be created; a success with
-    /// nothing transferred when <c>--skip-existing</c> finds the output file already there
-    /// (<see cref="SkipExistingOutputFileAsync" />). Both are decided before the proxy is chosen.
+    /// transferred, when a <c>--create-dirs</c> directory cannot be created, decided before the proxy
+    /// is chosen.
     /// </returns>
     private async Task<TransferResult> TransferWithBodyAsync(
         RedirectFollower follower,
@@ -58,7 +57,7 @@ internal sealed partial class CurlCommandRunner
         EasyTransferOptions transferOptions = TransferOptionsOf(options, upload);
         string? outputFile = ResolveOutputFile(options, transfer, url);
         if (outputFile is not null
-            && await CreateOutputDirectoriesOrSkipAsync(options, outputFile).ConfigureAwait(false) is { } unstarted)
+            && await CreateOutputDirectoriesAsync(options, outputFile).ConfigureAwait(false) is { } unstarted)
         {
             return unstarted;
         }

@@ -94,6 +94,7 @@ public sealed partial class TcpConnector
         var destination = DestinationOf(target);
         if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
         {
+            ReportIllegalResolveAddress(target.Events);
             return ValueTask.FromResult<(QuicDialRequest?, MultiplexedConnectResult?)>((null, MultiplexedConnectResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError)));
         }
 

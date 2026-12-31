@@ -51,9 +51,11 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="Ciphers">
 /// curl's <c>--ciphers</c> value, verbatim: the TLS 1.2-and-below suites to offer. The
-/// Schannel build refuses any value with exit 59; the OpenSSL build offers the suites it
-/// names, by IANA or OpenSSL name, as ADR-0011 decides (<see cref="OpenSslCipherSuites" />).
-/// <see langword="null" /> leaves the choice to the platform.
+/// Schannel build reads it as <c>ALG_ID</c> entries (ADR-0896, <see cref="SchannelAlgorithmList" />):
+/// an entry naming no algorithm is exit 59, a list of algorithms Schannel accepts none of is
+/// exit 35, and otherwise only the suites the named algorithms allow are offered. The OpenSSL
+/// build offers the suites it names, by IANA or OpenSSL name, as ADR-0011 decides
+/// (<see cref="OpenSslCipherSuites" />). <see langword="null" /> leaves the choice to the platform.
 /// </param>
 /// <param name="Tls13Ciphers">
 /// curl's <c>--tls13-ciphers</c> value, verbatim: the TLS 1.3 suites to offer. The Schannel
@@ -116,7 +118,9 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="AllowEarlyData">
 /// <see langword="true" /> for curl's <c>--tls-earlydata</c>: send TLS 1.3 early data on a resumed
-/// session. ADR-0151 gives it to the hand-built client (BL-710); neither provider applies it yet.
+/// session. <see cref="TlsClientRouting" /> sends a connection with it to
+/// <see cref="HandBuiltTlsProvider" />, which sends the first write as early data when the resumed
+/// session's ticket allows early data and the connection offers that session's ALPN protocol (BL-1105).
 /// </param>
 /// <param name="Ech">
 /// curl's <c>--ech</c> mode, verbatim (<c>false</c>, <c>grease</c>, <c>true</c> or <c>hard</c>);

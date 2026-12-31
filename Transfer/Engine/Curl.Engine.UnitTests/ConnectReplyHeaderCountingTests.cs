@@ -84,6 +84,18 @@ public sealed class ConnectReplyHeaderCountingTests
     }
 
     [TestMethod]
+    [DataRow(true, 4)]
+    [DataRow(false, 0)]
+    public async Task ExecuteAsync_HandlerSaysALaterConnectReplyReplacedTheHeaders_KeepsTheEarlierCountWhenSuppressed(bool suppresses, int expected)
+    {
+        TransferReport own = new() { ProxyConnectResponseCode = 403, HeaderSize = 44, FollowedHeaderCount = 4, ConnectReplyReplacedFollowedHeaders = true };
+
+        TransferResult result = await TransferAsync("http", Refused(403, 0, 44), serverLine: null, suppresses, own);
+
+        AssertReply(result, 403, expected, 44);
+    }
+
+    [TestMethod]
     [DataRow(0, 2)]
     [DataRow(200, 0)]
     public async Task ExecuteAsync_ServerSentAStatusLineAndNoHeader_CountsTheReplysLinesNoMore(int responseCode, int expected)

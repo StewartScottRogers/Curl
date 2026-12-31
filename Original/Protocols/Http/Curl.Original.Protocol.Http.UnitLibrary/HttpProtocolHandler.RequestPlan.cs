@@ -87,6 +87,12 @@ public sealed partial class HttpProtocolHandler
         public bool ProxyAuthorizationAnswersChallenge { get; init; }
 
         /// <summary>
+        /// Gets a value indicating whether <see cref="ProxyAuthorization" /> is what the handle's previous transfer kept for the
+        /// proxy. Only the transfer's first request has it: no plan made from that one does (BL-7609).
+        /// </summary>
+        public bool ProxyAuthorizationIsKept { get; init; }
+
+        /// <summary>
         /// Gets the <c>-v</c> lines the authenticator reported while it made the
         /// <see cref="ProxyAuthorization" /> value before any challenge, written just before
         /// <c>Proxy auth using ...</c> each time that value is sent, as curl 8.21.0 writes a
@@ -285,19 +291,20 @@ public sealed partial class HttpProtocolHandler
         /// <param name="keptProxyAuthorization">The <c>Proxy-Authorization</c> value the retry keeps.</param>
         /// <returns>The retry's plan.</returns>
         public HttpRequestPlan WithAuthorizationFailure(HttpTransferException failure, IReadOnlyList<string> infoLines, string? keptProxyAuthorization) =>
-            With(Framing, authorization: null, SentOnFreshConnection, RedirectsFollowed, authorizationAnswersChallenge: true, keptProxyAuthorization, ProxyAuthorizationAnswersChallenge, infoLines, failure);
+            With(Framing, authorization: null, SentOnFreshConnection, RedirectsFollowed + 1, authorizationAnswersChallenge: true, keptProxyAuthorization, ProxyAuthorizationAnswersChallenge, infoLines, failure);
 
         /// <summary>
         /// Makes the retry that answers a 407 the authenticator refused to answer: it writes
         /// <paramref name="infoLines" /> and then fails with <paramref name="failure" /> before it
-        /// is sent (<see cref="AuthorizationFailure" />, BL-7147).
+        /// is sent (<see cref="AuthorizationFailure" />, BL-7147). Like a retry that is sent, it counts in
+        /// <c>%{num_redirects}</c> (curl 8.22.0, Schannel, BL-7674).
         /// </summary>
         /// <param name="failure">The refusal the retry fails with.</param>
         /// <param name="infoLines">The lines the authenticator reported while it refused, written just before the failure.</param>
         /// <param name="keptAuthorization">The <c>Authorization</c> value the retry keeps.</param>
         /// <returns>The retry's plan.</returns>
         public HttpRequestPlan WithProxyAuthorizationFailure(HttpTransferException failure, IReadOnlyList<string> infoLines, string? keptAuthorization) =>
-            With(Framing, keptAuthorization, SentOnFreshConnection, RedirectsFollowed, AuthorizationAnswersChallenge, proxyAuthorization: null, proxyAuthorizationAnswersChallenge: true, infoLines, failure);
+            With(Framing, keptAuthorization, SentOnFreshConnection, RedirectsFollowed + 1, AuthorizationAnswersChallenge, proxyAuthorization: null, proxyAuthorizationAnswersChallenge: true, infoLines, failure);
 
         /// <summary>
         /// Makes the same request sent with <paramref name="proxyAuthorization" /> instead, in

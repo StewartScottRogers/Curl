@@ -74,6 +74,19 @@
     Use it to make a hop take a known time, as when measuring how -m counts across a
     followed redirect.
 
+.PARAMETER ServeConcurrently
+    Serve every connection curl opens at the same time, instead of one after another, as when
+    a -Z run opens a second connection while the first still waits for its answer (BL-7642).
+    Requests are answered with the Response entries in the order they arrive, over all
+    connections (the last repeats), each request taken to end at its header block; connections
+    stay open until curl closes them. request.bin holds the connections in the order curl
+    opened them, and transcript.txt says which connection each request arrived on. HTTP mode
+    over cleartext only.
+
+.PARAMETER ConcurrentAnswerDelayMilliseconds
+    With ServeConcurrently, how long after each request its answer is sent: one entry per
+    request in arrival order, the last repeating. Default 0.
+
 .PARAMETER Reset
     Instead of reading a request and answering it, reset each connection as soon as it
     is accepted: the socket closes with a zero linger time, so Windows sends a TCP RST
@@ -90,8 +103,10 @@
 .PARAMETER RefuseAfterConnection
     After serving this many connections, stop listening for RefuseMilliseconds and then
     listen again, so a connect curl makes meanwhile is refused, as for a --retry attempt
-    that cannot connect (BL-7591). HTTP mode only; give Port, and have curl connect again
-    afterwards, or the script waits for a connection that never comes.
+    that cannot connect (BL-7591). Listening stops before the last of those connections is
+    answered, so curl's reconnect on reading that answer is refused too (BL-7641). HTTP mode
+    only; give Port, and have curl connect again afterwards, or the script waits for a
+    connection that never comes.
 
 .PARAMETER RefuseMilliseconds
     How long RefuseAfterConnection stops listening. Default 6000.
@@ -113,6 +128,14 @@
     answered, each with the response after the one before it (the last repeats), so a
     later URL or -:/--next option group can reuse the connection (BL-754). Default 0:
     what arrives is only recorded.
+
+.PARAMETER TlsRequestClientCertificate
+    With -Tls in HTTP mode, ask curl for a client certificate in the TLS 1.2 handshake and accept any it sends, as for a
+    server that refuses a request after a certificate request (BL-7638).
+
+.PARAMETER ResetWithoutDraining
+    With RespondAfterBodyBytes, reset the connection right after the response, leaving what curl still sends unread, so
+    its next write fails with the response still waiting (BL-7638).
 
 .PARAMETER RespondAfterBodyBytes
     Instead of reading the whole request, send the response as soon as the header block
@@ -812,8 +835,12 @@ param(
     [Parameter(Mandatory = $true)] [string] $OutDirectory,
     [ValidateRange(1, 1000)] [int] $Connections = 1,
     [ValidateRange(0, 600000)] [int] $ResponseDelayMilliseconds = 0,
+    [switch] $ServeConcurrently,
+    [int[]] $ConcurrentAnswerDelayMilliseconds = @(0),
     [switch] $Reset,
     [switch] $ResetAfterResponse,
+    [switch] $TlsRequestClientCertificate,
+    [switch] $ResetWithoutDraining,
     [switch] $HalfCloseAfterResponse,
     [ValidateRange(0, 1000)] [int] $RefuseAfterConnection = 0,
     [ValidateRange(1, 600000)] [int] $RefuseMilliseconds = 6000,
@@ -995,7 +1022,7 @@ $readSizes = [System.Collections.Generic.List[string]]::new()
 # The server runs in its own runspace so curl can run in this one. It returns one
 # byte array per connection served.
 $serveConnections = {
-    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes)
+    param($Listener, $ResponseBytes, [int] $ConnectionCount, [int] $DelayMilliseconds, [bool] $ResetConnections, [int] $EarlyResponseBodyBytes, $TlsCertificate, [int] $HoldOpen, [bool] $CloseNotify, [int] $AnswerHeld, [bool] $ResetAfterAnswer, [bool] $HalfClose, [int] $RequestRead, [int] $RefuseAfter, [int] $RefuseFor, [System.Collections.Generic.List[string]] $ReadSizes, [bool] $AskForClientCertificate, [bool] $ResetUnread)
 
     Set-StrictMode -Version Latest
     $ErrorActionPreference = 'Stop'
@@ -1043,10 +1070,11 @@ $serveConnections = {
         try {
             $stream = $client.GetStream()
             if ($null -ne $TlsCertificate) {
-                $stream = New-Object System.Net.Security.SslStream($stream, $false)
+                $acceptAnyCertificate = if ($AskForClientCertificate) { [System.Net.Security.RemoteCertificateValidationCallback] { $true } } else { $null }
+                $stream = New-Object System.Net.Security.SslStream($stream, $false, $acceptAnyCertificate)
                 $stream.ReadTimeout = 5000
                 try {
-                    $stream.AuthenticateAsServer($TlsCertificate, $false, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+                    $stream.AuthenticateAsServer($TlsCertificate, $AskForClientCertificate, [System.Security.Authentication.SslProtocols]::Tls12, $false)
                 } catch {
                     # curl refused the certificate or hung up mid-handshake: nothing was sent.
                     $requests.Add([byte[]] @())
@@ -1068,11 +1096,18 @@ $serveConnections = {
             }
             if ($DelayMilliseconds -gt 0) { [System.Threading.Thread]::Sleep($DelayMilliseconds) }
             [byte[]] $response = $ResponseBytes[[Math]::Min($served, $ResponseBytes.Count - 1)]
+            # Stopped before the answer: curl can reconnect as soon as it reads it, and must be refused (BL-7641).
+            if ($RefuseAfter -gt 0 -and $served -eq $RefuseAfter - 1) { $Listener.Stop() }
             try {
                 $stream.Write($response, 0, $response.Length)
                 $stream.Flush()
             } catch [System.IO.IOException] {
                 # curl already closed its end; the request is still worth recording.
+            }
+            if ($ResetUnread) {
+                $requests.Add($received.ToArray())
+                $client.Client.Close(0)
+                continue
             }
             if ($EarlyResponseBodyBytes -ge 0) {
                 # Answered mid-body: record whatever curl goes on sending until it stops.
@@ -1122,6 +1157,69 @@ $serveConnections = {
             if ($ResetAfterAnswer) { $client.Client.Close(0) }
             $client.Close()
         }
+    }
+    return , $requests.ToArray()
+}
+
+# -ServeConcurrently: one loop over every open connection, so one that waits for its answer
+# holds up no other. It returns the bytes of each connection in the order they were opened.
+$serveConcurrentConnections = {
+    param($Listener, $ResponseBytes, [int[]] $AnswerDelays, [System.Text.StringBuilder] $Transcript)
+
+    Set-StrictMode -Version Latest
+    $ErrorActionPreference = 'Stop'
+    $latin1 = [System.Text.Encoding]::GetEncoding(28591)
+    $connections = New-Object System.Collections.Generic.List[object]
+    $buffer = New-Object byte[] 65536
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+    $answered = 0
+    while ($true) {
+        try {
+            while ($Listener.Pending()) {
+                $connections.Add([pscustomobject] @{ Client = $Listener.AcceptTcpClient(); Received = New-Object System.IO.MemoryStream; Start = 0; Answer = $null; Due = 0; Open = $true })
+                [void] $Transcript.Append("= $($clock.ElapsedMilliseconds) ms: connection $($connections.Count) opened`r`n")
+            }
+        } catch [System.InvalidOperationException] {
+            break  # The listener was stopped: curl has exited.
+        }
+        for ($index = 0; $index -lt $connections.Count; $index++) {
+            $connection = $connections[$index]
+            if (-not $connection.Open) { continue }
+            try {
+                if ($connection.Client.Client.Poll(0, [System.Net.Sockets.SelectMode]::SelectRead)) {
+                    $count = $connection.Client.GetStream().Read($buffer, 0, $buffer.Length)
+                    if ($count -le 0) {
+                        $connection.Open = $false
+                        [void] $Transcript.Append("= $($clock.ElapsedMilliseconds) ms: curl closed connection $($index + 1)`r`n")
+                        continue
+                    }
+                    $connection.Received.Write($buffer, 0, $count)
+                }
+                if ($null -eq $connection.Answer) {
+                    $pending = $latin1.GetString($connection.Received.ToArray(), $connection.Start, [int] $connection.Received.Length - $connection.Start)
+                    if ($pending.Contains("`r`n`r`n")) {
+                        [void] $Transcript.Append("= $($clock.ElapsedMilliseconds) ms: request $($answered + 1) on connection $($index + 1): $($pending.Split("`r`n")[0])`r`n")
+                        $connection.Answer = $ResponseBytes[[Math]::Min($answered, $ResponseBytes.Count - 1)]
+                        $connection.Due = $clock.ElapsedMilliseconds + $AnswerDelays[[Math]::Min($answered, $AnswerDelays.Count - 1)]
+                        $connection.Start = [int] $connection.Received.Length
+                        $answered++
+                    }
+                }
+                if ($null -ne $connection.Answer -and $clock.ElapsedMilliseconds -ge $connection.Due) {
+                    $connection.Client.GetStream().Write($connection.Answer, 0, $connection.Answer.Length)
+                    $connection.Answer = $null
+                    [void] $Transcript.Append("= $($clock.ElapsedMilliseconds) ms: answered connection $($index + 1)`r`n")
+                }
+            } catch [System.IO.IOException] {
+                $connection.Open = $false
+            }
+        }
+        Start-Sleep -Milliseconds 5
+    }
+    $requests = New-Object System.Collections.Generic.List[object]
+    foreach ($connection in $connections) {
+        $requests.Add($connection.Received.ToArray())
+        $connection.Client.Close()
     }
     return , $requests.ToArray()
 }
@@ -3971,10 +4069,12 @@ try {
         [void] $server.AddScript($servePop3Session).AddArgument($listener).AddArgument($pop3Overrides).AddArgument([byte[]] (ConvertFrom-EscapedResponse -Text $Pop3Message)).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($Pop3IdleMilliseconds).AddArgument($sessionHelpers.ToString())
     } elseif ($Script) {
         [void] $server.AddScript($serveScriptedSession).AddArgument($listener).AddArgument($scriptSteps).AddArgument($transcript).AddArgument($tlsCertificate).AddArgument([bool] $Tls).AddArgument($ScriptIdleMilliseconds).AddArgument($ScriptGapMilliseconds).AddArgument($sessionHelpers.ToString())
+    } elseif ($ServeConcurrently) {
+        [void] $server.AddScript($serveConcurrentConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($ConcurrentAnswerDelayMilliseconds).AddArgument($transcript)
     } else {
         # One connection per Response entry unless -Connections says otherwise, so a --retry attempt after a 503 is answered with the next entry (BL-3825).
         $serveConnectionCount = if ($PSBoundParameters.ContainsKey('Connections') -or $AnswerHeldRequests -gt 0) { $Connections } else { [Math]::Max(1, $Response.Count) }
-        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes)
+        [void] $server.AddScript($serveConnections).AddArgument($listener).AddArgument($responseBytes).AddArgument($serveConnectionCount).AddArgument($ResponseDelayMilliseconds).AddArgument([bool] $Reset).AddArgument($RespondAfterBodyBytes).AddArgument($tlsCertificate).AddArgument($HoldOpenMilliseconds).AddArgument([bool] $TlsCloseNotify).AddArgument($AnswerHeldRequests).AddArgument([bool] $ResetAfterResponse).AddArgument([bool] $HalfCloseAfterResponse).AddArgument($RequestReadMilliseconds).AddArgument($RefuseAfterConnection).AddArgument($RefuseMilliseconds).AddArgument($readSizes).AddArgument([bool] $TlsRequestClientCertificate).AddArgument([bool] $ResetWithoutDraining)
     }
     if ($null -ne $server) { $serverRun = $server.BeginInvoke() }
 
@@ -4094,7 +4194,7 @@ if ($Tftp) {
 if ($null -ne $dnsResponder) {
     [System.IO.File]::WriteAllText((Join-Path $OutDirectory 'dns.txt'), $dnsResponder.Log, [System.Text.Encoding]::ASCII)
 }
-if ($Smtp -or $Imap -or $Pop3 -or $Script -or $Http2 -or $Http3StalledOrigin) {
+if ($Smtp -or $Imap -or $Pop3 -or $Script -or $Http2 -or $Http3StalledOrigin -or $ServeConcurrently) {
     [System.IO.File]::WriteAllText((Join-Path $OutDirectory 'transcript.txt'), $transcript.ToString(), [System.Text.Encoding]::GetEncoding(28591))
 }
 $curlExecutable = $Curl

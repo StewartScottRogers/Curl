@@ -122,6 +122,9 @@ public sealed partial class HttpProtocolHandler
         /// <summary>Gets a value indicating whether the transfer held a forward proxy's Digest nonce before the exchange's response (<see cref="HttpRequestPlan.HoldsProxyDigestNonce" />, BL-7542).</summary>
         internal bool HeldProxyDigestNonce { get; init; }
 
+        /// <summary>Gets the forward proxy the exchange's request went to, or <see langword="null" />.</summary>
+        internal ProxyEndpoint? ForwardProxy { get; init; }
+
         /// <summary>
         /// Gets a value indicating whether the exchange's request was sent with an NTLM
         /// <c>Authorization</c> value, whose handshake a bare <c>NTLM</c> challenge in the response
@@ -181,7 +184,7 @@ public sealed partial class HttpProtocolHandler
                 UploadSize = upload.BytesSent,
                 DownloadSize = body.BytesWritten,
                 DeliveredSize = body.BytesDelivered,
-                HeaderSize = earlier?.HeaderSize ?? connect.ProxyConnectHeaderBytes,
+                HeaderSize = HeaderSizeSoFar(),
                 ConnectionCount = ConnectionCountSoFar() + (newConnection ? 1 + connect.ReconnectCount : 0),
                 OsErrno = earlier?.OsErrno ?? 0,
                 RedirectCount = RedirectCount,
@@ -208,8 +211,14 @@ public sealed partial class HttpProtocolHandler
         private TransferReport WithAuthenticationLeftBy(HttpResponseHead head, TransferReport report)
         {
             bool staysAvailable = DigestStaysAvailableAfter(HeldDigestNonce, SentNtlmAuthorization, head);
-            return report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce };
+            return WithProxyDigestLeftBy(head, report with { DigestStaysAvailable = staysAvailable, KeepsSentDigestAnswer = staysAvailable && KeepsRefusedDigestNonce });
         }
+
+        // What a forward proxy's 407 leaves of its login for the handle's next transfer.
+        private TransferReport WithProxyDigestLeftBy(HttpResponseHead head, TransferReport report) =>
+            head.StatusLine.StatusCode == 407
+                ? WithRefusedProxyDigest(report, ForwardProxy, HeldProxyDigestNonce, KeepsRefusedDigestNonce, ValuesOf(head, "Proxy-Authenticate"))
+                : report;
 
         /// <summary>
         /// Counts the CONNECT reply's header lines in <c>%{num_headers}</c> when the exchange that opened the tunnel
@@ -218,8 +227,15 @@ public sealed partial class HttpProtocolHandler
         /// </summary>
         internal TransferReport WithTunnelHeadersCounted(TransferReport report, ReadOnlySpan<byte> headBytes) =>
             Head is null && newConnection && !connect.IsReused && !headBytes.Contains((byte)'\n')
-                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored }
+                ? report with { ConnectReplyHeaderCount = connect.ConnectReplyHeadersStored, ConnectReplyReplacedFollowedHeaders = connect.ProxyConnectHeaderBytes > 0 }
                 : report;
+
+        // The earlier exchanges' header bytes, and this connection's CONNECT replies where it is new, so a retry that
+        // needed a second tunnel counts both, as curl 8.24.0 does (BL-7639).
+        private long HeaderSizeSoFar() =>
+            earlier is null
+                ? connect.ProxyConnectHeaderBytes
+                : earlier.HeaderSize + (newConnection ? connect.ProxyConnectHeaderBytes : 0);
 
         // curl lists the certificates at a handshake, so a reused connection adds none: the transfer keeps
         // what an earlier attempt's handshake listed, or has none (STD-529, ADR-1713).
@@ -227,9 +243,12 @@ public sealed partial class HttpProtocolHandler
             connect.IsReused ? earlier?.PeerCertificates ?? [] : connect.PeerCertificates;
 
         // An attempt that gets no response leaves the status, version and content type of the challenge it answers, as curl 8.24.0's
-        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes).
+        // %{http_code}, %{http_version} and %{content_type} show (measured, BL-7518 Notes). A new CONNECT tunnel
+        // clears %{http_code} to 000 and keeps the other two (measured, BL-7645).
         private TransferReport StatusSoFar() =>
-            earlier is null ? new() : new() { ResponseCode = earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
+            earlier is null ? new() : new() { ResponseCode = OpenedNewTunnel() ? 0 : earlier.ResponseCode, HttpVersion = earlier.HttpVersion, ContentType = earlier.ContentType, FollowedHeaderCount = earlier.HeaderCount };
+
+        private bool OpenedNewTunnel() => newConnection && !connect.IsReused && connect.ProxyConnectResponseCode != 0;
 
         private long RequestSizeSoFar() => earlier?.RequestSize ?? 0;
 

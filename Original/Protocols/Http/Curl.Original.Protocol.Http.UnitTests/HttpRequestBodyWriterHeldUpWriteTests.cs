@@ -136,7 +136,8 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
     [DataRow(true, true, true, DisplayName = "Held up over TLS, on Windows")]
     public async Task WriteAsync_ResetUnanswered_StopsTheUploadAndTheResponseReadTellsOfIt(bool isHeldUp, bool isWindows, bool isSecure)
     {
-        // Measured with curl 8.24.0: exit 56 over TLS and on Windows, 52 for a plain connection off Windows (BL-7384 Notes).
+        // Measured with curl 8.24.0: exit 56 over TLS off Windows and for a plain connection on Windows, 52 for a plain connection
+        // off Windows (BL-7384 Notes), and exit 55 over TLS from the Schannel build (BL-7643 Notes).
         IOException reset = Reset();
         HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = reset, IsSecure = isSecure };
         (HttpRequestBodyWriter writer, HttpEarlyResponseConnection watch) = WriterOn(inner, isWindows: isWindows);
@@ -147,6 +148,15 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
 
         Task written = writer.WriteAsync(new BytesBody(Content, "a/b"), false, CancellationToken.None).AsTask();
         inner.DeliverResponse();
+        if (isWindows && isSecure)
+        {
+            HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(async () => await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken));
+            Diagnostics.Assert("exit code", CurlExitCode.SendError, failure.ExitCode);
+            Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+            Assert.AreEqual("Send failure: Connection was reset", failure.Message);
+            return;
+        }
+
         await written.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
 
         Diagnostics.Assert("cut short", true, writer.CutShort);
@@ -160,6 +170,74 @@ public sealed class HttpRequestBodyWriterHeldUpWriteTests
             inner.EndReads();
             Assert.AreEqual(0, await watch.ReadAsync(new byte[1], CancellationToken.None));
         }
+    }
+
+    [TestMethod]
+    public async Task SendUnlessStoppedAsync_ResetMetOverTlsOnWindowsBeforeThePieceCame_FailsTheSend()
+    {
+        HeldAfterHeadConnection inner = new(string.Empty) { ReadFailure = Reset(), IsSecure = true };
+        HttpEarlyResponseConnection watch = new(inner) { IsWindows = true };
+        inner.DeliverResponse();
+        await Assert.ThrowsExactlyAsync<IOException>(async () => await watch.ReadStatusCodeAsync(CancellationToken.None));
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            async () => await watch.SendUnlessStoppedAsync(Content, keepsSendingOnError: false, CancellationToken.None));
+
+        Diagnostics.Assert("exit code", CurlExitCode.SendError, failure.ExitCode);
+        Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+    }
+
+    [TestMethod]
+    public async Task SendUnlessStoppedAsync_ResetWordedAsTheReadByTlsOnWindows_FailsTheSendWithTheSocketError()
+    {
+        MissingCloseNotifyException aborted = new("Recv failure: Connection was aborted") { ReadFailure = Reset() };
+        PushedBytesConnection pushed = new() { IsSecure = true };
+        HttpEarlyResponseConnection watch = new(pushed) { IsWindows = true };
+        pushed.Fail(aborted);
+        await Assert.ThrowsExactlyAsync<MissingCloseNotifyException>(async () => await watch.ReadStatusCodeAsync(CancellationToken.None));
+
+        HttpTransferException failure = await Assert.ThrowsExactlyAsync<HttpTransferException>(
+            async () => await watch.SendUnlessStoppedAsync(Content, keepsSendingOnError: false, CancellationToken.None));
+
+        Diagnostics.Assert("message", "Send failure: Connection was reset", failure.Message);
+        Assert.AreEqual(CurlExitCode.SendError, failure.ExitCode);
+        Assert.AreEqual("Send failure: Connection was reset", failure.Message);
+    }
+
+    [TestMethod]
+    [DataRow("HTTP/1.1 41", "socket error", DisplayName = "Part of a response had arrived")]
+    [DataRow("", "no socket error", DisplayName = "The read failed with no socket error")]
+    [DataRow("", "worded, no socket error", DisplayName = "The TLS connection worded an end with no failed read")]
+    [DataRow("", "close", DisplayName = "The connection ended without a failure")]
+    public async Task SendUnlessStoppedAsync_ReadEndedOverTlsOnWindowsOtherwise_LeavesItToTheResponseReader(string received, string end)
+    {
+        PushedBytesConnection pushed = new() { IsSecure = true };
+        HttpEarlyResponseConnection watch = new(pushed) { IsWindows = true };
+        if (received.Length > 0)
+        {
+            pushed.Push(Encoding.Latin1.GetBytes(received));
+        }
+
+        if (end == "close")
+        {
+            pushed.Close();
+        }
+        else
+        {
+            pushed.Fail(end switch
+            {
+                "socket error" => Reset(),
+                "no socket error" => new IOException("Bad record."),
+                _ => new MissingCloseNotifyException("schannel: server closed abruptly (missing close_notify)"),
+            });
+        }
+
+        await Task.WhenAny(watch.ReadStatusCodeAsync(CancellationToken.None));
+
+        bool isSent = await watch.SendUnlessStoppedAsync(Content, keepsSendingOnError: false, CancellationToken.None);
+
+        Diagnostics.Assert("sent", false, isSent);
+        Assert.IsFalse(isSent);
     }
 
     [TestMethod]

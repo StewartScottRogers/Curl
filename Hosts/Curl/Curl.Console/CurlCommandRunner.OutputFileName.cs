@@ -1,4 +1,5 @@
 using Curl.Cli;
+using Curl.Core.Multipart;
 using Curl.Engine;
 using Curl.Protocol.Abstractions;
 
@@ -30,29 +31,79 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     private IOutputPaths OutputPaths => outputPaths ?? DiskOutputPaths;
 
-    /// <summary>
-    /// Makes the <c>--create-dirs</c> directories for <paramref name="outputFile" />, then, under
-    /// <c>--skip-existing</c>, skips the transfer when the file is already there, in curl
-    /// 8.21.0's order.
-    /// </summary>
+    /// <summary>Makes the <c>--create-dirs</c> directories for <paramref name="outputFile" />.</summary>
     /// <param name="options">The accepted command line.</param>
     /// <param name="outputFile">The transfer's output file.</param>
     /// <returns>
-    /// <see cref="CannotCreateDirectoryFailure" /> when a directory cannot be created, the
-    /// skipped transfer's success when the file exists, or <see langword="null" /> when the
-    /// transfer goes ahead.
+    /// <see cref="CannotCreateDirectoryFailure" /> when a directory cannot be created, or
+    /// <see langword="null" /> when the transfer goes ahead.
     /// </returns>
-    private async Task<TransferResult?> CreateOutputDirectoriesOrSkipAsync(CommandLineOptions options, string outputFile)
+    private async Task<TransferResult?> CreateOutputDirectoriesAsync(CommandLineOptions options, string outputFile) =>
+        options.CreateDirectories
+        && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, outputFile, runsOnWindows) is { } failure
+            ? await ReportCannotCreateOutputDirectoryAsync(options, failure).ConfigureAwait(false)
+            : null;
+
+    /// <summary>
+    /// The output file that makes <c>--skip-existing</c> skip the transfer: the one it names, or its URL's remote
+    /// name, when it is already there. curl asks before libcurl reads the URL, so a URL libcurl would refuse, such
+    /// as one with port 99999999 or a user name under <c>--disallow-username-in-url</c>, is skipped too (curl
+    /// 8.24.0, BL-7683).
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, which names its output.</param>
+    /// <param name="url">The URL, without the <c>-G</c> / <c>--url-query</c> query.</param>
+    /// <returns>The file, or <see langword="null" /> when the transfer is not skipped.</returns>
+    private string? ExistingOutputFileToSkip(CommandLineOptions options, UrlTransfer transfer, string url)
     {
-        if (options.CreateDirectories
-            && OutputFileDirectories.CreateLeadingDirectories(OutputPaths, outputFile, runsOnWindows) is { } failure)
+        if (!options.SkipExisting)
         {
-            return await ReportCannotCreateOutputDirectoryAsync(options, failure).ConfigureAwait(false);
+            return null;
         }
 
-        return options.SkipExisting && OutputPaths.Exists(outputFile)
-            ? await SkipExistingOutputFileAsync(options, outputFile).ConfigureAwait(false)
-            : null;
+        string? outputFile = transfer.OutputFileName is { } fileName
+            ? InOutputDirectory(options, fileName)
+            : CurlUrl.TryParse(url, QueryUrl.KeepsPathAsIs(options), out CurlUrl? parsed) ? ResolveOutputFile(options, transfer, parsed) : null;
+        return outputFile is not null && OutputPaths.Exists(outputFile) ? outputFile : null;
+    }
+
+    /// <summary>
+    /// Performs one transfer as <see cref="TransferUploadingAsync" /> does, unless <c>--skip-existing</c> skips it
+    /// (<see cref="ExistingOutputFileToSkip" />): then no <c>--resolve</c> entry, URL or proxy is checked. A query
+    /// that cannot be set still ends the transfer, as curl's tool sets it before it looks for the file.
+    /// </summary>
+    private Task<TransferResult> TransferUploadingUnlessSkippedAsync(
+        TransferDispatch dispatch,
+        CommandLineOptions options,
+        string url,
+        Stream? upload,
+        UrlTransfer transfer,
+        Stream? headerOutput) =>
+        ExistingOutputFileToSkip(options, transfer, url) is { } existing && QueryRejectionOf(url, dispatch.Dispatcher, options) is null
+            ? SkipTransferAsync(options, transfer, url, existing)
+            : TransferUploadingAsync(dispatch, options, url, upload, transfer, headerOutput);
+
+    /// <summary>
+    /// Skips a transfer after what curl's tool does first: it builds the <c>-F</c> form, whose unopenable file still
+    /// fails the transfer, and makes the <c>--create-dirs</c> directories (curl 8.24.0, BL-7683).
+    /// </summary>
+    private async Task<TransferResult> SkipTransferAsync(CommandLineOptions options, UrlTransfer transfer, string url, string outputFile)
+    {
+        // %{url_effective} is empty for a URL curl cannot parse as typed, one without a scheme included (BL-7684).
+        Running.UrlWasRejected = SchemeWrittenIn(transfer.Url) is null || !CurlUrl.TryParse(url, pathAsIs: false, out _);
+        if (EasyOptionsFromCommandLine.HttpOf(options).MimePost is { } mimePost)
+        {
+            MultipartFormBuildResult form = await BuildFormAsync(options, mimePost, Uri.UriSchemeHttp, mimeMessage: false).ConfigureAwait(false);
+            if (!form.IsBuilt)
+            {
+                return FormSetupFailureOf(form.Failure, options, transfer);
+            }
+
+            await form.Body.Content.DisposeAsync().ConfigureAwait(false);
+        }
+
+        return await CreateOutputDirectoriesAsync(options, outputFile).ConfigureAwait(false)
+            ?? await SkipExistingOutputFileAsync(options, outputFile).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -79,9 +130,25 @@ internal sealed partial class CurlCommandRunner
         return refusal;
     }
     /// <summary>
+    /// Under <c>-Z</c>, gives back the <c>%{xfer_id}</c> of a transfer <c>--skip-existing</c> is going to skip, before
+    /// the next transfer takes a number: curl 8.24.0 numbers only the transfers it starts (measured 2026-12-30,
+    /// BL-7682). The skip itself comes later, when later transfers may already hold their numbers.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, the last one numbered.</param>
+    private void ReturnTransferIdOfTransferToSkip(CommandLineOptions options, UrlTransfer transfer)
+    {
+        if (ExistingOutputFileToSkip(options, transfer, UnperformedTransferUrlOf(options, transfer)) is not null)
+        {
+            transferPerformer.ReturnTransferId(transfer.TransferId);
+        }
+    }
+
+    /// <summary>
     /// Skips a transfer under <c>--skip-existing</c> because its output file is already there, as
     /// curl 8.21.0 does: nothing is connected, opened or written, no progress meter is drawn, and
-    /// the transfer succeeds with <c>%{filename_effective}</c> naming the file. Under <c>-v</c> or a
+    /// the transfer succeeds with <c>%{filename_effective}</c> naming the file and no <c>%{xfer_id}</c> or
+    /// <c>%{conn_id}</c> (curl 8.24.0, BL-7672). Under <c>-v</c> or a
     /// <c>--trace</c> option, unless <c>-s</c> (curl 8.22.0, BL-2173), standard error gets
     /// <c>Note: skips transfer, "&lt;file&gt;" exists locally</c>, wrapped as a note is
     /// (measured 2026-09-28, BL-493 Notes).
@@ -93,6 +160,13 @@ internal sealed partial class CurlCommandRunner
     {
         Running.OutputFileName = outputFile;
         Running.SkippedExistingOutputFile = true;
+        // curl counts no %{xfer_id} for a skipped transfer, so the next one takes its number (BL-7672). Under -Z
+        // the number went back before the transfer started (ReturnTransferIdOfTransferToSkip, BL-7682).
+        if (parallelRun is null)
+        {
+            transferPerformer.ReturnTransferId(Running.TransferId);
+        }
+
         UpdateLibcurlTransfer(entry => entry with { SkipsExistingOutputFile = true });
         if (ToolNotes.AreWritten(options))
         {
