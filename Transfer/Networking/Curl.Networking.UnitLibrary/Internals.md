@@ -784,7 +784,7 @@ closed and curl reused. The peek for that FIN never waits, as the read a connect
 empty the socket first (ADR-1807, BL-7156). A read its own token cancelled that fails with
 `SocketError.OperationAborted`, as Windows ends a `NetworkStream` read a cancel meets as it starts,
 ends as an `OperationCanceledException`, so `-m` and the other time limits report themselves and not
-exit 56 (BL-7690). Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
+exit 56 (BL-7690). A write ends the same way, so they are not reported as exit 55 (BL-7691). Off Windows a write checks nothing first (ADR-1386, BL-5939): on Linux
 the peek would take a reset socket's pending error. On Linux `WriteAsync` sends without blocking, at once while the socket is writable
 and otherwise once a second, as libcurl's speed-check wake does (`SendsAsSpaceFrees`, `WaitForRoomToSend`,
 ADR-1946, BL-7219). `UdpDatagramConnector` opens channels

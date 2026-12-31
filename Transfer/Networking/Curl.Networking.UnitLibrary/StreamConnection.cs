@@ -234,6 +234,8 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     /// alone uses their answer. On Linux a peek at a reset connection takes the socket's pending
     /// error, so the write would fail with EPIPE where curl's <c>send</c> fails with ECONNRESET
     /// (ADR-1386, BL-5939).
+    /// A write its own token cancelled ends with <see cref="OperationCanceledException" /> even when Windows
+    /// reports it as <see cref="SocketError.OperationAborted" />, as <see cref="ReadAsync" /> does (BL-7691).
     /// </remarks>
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -244,7 +246,19 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
 
         ValueTask write = SendsAsSpaceFrees ? WriteAsSpaceFreesAsync(buffer, cancellationToken) : _stream.WriteAsync(buffer, cancellationToken);
         _lastWriteWasHeldUp = !write.IsCompletedSuccessfully;
-        return write;
+        return write.IsCompletedSuccessfully ? write : ReportAbortedWriteAsCancellationAsync(write, cancellationToken);
+    }
+
+    private static async ValueTask ReportAbortedWriteAsCancellationAsync(ValueTask write, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await write.ConfigureAwait(false);
+        }
+        catch (IOException failure) when (cancellationToken.IsCancellationRequested && IsOperationAborted(failure))
+        {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+        }
     }
 
     /// <summary>
