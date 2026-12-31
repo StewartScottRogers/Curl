@@ -24,6 +24,7 @@ public sealed partial class HttpProtocolHandler
         ReportUploadEndedByServer(plan.Context.Events, exchange, upload);
         ReportReceiveFailure(plan.Context.Events, failure);
         ReportBodyFailure(plan.Context.Events, failure);
+        ReportInfoLines(plan.Context.Events, failure.LinesAfterBodyFailure);
         exchangeLog.Failed(failure.ExitCode, failure);
         if (failure.ExitCode == CurlExitCode.HttpReturnedError && plan.Options.Fail == HttpFailMode.Fail)
         {
