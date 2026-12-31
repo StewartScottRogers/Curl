@@ -82,9 +82,11 @@ internal sealed partial class ManagedEasyTransfer
         result is not null && result.Report is not { RedirectCount: > 0 } && EndsBeforeConnecting(result);
 
     private static bool EndsBeforeConnecting(TransferResult result) =>
+        RefusesTheUrlOrSourceBeforeConnecting(result) || RefusesTheSchemeBeforeConnecting(result);
+
+    private static bool RefusesTheUrlOrSourceBeforeConnecting(TransferResult result) =>
         result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
-        || result.ExitCode == CurlExitCode.FileCouldntReadFile
-        || RefusesTheSchemeBeforeConnecting(result);
+        || result.ExitCode == CurlExitCode.FileCouldntReadFile;
 
     private static bool RefusesTheSchemeBeforeConnecting(TransferResult result) =>
         result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed";
