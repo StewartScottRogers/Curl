@@ -334,8 +334,7 @@ internal sealed partial class CurlCommandRunner
     /// <param name="result">The transfer's result.</param>
     /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
     private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
-        HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
-            || Running.SkippedExistingOutputFile
+        HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.WasNeverGivenToAHandle
             ? NoTransferId
             : Running.RetryTransferId ?? transfer.TransferId;
 
@@ -391,11 +390,14 @@ internal sealed partial class CurlCommandRunner
 
     // A POP3 or SMTP session refuses --login-options with exit 3 after it has connected, which keeps its number (BL-7673).
     private static bool EndsBeforeAnyConnection(TransferResult result) =>
-        result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
-        || result.ExitCode is CurlExitCode.FileCouldntReadFile
+        RefusesTheUrlOrSourceBeforeConnecting(result)
         || IsUnsupportedProtocolRejection(result)
         || IsMalformedResolveRejection(result)
         || IsIpfsGatewayFailure(result);
+
+    private static bool RefusesTheUrlOrSourceBeforeConnecting(TransferResult result) =>
+        result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
+        || result.ExitCode is CurlExitCode.FileCouldntReadFile;
 
     /// <summary>Tells whether a result is the exit 49 refusal of a malformed <c>--resolve</c> entry, which happens before any connection.</summary>
     /// <param name="result">The transfer's result.</param>

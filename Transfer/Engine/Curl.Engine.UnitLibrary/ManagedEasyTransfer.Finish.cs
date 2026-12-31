@@ -84,7 +84,10 @@ internal sealed partial class ManagedEasyTransfer
     private static bool EndsBeforeConnecting(TransferResult result) =>
         result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
         || result.ExitCode == CurlExitCode.FileCouldntReadFile
-        || (result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed");
+        || RefusesTheSchemeBeforeConnecting(result);
+
+    private static bool RefusesTheSchemeBeforeConnecting(TransferResult result) =>
+        result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed";
 
     /// <summary>
     /// <c>CURLINFO_CONTENT_LENGTH_UPLOAD</c> of a performed transfer: the upload's declared size -

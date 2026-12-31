@@ -134,6 +134,12 @@ internal sealed class RunningTransferState(
     internal bool SkippedExistingOutputFile { get; set; }
 
     /// <summary>
+    /// Gets whether <c>-w</c> prints <c>%{xfer_id}</c> -1 because no handle was given the transfer
+    /// (<see cref="NeverAddedAfterEarlyFailure" />, <see cref="SkippedExistingOutputFile" />).
+    /// </summary>
+    internal bool WasNeverGivenToAHandle => NeverAddedAfterEarlyFailure || SkippedExistingOutputFile;
+
+    /// <summary>
     /// Gets or sets whether the transfer ended before curl handed its options to libcurl (a <c>-F</c> or <c>-D</c> file
     /// or an output file that cannot be opened, a URL curl cannot parse), so its report writes no <c>-c</c> jar,
     /// <c>--alt-svc</c> file or <c>--hsts</c> file (BL-6109).
