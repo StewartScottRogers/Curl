@@ -24,11 +24,14 @@ Read in the code, not measured in Curl: `TransferPerformer` and the protocol han
 
 ## Acceptance criteria
 
-- [ ] A `StreamConnectionTests` test pins that a read whose stream throws an `IOException` over `SocketError.OperationAborted` with its token cancelled throws `OperationCanceledException` carrying that token.
-- [ ] A `StreamConnectionTests` test pins that the same exception without a cancelled token is thrown as it is.
+- [x] A `StreamConnectionTests` test pins that a read whose stream throws an `IOException` over `SocketError.OperationAborted` with its token cancelled throws `OperationCanceledException` carrying that token.
+- [x] A `StreamConnectionTests` test pins that the same exception without a cancelled token is thrown as it is.
 - [ ] `dotnet build` and the fast tests are green.
 
 ## Notes
+
+Fixed by the commit `fix(networking): BL-7690` on work/dark-factory. Cause: `StreamConnection.ReadAsync` handed on the `IOException` over `SocketError.OperationAborted`, the protocol handler reported it as a receive failure, and `TransferPerformer` passes a finished result through even when the `-m` watchdog fired. Measured with a temporary `Curl.Console.UnitTests` test (not kept) running `-sS -m 1` through the real HTTP handler over a `StreamConnection` whose read throws that exception on cancel: exit 56, `curl: (56) Recv failure: ...`. TLS reads run over `StreamConnection`, so they are covered by the same fix. No ADR: no behaviour choice, curl reports the time limit.
+Networking: 8580 passed, 39 skipped; gates 100/100, 0 failing. The third box is left for CI.
 
 ## Log
 
