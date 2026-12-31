@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7684 — Print -w scheme, method and eff of a --skip-existing transfer as curl does
 
@@ -32,3 +32,4 @@ Fixed in the commit `fix(console): BL-7684 ...`. Cause: a skipped transfer was n
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 52e1dd2e.
+- 2026-12-30: Doing -> Done. CI run 52904969650 passed
