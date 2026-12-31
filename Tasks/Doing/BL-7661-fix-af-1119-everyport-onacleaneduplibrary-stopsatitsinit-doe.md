@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Commit 1d30665594. Each of Lib1940, 1945, 1947, 1948 and 1955 to 1959 now starts from CURLE_OK and is asserted alone; the reproduction counts 4. LibTest unit tests 1565 passed.
 
 ## Log
 
