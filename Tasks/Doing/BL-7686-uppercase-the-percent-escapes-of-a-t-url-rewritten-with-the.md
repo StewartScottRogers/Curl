@@ -22,9 +22,11 @@ Found during BL-7685. Measured on Windows with curl 8.24.0: `-T up.txt http://12
 
 ## Acceptance criteria
 
-- [ ] A unit test shows that appending a file name to `http://h/%41%2f/` gives the path `/%41%2F/` plus the name, and that a URL naming a file keeps `%2f`, both as measured with curl 8.24.0.
+- [x] A unit test shows that appending a file name to `http://h/%41%2f/` gives the path `/%41%2F/` plus the name, and that a URL naming a file keeps `%2f`, both as measured with curl 8.24.0.
 
 ## Notes
+
+Fixed in 2a05e54dcf. Cause: UploadUrl copied the path as typed when it appended the name. Measured with curl 8.24.0: every %XX in the path is upper-cased (request line not re-measured here); userinfo and fragment are not. Tests: UploadUrlTests; Cli 4814 passed, gates 0 failing. No ADR.
 
 ## Log
 
