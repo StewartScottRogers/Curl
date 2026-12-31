@@ -50,3 +50,4 @@ The reproduction measures a frozen copy of the logs, which no fix can change, so
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-31: Backlog -> Deferred. Stewart 2026-12-31: needs a factory shift to measure, and shifts are stopped since 2026-12-02. The finding stays accepted.

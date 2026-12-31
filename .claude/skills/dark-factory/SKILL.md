@@ -35,7 +35,8 @@ registration table that tasks only add lines to is kept one entry per line, mark
 that each add to it do not count as overlapping. An
 interactive session sends independent steps as parallel tool calls or subagents.
 
-When Claude starts a shift it always passes `-NewTab`, e.g.
+Claude starts no shift unless Stewart asks for one (2026-12-02: session subagents instead,
+`DarkFactory/SessionLanes/README.md`). When Claude starts a shift it always passes `-NewTab`, e.g.
 `RunDarkFactory.cmd -NewTab -Lanes Auto -Continuous`; `-Continuous` makes a shift that
 ends with work still ready start the next one itself. A shift ends before the tokens run
 out: once 85% of the 5-hour window (`-StopAtUsage`) or 97% of the weekly window

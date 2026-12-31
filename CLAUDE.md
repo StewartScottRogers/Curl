@@ -169,6 +169,9 @@ an ADR that decides a feature stays out.
 parallel lanes. Load the `dark-factory` skill before starting, stopping, restarting or changing
 it, or answering a question about a shift. These rules hold without it:
 
+- **No shift is started** (Stewart, 2026-12-02: subagents, not console windows or herdr tabs). The session works the
+  board with parallel subagents, each in its own worktree (`DarkFactory/SessionLanes/README.md`). The rules below apply
+  if Stewart asks for a shift again.
 - Start a shift only with `-NewTab`, e.g. `RunDarkFactory.cmd -NewTab -Lanes Auto -Continuous`;
   never with `Start-Process` or a bare background command. Restart one with
   `RunDarkFactory.cmd -Restart`; never hand-kill its processes for a restart. Leave a stopped
@@ -197,8 +200,8 @@ without them:
   `.github/workflows/ci.yml` and `.claude/skills/task-board/task-board.ps1` - change only through
   the `audit` branch (gap findings through `gap`), never on `work/dark-factory`, whose CI fails if
   one changes. A lane that meets one stops and leaves it to an interactive session.
-- Run them with `Audit\RunAudit.cmd -NewTab` and `Gap\RunGapAnalysis.cmd -NewTab` (the `.sh`
-  beside each on Linux and macOS), never with `Start-Process`.
+- Run them with `Audit\RunAudit.cmd -AlongsideShift` and `Gap\RunGapAnalysis.cmd` (the `.sh` beside each on Linux and
+  macOS) as background commands of the session, without `-NewTab` (Stewart, 2026-12-02), never with `Start-Process`.
 - An interactive session sets every `proposed` audit finding `accepted` (Stewart's standing accept
   of 2026-11-02, worded in the skill) and files its tasks; rejecting one is Stewart's alone. A
   finding closes only on re-measured evidence, never because its task reached Done.
