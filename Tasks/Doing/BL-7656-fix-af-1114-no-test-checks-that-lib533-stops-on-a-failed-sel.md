@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib533.cs line 70`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib533.cs line 70`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Killed by `RunAsync_ASelectThatFails_StopsWithNoFurtherPerform` and `RunAsync_TheTestTimeoutPassingInAWorkingSelect_StopsWithNoFurtherPerform`, mutant applied by hand. Tests only. LibTest.UnitTests: 1567 passed.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 91fe8735 9742157d.
