@@ -47,6 +47,14 @@ internal sealed class HttpUploadResume
     {
         long? length = upload.CanSeek ? upload.Length - upload.Position : null;
         bool resumes = fromUnknownOffset || resumeFrom.GetValueOrDefault() != 0;
-        return new HttpUploadResume(length, resumes ? new HttpTransferException(CurlExitCode.BadFunctionArgument, HttpTransferMessages.UploadCannotBeResumed) : null);
+        return new HttpUploadResume(length, resumes ? Refusal() : null);
     }
+
+    // curl 8.24.0 -v says the message as an info line and leaves the connection, which carried nothing, intact (BL-7675).
+    private static HttpTransferException Refusal() =>
+        new(CurlExitCode.BadFunctionArgument, HttpTransferMessages.UploadCannotBeResumed)
+        {
+            InfoLines = [HttpTransferMessages.UploadCannotBeResumed],
+            LeavesConnectionIntact = true,
+        };
 }
