@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Memcached]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7681 — Name the bad memcached key, query key or value instead of saying no command was found (Surly EXT-342)
 
@@ -24,7 +24,7 @@ Surly's fitness review of v1.0.1, finding EXT-342 (Low): https://github.com/Stew
 
 - [x] Each of the four repro URLs still exits 3 with nothing sent, and its message names the bad part (the key, the query key or the value), pinned by unit tests.
 - [x] A URL that names no command still gives `No memcached command found in the URL`.
-- [ ] `dotnet build` and the fast tests are green.
+- [x] `dotnet build` and the fast tests are green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Surly's fitness review of v1.0.1, finding EXT-342 (Low): https://github.com/Stew
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 9b9f124b 432fbdce d265299d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52884266074.
