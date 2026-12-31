@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary/HttpResponseHeadReader.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7671 — Fix AF-1129: -v adds '* Invalid response header' after refusing an HTTP/0.9 first line that contains a colon
 
@@ -42,7 +42,7 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 ## Acceptance criteria
 
 - [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -52,3 +52,4 @@ Commit "fix(http): BL-7671 ...". Cause: HttpResponseHeadReader added "Invalid re
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52884266074.

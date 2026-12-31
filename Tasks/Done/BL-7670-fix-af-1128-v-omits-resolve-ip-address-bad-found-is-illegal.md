@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/ResolveOverrides.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7670 — Fix AF-1128: -v omits '* Resolve IP address 'bad' found is illegal' for a --resolve entry with a bad address
 
@@ -42,7 +42,7 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 ## Acceptance criteria
 
 - [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -52,3 +52,4 @@ Commits "fix(networking): BL-7670 ..." and "fix(console): BL-7670 ...". Cause: n
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52884266074.
