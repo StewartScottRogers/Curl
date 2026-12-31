@@ -170,6 +170,7 @@ public sealed class Lib2313Tests
         (LibTestResult result, _) = await RunAsync(socket);
 
         Assert.AreEqual((int)CurlCode.Again, result.ExitCode);
+        Assert.AreEqual(2 + 100, socket.ReceiveCount, "one receive for each idle PING, then the hundred tries behind the blocked frame's PING");
     }
 
     [TestMethod]
