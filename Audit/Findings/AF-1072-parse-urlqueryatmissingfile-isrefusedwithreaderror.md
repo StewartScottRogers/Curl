@@ -3,8 +3,8 @@ id: AF-1072
 title: Parse_UrlQueryAtMissingFile_IsRefusedWithReadError only logs the exit code, which is really 25
 auditor: quality
 severity: Medium
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.
 key: quality:CommandLine/Cli/Curl.Cli.UnitTests/QueryUrlTests.cs:Parse_UrlQueryAtMissingFile_IsRefusedWithReadError:name-lies
 reproduction: none
 task: BL-7563
@@ -13,9 +13,9 @@ found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: reliable-reaudit
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1072 - Parse_UrlQueryAtMissingFile_IsRefusedWithReadError only logs the exit code, which is really 25
 
@@ -42,7 +42,10 @@ Select-String -Path CommandLine/Cli/Curl.Cli.UnitTests/QueryUrlTests.cs -Pattern
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Line 98 of the test file asserts CurlExitCode.ReadError against result.Refusal!.ExitCode.
+
 ## Log
 
 - 2026-12-28: filed proposed.
 - 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.

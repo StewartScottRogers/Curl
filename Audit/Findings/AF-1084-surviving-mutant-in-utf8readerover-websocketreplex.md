@@ -3,8 +3,8 @@ id: AF-1084
 title: Surviving mutant in Utf8ReaderOver (WebSocketReplExtension.cs:41): byte order mark detection false -> true
 auditor: quality
 severity: High
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.
 key: quality:Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/WebSocketReplExtension.cs:Utf8ReaderOver-false:surviving-mutant
 reproduction: mutation Extended/Features/WebSocketRepl/Curl.Extension.WebSocketRepl.UnitLibrary/WebSocketReplExtension.cs:41:false
 task: BL-7567
@@ -13,9 +13,9 @@ found: 2026-12-28
 found-at: cebcce45dba0a59ce9b1352300ba3ca5cf758279
 scorecard: 2026-12-28_1510.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: mechanical
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1084 - Surviving mutant in Utf8ReaderOver (WebSocketReplExtension.cs:41): byte order mark detection false -> true
 
@@ -42,7 +42,10 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/F
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Ran the -Site command: killed (WebSocketReplExtension.cs:41 `false`, Utf8ReaderOver). Runner's targeted mutation rerun on the clean audited commit: killed.
+
 ## Log
 
 - 2026-12-28: filed proposed.
 - 2026-12-28: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces, and the runner's targeted mutant was killed on the clean audited commit.

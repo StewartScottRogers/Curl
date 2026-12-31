@@ -3,8 +3,8 @@ id: AF-1063
 title: README says Integration tests run on every pull request; a pull request from a branch in this repository skips them
 auditor: truthfulness
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: a second consecutive re-audit by its own auditor found the reproduction no longer reproduces (2026-12-28_1510.md, 2026-12-30_1323.md).
 key: truthfulness:README.md:IntegrationTests:false-statement
 reproduction: none
 task: BL-6967
@@ -13,9 +13,9 @@ found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: consecutive
+closed-by: 2026-12-28_1510.md, 2026-12-30_1323.md
 ---
 # AF-1063 - README says Integration tests run on every pull request; a pull request from a branch in this repository skips them
 
@@ -43,8 +43,10 @@ Select-String -Path README.md -Pattern 'every push and pull request'; Select-Str
 ## Re-audits
 
 - 2026-12-28 | 2026-12-28_1510.md | reproduces: no | README.md has no 'every push and pull request'. Lines 115-119 say the Integration tests run on a pull request from a fork and that a pull request from a branch in this repository runs no Integration job, which matches the condition at integration.yml:114.
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | The phrase 'every push and pull request' is gone. README.md:117-120 now describes fork pull requests and says a same-repository pull request runs no Integration job, which agrees with the workflow condition at line 114.
 
 ## Log
 
 - 2026-12-19: filed proposed.
 - 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: a second consecutive re-audit by its own auditor found the reproduction no longer reproduces (2026-12-28_1510.md, 2026-12-30_1323.md).

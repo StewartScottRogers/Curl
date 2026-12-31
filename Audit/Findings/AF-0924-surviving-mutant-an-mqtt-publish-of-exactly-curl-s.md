@@ -51,6 +51,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Origi
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Original.Protocol.Mqtt.UnitLibrary/MqttPackets.cs:93:> -Member BuildPublish gave outcome site-missing: no '>' site left in BuildPublish. Not re-audited.
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (MqttPackets.cs:93:>, -Member BuildPublish): outcome site-missing. The check now lives in IsOverPublishLimit; not re-audited.
 - 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the -Site command: outcome site-missing, because the code has moved. Not re-audited.
+- 2026-12-30 | 2026-12-30_1323.md | not re-audited | Ran the -Site command: site-missing. BuildPublish in MqttPackets.cs no longer holds a `>`. An extra run at line 107 (IsOverPublishLimit) was killed, but that is a different site.
 
 ## Log
 

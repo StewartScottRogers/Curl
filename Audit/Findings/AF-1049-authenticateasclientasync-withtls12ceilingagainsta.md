@@ -3,8 +3,8 @@ id: AF-1049
 title: AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction ends in Assert.Inconclusive, so it can pass as skipped
 auditor: quality
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.
 key: quality:Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsProviderTests.cs:AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction:ignored-test
 reproduction: none
 task: BL-7565
@@ -13,9 +13,9 @@ found: 2026-12-19
 found-at: 2370b0128cc2bff505670b5ff81808bfc598d8c6
 scorecard: 2026-12-19_0307.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: reliable-reaudit
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1049 - AuthenticateAsClientAsync_WithTls12CeilingAgainstATls13OnlyServerInTheSchannelBuildOnWindows_ReportsTheMeasuredUnsupportedFunction ends in Assert.Inconclusive, so it can pass as skipped
 
@@ -43,8 +43,10 @@ Select-String -Path Transfer/Networking/Curl.Networking.UnitTests/SslStreamTlsPr
 ## Re-audits
 
 - 2026-12-28 | 2026-12-28_1510.md | reproduces: yes | The reproduction still matches, in the helper AssertTls13IsAvailableAsync (SslStreamTlsProviderTests.cs:1328). The named test calls it at line 375, so it can still end as inconclusive.
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | SslStreamTlsProviderTests.cs holds no Assert.Inconclusive; the tests are gated by OSCondition attributes.
 
 ## Log
 
 - 2026-12-19: filed proposed.
 - 2026-12-19: proposed -> accepted. Accepted under Stewart's standing accept of 2026-11-02.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.

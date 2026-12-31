@@ -47,6 +47,7 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Curl.Engin
 - 2026-12-04 | 2026-12-04_1412.md | not re-audited | -Site Curl.Engine.UnitLibrary/ManagedEasyTransfer.Parsed.cs:134:false -Member KeepHandleStateOf gave outcome site-missing: the 'false' moved into the new helper DigestStaysAvailableAfter ('result?.Report?.DigestStaysAvailable ?? false'), so KeepHandleStateOf holds no 'false' site. Not re-audited.
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | Ran the -Site command (ManagedEasyTransfer.Parsed.cs:134:false, -Member KeepHandleStateOf): outcome site-missing; not re-audited.
 - 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the -Site command: outcome site-missing, because the code has moved. Not re-audited.
+- 2026-12-30 | 2026-12-30_1323.md | not re-audited | Ran the -Site command: site-missing. KeepHandleStateOf in ManagedEasyTransfer.Parsed.cs no longer holds a `false`.
 
 ## Log
 

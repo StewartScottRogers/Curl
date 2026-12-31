@@ -42,6 +42,8 @@ Run from the repository root:
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Curl prints 'curl: (4) --ssh-jump cannot carry HTTP/3 through the proxy 127.0.0.1:1...' and exits 4, as ADR-2027 line 23 now says. The ADR states the SOCKS case as exit 3.
+
 ## Log
 
 - 2026-12-28: filed proposed.

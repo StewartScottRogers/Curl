@@ -42,6 +42,8 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-0378-*.md','Documentat
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Line 3 of ADR-0378 marks it superseded by ADR-0918, and line 3 of ADR-0327 and ADR-0359 marks them amended by it. `--ech bogus` exits 2.
+
 ## Log
 
 - 2026-12-28: filed proposed.

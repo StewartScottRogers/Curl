@@ -42,6 +42,8 @@ Select-String -Path 'Documentation/Product/Requirements.md' -Pattern 'smb://' -C
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Requirements.md:11-13 now says smb is served by the extended protocol and is not in curl's own set. With CURL_EXTENSIONS=0 Curl exits 1 with 'Protocol "smb" not supported'.
+
 ## Log
 
 - 2026-12-28: filed proposed.

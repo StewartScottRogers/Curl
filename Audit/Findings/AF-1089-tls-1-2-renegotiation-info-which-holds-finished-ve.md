@@ -42,6 +42,8 @@ Select-String -Path Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs -P
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | Ran Select-String -Path Security/Tls/Curl.Tls.UnitLibrary/Tls12ClientHandshake.cs -Pattern 'SequenceEqual\(expected\)': no match. Line 299 is now `return CryptographicOperations.FixedTimeEquals(decoded.Value, expected) ? null : TlsAlertDescription.HandshakeFailure;`.
+
 ## Log
 
 - 2026-12-28: filed proposed.
