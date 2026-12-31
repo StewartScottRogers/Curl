@@ -99,6 +99,35 @@ public sealed partial class ManagedMultiTransferTests
         Assert.AreEqual("timer 1", calls[^1], string.Join(" | ", calls));
     }
 
+    [TestMethod]
+    public async Task SocketActionAsync_DeadlineNowOneMillisecondBeforeAToldOne_IsToldZero()
+    {
+        List<string> calls = [];
+        FrozenUtcTimeProvider time = new();
+        await using ManagedCurlEngine engine = new(time, null);
+        await using ManagedMultiTransfer multi = NewMulti(time);
+        multi.Options = RecordingOptions(calls);
+        multi.SocketWaitSettleLimit = SocketWaitPatience.Limit;
+        await using WrappingEasyTransfer transfer = new((ManagedEasyTransfer)engine.CreateEasy(), async (wait, token) =>
+        {
+            wait.TakeSocket(WrappedSocket.Handle);
+            wait.BeginExpectContinueWait(TimeSpan.FromMilliseconds(1));
+            await wait.WaitUntilReadableAsync(token);
+            return CurlCode.Ok;
+        });
+        multi.Add(transfer);
+        await multi.SocketActionAsync(OtherSocket, CurlSocketSelect.None, CancellationToken.None);
+        string[] started = [.. calls];
+
+        time.MoveUtcNow(TimeSpan.FromMilliseconds(1));
+        // A transfer past its deadline is let go on until its own timer ends it, which this frozen timer never does.
+        multi.SocketWaitSettleLimit = TimeSpan.Zero;
+        await multi.SocketActionAsync(OtherSocket, CurlSocketSelect.None, CancellationToken.None);
+
+        Assert.AreEqual("timer 1", started[^1], string.Join(" | ", started));
+        Assert.AreEqual("timer 0", calls[^1], string.Join(" | ", calls));
+    }
+
     private static readonly CurlSocket OtherSocket = new(0x4321);
 
     /// <summary>
@@ -131,15 +160,18 @@ public sealed partial class ManagedMultiTransferTests
     }
 
     /// <summary>
-    /// A clock whose time of day never moves, so the deadlines the test sets are exactly the milliseconds apart it
-    /// says; its timers are <see cref="TimerManualTimeProvider" />'s, which fire only when advanced.
+    /// A clock whose time of day moves only when <see cref="MoveUtcNow" /> moves it, so the deadlines the test sets are
+    /// exactly the milliseconds apart it says; its timers are <see cref="TimerManualTimeProvider" />'s, which fire only
+    /// when advanced.
     /// </summary>
     private sealed class FrozenUtcTimeProvider : TimeProvider
     {
         private readonly TimerManualTimeProvider timers = new();
-        private readonly DateTimeOffset now = new(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
+        private DateTimeOffset now = new(2026, 11, 4, 12, 0, 0, TimeSpan.Zero);
 
         public override DateTimeOffset GetUtcNow() => now;
+
+        public void MoveUtcNow(TimeSpan amount) => now += amount;
 
         public override long TimestampFrequency => timers.TimestampFrequency;
 

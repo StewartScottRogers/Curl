@@ -36,10 +36,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.Timer.cs line 53`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ManagedMultiTransfer.Timer.cs line 53`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Killed by `SocketActionAsync_DeadlineNowOneMillisecondBeforeAToldOne_IsToldZero` (`timer > 0` to `>= 0`, the survivor the evidence names). The other operand on line 53 (`reportedTimerMilliseconds > 0` to `>= 0`, the title's mutant) was already killed by BL-7564's `SocketActionAsync_DeadlineOneMillisecondAfterAToldZero_IsTold`; both mutants applied by hand, each failed. Tests only. Engine.UnitTests: 3927 passed, 7 skipped.
 
 ## Log
 
