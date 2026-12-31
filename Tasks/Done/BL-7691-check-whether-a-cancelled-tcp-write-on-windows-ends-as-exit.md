@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs, Transfer/Networking/Curl.Networking.UnitTests/StreamConnectionTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md]
 requirement: none
 created: 2026-12-31
-completed:
+completed: 2026-12-31
 ---
 # BL-7691 — Check whether a cancelled TCP write on Windows ends as exit 55 instead of the time limit
 
@@ -35,3 +35,4 @@ Networking: 8584 passed, 39 skipped; gates 100/100, 0 failing; Console and Confo
 
 - 2026-12-31: Created.
 - 2026-12-31: Backlog -> Doing. Criteria at claim: ff41e565 110c6062.
+- 2026-12-31: Doing -> Done. CI run 52993470118 passed
