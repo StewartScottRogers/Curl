@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitLibrary, Wire/Quic/Curl.Quic.UnitTests, Extended/Features/Masque/Curl.Extension.Masque.UnitTests]
 requirement: none
 created: 2026-12-31
-completed:
+completed: 2026-12-31
 ---
 # BL-7689 — Keep an HTTP/3 transfer through a MASQUE proxy alive when a cancelled tunnel read ends as an aborted IOException
 
@@ -27,7 +27,7 @@ The QUIC loop cancels its pending receive at every wake and timer. .NET normally
 - [x] A `Curl.Quic.UnitTests` test whose fake channel ends a cancelled receive as an `IOException` over `SocketError.OperationAborted` keeps the connection usable, and fails without the fix.
 - [x] `Curl.Quic.UnitTests` tests pin that a handshake survives a receive aborted by its loss detection timer, its timeout and its caller's cancel, in both exception forms.
 - [x] An aborted read that the QUIC code did not cancel still fails the connection with exit 56.
-- [ ] `dotnet build` and the fast tests are green.
+- [x] `dotnet build` and the fast tests are green.
 
 ## Notes
 
@@ -41,3 +41,4 @@ The QUIC loop cancels its pending receive at every wake and timer. .NET normally
 
 - 2026-12-31: Created.
 - 2026-12-31: Backlog -> Doing. Criteria at claim: 324ae023 4f1909a7 a73b402a d265299d.
+- 2026-12-31: Doing -> Done. Build and fast tests passed in CI run 52975510900.
