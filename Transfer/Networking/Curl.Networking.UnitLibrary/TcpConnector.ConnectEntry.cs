@@ -190,6 +190,7 @@ public sealed partial class TcpConnector
             : DestinationOf(target);
         if ((_resolveOverrides.ParseError ?? destination.ParseError) is { } parseError)
         {
+            ReportIllegalResolveAddress(target.Events);
             return ConnectResult.Failed(_resolveOverrides.ParseFailureCodeWith(destination), parseError);
         }
 
@@ -198,6 +199,15 @@ public sealed partial class TcpConnector
         return result.Connection is null
             ? NumberedConnectFailure.Of(result, TakeConnectionNumber())
             : result;
+    }
+
+    /// <summary>Reports curl's <c>-v</c> line for the bad address of a <c>--resolve</c> entry, before the refusal's own (BL-7670).</summary>
+    private void ReportIllegalResolveAddress(ITransferEvents events)
+    {
+        if (_resolveOverrides.IllegalAddress is { } address)
+        {
+            events.ReportInfo($"Resolve IP address '{address}' found is illegal");
+        }
     }
 
     /// <summary>
