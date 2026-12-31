@@ -37,6 +37,8 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Notes
 
+- Commit 66bc946585. Added a test in Ext097Tests; with line 41's && changed to || by hand it fails, reverted it passes. Engine unit tests 3928 passed, 7 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
