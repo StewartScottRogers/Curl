@@ -29,3 +29,4 @@ Found during BL-7685. Measured on Windows with curl 8.24.0: `-s -w [%{url_effect
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: c72e2dff.
