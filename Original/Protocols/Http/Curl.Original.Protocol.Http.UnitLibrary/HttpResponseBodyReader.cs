@@ -746,7 +746,9 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     }
 
     /// <summary>
-    /// Writes one piece of chunk data. A decoding failure that has no message of its own takes
+    /// Writes one piece of chunk data. Whatever fails beneath the chunked decoder - a refused write, the
+    /// <c>--max-filesize</c> limit, a content decoder - also draws the chunked line as a later <c>-v</c> line
+    /// (measured with curl 8.24.0, BL-7668). A decoding failure that has no message of its own takes
     /// the chunked one, which is also a <c>-v</c> line, and keeps its exit code: bytes after the
     /// end of a decoded coding's stream (exit 23, measured with curl 8.21.0, BL-365 Notes), and a
     /// body failing with the generic exit 61 text, such as a corrupt Zstandard stream (measured
@@ -768,6 +770,11 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
             {
                 InfoLines = [HttpTransferMessages.ChunkedStreamReadFailed],
             };
+        }
+        catch (HttpTransferException exception)
+        {
+            exception.LinesAfterBodyFailure = [HttpTransferMessages.ChunkedStreamReadFailed, .. exception.LinesAfterBodyFailure];
+            throw;
         }
     }
 
