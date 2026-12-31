@@ -76,6 +76,34 @@ public sealed class Af0623UploadWriteOutUrlTests
         Assert.AreEqual("http://h/d ir/", StandardOutput);
     }
 
+    // BL-7685, measured with curl 8.24.0: a URL typed without a scheme gets no guessed one in %{url}.
+    [TestMethod]
+    [DataRow(new[] { "127.0.0.1:1/" }, "127.0.0.1:1/f.txt", DisplayName = "no scheme")]
+    [DataRow(new[] { "u:p@h/a/../b/" }, "u:p@h/b/f.txt", DisplayName = "no scheme, userinfo and dot segments")]
+    [DataRow(new[] { "--url-query", "a=b", "h/" }, "h/f.txt?a=b", DisplayName = "no scheme, --url-query")]
+    [DataRow(new[] { "--proto-default", "http", "h/" }, "h/f.txt", DisplayName = "no scheme, --proto-default")]
+    [DataRow(new[] { "HTTP://h/" }, "http://h/f.txt", DisplayName = "scheme typed")]
+    public async Task RunAsync_UploadToUrlNamingNoFile_PrintsNoGuessedSchemeInUrl(string[] arguments, string expected)
+    {
+        int exitCode = await RunAsync(["-s", "-o", "out", "-w", "%{url}", "-T", "sub/f.txt", .. arguments]);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(expected, StandardOutput);
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1:1/", "127.0.0.1:1/f.txt", DisplayName = "no scheme")]
+    [DataRow("http://h/", "http://h/f.txt", DisplayName = "scheme typed")]
+    public async Task RunAsync_SkippedUploadToUrlNamingNoFile_PrintsNoGuessedSchemeInUrl(string url, string expected)
+    {
+        fileSystem.ExistingPaths.Add("out");
+
+        int exitCode = await RunAsync(["-s", "--skip-existing", "-o", "out", "-w", "%{url}", "-T", "sub/f.txt", url]);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(expected, StandardOutput);
+    }
+
     private string StandardOutput => Encoding.ASCII.GetString(standardOutput.ToArray());
 
     private Task<int> RunAsync(IReadOnlyList<string> arguments) =>

@@ -106,7 +106,7 @@ internal sealed partial class CurlCommandRunner
         Api.Info.TransferInfo info = Running.EasyWriteOutInfo is { } easyInfo && easyInfo.Describes(result)
             ? easyInfo.Info with { EffectiveMethod = EasyEffectiveMethodOf(easyInfo.Info, options, transfer, result) }
             : ReportWriteOutInfo(options, transfer, heldTransferUrl, result, connectionId);
-        string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl);
+        string urlAsCurlHoldsIt = UrlWithUploadFileName(heldGivenUrl, transfer.UploadFile, heldTransferUrl, options.DefaultProtocol);
         return new(WriteOutUrlCredentials.Strip(debugWriteOut.Apply(info), ExtensionListing.Schemes(EnvironmentVariables)), result, WriteOutGivenUrl(options, urlAsCurlHoldsIt, heldTransferUrl), transfer.UrlNumber)
         {
             GivenUrlWasNeverSet = Running.HeaderFileCouldNotBeOpened,
@@ -142,30 +142,35 @@ internal sealed partial class CurlCommandRunner
         string url = CurlUrl.TryParse(queriedUrl, pathAsIs: false, out _)
             ? UrlEffective.Normalize(queriedUrl, pathAsIs: false)
             : queriedUrl;
-        return UrlSchemeGuesser.AddScheme(givenUrl, options.DefaultProtocol) == givenUrl
+        return WithoutGuessedScheme(url, givenUrl, options.DefaultProtocol);
+    }
+
+    /// <summary><paramref name="url" />, without its scheme when <paramref name="givenUrl" /> was typed without one.</summary>
+    private static string WithoutGuessedScheme(string url, string givenUrl, string? defaultProtocol) =>
+        UrlSchemeGuesser.AddScheme(givenUrl, defaultProtocol) == givenUrl
             ? url
             : url[(url.IndexOf("://", StringComparison.Ordinal) + "://".Length)..];
-    }
 
     /// <summary>
     /// The URL curl's tool holds for a transfer once <c>add_file_name_to_url</c> has run: when a <c>-T</c> file
-    /// name was appended to a URL whose path names no file, curl replaces its URL with the rewritten one, scheme
-    /// guessed and normalised, which <c>%{url}</c> then prints (curl 8.22.0 Schannel:
-    /// <c>-w %{url} -T sub/f.txt http://127.0.0.1:1/</c> prints <c>http://127.0.0.1:1/f.txt</c>, missing file or
-    /// not; AF-0623, BL-4796). Otherwise, and for an upload from standard input or a URL curl could not parse,
+    /// name was appended to a URL whose path names no file, curl replaces its URL with the rewritten one,
+    /// normalised but with no guessed scheme, which <c>%{url}</c> then prints (curl 8.24.0:
+    /// <c>-w %{url} -T sub/f.txt 127.0.0.1:1/</c> prints <c>127.0.0.1:1/f.txt</c>, missing file or
+    /// not; AF-0623, BL-4796, BL-7685). Otherwise, and for an upload from standard input or a URL curl could not parse,
     /// the URL stays as given.
     /// </summary>
     /// <param name="givenUrl">The URL as it was given.</param>
     /// <param name="uploadFile">The transfer's <c>-T</c> value, or <see langword="null" /> for none.</param>
     /// <param name="transferUrl">The URL <see cref="UploadTransferUrl" /> resolved, empty when it could not.</param>
+    /// <param name="defaultProtocol">The <c>--proto-default</c> value, or <see langword="null" /> for none.</param>
     /// <returns>The URL curl's tool holds for the transfer.</returns>
-    private static string UrlWithUploadFileName(string givenUrl, string? uploadFile, string transferUrl)
+    private static string UrlWithUploadFileName(string givenUrl, string? uploadFile, string transferUrl, string? defaultProtocol)
     {
         bool appendsFileName = uploadFile is not null
             && transferUrl.Length > 0
             && !UploadUrl.IsStandardInput(uploadFile)
             && UploadUrl.AppendLocalFileNameWhenUrlNamesNoFile(givenUrl, uploadFile) != givenUrl;
-        return appendsFileName ? transferUrl : givenUrl;
+        return appendsFileName ? WithoutGuessedScheme(transferUrl, givenUrl, defaultProtocol) : givenUrl;
     }
 
     /// <summary>
