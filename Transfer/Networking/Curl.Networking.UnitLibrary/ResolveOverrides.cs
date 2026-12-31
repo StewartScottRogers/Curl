@@ -31,10 +31,11 @@ public sealed class ResolveOverrides
 
     private readonly Dictionary<string, IReadOnlyList<IPAddress>> _addressesByHostAndPort;
 
-    private ResolveOverrides(IReadOnlyList<ResolveEntry> entries, string? parseError)
+    private ResolveOverrides(IReadOnlyList<ResolveEntry> entries, string? parseError, string? illegalAddress)
     {
         Entries = entries;
         ParseError = parseError;
+        IllegalAddress = illegalAddress;
         _addressesByHostAndPort = new Dictionary<string, IReadOnlyList<IPAddress>>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in entries)
         {
@@ -59,6 +60,13 @@ public sealed class ResolveOverrides
     /// <see langword="null" /> when every entry parsed.
     /// </summary>
     public string? ParseError { get; }
+
+    /// <summary>
+    /// Gets the address that made the entry <see cref="ParseError" /> names unusable, without its brackets,
+    /// which curl names in a <c>-v</c> line before the error (BL-7670); <see langword="null" /> when the
+    /// entry failed for another reason, such as its port, an empty address list or an unclosed bracket.
+    /// </summary>
+    public string? IllegalAddress { get; }
 
     /// <summary>
     /// Gets the exit code a connect fails with when these entries or <paramref name="destination" />
@@ -92,13 +100,13 @@ public sealed class ResolveOverrides
         var parsedEntries = new List<ResolveEntry>();
         foreach (var entry in entries)
         {
-            if (!TryParse(entry, parsedEntries))
+            if (!TryParse(entry, parsedEntries, out var illegalAddress))
             {
-                return new ResolveOverrides(parsedEntries, $"Could not parse CURLOPT_RESOLVE entry '{entry}'");
+                return new ResolveOverrides(parsedEntries, $"Could not parse CURLOPT_RESOLVE entry '{entry}'", illegalAddress);
             }
         }
 
-        return new ResolveOverrides(parsedEntries, null);
+        return new ResolveOverrides(parsedEntries, null, null);
     }
 
     /// <summary>
@@ -116,11 +124,14 @@ public sealed class ResolveOverrides
             ?? _addressesByHostAndPort.GetValueOrDefault(Key(AnyHost, port));
     }
 
-    private static bool TryParse(string entry, List<ResolveEntry> parsedEntries) =>
-        entry.StartsWith('-')
+    private static bool TryParse(string entry, List<ResolveEntry> parsedEntries, out string? illegalAddress)
+    {
+        illegalAddress = null;
+        return entry.StartsWith('-')
             ? ParseRemoval(entry[1..], parsedEntries)
             // "+" marks an entry curl may time out of its DNS cache; one transfer never outlives it.
-            : TryParseAddition(entry.StartsWith('+') ? entry[1..] : entry, isPermanent: !entry.StartsWith('+'), parsedEntries);
+            : TryParseAddition(entry.StartsWith('+') ? entry[1..] : entry, isPermanent: !entry.StartsWith('+'), parsedEntries, out illegalAddress);
+    }
 
     private static bool ParseRemoval(string hostAndPort, List<ResolveEntry> parsedEntries)
     {
@@ -133,15 +144,16 @@ public sealed class ResolveOverrides
         return true;
     }
 
-    private static bool TryParseAddition(string entry, bool isPermanent, List<ResolveEntry> parsedEntries)
+    private static bool TryParseAddition(string entry, bool isPermanent, List<ResolveEntry> parsedEntries, out string? illegalAddress)
     {
+        illegalAddress = null;
         if (IsIgnoredAddition(entry))
         {
             return true;
         }
 
         if (!TrySplitHostAndPort(entry, out var host, out var port, out var addressList)
-            || ParseAddresses(addressList) is not { } addresses)
+            || ParseAddresses(addressList, out illegalAddress) is not { } addresses)
         {
             return false;
         }
@@ -187,8 +199,9 @@ public sealed class ResolveOverrides
         return parsed;
     }
 
-    private static IPAddress[]? ParseAddresses(string addressList)
+    private static IPAddress[]? ParseAddresses(string addressList, out string? illegalAddress)
     {
+        illegalAddress = null;
         var items = addressList.Split(',', StringSplitOptions.RemoveEmptyEntries);
         if (items.Length == 0)
         {
@@ -198,8 +211,9 @@ public sealed class ResolveOverrides
         var addresses = new IPAddress[items.Length];
         for (var index = 0; index < items.Length; index++)
         {
-            if (ParseAddress(items[index]) is not { } address)
+            if (ParseAddress(items[index], out var addressText) is not { } address)
             {
+                illegalAddress = addressText;
                 return null;
             }
 
@@ -209,16 +223,19 @@ public sealed class ResolveOverrides
         return addresses;
     }
 
-    private static IPAddress? ParseAddress(string text)
+    // addressText is the item without its brackets, or null for an unclosed bracket, which curl names in no line.
+    private static IPAddress? ParseAddress(string text, out string? addressText)
     {
         if (text.StartsWith('['))
         {
             // Either family may be bracketed, and what follows the "]" is ignored (measured:
             // "[127.0.0.1]", "[::1]" and "[::1]x").
             var closingBracket = text.IndexOf(']', StringComparison.Ordinal);
-            return closingBracket < 0 ? null : ParseUnbracketedAddress(text[1..closingBracket]);
+            addressText = closingBracket < 0 ? null : text[1..closingBracket];
+            return addressText is null ? null : ParseUnbracketedAddress(addressText);
         }
 
+        addressText = text;
         return ParseUnbracketedAddress(text);
     }
 
