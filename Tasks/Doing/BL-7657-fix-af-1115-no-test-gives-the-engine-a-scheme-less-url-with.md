@@ -37,6 +37,8 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Notes
 
+- Commit 48b6c237ad. Added the DataRow; with line 384's && changed to || by hand it fails (1 of 3), and reverted it passes. Engine unit tests 3927 passed, 7 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
