@@ -31,3 +31,4 @@ Surly's fitness review of v1.0.1, finding EXT-342 (Low): https://github.com/Stew
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 9b9f124b 432fbdce d265299d.
