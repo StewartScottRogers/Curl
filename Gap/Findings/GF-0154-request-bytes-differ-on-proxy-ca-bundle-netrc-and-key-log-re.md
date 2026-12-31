@@ -37,6 +37,7 @@ Make no product change: Curl already reports the targeted version, 8.24.0 (ADR-1
 - 2026-12-18_1134: 0 of 6 items are gaps.
 - 2026-12-18_2049: 0 of 6 items are gaps.
 - 2026-12-28_2044: 0 of 6 items are gaps.
+- 2026-12-31_0906: 0 of 6 items are gaps.
 
 ## Log
 
