@@ -46,6 +46,7 @@ Find where the console path returns CURLE_FAILED_INIT for an scp or sftp URL and
 - 2026-12-18_1134: 0 of 2 items are gaps.
 - 2026-12-18_2049: 0 of 2 items are gaps.
 - 2026-12-28_2044: 0 of 2 items are gaps.
+- 2026-12-31_0906: 0 of 2 items are gaps.
 
 ## Log
 

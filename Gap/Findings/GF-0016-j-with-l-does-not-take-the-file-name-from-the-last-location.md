@@ -71,6 +71,7 @@ In Curl.Console's -O/-J output naming: with -J and -L and no Content-Disposition
 - 2026-12-18_1134: 0 of 3 items are gaps.
 - 2026-12-18_2049: 0 of 3 items are gaps.
 - 2026-12-28_2044: 0 of 3 items are gaps.
+- 2026-12-31_0906: 0 of 3 items are gaps.
 
 ## Log
 
