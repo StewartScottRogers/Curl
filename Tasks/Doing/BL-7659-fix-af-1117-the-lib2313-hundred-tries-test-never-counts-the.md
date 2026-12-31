@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Commit 906b797908. PairScriptedWebSocket now counts receives and the test asserts 102 (two idle PINGs plus 100 tries); with the limit changed to 99 by hand it fails. LibTest unit tests 1565 passed.
 
 ## Log
 
