@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http/Curl.Original.Protocol.Http.UnitLibrary, Original/Protocols/Http/Curl.Original.Protocol.Http.UnitTests]
 requirement: none
 created: 2026-12-31
-completed:
+completed: 2026-12-31
 ---
 # BL-7688 — Report the answered response code when an authentication retry's connect fails through a SOCKS proxy
 
@@ -23,7 +23,7 @@ Regression from BL-7639: TransferReport.FailedInTunnelConnect was also set for S
 ## Acceptance criteria
 
 - [x] Unit tests pin 401 for a second connect that fails through each SOCKS kind, and 000 through each HTTP proxy kind.
-- [ ] `dotnet build` and the fast tests are green.
+- [x] `dotnet build` and the fast tests are green.
 
 ## Notes
 
@@ -35,3 +35,4 @@ Cause: the flag required any proxy. It now requires an HTTP-kind proxy (Http, Ht
 - 2026-12-31: Backlog -> Doing. Criteria at claim: fbecace0.
 - 2026-12-31: Doing -> Backlog. Filling in the body before claiming again
 - 2026-12-31: Backlog -> Doing. Criteria at claim: 0041395e d265299d.
+- 2026-12-31: Doing -> Done. Build and fast tests passed in CI run 52938916958.
