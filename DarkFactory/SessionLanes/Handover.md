@@ -1,28 +1,25 @@
-# Handover, 2026-12-30, after the v1.0.1 tag
+# Handover, 2026-12-31, session wrapped up
 
 Check each line against GitHub before acting on it.
 
 ## Released
 
-- `v1.0.1`: Stewart approved candidate `f43c53e791`; merged to `master` as `f0a37aee` (pull request 534), CI passed there
-  (run 52698082882), tag pushed. `master` is merged back into `work/dark-factory`.
-- Done: the release is public and latest with 43 files, the 16 packages are on nuget.org, Surly and ohreallymedia were told,
-  and the preview build (run 52698082910) was restarted.
+- `v1.0.2`: Stewart approved candidate `887a2f8998`; merged to `master` as `2034264a29` (pull request 536), CI passed
+  there, tag pushed. The release is public and latest, the 16 packages are on nuget.org, and Surly's book is on it.
+- After the tag, on `work/dark-factory` only: BL-7689 to BL-7691 (Windows reports a read or write Curl cancelled itself
+  as a failure; the MASQUE one Surly saw, and the TCP cases).
 
-## Unfinished
+## State
 
-- Lane 1 stopped on the monthly spend limit, fixing the review's second finding (BL-7638: on Windows, a failed upload write over
-  TLS 1.2 with `--cert` can lose the server's early reply). 12 changed files are saved on `lane-work/lane-1`.
-- Tasks in `Tasks/Doing` with code pushed close with `Close-PassedTasks.ps1 -Run <id>` after a green CI run.
-- Backlog: BL-7628, BL-7629, BL-7640, BL-7641 and any other file in `Tasks/Backlog`.
-- The first review's two cosmetic points, not filed: a write error says 17 bytes for 16 on a bare-LF CONNECT reply with a closed
-  `-D -`; the traced record length of a reset TLS 1.2 ChaCha20-Poly1305 connection says 37, not 29.
-- The board's chart (tasks completed per day) is pushed in `990fc7c0a0`; check that
-  https://stewartscottrogers.github.io/Curl/board/completed.json answers.
+- Board: nothing in `Doing` or `Backlog`. BL-7647 and BL-7680 are `Deferred`: only a factory shift could measure them.
+- Audit `20261230-132323` merged (pull request 535). Gap run `2026-12-31_0906`: 100% on Windows, Linux and macOS, no
+  new tasks (pull request 537).
+- No lanes running.
 
-## After that
+## Next
 
-1. The audit (due), then the gap analysis.
-2. The macOS fast tests are still switched off (`SKIP_MACOS_TESTS`).
-3. Ask Stewart before deleting branches, among them `release/v1.0.1-candidate`.
-4. Update the factory page, https://www.ohreallymedia.com/factory/, before the shift ends.
+1. The macOS fast tests are still switched off (`SKIP_MACOS_TESTS`). Today the macOS jobs started, after waiting. Try
+   deleting the variable and watch one full run.
+2. Ask Stewart before deleting branches, among them `release/v1.0.1-candidate` and `release/v1.0.2-candidate`.
+3. `dotnet format` reports two whitespace errors in `Curl.Console.UnitTests/CurlCommandRunnerFatalErrorTests.cs`
+   (about line 262).
