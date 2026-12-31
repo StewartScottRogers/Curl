@@ -152,7 +152,9 @@ internal sealed partial class CurlCommandRunner
             return true;
         }
 
-        if (!await OpenUploadFileAtSetUpAsync(transfer.UploadFile, state).ConfigureAwait(false))
+        // curl opens no -T file for a transfer --skip-existing skips (BL-7683).
+        if (ExistingOutputFileToSkip(options, transfer, transferUrl) is null
+            && !await OpenUploadFileAtSetUpAsync(transfer.UploadFile, state).ConfigureAwait(false))
         {
             stateWhoseSetupAbandonedFirstBatch = state;
             await run.AbandonFirstBatchAsync(CannotOpenUploadFileFailure, startsOthersWhenExtraFails: true).ConfigureAwait(false);
@@ -208,9 +210,12 @@ internal sealed partial class CurlCommandRunner
     /// <param name="run">The run.</param>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="transfer">The transfer.</param>
-    private static void NoteLastHeldFailsAtOnceWhenUrlRejected(ParallelRun run, CommandLineOptions options, UrlTransfer transfer)
+    private void NoteLastHeldFailsAtOnceWhenUrlRejected(ParallelRun run, CommandLineOptions options, UrlTransfer transfer)
     {
-        if (options.FailEarly && IsUrlRejectedAtOnce(options, transfer))
+        // A transfer --skip-existing skips never has its URL read (BL-7683).
+        if (options.FailEarly
+            && ExistingOutputFileToSkip(options, transfer, UnperformedTransferUrlOf(options, transfer)) is null
+            && IsUrlRejectedAtOnce(options, transfer))
         {
             run.NoteLastHeldFailsAtOnce();
         }

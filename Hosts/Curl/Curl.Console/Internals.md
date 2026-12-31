@@ -688,8 +688,12 @@ followed, so a dangling or looping one is not there, BL-7176), is not
 performed: no connection, no file opened, no progress meter, exit 0, and `-w` still runs with
 `%{http_code}` `000` and `%{filename_effective}` naming the file. Under `-v` or a `--trace`
 option, unless `-s`, standard error gets `Note: skips transfer, "<file>" exists locally`,
-wrapped as a note is. The check comes before the proxy is chosen, so a bad `-x` does not fail a
-skipped transfer; later URLs still run, as in curl 8.21.0 (BL-493 Notes). The skipped transfer takes
+wrapped as a note is. The check (`ExistingOutputFileToSkip`) comes before libcurl would read the URL, so a URL it
+would refuse (port 99999999, a user name under `--disallow-username-in-url`), a malformed `--resolve` entry, a bad
+`-x` and a `-T` file that cannot be opened do not fail a skipped transfer (curl 8.24.0, BL-7683);
+`%{url_effective}` is empty for a URL that cannot be parsed. What curl's tool does first still fails it: a `-G` or
+`--url-query` query that cannot be set, `-O` finding no name, and a `-F` file that cannot be opened. Later URLs
+still run (BL-493 Notes). The skipped transfer takes
 no `%{xfer_id}`: serially it gives its number back when skipped (BL-7672), and under `-Z` before it
 starts (`ReturnTransferIdOfTransferToSkip`, BL-7682), so the transfers that run count from 0 without it.
 
