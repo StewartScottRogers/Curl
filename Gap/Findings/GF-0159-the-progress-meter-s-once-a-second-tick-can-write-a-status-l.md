@@ -34,6 +34,7 @@ In Curl.Engine.UnitLibrary, TransferProgressRecorder.StartRequest (reached from 
 
 - 2026-12-18_2049: 1 of 1 items are gaps.
 - 2026-12-28_2044: 0 of 1 items are gaps.
+- 2026-12-31_0906: 0 of 1 items are gaps.
 
 ## Log
 

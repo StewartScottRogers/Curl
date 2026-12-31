@@ -39,6 +39,7 @@ The reference (Git for Windows curl, manual disabled) writes 'Warning: built-in 
 - 2026-12-18_1134: 0 of 2 items are gaps.
 - 2026-12-18_2049: 0 of 2 items are gaps.
 - 2026-12-28_2044: 0 of 2 items are gaps.
+- 2026-12-31_0906: 0 of 2 items are gaps.
 
 ## Log
 
