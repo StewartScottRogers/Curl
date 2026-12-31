@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commit "fix(http): BL-7675 ...". Cause: the -T resume refusal carried no info line and closed the connection. It now says "HTTP upload cannot be resumed" and leaves the connection intact, as curl 8.24.0 does. The -d -C refusal is unchanged (curl 8.24.0 prints no info lines for it). Test: HttpProtocolHandlerTests.UploadResume.cs. No ADR.
 
 ## Log
 

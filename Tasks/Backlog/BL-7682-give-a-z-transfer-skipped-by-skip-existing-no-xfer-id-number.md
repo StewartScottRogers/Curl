@@ -1,5 +1,5 @@
 ---
-id: BL-7681
+id: BL-7682
 title: Give a -Z transfer skipped by --skip-existing no xfer_id number
 priority: Low
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2026-12-30
 completed:
 ---
-# BL-7681 — Give a -Z transfer skipped by --skip-existing no xfer_id number
+# BL-7682 — Give a -Z transfer skipped by --skip-existing no xfer_id number
 
 ## Goal
 

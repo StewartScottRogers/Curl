@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commits "fix(console,engine): BL-7672 BL-7673 ..." and its complexity refactor. Cause: every exit 3 was taken to end before any connection, so a POP3 or SMTP --login-options refusal after connecting did not keep its number. A report with a connection count now keeps it, in the tool and in ManagedEasyTransfer. Verified with the built curl against Record-CurlExchange.ps1 -Pop3 (conn_id 0). Test: CurlCommandRunnerRefusedAfterConnectIdTests.cs. No ADR.
 
 ## Log
 

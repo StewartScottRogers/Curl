@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commit "fix(http): BL-7671 ...". Cause: HttpResponseHeadReader added "Invalid response header" to every refused HTTP/0.9 first line; curl 8.24.0 adds it only when the line holds no colon. Test: FitnessStd396Tests.cs. No ADR.
 
 ## Log
 

@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commit "fix(http): BL-7669 ...". Cause: HttpRequestBodyWriter reported a known-length chunked body's last piece and the closing chunk as two data events. The last piece is now held and reported with the closing chunk. Tests: ChunkedBodyDataEventTests.cs. ADR-0046 table row amended.
 
 ## Log
 

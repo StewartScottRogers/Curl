@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commit "fix(http): BL-7674 ...". Cause: WithAuthorizationFailure did not count the resend in RedirectsFollowed. Measured on Git's Schannel curl 8.22.0: "1 94" for --digest, --anyauth and --proxy-digest with a SHA-256 qop=auth challenge. Test: AuthenticationFailureWriteOutTests.cs. No ADR.
 
 ## Log
 

@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commit "fix(http): BL-7668 BL-7676 ...". Cause: a chunked body's write failure never added curl's "Failed reading the chunked-encoded stream" line. HttpTransferException.LinesAfterBodyFailure now carries it and it is reported after the failure's own line. Tests: HttpProtocolHandlerTests.ChunkedDecoderFailure.cs. No ADR.
 
 ## Log
 

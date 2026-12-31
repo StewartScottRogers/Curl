@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Commits "fix(console,engine): BL-7672 BL-7673 ..." and its complexity refactor. Cause: a transfer skipped by --skip-existing took a connection and transfer number. Serial runs now print -1 -1 and the next transfer 0 0. Under -Z the next transfer is still numbered 1: filed as BL-7682. Test: CurlCommandRunnerSkipExistingTests.cs. No ADR.
 
 ## Log
 
