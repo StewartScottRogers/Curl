@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7687 — Print an empty -w url_effective for a scheme-less -T URL whose upload file cannot be opened
 
@@ -32,3 +32,4 @@ Fixed in 0a24ee9080. Measured with curl 8.24.0: every transfer never performed (
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: c72e2dff.
+- 2026-12-30: Doing -> Done. CI run 52914159195 passed

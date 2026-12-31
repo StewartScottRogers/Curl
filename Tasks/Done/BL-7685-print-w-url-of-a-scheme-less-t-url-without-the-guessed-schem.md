@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.WriteOut.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7685 — Print -w url of a scheme-less -T URL without the guessed scheme as curl does
 
@@ -32,3 +32,4 @@ Found during BL-7684. Measured on Windows: `-s -w [%{url}][%{url_effective}] -T 
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 9f184e9d.
+- 2026-12-30: Doing -> Done. CI run 52914159195 passed

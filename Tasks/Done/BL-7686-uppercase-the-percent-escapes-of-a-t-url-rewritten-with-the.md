@@ -8,7 +8,7 @@ depends-on: []
 touches: [CommandLine/Cli/Curl.Cli.UnitLibrary/UploadUrl.cs, CommandLine/Cli/Curl.Cli.UnitTests, Hosts/Curl/Curl.Console.UnitTests/Af0623UploadWriteOutUrlTests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7686 — Uppercase the percent-escapes of a -T URL rewritten with the file name as curl does
 
@@ -32,3 +32,4 @@ Fixed in 2a05e54dcf. Cause: UploadUrl copied the path as typed when it appended 
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 749ea9b3.
+- 2026-12-30: Doing -> Done. CI run 52914159195 passed
