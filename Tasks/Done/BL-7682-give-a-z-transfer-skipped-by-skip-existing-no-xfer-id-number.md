@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileName.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.TransferReport.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerParallelSkipExistingTransferIdTests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7682 — Give a -Z transfer skipped by --skip-existing no xfer_id number
 
@@ -32,3 +32,4 @@ Fixed in the commit 'fix(console): BL-7682 ...'. Cause: -Z numbers every transfe
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 53cd6267.
+- 2026-12-30: Doing -> Done. CI run 52894084747 passed
