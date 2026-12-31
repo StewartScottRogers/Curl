@@ -95,6 +95,17 @@ public sealed class SmtpProtocolHandlerTwoUrlTests
     }
 
     [TestMethod]
+    public async Task ShutDownAsync_ReplyLineArrivingInTwoReads_ReadsNothingPastTheLineEnd()
+    {
+        var connection = new ScriptedConnection(Read("221 B"), Read("ye\r\n"), Read("220 more\r\n"));
+        var kept = new SmtpKeptConnection(connection, string.Empty, TimeProvider.System) { QuitsOnShutDown = true };
+
+        await kept.ShutDownAsync(CancellationToken.None);
+
+        Assert.AreEqual(2, connection.ReadCount);
+    }
+
+    [TestMethod]
     public async Task ShutDownAsync_ReplyWithoutALineEnd_StopsAfter64KiB()
     {
         var connection = new ScriptedConnection(new byte[64 * 1024], Read("221 Bye\r\n"));
