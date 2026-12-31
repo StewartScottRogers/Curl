@@ -22,9 +22,11 @@ Found during BL-7683. Measured with curl 8.24.0 on Windows, -o naming an existin
 
 ## Acceptance criteria
 
-- [ ] A unit test shows a skipped transfer prints an empty %{scheme}, and %{method} GET with -T, -F and -d and HEAD with -I, as measured.
+- [x] A unit test shows a skipped transfer prints an empty %{scheme}, and %{method} GET with -T, -F and -d and HEAD with -I, as measured.
 
 ## Notes
+
+Fixed in the commit `fix(console): BL-7684 ...`. Cause: a skipped transfer was not counted among those with no scheme or Referer, took its method from the request options, and printed %{url_effective} for a URL typed without a scheme. Measured with curl 8.24.0 (2026-12-30): %{scheme} and %{referer} empty; %{method} -X text, else HEAD for -I, else GET (-d, -F, -T included); %{url_effective} empty for a scheme-less URL, else normalized. Tests: CurlCommandRunnerSkipExistingWriteOutTests. No ADR: matches curl. %{url} of a scheme-less -T URL is BL-7685.
 
 ## Log
 

@@ -89,8 +89,8 @@ internal sealed partial class CurlCommandRunner
     /// </summary>
     private async Task<TransferResult> SkipTransferAsync(CommandLineOptions options, UrlTransfer transfer, string url, string outputFile)
     {
-        // %{url_effective} is empty for a URL curl cannot parse.
-        Running.UrlWasRejected = !CurlUrl.TryParse(url, pathAsIs: false, out _);
+        // %{url_effective} is empty for a URL curl cannot parse as typed, one without a scheme included (BL-7684).
+        Running.UrlWasRejected = SchemeWrittenIn(transfer.Url) is null || !CurlUrl.TryParse(url, pathAsIs: false, out _);
         if (EasyOptionsFromCommandLine.HttpOf(options).MimePost is { } mimePost)
         {
             MultipartFormBuildResult form = await BuildFormAsync(options, mimePost, Uri.UriSchemeHttp, mimeMessage: false).ConfigureAwait(false);

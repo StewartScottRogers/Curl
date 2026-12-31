@@ -282,13 +282,24 @@ internal sealed partial class CurlCommandRunner
     /// as malformed (exit 3) holds <c>GET</c> whatever <c>-X</c> says, because libcurl turns an upload into <c>PUT</c>
     /// only as it starts the request, which a transfer that fails to connect, resolve or pass a check (exit 1, 6, 7,
     /// 67) did. <c>-d</c>, <c>-F</c>, <c>-I</c> and <c>-X</c> set the method in the options, so they hold on every
-    /// failure. Measured against curl 8.23.0.
+    /// failure. Measured against curl 8.23.0. A transfer <c>--skip-existing</c> skipped holds <c>-X</c>'s text, else
+    /// <c>HEAD</c> for <c>-I</c> and <c>GET</c> otherwise, whatever <c>-d</c>, <c>-F</c> or <c>-T</c> say (curl 8.24.0, BL-7684).
     /// </summary>
     /// <param name="options">The transfer's option group.</param>
     /// <param name="uploads">Whether the transfer has a <c>-T</c> file.</param>
     /// <param name="result">The transfer's failed result.</param>
     /// <returns>The method.</returns>
-    private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result)
+    private string FailedRequestMethodOf(CommandLineOptions options, bool uploads, TransferResult result) =>
+        MethodOfATransferNeverPerformed(options)
+            ?? (uploads && result.ExitCode == CurlExitCode.UrlMalformat ? "GET" : RequestMethodOf(options, uploads));
+
+    /// <summary>
+    /// The <c>%{method}</c> of a transfer curl never performed, as <see cref="FailedRequestMethodOf" /> says, or
+    /// <see langword="null" /> for one it did.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <returns>The method, or <see langword="null" />.</returns>
+    private string? MethodOfATransferNeverPerformed(CommandLineOptions options)
     {
         // -C past zero beside a -d or -F body is refused before libcurl sets any method, -X's too (curl 8.24.0, BL-7205).
         if (Running.RefusedBeforeItsMethodWasSet)
@@ -301,8 +312,12 @@ internal sealed partial class CurlCommandRunner
             return options.RequestMethod ?? "GET";
         }
 
-        return uploads && result.ExitCode == CurlExitCode.UrlMalformat ? "GET" : RequestMethodOf(options, uploads);
+        return Running.SkippedExistingOutputFile ? MethodOfASkippedTransfer(options) : null;
     }
+
+    /// <summary>The <c>%{method}</c> of a transfer <c>--skip-existing</c> skipped: <c>-X</c>'s text, else <c>HEAD</c> or <c>GET</c>.</summary>
+    private static string MethodOfASkippedTransfer(CommandLineOptions options) =>
+        options.RequestMethod ?? (options.NoBody ? "HEAD" : "GET");
 
     /// <summary>The method libcurl picks when <c>-X</c> names none: <c>HEAD</c>, <c>PUT</c>, <c>POST</c> or <c>GET</c>.</summary>
     private static string DefaultRequestMethodOf(CommandLineOptions options, bool uploads)
