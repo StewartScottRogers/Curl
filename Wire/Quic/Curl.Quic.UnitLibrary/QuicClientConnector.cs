@@ -72,7 +72,7 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
             using var receiveCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, lossDetectionTimer.Token);
             try
             {
-                var received = await channel.ReceiveAsync(buffer, receiveCancellation.Token).ConfigureAwait(false);
+                var received = await ReceiveAsync(channel, buffer, receiveCancellation.Token).ConfigureAwait(false);
                 if (received.RemoteEndPoint.Equals(channel.ServerEndPoint))
                 {
                     Progress?.ReportServerAnswered();
@@ -83,6 +83,19 @@ public sealed class QuicClientConnector(TimeProvider timeProvider)
             {
                 await SendAsync(channel, handshake.OnLossDetectionTimeout(), cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
+
+    // A receive its token cancelled ends as a cancellation, however the channel ends it (BL-7689).
+    private static async Task<DatagramReceived> ReceiveAsync(IDatagramChannel channel, byte[] buffer, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await channel.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error) when (cancellationToken.IsCancellationRequested && error is not OperationCanceledException && AbortedChannelOperation.Is(error))
+        {
+            throw new OperationCanceledException(error.Message, error, cancellationToken);
         }
     }
 

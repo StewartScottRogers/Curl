@@ -273,20 +273,21 @@ public sealed class QuicConnectionTests
 
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
-    public async Task OpenBidirectionalStreamAsync_WakeAbortsTheReceive_KeepsTheConnectionUsable()
+    [DataRow(false, DisplayName = "a UDP socket's SocketException")]
+    [DataRow(true, DisplayName = "a tunnel stream's IOException")]
+    public async Task OpenBidirectionalStreamAsync_WakeAbortsTheReceive_KeepsTheConnectionUsable(bool overStream)
     {
         (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
-        channel.AbortsCancelledReceive = true;
+        channel.CancelledReceiveFailure = QuicTestLiveChannel.AbortedReceive(overStream);
         await using (connection)
         {
             await channel.WaitUntilReceiveWaitsAsync();
 
-            IMultiplexedStream first = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
-            await channel.WaitUntilReceiveWaitsAsync();
-            IMultiplexedStream second = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            // Opening wakes the loop, which cancels the receive that waits; only a loop still running reads what comes next.
+            IMultiplexedStream stream = await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken);
+            channel.FromServer(new QuicStreamFrame(0, 0, "abc"u8.ToArray(), false));
 
-            Assert.IsNotNull(first);
-            Assert.IsNotNull(second);
+            Assert.AreEqual(3, await stream.ReadAsync(new byte[10], TestContext.CancellationToken));
         }
     }
 
@@ -295,7 +296,7 @@ public sealed class QuicConnectionTests
     public async Task OpenBidirectionalStreamAsync_WakeFailsTheReceiveForReal_FailsWithRecvError()
     {
         (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
-        channel.FailsCancelledReceiveWith = System.Net.Sockets.SocketError.ConnectionReset;
+        channel.CancelledReceiveFailure = new SocketException((int)SocketError.ConnectionReset);
         await using (connection)
         {
             await channel.WaitUntilReceiveWaitsAsync();
@@ -312,16 +313,39 @@ public sealed class QuicConnectionTests
     }
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
-    public async Task DisposeAsync_StopAbortsTheReceive_IsNotAChannelFailure()
+    [DataRow(false, DisplayName = "a UDP socket's SocketException")]
+    [DataRow(true, DisplayName = "a tunnel stream's IOException")]
+    public async Task DisposeAsync_StopAbortsTheReceive_IsNotAChannelFailure(bool overStream)
     {
         (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
-        channel.AbortsCancelledReceive = true;
+        channel.CancelledReceiveFailure = QuicTestLiveChannel.AbortedReceive(overStream);
         await channel.WaitUntilReceiveWaitsAsync();
 
         await connection.DisposeAsync();
 
+        // A connection that has failed sends no CONNECTION_CLOSE.
+        Assert.HasCount(1, channel.Sent<QuicConnectionCloseFrame>());
         await Assert.ThrowsExactlyAsync<ObjectDisposedException>(async () => await connection.OpenBidirectionalStreamAsync(TestContext.CancellationToken));
     }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    [DataRow(false, DisplayName = "a UDP socket's SocketException")]
+    [DataRow(true, DisplayName = "a tunnel stream's IOException")]
+    public async Task AcceptUnidirectionalStreamAsync_ReceiveAbortedWithoutACancel_FailsWithRecvError(bool overStream)
+    {
+        (QuicConnection connection, QuicTestLiveChannel channel, _) = await ConnectAsync();
+        await using (connection)
+        {
+            Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
+
+            channel.FailNextReceive(QuicTestLiveChannel.AbortedReceive(overStream));
+
+            MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
+            Assert.AreEqual(CurlExitCode.RecvError, error.ExitCode);
+        }
+    }
+
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task AcceptUnidirectionalStreamAsync_ReceiveFails_FailsWithRecvError()

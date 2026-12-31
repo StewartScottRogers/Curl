@@ -223,6 +223,76 @@ public sealed class QuicClientConnectorTests
         Assert.IsNull(failure);
     }
 
+    /// <summary>The loss detection timer and then the connect timeout each abort the receive: the first sends a probe, the second is exit 28 (BL-7689).</summary>
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    [DataRow(false, DisplayName = "a UDP socket's SocketException")]
+    [DataRow(true, DisplayName = "a tunnel stream's IOException")]
+    public async Task RunHandshakeAsync_TimersAbortTheReceive_ProbesThenTimesOut(bool overStream)
+    {
+        ManualTimerTimeProvider clock = new();
+        QuicTestChannel channel = new(null) { CancelledReceiveFailure = QuicTestLiveChannel.AbortedReceive(overStream) };
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(clock: clock);
+
+        Task<QuicHandshakeFailure?> run = new QuicClientConnector(clock).RunHandshakeAsync(handshake, channel, TimeSpan.FromSeconds(2), TestContext.CancellationToken);
+        Assert.IsTrue(await channel.WaitingToReceive.WaitAsync(QuicTestLiveChannel.HangGuard));
+        clock.Advance(999);
+        Assert.IsTrue(await channel.WaitingToReceive.WaitAsync(QuicTestLiveChannel.HangGuard));
+        int probeTimeouts = handshake.Recovery.ProbeTimeoutCount;
+        clock.Advance(1001);
+        QuicHandshakeFailure? failure = await run;
+
+        Assert.AreEqual(1, probeTimeouts);
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, failure!.ExitCode);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    [DataRow(false, DisplayName = "a UDP socket's SocketException")]
+    [DataRow(true, DisplayName = "a tunnel stream's IOException")]
+    public async Task RunHandshakeAsync_CallersCancelAbortsTheReceive_ThrowsOperationCanceledException(bool overStream)
+    {
+        using CancellationTokenSource cancellation = new();
+        QuicTestChannel channel = new(null) { CancelledReceiveFailure = QuicTestLiveChannel.AbortedReceive(overStream) };
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client();
+
+        Task<QuicHandshakeFailure?> run = new QuicClientConnector(new ManualTimerTimeProvider()).RunHandshakeAsync(handshake, channel, null, cancellation.Token);
+        Assert.IsTrue(await channel.WaitingToReceive.WaitAsync(QuicTestLiveChannel.HangGuard));
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => run);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task RunHandshakeAsync_ReceiveAbortedWithoutACancel_ThrowsTheChannelsFailure()
+    {
+        Exception aborted = QuicTestLiveChannel.AbortedReceive(overStream: true);
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client();
+        QuicClientConnector connector = new(new ManualTimerTimeProvider());
+
+        IOException thrown = await Assert.ThrowsExactlyAsync<IOException>(() =>
+            connector.RunHandshakeAsync(handshake, new QuicTestChannel(null) { ReceiveFailure = aborted }, null, TestContext.CancellationToken));
+
+        Assert.AreSame(aborted, thrown);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task RunHandshakeAsync_ReceiveFailsForRealAsATimerCancelsIt_ThrowsTheChannelsFailure()
+    {
+        IOException broken = new("gone");
+        ManualTimerTimeProvider clock = new();
+        QuicTestChannel channel = new(null) { CancelledReceiveFailure = broken };
+        using QuicClientConnectionState handshake = QuicClientConnectionStateTest.Client(clock: clock);
+
+        Task<QuicHandshakeFailure?> run = new QuicClientConnector(clock).RunHandshakeAsync(handshake, channel, null, TestContext.CancellationToken);
+        Assert.IsTrue(await channel.WaitingToReceive.WaitAsync(QuicTestLiveChannel.HangGuard));
+        clock.Advance(999);
+
+        Assert.AreSame(broken, await Assert.ThrowsExactlyAsync<IOException>(() => run));
+    }
+
     [TestMethod]
     [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
     public async Task RunHandshakeAsync_CallerCancels_Throws()

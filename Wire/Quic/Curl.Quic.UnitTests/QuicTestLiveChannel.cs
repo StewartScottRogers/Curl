@@ -41,11 +41,16 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
 
     private bool silent;
 
-    /// <summary>Makes a receive its token cancels end as a <c>SocketError.OperationAborted</c> failure, as a socket's does on Windows when the cancel races the read.</summary>
-    public bool AbortsCancelledReceive { get; set; }
+    /// <summary>When set, a receive its token cancels ends with it, as a receive the cancel aborted (<see cref="AbortedReceive" />) or one that really failed while the cancel raced it does.</summary>
+    public Exception? CancelledReceiveFailure { get; set; }
 
-    /// <summary>Makes a receive its token cancels end as a socket failure with this code, as a receive that really failed while the cancel raced it does.</summary>
-    public System.Net.Sockets.SocketError? FailsCancelledReceiveWith { get; set; }
+    /// <summary>What a receive ends with on Windows when its cancel meets it as it starts.</summary>
+    /// <param name="overStream">Whether the channel is a tunnel over a TCP stream, whose <see cref="IOException" /> wraps the socket's, rather than a UDP socket.</param>
+    public static Exception AbortedReceive(bool overStream)
+    {
+        System.Net.Sockets.SocketException aborted = new((int)System.Net.Sockets.SocketError.OperationAborted);
+        return overStream ? new IOException("Unable to read data from the transport connection.", aborted) : aborted;
+    }
 
     /// <summary>When set, a receive its token cancels does not end until this task does, so the loop that was woken or stopped stays where it was.</summary>
     public Task? CancelledReceiveReleased { get; set; }
@@ -227,13 +232,9 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
             await CancelledReceiveReleased;
             throw;
         }
-        catch (OperationCanceledException) when (FailsCancelledReceiveWith is not null)
+        catch (OperationCanceledException) when (CancelledReceiveFailure is not null)
         {
-            throw new System.Net.Sockets.SocketException((int)FailsCancelledReceiveWith.Value);
-        }
-        catch (OperationCanceledException) when (AbortsCancelledReceive)
-        {
-            throw new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.OperationAborted);
+            throw CancelledReceiveFailure;
         }
         finally
         {
