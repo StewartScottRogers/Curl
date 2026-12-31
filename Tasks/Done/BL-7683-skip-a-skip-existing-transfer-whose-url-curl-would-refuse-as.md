@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.BodyTransfer.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileName.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.ParallelFirstBatch.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.Upload.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerSkipExistingRefusedUrlTests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7683 — Skip a --skip-existing transfer whose URL curl would refuse, as curl does
 
@@ -36,3 +36,4 @@ Found during BL-7682. Measured with curl 8.24.0 (-w '%{urlnum} %{xfer_id} %{exit
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 982b9100.
+- 2026-12-30: Doing -> Done. CI run 52899406186 passed
