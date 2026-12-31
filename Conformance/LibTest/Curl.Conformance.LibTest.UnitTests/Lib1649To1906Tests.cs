@@ -129,7 +129,7 @@ public sealed class Lib1649To1906Tests
         LibTestResult result = await new Lib1678().RunAsync(run.Context, CancellationToken.None);
 
         Assert.AreEqual(0, result.ExitCode);
-        Assert.HasCount(Lib1678.ImportCount, keys);
+        Assert.HasCount(64, keys);
         Assert.IsTrue(keys.TrueForAll(key => key == "example.test:443"));
         CollectionAssert.AreEqual(new[] { CurlLockData.SslSession }, engine.LastShare!.Shared);
         Assert.AreEqual(string.Empty, run.Error.ToString());
