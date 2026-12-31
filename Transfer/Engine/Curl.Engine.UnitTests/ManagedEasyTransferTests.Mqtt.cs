@@ -123,6 +123,7 @@ public sealed partial class ManagedEasyTransferTests
     [TestMethod]
     [DataRow("ftp://h/t")]
     [DataRow("no-scheme")]
+    [DataRow("example.com/r?u=http://x")]
     public void TransferSettingsOf_PostFieldsOnACurlSchemeOrNoScheme_LeaveNoPostData(string url)
     {
         EngineTransferSettings settings = MqttSettingsOf(url, new EasyHttpOptions { PostFields = Encoding.ASCII.GetBytes("a=1") });
