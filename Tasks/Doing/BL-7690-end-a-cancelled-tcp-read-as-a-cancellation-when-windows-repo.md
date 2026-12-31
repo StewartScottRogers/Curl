@@ -33,3 +33,4 @@ Read in the code, not measured in Curl: `TransferPerformer` and the protocol han
 ## Log
 
 - 2026-12-31: Created.
+- 2026-12-31: Backlog -> Doing. Criteria at claim: 313adbb7 d53c36fc d265299d.
