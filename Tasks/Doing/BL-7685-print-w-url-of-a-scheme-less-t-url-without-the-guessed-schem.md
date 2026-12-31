@@ -22,9 +22,11 @@ Found during BL-7684. Measured on Windows: `-s -w [%{url}][%{url_effective}] -T 
 
 ## Acceptance criteria
 
-- [ ] A unit test shows %{url} of `-T up.txt 127.0.0.1:1/` is `127.0.0.1:1/up.txt`, and of the same transfer under --skip-existing likewise, as measured with curl 8.24.0.
+- [x] A unit test shows %{url} of `-T up.txt 127.0.0.1:1/` is `127.0.0.1:1/up.txt`, and of the same transfer under --skip-existing likewise, as measured with curl 8.24.0.
 
 ## Notes
+
+- Fixed in 46b3d58582. Cause: UrlWithUploadFileName returned the transfer URL, guessed scheme included; it now drops a scheme that was not typed (no ADR: it follows measured curl). Tests: Af0623UploadWriteOutUrlTests; Curl.Console.UnitTests 4468 passed, 0 failed; Curl.Console gate 0 failing members. Also changed beyond touches: that test file and Internals.md. Follow-ups: BL-7686, BL-7687.
 
 ## Log
 
