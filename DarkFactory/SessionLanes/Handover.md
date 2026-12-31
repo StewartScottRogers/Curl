@@ -20,6 +20,3 @@ Check each line against GitHub before acting on it.
 
 1. The macOS fast tests are still switched off (`SKIP_MACOS_TESTS`). Today the macOS jobs started, after waiting. Try
    deleting the variable and watch one full run.
-2. Ask Stewart before deleting branches, among them `release/v1.0.1-candidate` and `release/v1.0.2-candidate`.
-3. `dotnet format` reports two whitespace errors in `Curl.Console.UnitTests/CurlCommandRunnerFatalErrorTests.cs`
-   (about line 262).
