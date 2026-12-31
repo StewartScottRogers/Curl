@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpCommandTransfer.cs line 207`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Original/Protocols/Smtp/Curl.Original.Protocol.Smtp.UnitLibrary/SmtpCommandTransfer.cs line 207`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Killed by the "CR first" and "LF first" rows of `ExecuteAsync_VrfyRecipientWithLineBreak_QuitsWithExit43BeforeVrfy`, mutant applied by hand. Tests only. Smtp.UnitTests: 569 passed, 9 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 27439745 9742157d.

@@ -64,6 +64,8 @@ public sealed class SmtpProtocolHandlerCommandTests
     [DataRow("a@b\r\nDELE x", DisplayName = "CR LF")]
     [DataRow("a@b\nDELE x", DisplayName = "LF alone")]
     [DataRow("a@b\rDELE x", DisplayName = "CR alone")]
+    [DataRow("\rDELE x", DisplayName = "CR first")]
+    [DataRow("\nDELE x", DisplayName = "LF first")]
     public async Task ExecuteAsync_VrfyRecipientWithLineBreak_QuitsWithExit43BeforeVrfy(string recipient)
     {
         // Measured on curl 8.22.0 (BL-2177): EHLO, QUIT, curl: (43) Refusing to send email address with a CR or LF.
