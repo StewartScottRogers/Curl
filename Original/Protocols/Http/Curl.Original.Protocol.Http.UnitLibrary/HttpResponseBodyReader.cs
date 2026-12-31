@@ -819,7 +819,8 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
     /// Builds the exit 23 failure of a write of <paramref name="length" /> bytes that the output
     /// accepted <paramref name="accepted" /> of, reported as curl reports the client write of at
     /// most <paramref name="pieceSize" /> bytes it stopped in; the whole pieces before that one
-    /// count as written.
+    /// count as written. The message is also the failure's <c>-v</c> line, which the host words as
+    /// curl does when the output could not be opened (BL-7667).
     /// </summary>
     private HttpTransferException WriteFailed(int length, int accepted, int pieceSize)
     {
@@ -827,7 +828,7 @@ internal sealed class HttpResponseBodyReader(IConnection connection)
         pieceSize = Math.Min(pieceSize, WriteSize);
         int pieceStart = Math.Min(accepted, length - 1) / pieceSize * pieceSize;
         BytesWritten += pieceStart;
-        return new(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(Math.Min(pieceSize, length - pieceStart), accepted - pieceStart));
+        return HttpTransferException.Failf(CurlExitCode.WriteError, HttpTransferMessages.OutputWriteFailed(Math.Min(pieceSize, length - pieceStart), accepted - pieceStart));
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
