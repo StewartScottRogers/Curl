@@ -73,7 +73,8 @@ internal sealed partial class ManagedEasyTransfer
     /// <summary>
     /// Whether the transfer failed before connecting: an unsupported scheme, a malformed URL, or a <c>file://</c> source that
     /// does not open, which curl 8.24.0 finds before it numbers the connection (measured, STD-648, BL-7502). A transfer
-    /// refused such a URL by a redirect has had a connection, and keeps its number.
+    /// refused such a URL by a redirect has had a connection, and keeps its number; so does one refused with exit 3 after it
+    /// connected, as a POP3 or SMTP session refuses <c>--login-options</c> (BL-7673).
     /// </summary>
     /// <param name="result">The attempt's result, or <see langword="null" /> when a callback aborted it.</param>
     /// <returns><see langword="true" /> when it took no connection.</returns>
@@ -81,7 +82,8 @@ internal sealed partial class ManagedEasyTransfer
         result is not null && result.Report is not { RedirectCount: > 0 } && EndsBeforeConnecting(result);
 
     private static bool EndsBeforeConnecting(TransferResult result) =>
-        result.ExitCode is CurlExitCode.UrlMalformat or CurlExitCode.FileCouldntReadFile
+        result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
+        || result.ExitCode == CurlExitCode.FileCouldntReadFile
         || (result.ExitCode == CurlExitCode.UnsupportedProtocol && result.ErrorMessage != "Received HTTP/0.9 when not allowed");
 
     /// <summary>

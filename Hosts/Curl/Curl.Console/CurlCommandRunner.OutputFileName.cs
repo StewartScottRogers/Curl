@@ -81,7 +81,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Skips a transfer under <c>--skip-existing</c> because its output file is already there, as
     /// curl 8.21.0 does: nothing is connected, opened or written, no progress meter is drawn, and
-    /// the transfer succeeds with <c>%{filename_effective}</c> naming the file. Under <c>-v</c> or a
+    /// the transfer succeeds with <c>%{filename_effective}</c> naming the file and no <c>%{xfer_id}</c> or
+    /// <c>%{conn_id}</c> (curl 8.24.0, BL-7672). Under <c>-v</c> or a
     /// <c>--trace</c> option, unless <c>-s</c> (curl 8.22.0, BL-2173), standard error gets
     /// <c>Note: skips transfer, "&lt;file&gt;" exists locally</c>, wrapped as a note is
     /// (measured 2026-09-28, BL-493 Notes).
@@ -93,6 +94,8 @@ internal sealed partial class CurlCommandRunner
     {
         Running.OutputFileName = outputFile;
         Running.SkippedExistingOutputFile = true;
+        // curl counts no %{xfer_id} for a skipped transfer, so the next one takes its number (BL-7672).
+        transferPerformer.ReturnTransferId(Running.TransferId);
         UpdateLibcurlTransfer(entry => entry with { SkipsExistingOutputFile = true });
         if (ToolNotes.AreWritten(options))
         {

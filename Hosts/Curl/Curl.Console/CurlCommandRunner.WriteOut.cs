@@ -326,7 +326,7 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// The running transfer's <c>%{xfer_id}</c>:<see cref="NoTransferId" /> when it never became a transfer,
-    /// <see cref="WasRefusedAtSetUp" />, <see cref="LostItsTransferNumberToUnopenedFile" /> or
+    /// <see cref="WasRefusedAtSetUp" />, <see cref="LostItsTransferNumberToUnopenedFile" />, skipped under <c>--skip-existing</c> or
     /// <see cref="RunningTransferState.NeverAddedAfterEarlyFailure" />, else the number of its latest <c>--retry</c>
     /// attempt or its own.
     /// </summary>
@@ -335,6 +335,7 @@ internal sealed partial class CurlCommandRunner
     /// <returns>The number <c>%{xfer_id}</c> prints.</returns>
     private long ReportedTransferId(UrlTransfer transfer, TransferResult result) =>
         HasNoTransferNumber(result) || WasRefusedAtSetUp(result) || LostItsTransferNumberToUnopenedFile || Running.NeverAddedAfterEarlyFailure
+            || Running.SkippedExistingOutputFile
             ? NoTransferId
             : Running.RetryTransferId ?? transfer.TransferId;
 
@@ -372,7 +373,8 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Tells whether a transfer got as far as a connection of its own: every transfer does
     /// but one curl refuses before connecting, for a rejected URL (exit 1, 3 or 67), a malformed
-    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022), a proxy curl cannot parse or a
+    /// <c>--resolve</c> entry (exit 49; <c>-1</c> measured on curl 8.22.0, BL-6022), a transfer skipped under
+    /// <c>--skip-existing</c> (<c>-1</c>, BL-7672), a proxy curl cannot parse or a
     /// <c>file://</c> source that does not open (<c>-1</c> measured on curl 8.24.0, STD-640, STD-648, BL-7502). curl 8.21.0 printed
     /// <c>conn_id</c> <c>0</c> for a refused connection (exit 7) and <c>-1</c> for a rejected
     /// URL (exit 3); no connection is reused, so each transfer that connects takes the next number
@@ -385,10 +387,12 @@ internal sealed partial class CurlCommandRunner
         result.Report is { RedirectCount: > 0 } || !WasRefusedBeforeConnecting(result);
 
     private bool WasRefusedBeforeConnecting(TransferResult result) =>
-        Running.RefusedBeforeConnecting || EndsBeforeAnyConnection(result) || WasRefusedAtSetUp(result);
+        Running.RefusedBeforeConnecting || Running.SkippedExistingOutputFile || EndsBeforeAnyConnection(result) || WasRefusedAtSetUp(result);
 
+    // A POP3 or SMTP session refuses --login-options with exit 3 after it has connected, which keeps its number (BL-7673).
     private static bool EndsBeforeAnyConnection(TransferResult result) =>
-        result.ExitCode is CurlExitCode.UrlMalformat or CurlExitCode.FileCouldntReadFile
+        result is { ExitCode: CurlExitCode.UrlMalformat, Report: not { ConnectionCount: > 0 } }
+        || result.ExitCode is CurlExitCode.FileCouldntReadFile
         || IsUnsupportedProtocolRejection(result)
         || IsMalformedResolveRejection(result)
         || IsIpfsGatewayFailure(result);
