@@ -78,15 +78,20 @@ public sealed class Lib2453Tests
     }
 
     [TestMethod]
-    [DataRow(5L, 1L, 0L, "Expected 0 unread completion messages, got 5\n")]
-    [DataRow(0L, 0L, 0L, "Expected 1 unread completion messages, got 0\n")]
-    [DataRow(0L, 1L, 1L, "Expected 0 unread completion messages, got 1\n")]
-    public async Task Run_WhenACountIsWrong_SaysSoAndEndsFailure(long first, long second, long third, string line)
+    [DataRow(5L, 1L, 0L, 0, "Expected 0 unread completion messages, got 5\n")]
+    [DataRow(0L, 0L, 0L, 1, "Expected 1 unread completion messages, got 0\n")]
+    [DataRow(0L, 1L, 1L, 1, "Expected 0 unread completion messages, got 1\n")]
+    public async Task Run_WhenACountIsWrong_SaysSoAndStopsAsAFailure(long first, long second, long third, int expectedAdds, string line)
     {
-        var (result, run) = await RunAsync(EngineCounting(first, second, third));
+        var engine = EngineCounting(first, second, third);
+        int adds = 0;
+        engine.Multi.Adding = () => adds++;
+
+        var (result, run) = await RunAsync(engine);
 
         Assert.AreEqual((int)LibTestErrorCodes.Failure, result.ExitCode);
         Assert.AreEqual(line, run.Error.ToString());
+        Assert.AreEqual(expectedAdds, adds);
     }
 
     [TestMethod]
