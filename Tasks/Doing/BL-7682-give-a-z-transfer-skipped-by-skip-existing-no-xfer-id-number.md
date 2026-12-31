@@ -5,7 +5,7 @@ priority: Low
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileName.cs]
+touches: [Hosts/Curl/Curl.Console/CurlCommandRunner.OutputFileName.cs, Hosts/Curl/Curl.Console/CurlCommandRunner.TransferReport.cs, Hosts/Curl/Curl.Console/Internals.md, Hosts/Curl/Curl.Console.UnitTests/CurlCommandRunnerParallelSkipExistingTransferIdTests.cs]
 requirement: none
 created: 2026-12-30
 completed:
@@ -22,9 +22,11 @@ Found while fixing BL-7672 (lane 3). Measured: curl 8.24.0 -Z --skip-existing ov
 
 ## Acceptance criteria
 
-- [ ] A -Z --skip-existing run whose first URL is skipped prints xfer_id -1 for it and 0 for the next, in a unit test.
+- [x] A -Z --skip-existing run whose first URL is skipped prints xfer_id -1 for it and 0 for the next, in a unit test.
 
 ## Notes
+
+Fixed in the commit 'fix(console): BL-7682 ...'. Cause: -Z numbers every transfer before the skip is decided, so the later return in SkipExistingOutputFileAsync came too late. ReturnTransferIdOfTransferToSkip now gives the number back before the transfer starts; no ADR (measured behaviour). Measured curl 8.24.0 on 2026-12-30: -Z --skip-existing with the first of three skipped prints ids -1, 0, 1. Curl.Console unit tests 4426 passed, 44 skipped; Curl.Console gates 0 failing. Follow-up: BL-7683.
 
 ## Log
 
