@@ -30,6 +30,8 @@ public sealed class AuthenticationFailureWriteOutTests
         Assert.AreEqual(CurlExitCode.AuthError, result.ExitCode);
         Assert.AreEqual(401, result.Report!.ResponseCode);
         Assert.AreEqual(4, result.Report.ResponseHeadersStored);
+        // curl 8.22.0 (Schannel) -w %{num_redirects} prints 1: the resend it could not make counts (BL-7674).
+        Assert.AreEqual(1, result.Report.RedirectCount);
     }
 
     [TestMethod]
@@ -49,6 +51,7 @@ public sealed class AuthenticationFailureWriteOutTests
         Assert.AreEqual(CurlExitCode.AuthError, result.ExitCode);
         Assert.AreEqual(0, result.Report!.ResponseCode);
         Assert.AreEqual(0, result.Report.ResponseHeadersStored);
+        Assert.AreEqual(0, result.Report.RedirectCount);
     }
 
     private static async Task<TransferResult> ExecuteAsync(string response, HttpAuthSchemes scheme, IHttpAuthenticator authenticator)
