@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs line 70`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs line 70`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Killed by `SmbOpenRequestTests.Encode_PathFillingTheByteLimit_IsEncoded`, mutant applied by hand. Tests only. Smb.UnitTests: 266 passed, 10 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: c579511e 9742157d.
