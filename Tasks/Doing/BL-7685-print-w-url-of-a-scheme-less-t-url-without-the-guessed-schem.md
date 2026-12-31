@@ -29,3 +29,4 @@ Found during BL-7684. Measured on Windows: `-s -w [%{url}][%{url_effective}] -T 
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 9f184e9d.
