@@ -14,19 +14,24 @@ completed:
 
 ## Goal
 
-<!-- One sentence: the observable outcome once this task is done. -->
+An --anyauth retry whose second connect fails through a SOCKS proxy prints the answered status in %{http_code}, as curl 8.24.0 does.
 
 ## Context
 
-<!-- Why this matters, and where to start: requirement IDs, ADRs, projects, files, upstream curl links with the curl version. -->
+Regression from BL-7639: TransferReport.FailedInTunnelConnect was also set for SOCKS proxies, which send no CONNECT, so %{http_code} printed 000 where curl prints 401. HttpProtocolHandler.Connecting.cs, FailedConnectReport.
 
 ## Acceptance criteria
 
-- [ ] <!-- A statement someone else can check from the repository without asking a question. -->
+- [x] Unit tests pin 401 for a second connect that fails through each SOCKS kind, and 000 through each HTTP proxy kind.
+- [ ] `dotnet build` and the fast tests are green.
 
 ## Notes
+
+Cause: the flag required any proxy. It now requires an HTTP-kind proxy (Http, Http10, Https). Measured curl 8.24.0 against loopback servers: SOCKS4 and SOCKS5, second connect silent in the SOCKS exchange, closed there, or silent in the TLS handshake, all print 401 with num_connects 2; a followed 302 keeps 302; an HTTP proxy's CONNECT tunnel prints 000. The built Curl prints the same. No ADR: it restores curl's measured behaviour.
 
 ## Log
 
 - 2026-12-31: Created.
 - 2026-12-31: Backlog -> Doing. Criteria at claim: fbecace0.
+- 2026-12-31: Doing -> Backlog. Filling in the body before claiming again
+- 2026-12-31: Backlog -> Doing. Criteria at claim: 0041395e d265299d.

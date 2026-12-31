@@ -115,6 +115,39 @@ public sealed class HttpTunnelAuthRetryReportTests
         Assert.AreEqual(39 + Challenge.Length + 47 + Accepted.Length, result.Report!.HeaderSize);
     }
 
+    // A SOCKS proxy sends no CONNECT, so the 401's code stays, whether the second connect stops in the SOCKS
+    // exchange or in the TLS handshake after it (measured, BL-7688).
+    [TestMethod]
+    [DataRow(ProxyKind.Socks4, "http://example.com/")]
+    [DataRow(ProxyKind.Socks4a, "https://example.com/")]
+    [DataRow(ProxyKind.Socks5, "http://example.com/")]
+    [DataRow(ProxyKind.Socks5Hostname, "https://example.com/")]
+    public async Task ExecuteAsync_SecondConnectTimesOutThroughASocksProxy_KeepsTheAnsweredResponseCode(ProxyKind kind, string url)
+    {
+        ConnectResult first = ConnectResult.Connected(new TurnTakingConnection(65536, Challenge), null);
+        ConnectResult timedOut = ConnectResult.Failed(CurlExitCode.OperationTimedOut, "Connection timed out").WithTcpConnectedBeforeFailure(true);
+
+        TransferResult result = await ExecuteAsync(first, timedOut, url, new ProxyEndpoint(kind, "proxy", 1080, null));
+
+        Assert.AreEqual(CurlExitCode.OperationTimedOut, result.ExitCode);
+        Assert.AreEqual(401, result.Report!.ResponseCode);
+        Assert.IsFalse(result.Report.FailedInTunnelConnect);
+    }
+
+    [TestMethod]
+    [DataRow(ProxyKind.Http10)]
+    [DataRow(ProxyKind.Https)]
+    public async Task ExecuteAsync_SecondConnectFailsThroughAnyHttpProxy_ReportsNoResponseCode(ProxyKind kind)
+    {
+        ConnectResult first = ConnectResult.Connected(new TurnTakingConnection(65536, Challenge), null, proxyConnectResponseCode: 200);
+        ConnectResult timedOut = ConnectResult.Failed(CurlExitCode.OperationTimedOut, "Connection timed out").WithTcpConnectedBeforeFailure(true);
+
+        TransferResult result = await ExecuteAsync(first, timedOut, "https://example.com/", new ProxyEndpoint(kind, "proxy", 8080, null));
+
+        Assert.AreEqual(0, result.Report!.ResponseCode);
+        Assert.IsTrue(result.Report.FailedInTunnelConnect);
+    }
+
     // The first CONNECT answered 200 with a 39-byte head, then the origin's 401 closes the tunnel; the retry meets second.
     private static Task<TransferResult> ExecuteAsync(ConnectResult second) =>
         ExecuteAsync(
@@ -122,14 +155,21 @@ public sealed class HttpTunnelAuthRetryReportTests
             second,
             tunnelled: true);
 
-    private static async Task<TransferResult> ExecuteAsync(ConnectResult first, ConnectResult second, bool tunnelled)
+    private static Task<TransferResult> ExecuteAsync(ConnectResult first, ConnectResult second, bool tunnelled) =>
+        ExecuteAsync(
+            first,
+            second,
+            tunnelled ? "https://example.com/" : "http://example.com/",
+            tunnelled ? new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, null) : null);
+
+    private static async Task<TransferResult> ExecuteAsync(ConnectResult first, ConnectResult second, string url, ProxyEndpoint? proxy)
     {
         TransferContext context = new()
         {
-            Url = CurlUrl.Parse(tunnelled ? "https://example.com/" : "http://example.com/"),
+            Url = CurlUrl.Parse(url),
             Output = new MemoryStream(),
             Credentials = new NetworkCredential("u", "p"),
-            Http = new HttpRequestOptions { ForwardProxy = tunnelled ? new ProxyEndpoint(ProxyKind.Http, "proxy", 8080, null) : null },
+            Http = new HttpRequestOptions { ForwardProxy = proxy },
         };
 
         return await new HttpProtocolHandler(new QueueConnector(first, second), new ScriptedAuthenticator(null, "Basic dTpw")).ExecuteAsync(context);
