@@ -421,7 +421,7 @@ public sealed class StreamConnectionTests
     {
         // BL-7691: on Windows a cancel that meets a socket write as it starts ends it this way.
         var aborted = new IOException("Unable to write data.", new SocketException((int)SocketError.OperationAborted));
-        await using var connection = new StreamConnection(new WriteFailingStream(aborted), null);
+        await using var connection = new StreamConnection(new WriteFailingStream(aborted), null) { SendsAsSpaceFrees = false };
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
@@ -437,12 +437,31 @@ public sealed class StreamConnectionTests
     }
 
     [TestMethod]
+    public async Task WriteAsync_WhenCancelledWhileSendingAsSpaceFrees_ThrowsOperationCanceledExceptionWithoutSending()
+    {
+        // Linux's path: the token is checked before each send, so no send is left to be aborted.
+        var reset = new IOException("Unable to write data.", new SocketException((int)SocketError.ConnectionReset));
+        await using var connection = new StreamConnection(new WriteFailingStream(reset), null) { SendsAsSpaceFrees = true };
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Diagnostics.Arrange("sends as space frees, token cancelled", "true, true");
+
+        var canceled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => connection.WriteAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", canceled.GetType().Name);
+        Diagnostics.Assert("carries the write's token", cancellation.Token, canceled.CancellationToken);
+
+        Assert.AreEqual(cancellation.Token, canceled.CancellationToken);
+    }
+
+    [TestMethod]
     [DataRow(SocketError.OperationAborted, false, DisplayName = "an aborted operation, not cancelled")]
     [DataRow(SocketError.ConnectionReset, true, DisplayName = "a reset, cancelled")]
     public async Task WriteAsync_WhenItFailsOtherwise_FailsWithItUnchanged(SocketError socketError, bool cancel)
     {
         var other = new IOException("Unable to write data.", new SocketException((int)socketError));
-        await using var connection = new StreamConnection(new WriteFailingStream(other), null);
+        await using var connection = new StreamConnection(new WriteFailingStream(other), null) { SendsAsSpaceFrees = false };
         using var cancellation = new CancellationTokenSource();
         if (cancel)
         {
