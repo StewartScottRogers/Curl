@@ -27,4 +27,22 @@ public sealed partial class HttpProtocolHandlerTests
             new[] { "* Received HTTP/0.9 when not allowed", "< HELLOHTTP/1.1 200 OK\r\n", "* Invalid response header" },
             afterRequest);
     }
+
+    [TestMethod]
+    [DataRow("a:b\n")]
+    [DataRow(":\n")]
+    [DataRow(" a b:c\r\n")]
+    public async Task ExecuteAsync_FirstLineRefusedAsHttp09HoldingAColon_ReportsNoInvalidResponseHeader(string response)
+    {
+        // curl 8.24.0: "a:b\n" draws the refusal and "< a:b" alone, "ab\n" the header refusal too (BL-7671).
+        RecordingTransferEvents events = new();
+
+        TransferResult result = await Handler(QueueConnector.For(Connection(response, 65536, LoopbackGet)))
+            .ExecuteAsync(new TransferContext { Url = CurlUrl.Parse(LoopbackUrl), Output = new MemoryStream(), Events = events });
+
+        WriteResult(result);
+        Assert.AreEqual(CurlExitCode.UnsupportedProtocol, result.ExitCode);
+        Assert.Contains("< " + response, events.Events);
+        Assert.DoesNotContain("* Invalid response header", events.Events);
+    }
 }

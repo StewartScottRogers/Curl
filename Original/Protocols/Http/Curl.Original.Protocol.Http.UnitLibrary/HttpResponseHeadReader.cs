@@ -981,7 +981,8 @@ internal sealed class HttpResponseHeadReader
             Events.ReportInfo(Http09RefusalInfo(afterInterimHead));
             refusedStatusBytes = bytes;
             Events.ReportResponseHeader(bytes);
-            if (!(afterInterimHead && BeginsAsALineEnding(bytes)))
+            // curl 8.24.0 adds the header refusal only for a line with no colon in it (BL-7671).
+            if (!(afterInterimHead && BeginsAsALineEnding(bytes)) && !bytes.AsSpan().Contains((byte)':'))
             {
                 Events.ReportInfo(HttpTransferMessages.InvalidResponseHeader);
             }
