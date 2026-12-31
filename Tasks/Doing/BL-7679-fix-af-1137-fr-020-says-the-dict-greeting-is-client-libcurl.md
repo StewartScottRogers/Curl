@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the truthfulness auditor confir
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Commit a7ff48603d. Cause: the version moved to 8.24.0 without FR-020 or the ClientLine doc comment. Both corrected (the comment, outside touches, said the same stale version). Dict unit tests 165 passed, 4 skipped.
 
 ## Log
 
