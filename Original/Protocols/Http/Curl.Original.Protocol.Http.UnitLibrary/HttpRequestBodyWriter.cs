@@ -78,7 +78,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     /// Gets where the head and body bytes are reported as they are sent (ADR-0046): the head as
     /// one <see cref="ITransferEvents.ReportRequestHeader" />, and each piece of the body, and
     /// the closing chunk, as one <see cref="ITransferEvents.ReportDataSent" /> with its chunk
-    /// framing, as curl 8.21.0's <c>--trace</c> shows them (measured, BL-407 Notes).
+    /// framing, as curl 8.21.0's <c>--trace</c> shows them (measured, BL-407 Notes); the closing
+    /// chunk shares the event of a last piece whose length said it was the last (BL-7669).
     /// </summary>
     internal ITransferEvents Events { get; init; } = NoTransferEvents.Instance;
 
@@ -381,6 +382,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             await WriteLastChunkAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        ReportLastPiece([]);
+
         await ReleaseHeldBackAsync(cancellationToken).ConfigureAwait(false);
         heldBack = null;
         await HttpConnectionSend.FlushAsync(ReadConnection, cancellationToken).ConfigureAwait(false);
@@ -399,6 +402,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         bytesSentBeforeHeldBack = BytesSent;
         trailerSource = stream?.Content as IUploadTrailerSource;
         lastChunk = null;
+        unreportedLastPiece = ReadOnlyMemory<byte>.Empty;
         sendingStream = stream;
         isContentAtHand = stream is { IsContentAtHand: true };
     }
@@ -1077,7 +1081,7 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         ReadOnlyMemory<byte> framed = Framed(piece, isChunked);
         if (await SendPieceAsync(piece, framed, isChunked, cancellationToken).ConfigureAwait(false))
         {
-            ReportPieceSent(piece, framed);
+            ReportPieceSent(piece, framed, isChunked);
         }
     }
 
@@ -1114,12 +1118,39 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
     }
 
     /// <summary>
-    /// Counts a piece as written and reports it, framed, as sent.
+    /// Counts a piece as written and reports it, framed, as sent. A chunked body's piece that completes
+    /// a body of known length is not reported yet: curl 8.24.0 reads the end of the body with it and sends
+    /// the closing chunk in the same buffer, so <see cref="ReportLastPiece" /> reports both at once (BL-7669).
     /// </summary>
-    private void ReportPieceSent(ReadOnlyMemory<byte> piece, ReadOnlyMemory<byte> framed)
+    private void ReportPieceSent(ReadOnlyMemory<byte> piece, ReadOnlyMemory<byte> framed, bool isChunked)
     {
-        SentDataEvents.ReportDataSent(framed.Span);
+        if (isChunked && BytesWritten + piece.Length == expectedLength)
+        {
+            unreportedLastPiece = framed;
+        }
+        else
+        {
+            SentDataEvents.ReportDataSent(framed.Span);
+        }
+
         CountPieceSent(piece, framed);
+    }
+
+    // The framed last piece of a chunked body whose data event waits for the closing chunk.
+    private ReadOnlyMemory<byte> unreportedLastPiece;
+
+    /// <summary>
+    /// Reports the piece <see cref="ReportPieceSent" /> held, followed by <paramref name="closing" />, as one
+    /// data event; nothing when there is neither.
+    /// </summary>
+    private void ReportLastPiece(ReadOnlySpan<byte> closing)
+    {
+        ReadOnlyMemory<byte> held = unreportedLastPiece;
+        unreportedLastPiece = ReadOnlyMemory<byte>.Empty;
+        if (held.Length + closing.Length > 0)
+        {
+            SentDataEvents.ReportDataSent((byte[])[.. held.Span, .. closing]);
+        }
     }
 
     /// <summary>
@@ -1223,7 +1254,8 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
             return;
         }
 
-        ReportSent(last);
+        BytesSent += last.Length;
+        ReportLastPiece(last);
         Progress.ReportUploaded(BytesSent, expectedLength);
     }
 
@@ -1386,15 +1418,6 @@ internal sealed class HttpRequestBodyWriter(IConnection connection)
         {
             await SendAsync("\r\n"u8.ToArray(), cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    /// <summary>
-    /// Counts <paramref name="bytes" /> as sent and reports them as one data event.
-    /// </summary>
-    private void ReportSent(ReadOnlySpan<byte> bytes)
-    {
-        BytesSent += bytes.Length;
-        SentDataEvents.ReportDataSent(bytes);
     }
 
     /// <summary>
