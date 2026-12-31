@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs, Transfer/Networking/Curl.Networking.UnitTests/StreamConnectionTests.cs, Transfer/Networking/Curl.Networking.UnitLibrary/Internals.md]
 requirement: none
 created: 2026-12-31
-completed:
+completed: 2026-12-31
 ---
 # BL-7690 — End a cancelled TCP read as a cancellation when Windows reports it as an aborted IOException
 
@@ -26,7 +26,7 @@ Read in the code, not measured in Curl: `TransferPerformer` and the protocol han
 
 - [x] A `StreamConnectionTests` test pins that a read whose stream throws an `IOException` over `SocketError.OperationAborted` with its token cancelled throws `OperationCanceledException` carrying that token.
 - [x] A `StreamConnectionTests` test pins that the same exception without a cancelled token is thrown as it is.
-- [ ] `dotnet build` and the fast tests are green.
+- [x] `dotnet build` and the fast tests are green.
 
 ## Notes
 
@@ -37,3 +37,4 @@ Networking: 8580 passed, 39 skipped; gates 100/100, 0 failing. The third box is 
 
 - 2026-12-31: Created.
 - 2026-12-31: Backlog -> Doing. Criteria at claim: 313adbb7 d53c36fc d265299d.
+- 2026-12-31: Doing -> Done. Build and fast tests passed in CI run 52980159407.
