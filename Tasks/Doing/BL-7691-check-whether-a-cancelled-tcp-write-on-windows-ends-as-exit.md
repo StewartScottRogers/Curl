@@ -30,3 +30,4 @@ Found in BL-7690, by reasoning only; nothing was measured. BL-7690 rewords a can
 ## Log
 
 - 2026-12-31: Created.
+- 2026-12-31: Backlog -> Doing. Criteria at claim: ff41e565 110c6062.
