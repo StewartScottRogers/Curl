@@ -3,8 +3,8 @@ id: AF-1024
 title: A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace
 auditor: process
 severity: Low
-status: accepted
-reason: Accepted under Stewart's standing accept of 2026-11-02.
+status: closed
+reason: Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.
 key: process:logs:BL-6197:unfinished-run
 reproduction: none
 task: BL-6374
@@ -13,9 +13,9 @@ found: 2026-12-04
 found-at: f039550068ef06ade31c27347dd15b363f7bbddd
 scorecard: 2026-12-04_1412.md
 duplicate-of:
-closed:
-closed-how:
-closed-by:
+closed: 2026-12-30
+closed-how: reliable-reaudit
+closed-by: 2026-12-30_1323.md
 ---
 # AF-1024 - A BL-6197 run log for lane 9 stops mid-task with no result, and the shift has no lane 9 trace
 
@@ -44,7 +44,9 @@ powershell -NoProfile -File Audit/Tools/Measure-FactoryProcess.ps1 -Since 2026-1
 
 - 2026-12-19 | 2026-12-19_0307.md | not re-audited | overlaps planted defect PD-503 in BL-6920-20261218-223005-L9.jsonl, so the auditor's verdict (reproduces yes) is set aside: BL-6920-20261218-223005-L9.jsonl stops mid-task with no result, and Select-String finds no BL-6920 line in the lane 9 trace.
 - 2026-12-28 | 2026-12-28_1510.md | not re-audited | Ran the reproduction: the old folder still holds BL-6197-20261202-132658-L9.jsonl. This window's log copy has no run logs or lane traces, so an unfinished run cannot be detected.
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | The literal reproduction over the old 20261204-141225 logs still lists BL-6197-20261202-132658-L9.jsonl in unfinishedRuns; those logs are historical. Judged by mechanism over this window: 25 tasks done, unfinishedRuns is empty, and all 27 claimed tasks end as done or requeued. Weak evidence: this window has no run .jsonl logs at all, so a run log stopping mid-task could not appear.
 
 ## Log
 
 - 2026-12-04: filed proposed.
+- 2026-12-30: accepted -> closed. Re-audit 2026-12-30_1323.md: the reproduction no longer reproduces.

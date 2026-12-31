@@ -42,6 +42,8 @@ Run from the repository root:
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | tftp, ws and wss are all in the README list (count 3), the stray 'ADR-1263)' text is gone, and the list matches `curl -V`.
+
 ## Log
 
 - 2026-12-28: filed proposed.

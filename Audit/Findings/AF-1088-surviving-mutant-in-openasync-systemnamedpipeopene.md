@@ -42,6 +42,8 @@ powershell -NoProfile -File Audit/Tools/Invoke-MutationTest.ps1 -Site Extended/F
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | not re-audited | Ran the -Site command: site-missing. OpenAsync in SystemNamedPipeOpener.cs no longer holds a `&&`. An extra run at line 43 (IsMissingLocalPipe) was killed, but that is a different site.
+
 ## Log
 
 - 2026-12-28: filed proposed.

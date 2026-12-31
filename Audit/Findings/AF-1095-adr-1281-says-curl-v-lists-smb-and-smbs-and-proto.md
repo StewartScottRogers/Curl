@@ -42,6 +42,8 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-1281-*.md' -Pattern 'c
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | ADR-1281 line 4 now notes that the extended protocol serves smb and that `curl -V` no longer lists it. The smb count in `curl -V` is 0 and Original/Protocols/Smb does not exist.
+
 ## Log
 
 - 2026-12-28: filed proposed.

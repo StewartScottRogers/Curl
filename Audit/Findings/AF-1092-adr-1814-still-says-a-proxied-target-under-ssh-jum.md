@@ -42,6 +42,8 @@ Select-String -Path 'Documentation/Planning/Decisions/ADR-1814-*.md' -Pattern 'e
 
 ## Re-audits
 
+- 2026-12-30 | 2026-12-30_1323.md | reproduces: no | ADR-1814's status line now says its exit-7 refusal is replaced by ADR-2027; line 21 keeps the historic text. Curl exits 4, as ADR-2027 says.
+
 ## Log
 
 - 2026-12-28: filed proposed.
