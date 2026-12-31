@@ -29,3 +29,4 @@ Found during BL-7683. Measured with curl 8.24.0 on Windows, -o naming an existin
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 52e1dd2e.
