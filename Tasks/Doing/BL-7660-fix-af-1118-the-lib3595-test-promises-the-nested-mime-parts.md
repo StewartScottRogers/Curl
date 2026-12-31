@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Commit 0bc025a4c9. Lib3595.TestAsync now tells an optional callback each handle it creates; the test asserts all 51 are freed. With root.Dispose() removed by hand it fails. LibTest unit tests 1565 passed; Measure-CodeQuality -Library Curl.Conformance.LibTest.UnitLibrary: 0 failing members.
 
 ## Log
 
