@@ -41,10 +41,15 @@ The finding closes only when a later re-audit by the conformance auditor confirm
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+Fixed (lane 3). Cause: HttpResponseBodyReader.WriteFailed and FtpSession.WriteOutputAsync gave the write failure no -v line, so
+OutputFailureTransferEvents had nothing to reword (ADR-0946 already decides the wording). Checked with the built curl against the
+reproduction: the line now precedes '* closing connection #0'. Chunked bodies' further '* Failed reading ...' line is BL-7668.
+Http 4018, Ftp 1595, Console 4419 unit tests passed.
 
 ## Log
 

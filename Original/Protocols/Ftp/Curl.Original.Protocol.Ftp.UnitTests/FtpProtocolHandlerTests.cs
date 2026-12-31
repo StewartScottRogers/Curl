@@ -1096,17 +1096,19 @@ public sealed class FtpProtocolHandlerTests
         string replies = LoggedIn + Epsv + TypeSet + "213 3\r\n" + Opening;
         diagnostics.ArrangeFtp(Url, replies, "abc");
         diagnostics.Arrange("output", "refuses the write with an IOException");
+        var events = new RecordingTransferEvents();
 
         FtpRun run = await FtpRun.ExecuteAsync(
             Url,
             replies,
             "abc",
-            context => new TransferContext { Url = context.Url, Output = new WriteRefusingStream(new IOException("full")) });
+            context => new TransferContext { Url = context.Url, Output = new WriteRefusingStream(new IOException("full")), Events = events });
 
         diagnostics.ActRun(run);
         var expectedResult = TransferResult.Failure(CurlExitCode.WriteError, "Failure writing output to destination, passed 3 returned 0");
         diagnostics.Assert("result", expectedResult, run.Result);
         Assert.AreEqual(expectedResult, run.Result);
+        Assert.Contains("Failure writing output to destination, passed 3 returned 0", events.Info, "the -v line");
     }
 
     [TestMethod]

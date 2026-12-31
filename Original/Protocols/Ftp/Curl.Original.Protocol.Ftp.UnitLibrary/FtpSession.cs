@@ -3147,7 +3147,7 @@ internal sealed class FtpSession(
 
     /// <summary>
     /// Writes <paramref name="bytes" /> to the output: nothing at all, not an empty write,
-    /// when there are none; exit 23 when the output refuses them.
+    /// when there are none; exit 23 when the output refuses them, saying so as a <c>-v</c> line too (BL-7667).
     /// </summary>
     private async ValueTask<TransferResult?> WriteOutputAsync(ReadOnlyMemory<byte> bytes)
     {
@@ -3171,7 +3171,9 @@ internal sealed class FtpSession(
         catch (IOException exception)
         {
             int accepted = exception is OutputWriteFailedException failed ? failed.BytesAccepted : 0;
-            return TransferResult.Failure(CurlExitCode.WriteError, FtpTransferMessages.OutputWriteFailed(bytes.Length, accepted), bytesTransferred);
+            string message = FtpTransferMessages.OutputWriteFailed(bytes.Length, accepted);
+            context.Events.ReportInfo(message);
+            return TransferResult.Failure(CurlExitCode.WriteError, message, bytesTransferred);
         }
     }
 
