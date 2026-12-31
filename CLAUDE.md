@@ -150,6 +150,11 @@ This repository exchanges messages with its book, Surly, and with Surl, over Git
   unpushed (Stewart, 2026-12-23). When it says so, read changed files again before editing them.
 - Only the interactive or coordinating session does this. Factory lanes and subagents do not.
 
+## Titles (Stewart, 2026-12-31)
+The main session is the **Curl Software Engineer**; a sub-agent is "Curl <job>" (Curl Test Writer, Curl Troubleshooter).
+The main session signs every message and report with its title. Sub-agents may sign theirs, and commit messages may name
+the title. Start the `troubleshooter` agent only when work is stuck.
+
 ## Task board
 Work is tracked as Markdown files in the `Tasks` shared project, one file per task, and
 the folder a task sits in is its status: `Backlog`, `Doing`, `Blocked`, `Deferred`,
