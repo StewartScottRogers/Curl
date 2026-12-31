@@ -46,7 +46,7 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Notes
 
-- Commit 63110ee86b. The test asserts 64 instead of Lib1678.ImportCount. LibTest unit tests 1565 passed.
+- Commit 1abce056f9. The test asserts 64 instead of Lib1678.ImportCount. LibTest unit tests 1565 passed.
 
 ## Log
 

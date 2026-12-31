@@ -32,12 +32,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.FailedHandshake.cs line 41`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ConnectionEndPointRecorder.FailedHandshake.cs line 41`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
-- Commit 66bc946585. Added a test in Ext097Tests; with line 41's && changed to || by hand it fails, reverted it passes. Engine unit tests 3928 passed, 7 skipped.
+- Commit 66bc946585. Added Ext097Tests.RecordFailedHandshake_OtherFailureOverAnOpenTcpConnection_RecordsNothing, the test that kills it; with line 41's && changed to || by hand it fails, reverted it passes. Engine unit tests 3928 passed, 7 skipped.
 
 ## Log
 

@@ -46,7 +46,7 @@ The finding closes only when a later re-audit by the truthfulness auditor confir
 
 ## Notes
 
-- Commit 0cb9c9d98a. Cause: the Ciphers doc comment predated ADR-0896/ADR-1245. Comment corrected; no behaviour change. Networking unit tests 8567 passed, 39 skipped.
+- Commit 5751f72b4d. Cause: the Ciphers doc comment predated ADR-0896/ADR-1245. Comment corrected; no behaviour change. Networking unit tests 8567 passed, 39 skipped.
 
 ## Log
 

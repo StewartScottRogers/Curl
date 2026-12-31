@@ -32,12 +32,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Context.cs line 384`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Transfer/Engine/Curl.Engine.UnitLibrary/ManagedEasyTransfer.Context.cs line 384`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
-- Commit 48b6c237ad. Added the DataRow; with line 384's && changed to || by hand it fails (1 of 3), and reverted it passes. Engine unit tests 3927 passed, 7 skipped.
+- Commit 48b6c237ad. Added the DataRow "example.com/r?u=http://x" to TransferSettingsOf_PostFieldsOnACurlSchemeOrNoScheme_LeaveNoPostData, the test that kills it; with line 384's && changed to || by hand it fails (1 of 3), and reverted it passes. Engine unit tests 3927 passed, 7 skipped.
 
 ## Log
 
