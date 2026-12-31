@@ -22,11 +22,14 @@ Surly's fitness review of v1.0.1, finding EXT-342 (Low): https://github.com/Stew
 
 ## Acceptance criteria
 
-- [ ] Each of the four repro URLs still exits 3 with nothing sent, and its message names the bad part (the key, the query key or the value), pinned by unit tests.
-- [ ] A URL that names no command still gives `No memcached command found in the URL`.
+- [x] Each of the four repro URLs still exits 3 with nothing sent, and its message names the bad part (the key, the query key or the value), pinned by unit tests.
+- [x] A URL that names no command still gives `No memcached command found in the URL`.
 - [ ] `dotnet build` and the fast tests are green.
 
 ## Notes
+
+- Cause: `MemcachedUrlCommand.Parse` returned only null, so the handler had one message for every failure. It now gives a refusal naming the key, number or query key (the commit `fix(memcached): BL-7681`). A path that names no command, or has the wrong number of segments for it (`/get`, `/get/a/b`), still gives the old message. No ADR: ADR-1999 decides the exit code, not the wording.
+- Verified: Memcached 183, Extension.Composition 132, Conformance.Extended 1942 (1 skipped) passed; library 100% line and branch, 0 failing members; format clean. The full solution was not built.
 
 ## Log
 
