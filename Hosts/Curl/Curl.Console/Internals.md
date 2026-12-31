@@ -689,7 +689,9 @@ performed: no connection, no file opened, no progress meter, exit 0, and `-w` st
 `%{http_code}` `000` and `%{filename_effective}` naming the file. Under `-v` or a `--trace`
 option, unless `-s`, standard error gets `Note: skips transfer, "<file>" exists locally`,
 wrapped as a note is. The check comes before the proxy is chosen, so a bad `-x` does not fail a
-skipped transfer; later URLs still run, as in curl 8.21.0 (BL-493 Notes).
+skipped transfer; later URLs still run, as in curl 8.21.0 (BL-493 Notes). The skipped transfer takes
+no `%{xfer_id}`: serially it gives its number back when skipped (BL-7672), and under `-Z` before it
+starts (`ReturnTransferIdOfTransferToSkip`, BL-7682), so the transfers that run count from 0 without it.
 
 Under `--remove-on-error` a transfer that fails deletes the output file it opened, through
 `IOutputPaths.RemoveFile`, after its failure lines and progress-bar newline and before its

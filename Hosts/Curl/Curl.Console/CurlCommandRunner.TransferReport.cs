@@ -24,6 +24,7 @@ internal sealed partial class CurlCommandRunner
     {
         if (parallelRun is { } run)
         {
+            ReturnTransferIdOfTransferToSkip(options, transfer);
             return (exitCode, await StartInParallelAsync(run, dispatch, options, transfer).ConfigureAwait(false));
         }
 

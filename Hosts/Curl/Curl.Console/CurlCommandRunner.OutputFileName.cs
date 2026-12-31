@@ -79,6 +79,24 @@ internal sealed partial class CurlCommandRunner
         return refusal;
     }
     /// <summary>
+    /// Under <c>-Z</c>, gives back the <c>%{xfer_id}</c> of a transfer <c>--skip-existing</c> is going to skip, before
+    /// the next transfer takes a number: curl 8.24.0 numbers only the transfers it starts (measured 2026-12-30,
+    /// BL-7682). The skip itself comes later, when later transfers may already hold their numbers.
+    /// </summary>
+    /// <param name="options">The transfer's option group.</param>
+    /// <param name="transfer">The transfer, the last one numbered.</param>
+    private void ReturnTransferIdOfTransferToSkip(CommandLineOptions options, UrlTransfer transfer)
+    {
+        if (options.SkipExisting
+            && TransferPerformer.TryParseTransferUrl(QueryUrl.Append(UnperformedTransferUrlOf(options, transfer), options), options.DisallowUsernameInUrl, QueryUrl.KeepsPathAsIs(options), out CurlUrl? url, out _)
+            && ResolveOutputFile(options, transfer, url) is { } outputFile
+            && OutputPaths.Exists(outputFile))
+        {
+            transferPerformer.ReturnTransferId(transfer.TransferId);
+        }
+    }
+
+    /// <summary>
     /// Skips a transfer under <c>--skip-existing</c> because its output file is already there, as
     /// curl 8.21.0 does: nothing is connected, opened or written, no progress meter is drawn, and
     /// the transfer succeeds with <c>%{filename_effective}</c> naming the file and no <c>%{xfer_id}</c> or
@@ -94,8 +112,13 @@ internal sealed partial class CurlCommandRunner
     {
         Running.OutputFileName = outputFile;
         Running.SkippedExistingOutputFile = true;
-        // curl counts no %{xfer_id} for a skipped transfer, so the next one takes its number (BL-7672).
-        transferPerformer.ReturnTransferId(Running.TransferId);
+        // curl counts no %{xfer_id} for a skipped transfer, so the next one takes its number (BL-7672). Under -Z
+        // the number went back before the transfer started (ReturnTransferIdOfTransferToSkip, BL-7682).
+        if (parallelRun is null)
+        {
+            transferPerformer.ReturnTransferId(Running.TransferId);
+        }
+
         UpdateLibcurlTransfer(entry => entry with { SkipsExistingOutputFile = true });
         if (ToolNotes.AreWritten(options))
         {
