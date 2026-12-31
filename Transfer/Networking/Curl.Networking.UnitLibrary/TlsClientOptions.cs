@@ -118,7 +118,9 @@ namespace Curl.Networking;
 /// </param>
 /// <param name="AllowEarlyData">
 /// <see langword="true" /> for curl's <c>--tls-earlydata</c>: send TLS 1.3 early data on a resumed
-/// session. ADR-0151 gives it to the hand-built client (BL-710); neither provider applies it yet.
+/// session. <see cref="TlsClientRouting" /> sends a connection with it to
+/// <see cref="HandBuiltTlsProvider" />, which sends the first write as early data when the resumed
+/// session's ticket allows early data and the connection offers that session's ALPN protocol (BL-1105).
 /// </param>
 /// <param name="Ech">
 /// curl's <c>--ech</c> mode, verbatim (<c>false</c>, <c>grease</c>, <c>true</c> or <c>hard</c>);
