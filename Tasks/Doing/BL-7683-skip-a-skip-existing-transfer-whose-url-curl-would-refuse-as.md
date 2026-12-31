@@ -29,3 +29,4 @@ Found during BL-7682. Measured with curl 8.24.0 (-w '%{urlnum} %{xfer_id} %{exit
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 982b9100.
