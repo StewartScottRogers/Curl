@@ -22,6 +22,15 @@ public sealed class StreamConnectionResetBehindAHeldUpWriteTests
     }
 
     [TestMethod]
+    public async Task ReadAsync_IntoAnEmptyBufferAfterAHeldUpWriteOnAResetConnection_ReadsNothingWithoutFailing()
+    {
+        await using var connection = new StreamConnection(new HeldUpWriteStream(), null) { WasReset = _ => true, SendsAsSpaceFrees = false };
+        _ = connection.WriteAsync("upload"u8.ToArray(), CancellationToken.None);
+
+        Assert.AreEqual(0, await connection.ReadAsync(Memory<byte>.Empty, CancellationToken.None));
+    }
+
+    [TestMethod]
     public async Task ReadAsync_TheEndAfterAPartlyTakenSendOnAResetConnection_FailsAsAReset()
     {
         await using var connection = new StreamConnection(new HeldUpWriteStream(), null) { WasReset = _ => true, SendWithoutBlocking = (_, _) => 1 };

@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs line 186`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs line 186`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Killed by `ReadAsync_IntoAnEmptyBufferAfterAHeldUpWriteOnAResetConnection_ReadsNothingWithoutFailing`, mutant applied by hand. Tests only. Networking.UnitTests: 8569 passed, 39 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 3e24ad76 9742157d.
