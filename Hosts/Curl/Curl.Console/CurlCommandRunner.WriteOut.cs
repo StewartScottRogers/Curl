@@ -201,12 +201,14 @@ internal sealed partial class CurlCommandRunner
 
     /// <summary>
     /// The URL <c>%{url_effective}</c> prints for a transfer its easy handle's answers do not describe: nothing for a
-    /// URL curl rejected (<see cref="RunningTransferState.UrlWasRejected" />), the URL as given for a transfer curl set
+    /// URL curl rejected (<see cref="RunningTransferState.UrlWasRejected" />), and nothing for a transfer never
+    /// performed (<see cref="RunningTransferState.HasNoConnectionSchemeOrReferer" />) whose URL was typed without a scheme,
+    /// which curl 8.24.0 cannot read back (BL-7687); the URL as given for a transfer curl set
     /// up and never added, and <see cref="WriteOutRequestUrl" />'s otherwise.
     /// </summary>
     private string RequestUrlOf(CommandLineOptions options, UrlTransfer transfer, string transferUrl)
     {
-        if (Running.UrlWasRejected)
+        if (Running.UrlWasRejected || (Running.HasNoConnectionSchemeOrReferer && IsTypedWithoutScheme(transfer.Url, options)))
         {
             return string.Empty;
         }
@@ -215,6 +217,9 @@ internal sealed partial class CurlCommandRunner
             ? WriteOutGivenUrl(options, transfer.Url, transferUrl)
             : WriteOutRequestUrl(options, transferUrl, transfer.Url);
     }
+
+    private static bool IsTypedWithoutScheme(string url, CommandLineOptions options) =>
+        UrlSchemeGuesser.AddScheme(url, options.DefaultProtocol) != url;
 
     /// <summary>
     /// The libcurl values <c>-w</c> prints for a transfer its easy handle's answers do not describe - a <c>-Z</c>

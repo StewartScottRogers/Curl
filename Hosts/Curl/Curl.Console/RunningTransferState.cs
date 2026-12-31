@@ -114,10 +114,11 @@ internal sealed class RunningTransferState(
     /// <summary>
     /// Gets whether <c>-w</c> prints <c>%{conn_id}</c> -1 and no <c>%{scheme}</c> or <c>%{referer}</c>
     /// (<see cref="NeverPerformedForASetupFailure" />, <see cref="NeverAddedAfterEarlyFailure" />,
-    /// <see cref="LeftUnperformedForARefusedGroup" />, <see cref="SkippedExistingOutputFile" />).
+    /// <see cref="LeftUnperformedForARefusedGroup" />, <see cref="SkippedExistingOutputFile" />,
+    /// <see cref="RefusedBeforeItsMethodWasSet" />).
     /// </summary>
     internal bool HasNoConnectionSchemeOrReferer =>
-        NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup || SkippedExistingOutputFile;
+        RefusedBeforeItsMethodWasSet || NeverPerformedForASetupFailure || NeverAddedAfterEarlyFailure || LeftUnperformedForARefusedGroup || SkippedExistingOutputFile;
 
     /// <summary>
     /// Gets or sets whether the transfer is reporting a line from the pool's search for a connection to share

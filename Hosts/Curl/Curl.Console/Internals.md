@@ -100,7 +100,7 @@ gateway or not: `curl: Failed to extract a filename from the URL to use for stor
 `curl: (1) Unsupported protocol` (neither under `-s` alone), `%{xfer_id}` and `%{conn_id}`
 `-1`, exit 1, and the run ends (BL-372 Notes). A URL still without a
 scheme gets the one `UrlSchemeGuesser` guesses (`http`, or `ftp` for `ftp.` and so on), which
-`%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). A `-T` file name appended to a URL whose path names no file makes `%{url}` the rewritten URL, normalised, also without a guessed scheme (curl 8.24.0: `-T f 127.0.0.1:1/` prints `127.0.0.1:1/f`; BL-4796, BL-7685). Measured on curl 8.21.0
+`%{url_effective}` shows while `%{url}` keeps the URL as typed - unless `-G` or `--url-query` appends a query, when `%{url}` and `%{url.*}` read the URL with it, normalised as `%{url_effective}` is, still without a guessed scheme (CGR-089, BL-3618). A `-T` file name appended to a URL whose path names no file makes `%{url}` the rewritten URL, normalised, also without a guessed scheme (curl 8.24.0: `-T f 127.0.0.1:1/` prints `127.0.0.1:1/f`; BL-4796, BL-7685). Appending the name also upper-cases the hex digits of the path's own percent-escapes (BL-7686). A transfer never performed (a `-T` or `-F` file that cannot be opened, a `-C` refusal, `--skip-existing`, a setup abandoned under `-Z`) prints an empty `%{url_effective}` and `%{urle.*}` when its URL was typed without a scheme (curl 8.24.0, BL-7687). Measured on curl 8.21.0
 (BL-240 Notes). A URL the `-G` / `--url-query` query cannot be set on (`curl: (3) Could not parse the URL,
 failed to set query`, not under `-s` alone) and one the `-T` file name cannot be appended to, `http://` without a host included, end the run
 with exit 3; in a `-Z` run's first batch either one, a URL `-O` can take no name from, or a malformed `--interface` or `--ech` starts none of its transfers, and only those held so far are reported (STD-532, BL-7004, BL-7529). A query, even an
@@ -305,7 +305,7 @@ when one fails at once before the later ones have started, as curl adds them all
 (BL-6180, ADR-1524). curl sets up only one
 transfer past `--parallel-max`: that one is not started, ends with the first failure's code and
 `CurlEasyErrorText`'s text, is reported at the end of the run, prints `%{xfer_id}` and `%{conn_id}` `-1`, no
-scheme or `Referer` and `%{url_effective}` as given, and no later URL is set up or reported. Transfers waiting
+scheme or `Referer` and `%{url_effective}` as given (empty when the URL was typed without a scheme), and no later URL is set up or reported. Transfers waiting
 for the failed one's host still connect, in URL order, and report their own result unless the abort
 comes first (BL-6163, ADR-1515). A transfer that sends a follow-up request, answering a challenge or following
 a redirect, stops the queue holding transfers for their host's first to end once that request is sent

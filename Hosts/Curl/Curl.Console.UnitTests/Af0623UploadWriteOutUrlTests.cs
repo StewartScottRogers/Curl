@@ -104,6 +104,36 @@ public sealed class Af0623UploadWriteOutUrlTests
         Assert.AreEqual(expected, StandardOutput);
     }
 
+    // BL-7687, measured with curl 8.24.0: a transfer never performed has no URL to parse without a scheme typed.
+    [TestMethod]
+    [DataRow(new[] { "-T", "sub/f.txt", "127.0.0.1:1/" }, "[]", DisplayName = "-T, no scheme")]
+    [DataRow(new[] { "-T", "sub/f.txt", "127.0.0.1:1/x" }, "[]", DisplayName = "-T, no scheme, names a file")]
+    [DataRow(new[] { "-T", "sub/f.txt", "--proto-default", "http", "h/" }, "[]", DisplayName = "-T, no scheme, --proto-default")]
+    [DataRow(new[] { "-T", "sub/f.txt", "--url-query", "a=b", "h/" }, "[]", DisplayName = "-T, no scheme, --url-query")]
+    [DataRow(new[] { "-T", "sub/f.txt", "http://h/" }, "[http://h/f.txt]", DisplayName = "-T, scheme typed")]
+    [DataRow(new[] { "-F", "a=@sub/f.txt", "h/x" }, "[]", DisplayName = "-F, no scheme")]
+    [DataRow(new[] { "-F", "a=@sub/f.txt", "HTTP://h/x" }, "[http://h/x]", DisplayName = "-F, scheme typed")]
+    public async Task RunAsync_UnreadableUpload_PrintsUrlEffectiveOnlyForATypedScheme(string[] arguments, string expected)
+    {
+        fileSystem.UnreadablePaths.Add("sub/f.txt");
+
+        int exitCode = await RunAsync(["-s", "-o", "out", "-w", "[%{url_effective}]", .. arguments]);
+
+        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(expected, StandardOutput);
+    }
+
+    [TestMethod]
+    [DataRow("127.0.0.1:1/x", "[] [] -1 -1", DisplayName = "no scheme")]
+    [DataRow("http://h/x", "[http://h/x] [] -1 -1", DisplayName = "scheme typed")]
+    public async Task RunAsync_ContinueAtBesideABody_PrintsNoSchemeConnectionOrTransferNumber(string url, string expected)
+    {
+        int exitCode = await RunAsync(["-s", "-o", "out", "-w", "[%{url_effective}] [%{scheme}] %{conn_id} %{xfer_id}", "-C", "5", "-d", "x", url]);
+
+        Assert.AreEqual(43, exitCode);
+        Assert.AreEqual(expected, StandardOutput);
+    }
+
     private string StandardOutput => Encoding.ASCII.GetString(standardOutput.ToArray());
 
     private Task<int> RunAsync(IReadOnlyList<string> arguments) =>
