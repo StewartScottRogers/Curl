@@ -48,6 +48,7 @@ public sealed class SmbResumeAndRangeTests
         Assert.AreEqual("Couldn't resume download", result.ErrorMessage);
         Assert.AreEqual(string.Empty, written);
         Assert.IsFalse(ContainsReadRequest(connection));
+        AssertClosedAndDisconnected(connection);
     }
 
     [TestMethod]
@@ -93,14 +94,17 @@ public sealed class SmbResumeAndRangeTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_RangeStartingPastTheEnd_Exits33AndWritesNothing()
+    [DataRow(11L)]
+    [DataRow(20L)]
+    public async Task ExecuteAsync_RangeStartingAtOrPastTheEnd_Exits33ReadsNothingAndClosesTheFile(long firstByte)
     {
-        (TransferResult result, string written, ScriptedConnection connection) = await RunAsync(resumeFrom: null, ByteRange.Bounded(20, 30));
+        (TransferResult result, string written, ScriptedConnection connection) = await RunAsync(resumeFrom: null, ByteRange.Bounded(firstByte, 30));
 
         Assert.AreEqual(CurlExitCode.RangeError, result.ExitCode);
         Assert.AreEqual("Requested range was not delivered by the server", result.ErrorMessage);
         Assert.AreEqual(string.Empty, written);
         Assert.IsFalse(ContainsReadRequest(connection));
+        AssertClosedAndDisconnected(connection);
     }
 
     [TestMethod]
@@ -150,6 +154,12 @@ public sealed class SmbResumeAndRangeTests
         byte[] request = [.. SmbRecordedExchange.ReadRequest];
         BinaryPrimitives.WriteUInt32LittleEndian(request.AsSpan(SmbMessageHeader.Length + 7), (uint)offset);
         return request;
+    }
+
+    private static void AssertClosedAndDisconnected(ScriptedConnection connection)
+    {
+        Assert.IsTrue(Contains(connection.Sent, SmbRecordedExchange.CloseRequest), "no CLOSE request was sent");
+        Assert.IsTrue(Contains(connection.Sent, SmbRecordedExchange.TreeDisconnectRequest), "no TREE_DISCONNECT request was sent");
     }
 
     private static void AssertReadAt(long offset, ScriptedConnection connection) =>

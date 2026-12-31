@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbFileTransfer.cs line 182`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbFileTransfer.cs line 182`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Line 182 mutant killed by `ExecuteAsync_ResumeFromPastTheFilesSize_Exits36AndWritesNothing` and `ExecuteAsync_RangeStartingAtOrPastTheEnd_Exits33ReadsNothingAndClosesTheFile`; line 175 mutant killed by `TransferAsync_AppendAnEmptyUpload_SendsNoWriteAndClosesTheFile`. Both applied by hand. Tests only. Smb.UnitTests: 266 passed, 10 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 1e79ff3a 9742157d.
