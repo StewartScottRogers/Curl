@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic/Curl.Quic.UnitTests/QuicConnectionTests.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7664 — Fix AF-1122: The exit code of a QUIC write after a connection failure is logged but never asserted
 
@@ -42,7 +42,7 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 ## Acceptance criteria
 
 - [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -52,3 +52,4 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: b49d23ab 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52873976784.

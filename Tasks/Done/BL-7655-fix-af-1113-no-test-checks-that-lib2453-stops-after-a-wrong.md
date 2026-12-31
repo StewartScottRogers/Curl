@@ -8,7 +8,7 @@ depends-on: []
 touches: [Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib2453.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7655 — Fix AF-1113: No test checks that Lib2453 stops after a wrong unread-completion count
 
@@ -33,7 +33,7 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 ## Acceptance criteria
 
 - [x] With the mutant the evidence describes applied by hand at `Conformance/LibTest/Curl.Conformance.LibTest.UnitLibrary/Lib2453.cs line 142`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -43,3 +43,4 @@ Killed by `Run_WhenACountIsWrong_SaysSoAndStopsAsAFailure` (row 5,1,0: no handle
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 235ba9c4 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52873976784.

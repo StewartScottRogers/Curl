@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7654 — Fix AF-1112: No test reads with an empty buffer after a held-up write was reset
 
@@ -33,7 +33,7 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 ## Acceptance criteria
 
 - [x] With the mutant the evidence describes applied by hand at `Transfer/Networking/Curl.Networking.UnitLibrary/StreamConnection.cs line 186`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -43,3 +43,4 @@ Killed by `ReadAsync_IntoAnEmptyBufferAfterAHeldUpWriteOnAResetConnection_ReadsN
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: 3e24ad76 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52873976784.

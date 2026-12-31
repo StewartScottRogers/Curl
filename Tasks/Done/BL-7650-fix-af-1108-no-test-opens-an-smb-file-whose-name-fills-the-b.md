@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs]
 requirement: none
 created: 2026-12-30
-completed:
+completed: 2026-12-30
 ---
 # BL-7650 — Fix AF-1108: No test opens an SMB file whose name fills the byte limit exactly
 
@@ -33,7 +33,7 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 ## Acceptance criteria
 
 - [x] With the mutant the evidence describes applied by hand at `Extended/Protocols/Smb/Curl.Extended.Protocol.Smb.UnitLibrary/SmbOpenRequest.cs line 70`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
-- [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
+- [x] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
@@ -43,3 +43,4 @@ Killed by `SmbOpenRequestTests.Encode_PathFillingTheByteLimit_IsEncoded`, mutant
 
 - 2026-12-30: Created.
 - 2026-12-30: Backlog -> Doing. Criteria at claim: c579511e 9742157d.
+- 2026-12-30: Doing -> Done. Build and fast tests passed in CI run 52873976784.
