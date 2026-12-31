@@ -180,7 +180,10 @@ public sealed class WindowsTlsPolicyTests
     [OSCondition(OperatingSystems.Windows)]
     public void PublicConstructors_OnWindows_CarryThisComputersPolicy()
     {
-        Assert.IsNotNull(new HandBuiltTlsProvider(new TlsClientOptions(), TimeProvider.System).WindowsPolicy!.CipherSuites);
-        Assert.IsNotNull(new SslStreamTlsProvider(new TlsClientOptions()).WindowsPolicy!.CipherSuites);
+        var thisComputers = WindowsTlsPolicy.ForBuild(matchesSchannelBuild: true);
+
+        Assert.AreNotSame(WindowsTlsPolicy.None, thisComputers);
+        Assert.AreSame(thisComputers, new HandBuiltTlsProvider(new TlsClientOptions(), TimeProvider.System).WindowsPolicy);
+        Assert.AreSame(thisComputers, new SslStreamTlsProvider(new TlsClientOptions()).WindowsPolicy);
     }
 }
