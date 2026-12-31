@@ -41,10 +41,12 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
+- [x] The finding's reproduction, run from the repository root, gives the expected result, not the actual one it recorded.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
+
+- Commit 94ffc6115d. The test now asserts both providers hold the very WindowsTlsPolicy.ForBuild(true) instance, and that it is not None. Networking unit tests 8567 passed, 39 skipped.
 
 ## Log
 
