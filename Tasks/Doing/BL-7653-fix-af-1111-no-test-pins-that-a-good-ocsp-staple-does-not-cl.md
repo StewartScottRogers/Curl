@@ -32,11 +32,14 @@ The finding closes only when a later re-audit by the quality auditor confirms th
 
 ## Acceptance criteria
 
-- [ ] With the mutant the evidence describes applied by hand at `Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs line 752`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
+- [x] With the mutant the evidence describes applied by hand at `Transfer/Networking/Curl.Networking.UnitLibrary/ServerCertificateVerification.cs line 752`, at least one fast test fails, and with it reverted they all pass; Notes name the test that kills it.
 - [ ] `dotnet build` and the fast tests (`dotnet test --filter "TestCategory!=Integration"`) pass.
 
 ## Notes
 
+Killed by `Judge_GoodStapleForAChainErrorThatCarriesNoStatus_IsStillRefused`, mutant applied by hand. It judges against the system store: with `--cacert` the chain's statuses decide and the error flags do not show. Tests only. Networking.UnitTests: 8569 passed, 39 skipped.
+
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 9a37bcee 9742157d.
