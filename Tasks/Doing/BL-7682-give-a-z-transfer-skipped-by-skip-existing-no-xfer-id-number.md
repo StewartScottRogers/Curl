@@ -29,3 +29,4 @@ Found while fixing BL-7672 (lane 3). Measured: curl 8.24.0 -Z --skip-existing ov
 ## Log
 
 - 2026-12-30: Created.
+- 2026-12-30: Backlog -> Doing. Criteria at claim: 53cd6267.
