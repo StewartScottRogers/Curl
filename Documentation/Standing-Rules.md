@@ -26,6 +26,11 @@ A new rule goes here, not only into the notes of the computer it was given on.
   then delete them by full literal path, so that the permission check can see the command is safe. What cannot be named stays where it is.
 - Lanes may run the curl they build, against test servers on the same computer only (2026-12-23). `LaneBrief.md` says how, without reading `bin/`.
 
+## This computer's Defender
+- Never raise Windows Defender alerts without warning (Chief of Staff, 2027-01-01). Do not build, unpack, copy or scan here any file
+  Defender detects, or a variant of one, unless Stewart has first been told which alerts will appear and has said yes. Use a container
+  or a GitHub runner. Nobody clicks Allow or Restore on a quarantined item, and nobody changes Defender settings.
+
 ## Git
 - Never `git stash`: all worktrees share the stashes. Commit work in progress, or use a second worktree.
 - Keep the main checkout clean. Edit code and file tasks in a worktree, and push task files within minutes.
