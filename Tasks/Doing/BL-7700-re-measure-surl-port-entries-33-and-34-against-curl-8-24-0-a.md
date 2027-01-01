@@ -22,11 +22,24 @@ Surl Documentation/Conformance/CurlPort/Port-Board-Handoff.md (sibling checkout 
 
 ## Acceptance criteria
 
-- [ ] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
-- [ ] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
+- [x] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
+- [x] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
 
 ## Notes
 
+Measured 2027-01-01 on win-x64 against curl 8.24.0 (the official mingw build), loopback only.
+
+- Entry 33 (`-sS -k --http3-only https://127.0.0.1:<port>/`, nothing on UDP): curl and Curl both exit 56 with
+  `curl: (56) Failed to connect to 127.0.0.1:<port> after <n> ms: Failure when receiving data from the peer`; the
+  `-v` lines match in wording. Already fixed by BL-6912; pinned by
+  `ConnectMultiplexedAsync_WhenAReceiveFailsInTheSchannelBuild_FailsWithExit56AndEndsWithFailedToConnect`.
+- Entry 34 (`--ssl-reqd ldap://`, with and without `-u`): curl exits 4 after one connection; Curl (before) exited 4
+  after two. A refused URL (`??bogus`, exit 3) differed the same way. Fixed in b3f04763ec: the URL is read and
+  `--ssl-reqd` refused before WinLDAP's own connection opens; both now open one. Tests in `Cgr013Tests` and
+  `ExecuteAsync_WinLdapRefusedUrl_ConnectsSendsNothingAndFailsWith3`, whose old expectation of two connections was
+  wrong. No ADR: Curl now does what curl does.
+- Gates for `Curl.Original.Protocol.Ldap.UnitLibrary` from its own unit tests: 100% line and branch, 0 failing
+  members. 1074 tests pass.
 ## Log
 
 - 2027-01-01: Created.
