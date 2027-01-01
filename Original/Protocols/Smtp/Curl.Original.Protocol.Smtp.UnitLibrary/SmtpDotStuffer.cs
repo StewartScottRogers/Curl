@@ -12,7 +12,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// <c>\r\n.\r\n</c> otherwise. The state carries over from one chunk to the next, so the
 /// upload can be encoded as it is read.
 /// <para>
-/// Under <c>--crlf</c> (<paramref name="convertsLineFeeds" />) a carriage return is first
+/// Under <c>--crlf</c>, or <c>-B</c> off Windows (<paramref name="convertsLineFeeds" />), a carriage return is first
 /// inserted before each line feed that does not already follow one, as curl 8.21.0 converts
 /// an SMTP upload before stuffing it (upstream test941, BL-1994), so <c>a\n.b</c> goes out as
 /// <c>a\r\n..b</c>; the byte before carries across chunks here too.
@@ -23,7 +23,7 @@ namespace Curl.Original.Protocol.Smtp;
 /// <c>CURLE_TOO_LARGE</c> (<c>smtp: avoid signed overflow in dot-stuffing</c>, BL-6772).
 /// </para>
 /// </remarks>
-/// <param name="convertsLineFeeds">Whether <c>--crlf</c> converts each bare line feed to CRLF.</param>
+/// <param name="convertsLineFeeds">Whether each bare line feed is converted to CRLF.</param>
 /// <param name="uploadLength">The size of the upload, or <see langword="null" /> when it is not known.</param>
 internal sealed class SmtpDotStuffer(bool convertsLineFeeds = false, long? uploadLength = null)
 {

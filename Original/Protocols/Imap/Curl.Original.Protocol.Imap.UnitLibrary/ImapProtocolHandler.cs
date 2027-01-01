@@ -60,6 +60,12 @@ public sealed class ImapProtocolHandler : IProtocolHandler
     }
 
     /// <summary>
+    /// Gets a value indicating whether <c>-B</c> makes an upload's line endings be converted, which an <c>APPEND</c>
+    /// cannot be, as curl's builds off Windows do (BL-7709). The default is the platform's.
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
+    /// <summary>
     /// Initializes a handler that serves <c>imap</c> and <c>imaps</c> and logs in with
     /// <c>AUTHENTICATE</c> through <paramref name="saslAuthenticator" /> when the server offers
     /// a mechanism it can use, else with <c>LOGIN</c> (ADR-0121).
@@ -173,7 +179,10 @@ public sealed class ImapProtocolHandler : IProtocolHandler
             TimeProvider = context.TimeProvider,
             ServerResponseTimeout = context.FtpServerResponseTimeout,
         };
-        var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, target.UseTls, opened, kept, connectPhase);
+        var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, target.UseTls, opened, kept, connectPhase)
+        {
+            ConvertsAsciiUploads = ConvertsAsciiUploads,
+        };
         var lease = new ImapConnectOnlyLease(connection, session);
         await using (lease.ConfigureAwait(false))
         {
@@ -255,7 +264,10 @@ public sealed class ImapProtocolHandler : IProtocolHandler
                 TimeProvider = context.TimeProvider,
                 ServerResponseTimeout = context.FtpServerResponseTimeout,
             };
-            var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, implicitTls, connectEvents.Opened, kept, connectPhase, reused is not null);
+            var session = new ImapSession(channel, tlsProvider, saslAuthenticator, context, implicitTls, connectEvents.Opened, kept, connectPhase, reused is not null)
+            {
+                ConvertsAsciiUploads = ConvertsAsciiUploads,
+            };
             TransferResult result;
             await using (session.ConfigureAwait(false))
             {

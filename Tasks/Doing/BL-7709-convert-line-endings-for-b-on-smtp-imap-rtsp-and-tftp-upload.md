@@ -22,9 +22,18 @@ Found while fixing BL-7705 (read only, not measured): curl off Windows treats -B
 
 ## Acceptance criteria
 
-- [ ] Each protocol is measured against curl on Linux and has a unit test for what curl does with -B.
+- [x] Each protocol is measured against curl on Linux and has a unit test for what curl does with -B.
 
 ## Notes
+
+Measured with curl 8.24.0 on Linux (docker image `curlimages/curl:8.24.0`; RTSP through a small C caller of its libcurl, as the tool sends no RTSP body), upload `one\ntwo\r\nthree\n`:
+
+- SMTP: `-B` sends `one\r\ntwo\r\nthree\r\n`, `SIZE=15` (the unconverted length).
+- IMAP: `-B` with a non-empty upload is exit 25 `Cannot APPEND with unknown input file size`, also with no mailbox in the URL; an empty file is appended; `--crlf -B` keeps the `--crlf` message.
+- TFTP: `-B` and `;mode=netascii` both convert; `-B` with `;mode=octet` does not; `tsize` stays 15.
+- RTSP (`CURLOPT_TRANSFERTEXT`): ANNOUNCE and SET_PARAMETER bodies are converted under the unconverted `Content-Length`, nothing refused; `CURLOPT_CRLF` still refuses.
+
+Each handler converts off Windows (`ConvertsAsciiUploads`). No ADR: it matches the platform's curl. Tests: `SmtpUseAsciiUploadLineEndingTests`, `ImapUseAsciiAppendTests`, `TftpUseAsciiUploadLineEndingTests`, `RtspUseAsciiUploadLineEndingTests` (both platform branches).
 
 ## Log
 
