@@ -163,4 +163,20 @@ public interface ITlsProvider
         ServerCertificateChainVerdict.Rejected(
             CurlExitCode.PeerFailedVerification,
             "This TLS provider cannot verify a certificate chain apart from a handshake");
+
+    /// <summary>
+    /// Gives what the transfer's TLS options leave a protocol handler that runs a TLS 1.2 or DTLS 1.2 handshake itself (DTLS
+    /// for <c>coaps://</c>): the cipher suites it may offer and the client certificate it presents, or the refusal the
+    /// transfer ends with, so <c>--tlsv1.3</c>, <c>--tls-max</c>, <c>--ciphers</c> and <c>--cert</c> are never ignored (ADR-2054).
+    /// </summary>
+    /// <remarks>
+    /// By default the handshake is refused with <see cref="CurlExitCode.SslConnectError" /> (35), so a provider that
+    /// cannot tell the options apart from its own handshake never lets one run that may break them.
+    /// </remarks>
+    /// <param name="runnableCipherSuites">The TLS 1.2 cipher suites the handler can run, in its order of preference.</param>
+    /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
+    Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+        Tls12HandshakeTerms.Refused(
+            CurlExitCode.SslConnectError,
+            "This TLS provider cannot say what the TLS options allow apart from a handshake");
 }

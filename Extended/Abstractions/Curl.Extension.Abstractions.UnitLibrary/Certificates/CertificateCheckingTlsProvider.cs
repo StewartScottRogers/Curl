@@ -66,6 +66,9 @@ internal sealed class CertificateCheckingTlsProvider(ITlsProvider inner, Certifi
             : verdict;
     }
 
+    /// <inheritdoc />
+    public Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => inner.TermsOfOwnTls12Handshake(runnableCipherSuites);
+
     /// <summary>Gives curl's own verdict on a chain, which the checks have not seen.</summary>
     /// <param name="certificates">The DER certificates in the order the server sent them, its own first.</param>
     /// <param name="targetHost">The host name the certificate is checked against.</param>

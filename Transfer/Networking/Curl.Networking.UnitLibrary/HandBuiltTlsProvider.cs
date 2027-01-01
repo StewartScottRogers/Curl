@@ -196,6 +196,22 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
+    public Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites)
+    {
+        ArgumentNullException.ThrowIfNull(runnableCipherSuites);
+        var (suites, suiteFailure) = OwnTls12HandshakeTerms.SelectCipherSuites(_options, _matchesSchannelBuild, _windowsOffer.Failure, runnableCipherSuites);
+        if (suiteFailure is not null)
+        {
+            return Tls12HandshakeTerms.Refused(suiteFailure.ExitCode, suiteFailure.ErrorMessage!);
+        }
+
+        var (loaded, certificateFailure) = LoadClientCertificate();
+        return certificateFailure is not null
+            ? Tls12HandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
+            : OwnTls12HandshakeTerms.With(suites, loaded!.Owned, loaded.Presented, loaded.Chooser);
+    }
+
+    /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
 
     /// <inheritdoc />
