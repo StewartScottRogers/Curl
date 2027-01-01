@@ -65,7 +65,7 @@ public sealed class CurlCompositionHttpSignatureTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EmptyKeyFile_ExitsWith43()
+    public async Task RunAsync_EmptyKeyFile_ExitsWith26()
     {
         string directory = Directory.CreateTempSubdirectory("curl-httpsig-").FullName;
         try

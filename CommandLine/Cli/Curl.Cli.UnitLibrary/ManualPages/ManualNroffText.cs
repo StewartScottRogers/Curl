@@ -20,7 +20,7 @@ public static class ManualNroffText
     /// <summary>Whether <paramref name="version"/> is before 7.66.0, too old for the page to mention.</summary>
     /// <param name="version">A version such as <c>7.20.2</c> or <c>4.0</c>.</param>
     /// <returns><see langword="true"/> when too old.</returns>
-    public static bool IsTooOld(string version)
+    public static bool IsNewEnough(string version)
     {
         double value = 999999;
         Match three = Regex.Match(version, @"^([0-9]+)\.([0-9]+)\.([0-9]+)", RegexOptions.CultureInvariant);

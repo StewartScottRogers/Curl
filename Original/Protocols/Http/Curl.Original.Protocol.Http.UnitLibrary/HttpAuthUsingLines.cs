@@ -26,7 +26,7 @@ internal static class HttpAuthUsingLines
     /// <returns>The line, or <see langword="null" />.</returns>
     internal static string? AuthUsing(HttpAuthRequest request, string? authorization, bool answersChallenge, bool headerNamesAuthorization, bool ntlmType3WentOut = false) =>
         PickedScheme(request, authorization, answersChallenge, headerNamesAuthorization, ntlmType3WentOut) is { } scheme
-            ? $"{(request.IsProxy ? "Proxy" : "Server")} auth using {scheme} with user '{request.Credential?.UserName}'"
+            ? $"{(request.IsProxy ? "Proxy" : "Server")} auth using {scheme} with user '{request.Credential?.UserName}' {request.Credential?.Password}"
             : null;
 
     /// <summary>

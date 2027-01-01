@@ -259,7 +259,7 @@ public sealed class ManualOptionPage(ManualPageContext context, bool manpage)
 
     private int WriteFoot(ManualOptionHeader header, List<string> foot, string seeAlso)
     {
-        foot.Add(ManualNroffText.IsTooOld(header.Added!) ? "" : $"Added in {header.Added}. ");
+        foot.Add(ManualNroffText.IsNewEnough(header.Added!) ? "" : $"Added in {header.Added}. ");
         foot.Add($"See also {seeAlso}. ");
         string text = string.Concat(foot);
         context.Output.Append('\n');

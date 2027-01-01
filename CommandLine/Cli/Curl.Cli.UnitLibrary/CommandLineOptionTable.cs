@@ -329,7 +329,6 @@ public static partial class CommandLineOptionTable
         CommandLineOption.NegatableFlag("raw", null, (options, on) => options.Raw = on),
         CommandLineOption.NegatableFlag("tr-encoding", null, (options, on) => options.TransferEncoding = on),
         CommandLineOption.NegatableFlag("ignore-content-length", null, (options, on) => options.IgnoreContentLength = on),
-        CommandLineOption.NegatableFlag("path-as-is", null, (options, on) => options.PathAsIs = on),
         CommandLineOption.NegatableFlag("http0.9", null, (options, on) => options.AllowHttp09Reply = on),
         CommandLineOption.Text("request-target", null, (options, target) => options.RequestTarget = target),
         CommandLineOption.Text("ipfs-gateway", null, (options, gateway) => options.IpfsGateway = gateway),

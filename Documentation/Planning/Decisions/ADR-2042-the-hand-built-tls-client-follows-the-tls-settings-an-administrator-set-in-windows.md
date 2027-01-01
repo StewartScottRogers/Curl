@@ -21,7 +21,7 @@ What Schannel honours for a client:
 | Curves and other groups | the same group policy and local keys, `EccCurves` | the same, and [supported groups](https://learn.microsoft.com/en-us/windows/win32/secauthn/tls-supported-groups-in-windows-11-24h2-and-later) |
 | Signature algorithms | `...\Local\SSL\00010003`, `Functions` | the key's own name in Windows, `NCRYPT_SCHANNEL_SIGNATURE_INTERFACE` |
 | Single algorithms: `Enabled` 0 | `SCHANNEL\Ciphers`, `Hashes`, `KeyExchangeAlgorithms` | an older Microsoft article (KB 245030); its address now leads to the first page above, which says to use the suite list instead |
-| Shortest RSA key of an RSA key exchange | `SCHANNEL\KeyExchangeAlgorithms\PKCS`, `ClientMinKeyBitLength`, 1024 when not set | TLS registry settings |
+| Shortest RSA key of an RSA key exchange | `SCHANNEL\KeyExchangeAlgorithms\PKCS`, `ClientMinKeyBitLength`, 2048 when not set | TLS registry settings |
 | FIPS mode, which leaves out curve25519 and ML-KEM | `SYSTEM\CurrentControlSet\Control\Lsa\FipsAlgorithmPolicy`, `Enabled` or `MDMEnabled` | supported groups |
 
 curl gives Schannel its version range as versions to leave out (`SCH_CREDENTIALS.grbitDisabledProtocols`), which can only take

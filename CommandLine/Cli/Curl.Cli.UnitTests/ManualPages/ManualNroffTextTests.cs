@@ -19,8 +19,8 @@ public sealed class ManualNroffTextTests
     [DataRow("7.65", true)]
     [DataRow("7.70", false)]
     [DataRow("unknown", false)]
-    public void IsTooOld_ComparesWithVersion7660(string version, bool expected) =>
-        Assert.AreEqual(expected, ManualNroffText.IsTooOld(version));
+    public void IsNewEnough_ComparesWithVersion7660(string version, bool expected) =>
+        Assert.AreEqual(expected, ManualNroffText.IsNewEnough(version));
 
     [TestMethod]
     [DataRow("one two", "one ")]

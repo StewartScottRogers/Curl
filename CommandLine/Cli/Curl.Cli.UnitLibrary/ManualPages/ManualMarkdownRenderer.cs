@@ -321,7 +321,7 @@ public sealed class ManualMarkdownRenderer(ManualPageContext context, bool manpa
 
     private static string RemoveOldAddedIn(string text)
     {
-        for (Match added = AddedIn(text); added.Success && ManualNroffText.IsTooOld(added.Groups[1].Value); added = AddedIn(text))
+        for (Match added = AddedIn(text); added.Success && ManualNroffText.IsNewEnough(added.Groups[1].Value); added = AddedIn(text))
         {
             text = Regex.Replace(text, $" *\\(Added in {added.Groups[1].Value}\\)", "", Options | RegexOptions.IgnoreCase);
         }

@@ -51,7 +51,12 @@ internal sealed class TlsReader
     public byte[] ReadRemaining() => ReadBytes(end - position);
 
     /// <summary>Reads a variable-length vector's bytes, preceded by a length of <paramref name="lengthBytes" /> bytes.</summary>
-    public byte[] ReadOpaque(int lengthBytes) => ReadBytes((int)ReadUnsigned(lengthBytes));
+    public byte[] ReadOpaque(int lengthBytes)
+    {
+        int length = (int)ReadUnsigned(lengthBytes);
+        position += length;
+        return buffer[(position - length)..position];
+    }
 
     /// <summary>
     /// Reads a variable-length vector's bytes as <see cref="ReadOpaque" /> does, failing with
