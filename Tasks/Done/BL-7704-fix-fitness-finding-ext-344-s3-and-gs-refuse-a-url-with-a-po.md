@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/S3, Extended/Protocols/GoogleCloudStorage]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7704 — Fix fitness finding EXT-344: s3 and gs refuse a URL with a port instead of sending to the cloud
 
@@ -35,3 +35,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 9ae3dc7a d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

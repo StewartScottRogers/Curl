@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine, Transfer/Networking]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7698 — Keep the connection for reuse after a download is cancelled midway on macOS
 
@@ -47,3 +47,4 @@ Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: eea3941d 6991e18e.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

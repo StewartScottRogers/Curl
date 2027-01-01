@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Programs, Extended/Protocols/McpClient]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7712 — Fix fitness finding EXT-346: mcp+stdio on Windows starts npx and npx.cmd by name
 
@@ -36,3 +36,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: f0a8beaf f2d9d2d8 86c5846e.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

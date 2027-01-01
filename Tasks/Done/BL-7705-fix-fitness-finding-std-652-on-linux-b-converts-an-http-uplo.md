@@ -1,20 +1,20 @@
 ---
-id: BL-7708
-title: Fix fitness finding STD-631: keep a non-UTF-8 -K file name's bytes in its error message
+id: BL-7705
+title: Fix fitness finding STD-652: on Linux -B converts an HTTP upload as curl does
 priority: Low
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [CommandLine/Cli]
+touches: [Original/Protocols/Http, Hosts/Curl]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
-# BL-7708 — Fix fitness finding STD-631: keep a non-UTF-8 -K file name's bytes in its error message
+# BL-7705 — Fix fitness finding STD-652: on Linux -B converts an HTTP upload as curl does
 
 ## Goal
 
-On Linux the -K error message carries the file name's own bytes.
+On Linux -B with -T, -d and -F sends the bytes and framing curl 8.24.0 sends.
 
 ## Context
 
@@ -27,7 +27,7 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Notes
 
-Cause: WrappedMessage round-tripped the message through UTF-8, and the config-file refusal was written as UTF-8; both now keep escaped bytes (SurrogateEscapeUtf8). The fix is in CommandLine/Cli and Hosts/Curl (wider than touches). Test: Cgr015StderrEchoTests.RunAsync_ConfigFileWhoseNameIsNotUtf8_ShowsTheNamesOwnBytes (platform-neutral, injected runsOnWindows false); not run on a real Linux.
+Cause: HttpProtocolHandler converted line endings for --crlf only. Off Windows it now does so for -B too (ConvertsAsciiUploads), as the File and SFTP handlers do. Test: UseAsciiUploadLineEndingTests (both platform branches). -d and -F take the same framing path as --crlf; the Linux requests were not re-captured against curl here, the expected bytes are the report's. Read only, not measured: SMTP, IMAP, RTSP and TFTP take --crlf but not -B.
 
 Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
 
@@ -35,3 +35,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 9ae3dc7a d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

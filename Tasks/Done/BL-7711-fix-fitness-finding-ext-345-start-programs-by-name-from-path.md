@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary/Programs, Extended/Protocols/McpClient, Extended/Protocols/Plugin, Extended/Features/OsCredentialStore]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7711 — Fix fitness finding EXT-345: start programs by name from PATH only, never the current directory
 
@@ -45,3 +45,4 @@ Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: f0a8beaf ee53bda4 bc6dcb26.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

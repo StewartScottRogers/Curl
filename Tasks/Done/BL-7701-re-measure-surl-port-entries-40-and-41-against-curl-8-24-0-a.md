@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Smb, Transfer/Engine/Curl.Engine.UnitLibrary]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7701 — Re-measure Surl port entries 40 and 41 against curl 8.24.0 and fix what differs
 
@@ -44,3 +44,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: ebd72390 24a62064.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

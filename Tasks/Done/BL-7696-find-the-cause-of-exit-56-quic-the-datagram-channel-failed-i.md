@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7696 — Find the cause of exit 56 "QUIC: the datagram channel failed" in a MASQUE connect-ip run
 
@@ -39,3 +39,4 @@ Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 53c1f109 b37c5107.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

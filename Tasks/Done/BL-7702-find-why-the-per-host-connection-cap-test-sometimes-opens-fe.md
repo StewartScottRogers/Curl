@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Engine/Curl.Engine.UnitTests/MaxConnectionsPerHostReuseTests.cs]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7702 — Find why the per-host connection cap test sometimes opens fewer connections than the cap
 
@@ -36,3 +36,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 791a93db.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed

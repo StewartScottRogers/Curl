@@ -8,7 +8,7 @@ depends-on: []
 touches: [Hosts/Api]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7695 — Find why a segmented download can hang for 300 seconds on macOS
 
@@ -51,3 +51,4 @@ Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 789ff1f8 b37c5107.
+- 2027-01-01: Doing -> Done. CI run 53177861323 passed
