@@ -20,8 +20,7 @@ Check each line against GitHub before acting on it.
 
 1. The macOS fast tests are still switched off (`SKIP_MACOS_TESTS`). Today the macOS jobs started, after waiting. Try
    deleting the variable and watch one full run.
-2. Pull request 538 ("Standing delegation", opened by ohreallymedia against `master`) is not merged: it lets their
-   messages count as Stewart's approval, so it waits for Stewart's own yes. The reporting line to the Surly Cookbook
-   Author is to be confirmed with it.
+2. Pull request 538 ("Standing delegation") is merged into `master`, with the reporting line to the Surly Cookbook
+   Author; both are now in `CLAUDE.md`.
 3. One QUIC unit test (`a UDP socket's SocketException`) hung for 2 minutes in CI on `41c31d2c3a` and passed on the next
    commit. File it as a flaky-test task.
