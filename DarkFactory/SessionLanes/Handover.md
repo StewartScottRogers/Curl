@@ -22,3 +22,8 @@ On `work/dark-factory`, not yet on `master`:
 2. The audit is due and has no result: audit `20261231-212811` was stopped for low memory in its first auditor. Run it
    when fewer other sessions are open on the computer, then the gap analysis. Its scratch folders are still beside the clone.
 3. BL-7694.
+
+## Closed by Stewart (Close-Factory), 2027-01-01
+
+Stopped with no task in `Doing` and no step half done. BL-7694 is not started. Nothing was merged or released after
+`v1.0.2`. The message watcher and its scheduled check were stopped: start them again with the next session.
