@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: HttpProtocolHandler converted line endings for --crlf only. Off Windows it now does so for -B too (ConvertsAsciiUploads), as the File and SFTP handlers do. Test: UseAsciiUploadLineEndingTests (both platform branches). -d and -F take the same framing path as --crlf; the Linux requests were not re-captured against curl here, the expected bytes are the report's. Read only, not measured: SMTP, IMAP, RTSP and TFTP take --crlf but not -B.
 
 ## Log
 
