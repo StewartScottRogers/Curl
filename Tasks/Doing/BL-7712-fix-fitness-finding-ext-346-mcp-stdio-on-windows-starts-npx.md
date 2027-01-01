@@ -22,11 +22,13 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it.
-- [ ] Both commands of the report list the tools of a local server and exit 0.
-- [ ] An argument unsafe for cmd.exe is refused when a name without an extension is found to be a batch file.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it.
+- [x] Both commands of the report list the tools of a local server and exit 0.
+- [x] An argument unsafe for cmd.exe is refused when a name without an extension is found to be a batch file.
 
 ## Notes
+
+Cause: the search of `PATH` added only `.exe`. `ProgramPathSearch` now adds the `PATHEXT` extensions Windows starts itself (ADR-2053), and the unsafe-argument refusal is applied to the file found. Run on Windows with a local stand-in server package, `npx?--no-install&echo-mcp` and `npx.cmd?...` list its tool and exit 0; `@modelcontextprotocol/server-everything` itself was not installed or run. Commit: `fix(mcp): BL-7712`.
 
 ## Log
 

@@ -10,7 +10,7 @@ public sealed class ProcessCommandRunnerTests
     [TestMethod]
     public async Task RunAsync_ToolNoPathDirectoryHolds_StartsNothingAndReadsAsExit127()
     {
-        ProcessCommandRunner runner = new(new ProgramPathSearch(".", OperatingSystem.IsWindows(), _ => true));
+        ProcessCommandRunner runner = new(new ProgramPathSearch(".", null, OperatingSystem.IsWindows(), _ => true));
 
         var output = await runner.RunAsync("whoami", [], CancellationToken.None);
 
