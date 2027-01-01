@@ -22,11 +22,22 @@ Surl Documentation/Conformance/CurlPort/Port-Board-Handoff.md (sibling checkout 
 
 ## Acceptance criteria
 
-- [ ] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
-- [ ] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
+- [x] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
+- [x] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
 
 ## Notes
 
+Surl's port commit b2557fd is dated 2026-12-16; measured here 2027-01-01 with the current tree.
+
+- Entry 40 (upstream test2500 `--http3` and test2503 `--http3-only -w '%{header_json}\n'`, win-x64): run with
+  `--include --cacert --resolve` against a loopback HTTP/3 server on real UDP (a throwaway host of
+  `Curl.Conformance.Http3Server`, self-signed certificate). curl 8.24.0 and Curl both exit 0 and write the same bytes of
+  response (and header JSON). No difference, so nothing to fix. Not measured against surl's own HTTP/3 gateway, which
+  only Surl's test runner hosts: the failure Surl saw could not be reproduced or ruled out there. Surl re-running the two
+  cases with a current Curl build would settle it. Both cases are on `PassingUpstreamCases.txt`.
+- Entry 41 (SMB operating system name, osx-arm64): not measured, no macOS host. Curl sends
+  `aarch64-apple-darwin25.0.0`; Surl's paired static 8.21.0 build names `aarch64-apple-darwin`. The difference stays,
+  ADR-2051. Pinned by `SmbCurlOperatingSystemTests.For_IsTheVersionLinesTriple`.
 ## Log
 
 - 2027-01-01: Created.
