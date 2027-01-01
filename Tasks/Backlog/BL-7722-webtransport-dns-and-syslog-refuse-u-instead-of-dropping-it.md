@@ -1,0 +1,32 @@
+---
+id: BL-7722
+title: webtransport, dns and syslog refuse -u instead of dropping it
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/WebTransport, Extended/Protocols/DnsQuery, Extended/Protocols/Syslog]
+requirement: none
+created: 2027-01-01
+completed:
+---
+# BL-7722 — webtransport, dns and syslog refuse -u instead of dropping it
+
+## Goal
+
+`webtransport`, `dns` and `syslog` URLs refuse `-u` and `--oauth2-bearer` with exit 4 where they cannot send them.
+
+## Context
+
+Found while fixing BL-7717 (EXT-351), the same fault in `coap` (ADR-2056). No source file of these libraries reads `ITransferContext.Credentials` or `HttpRequestOptions.BearerToken` except to pass them on. Read from the code, not measured. Consider a `RequestOptions` member, so that `UnderstoodRequestOptionRefusal` refuses it for every scheme that does not declare it.
+
+## Acceptance criteria
+
+- [ ] `-u user:password` on each scheme is exit 4 before anything is connected, or is sent where the protocol has a field for it.
+- [ ] Focused unit tests pin each scheme.
+
+## Notes
+
+## Log
+
+- 2027-01-01: Created.
