@@ -34,6 +34,13 @@ public sealed class HelperProgramSearchTests
     public void Find_OnWindowsWithoutPathext_UsesWindowsDefaultExtensions() =>
         CollectionAssert.AreEquivalent(new[] { "demo", "cmd", "loud" }, new HelperProgramSearch("C:/bin", null, isWindows: true).Find(List, []).Keys.ToArray());
 
+    // ADR-2052: a helper planted in the folder Curl runs in never serves a scheme.
+    [TestMethod]
+    [DataRow(".:bin::", false)]
+    [DataRow(".;bin;C:;", true)]
+    public void Find_RelativePathEntries_AreNotListed(string path, bool isWindows) =>
+        Assert.IsEmpty(new HelperProgramSearch(path, null, isWindows).Find(directory => [directory + "/curl-proto-demo.exe"], []));
+
     [TestMethod]
     public void Find_WithoutPath_FindsNothing() =>
         Assert.IsEmpty(new HelperProgramSearch(null, null, isWindows: false).Find(List, []));

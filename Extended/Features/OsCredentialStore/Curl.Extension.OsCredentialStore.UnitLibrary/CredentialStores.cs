@@ -1,3 +1,5 @@
+using Curl.Extension.Abstractions.Programs;
+
 namespace Curl.Extension.OsCredentialStore;
 
 /// <summary>Picks the credential store of the platform Curl runs on (ADR-1144 section 1).</summary>
@@ -22,7 +24,7 @@ internal static class CredentialStores
     internal static ICredentialStore For(CredentialStorePlatform platform) => platform switch
     {
         CredentialStorePlatform.Windows => new WindowsCredentialManagerStore(new NativeWindowsCredentialReader()),
-        CredentialStorePlatform.MacOs => new MacKeychainStore(new ProcessCommandRunner()),
-        _ => new LibsecretStore(new ProcessCommandRunner()),
+        CredentialStorePlatform.MacOs => new MacKeychainStore(new ProcessCommandRunner(ProgramPathSearch.OfThisProcess())),
+        _ => new LibsecretStore(new ProcessCommandRunner(ProgramPathSearch.OfThisProcess())),
     };
 }

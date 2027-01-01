@@ -1,9 +1,11 @@
+using Curl.Extension.Abstractions.Programs;
+
 namespace Curl.Extended.Protocol.Plugin;
 
 /// <summary>
 /// Finds the <c>curl-proto-&lt;scheme&gt;</c> programs in the <c>PATH</c> directories, as a shell finds a command
 /// (ADR-1142): the first directory holding a scheme's program wins, and on Windows a program's extension must be one
-/// of <c>PATHEXT</c>'s.
+/// of <c>PATHEXT</c>'s. A relative <c>PATH</c> entry names the current directory or one under it, so it is left out (ADR-2052).
 /// </summary>
 /// <param name="path">The <c>PATH</c> variable, or <see langword="null" /> when it is not set.</param>
 /// <param name="pathExtensions">The <c>PATHEXT</c> variable, or <see langword="null" /> for Windows' default.</param>
@@ -27,7 +29,7 @@ internal sealed class HelperProgramSearch(string? path, string? pathExtensions, 
     {
         HashSet<string> reserved = new(reservedSchemes, StringComparer.OrdinalIgnoreCase);
         Dictionary<string, string> programs = new(StringComparer.Ordinal);
-        foreach (string file in ListOf(path ?? string.Empty, isWindows ? ';' : ':').SelectMany(listHelperFiles))
+        foreach (string file in ProgramPathSearch.AbsoluteDirectoriesOf(path, isWindows).SelectMany(listHelperFiles))
         {
             if (SchemeOf(Path.GetFileName(file)) is { } scheme && !reserved.Contains(scheme))
             {
