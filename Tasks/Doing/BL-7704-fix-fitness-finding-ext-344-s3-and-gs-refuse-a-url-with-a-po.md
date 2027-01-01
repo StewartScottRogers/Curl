@@ -29,6 +29,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 Cause: `BucketOf` cut the port off the authority and nothing else looked at it. Both handlers now refuse a URL that names a port with exit 3 before connecting (ADR-2048); FitnessExt344Tests in each, and the built curl run end to end. `az` and `abfs` honour a URL port, so they do not have this. Commit: `fix(storage): BL-7704`.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

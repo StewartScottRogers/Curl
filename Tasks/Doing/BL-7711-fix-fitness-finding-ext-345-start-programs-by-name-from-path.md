@@ -39,6 +39,8 @@ Every place Curl starts a program (searched for `Process.Start`, `ProcessStartIn
 
 curl 8.24.0's `lib` and `src` hold no call that starts a program, so nothing of curl's own behaviour is changed.
 
+Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0.3. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

@@ -45,6 +45,8 @@ Reported by the Surly Cookbook Author on 2027-01-01 (message 20270101T074450Z), 
 - GitHub check run 53116655457: Windows and Linux jobs and all four quality gates passed; the two macOS jobs
   still queued were cancelled at the coordinator's instruction.
 
+Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0.3. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

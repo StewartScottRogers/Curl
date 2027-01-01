@@ -29,6 +29,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 Cause: the trace wrote the local address as the socket opened, before .NET can tell it. ADR-2049: lines after cf_socket_open are held until the dial ends. Tests: ConnectAttemptTraceEventsTests. The built curl on Windows writes 'local address 127.0.0.1 port <port>'; measured curl 8.24.0 writes the same, with no trailing dots. Not changed: a refused attempt still says port 0 (curl's Windows build names the bound port), and the CONNECTTIMEOUT expires-in pair still comes earlier than curl's (filed).
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

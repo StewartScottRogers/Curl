@@ -41,6 +41,8 @@ Reported by the Surly Cookbook Author on 2027-01-01 (message 20270101T074450Z), 
   the removed perform; it does not reproduce the reuse itself.
 - `MaxConnectionsPerHostReuseTests` cap 10 accepted 8 connections once in the full Engine run, then passed 5 of 5.
 
+Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0.3. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

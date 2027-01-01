@@ -29,6 +29,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 Cause: WrappedMessage round-tripped the message through UTF-8, and the config-file refusal was written as UTF-8; both now keep escaped bytes (SurrogateEscapeUtf8). The fix is in CommandLine/Cli and Hosts/Curl (wider than touches). Test: Cgr015StderrEchoTests.RunAsync_ConfigFileWhoseNameIsNotUtf8_ShowsTheNamesOwnBytes (platform-neutral, injected runsOnWindows false); not run on a real Linux.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

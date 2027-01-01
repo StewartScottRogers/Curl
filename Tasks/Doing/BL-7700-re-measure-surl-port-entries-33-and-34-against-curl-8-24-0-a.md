@@ -40,6 +40,8 @@ Measured 2027-01-01 on win-x64 against curl 8.24.0 (the official mingw build), l
   wrong. No ADR: Curl now does what curl does.
 - Gates for `Curl.Original.Protocol.Ldap.UnitLibrary` from its own unit tests: 100% line and branch, 0 failing
   members. 1074 tests pass.
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

@@ -29,6 +29,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 
 Cause: an `IOException` from writing to the exited server was not mapped. `McpStdioSession` now throws `McpServerExitedException` for it, with the text a closed standard output gives (ADR-1074). On Linux in a container the loop of 40 printed exit 2 forty times before the fix and exit 8 forty times after. Commit: `fix(mcp): BL-7713`.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

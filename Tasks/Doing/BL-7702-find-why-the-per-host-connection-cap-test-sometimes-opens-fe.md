@@ -30,6 +30,8 @@ Cause: the test, not the engine. The server answered 20 ms (wall clock) after ea
 
 Verified: class 5/5 in ten runs; `Curl.Engine.UnitTests` fast tests 3932 passed, 7 skipped; `dotnet format --verify-no-changes` clean on the file. Committed locally, not pushed (release merge in progress).
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

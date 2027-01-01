@@ -30,6 +30,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 
 Cause: the search of `PATH` added only `.exe`. `ProgramPathSearch` now adds the `PATHEXT` extensions Windows starts itself (ADR-2053), and the unsafe-argument refusal is applied to the file found. Run on Windows with a local stand-in server package, `npx?--no-install&echo-mcp` and `npx.cmd?...` list its tool and exit 0; `@modelcontextprotocol/server-everything` itself was not installed or run. Commit: `fix(mcp): BL-7712`.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

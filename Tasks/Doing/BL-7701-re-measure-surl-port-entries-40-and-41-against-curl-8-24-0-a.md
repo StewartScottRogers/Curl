@@ -38,6 +38,8 @@ Surl's port commit b2557fd is dated 2026-12-16; measured here 2027-01-01 with th
 - Entry 41 (SMB operating system name, osx-arm64): not measured, no macOS host. Curl sends
   `aarch64-apple-darwin25.0.0`; Surl's paired static 8.21.0 build names `aarch64-apple-darwin`. The difference stays,
   ADR-2051. Pinned by `SmbCurlOperatingSystemTests.For_IsTheVersionLinesTriple`.
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

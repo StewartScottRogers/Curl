@@ -29,6 +29,8 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 Cause: ADR-2006 refuses `-H` for handlers that do not declare it, and stomp did not. Stomp now declares it and refuses itself any header but `host`, `content-type` and --json's `Accept` (ADR-2047). Reproduced and proved by FitnessExt343Tests over a scripted connection. Commit: `fix(stomp): BL-7703`.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.
