@@ -265,16 +265,30 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// logged-on user or through a proxy: curl's own connection,
     /// <paramref name="curlConnection" />, stays open and carries no bytes while WinLDAP opens a
     /// second connection to <paramref name="target" /> for the binds and the search, as curl
-    /// 8.22.0's Schannel build does (CGR-234, BL-3999, ADR-0978, ADR-1471).
+    /// 8.22.0's Schannel build does (CGR-234, BL-3999, ADR-0978, ADR-1471). A refused URL or
+    /// <c>--ssl-reqd</c> ends the transfer before that second connection, as curl 8.24.0 does (BL-7700).
     /// </summary>
     private async ValueTask<LdapSearchOutcome> SearchBesideEmptyConnectionAsync(IConnection curlConnection, ConnectTarget target, ITransferContext context)
     {
         await using (curlConnection.ConfigureAwait(false))
         {
-            ConnectResult winLdap = await connector.ConnectAsync(WinLdapTargetOf(target), context.CancellationToken).ConfigureAwait(false);
-            return winLdap.Connection is { } connection
-                ? await SearchOnAsync(connection, context).ConfigureAwait(false)
-                : new LdapSearchOutcome(WinLdapConnectFailure(winLdap, target, context));
+            (LdapSearchParameters? search, TransferResult? refused) = ReadSearch(context);
+            return search is null ? new LdapSearchOutcome(refused!) : await SearchOnWinLdapConnectionAsync(target, context, search).ConfigureAwait(false);
+        }
+    }
+
+    // Opens WinLDAP's own connection, then binds and searches on it.
+    private async ValueTask<LdapSearchOutcome> SearchOnWinLdapConnectionAsync(ConnectTarget target, ITransferContext context, LdapSearchParameters search)
+    {
+        ConnectResult winLdap = await connector.ConnectAsync(WinLdapTargetOf(target), context.CancellationToken).ConfigureAwait(false);
+        if (winLdap.Connection is not { } connection)
+        {
+            return new LdapSearchOutcome(WinLdapConnectFailure(winLdap, target));
+        }
+
+        await using (connection.ConfigureAwait(false))
+        {
+            return await BindAndSearchAsync(connection, context, search, opened: null).ConfigureAwait(false);
         }
     }
 
@@ -283,18 +297,16 @@ public sealed class LdapProtocolHandler(IConnector connector, LdapDialect dialec
     /// <c>ldaps</c> WinLDAP reports its failed handshake, such as a server the Windows store does not
     /// trust whatever <c>--cacert</c> says, as the bind's <c>Server Down</c> (exit 38), as curl 8.22.0
     /// does (CGR-289, BL-4056, ADR-0994); without a proxy a plaintext connect failure is reported
-    /// as curl's own. Through a proxy the lines before the bind are written first, a URL or
-    /// <c>--ssl-reqd</c> refusal among them ending the transfer, and a plaintext failure is the
-    /// bind's too (measured, BL-6091).
+    /// as curl's own. Through a proxy a plaintext failure is the bind's too (measured, BL-6091).
     /// </summary>
-    private TransferResult WinLdapConnectFailure(ConnectResult connect, ConnectTarget target, ITransferContext context)
+    private static TransferResult WinLdapConnectFailure(ConnectResult connect, ConnectTarget target)
     {
         if (target.Proxy is null)
         {
             return target.UseTls ? LdapBind.WinLdapBindFailed(WinLdapResultText.ServerDown) : ConnectFailure(connect);
         }
 
-        return ReadSearch(context).Failure ?? LdapBind.WinLdapBindFailed(ProxiedConnectResultCode(connect, target));
+        return LdapBind.WinLdapBindFailed(ProxiedConnectResultCode(connect, target));
     }
 
     /// <summary>

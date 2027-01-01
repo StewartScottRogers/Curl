@@ -94,7 +94,8 @@ public sealed partial class LdapProtocolHandlerTests
         Diagnostics.Act("sent byte count", connection.Sent.Length);
         Diagnostics.Assert("result", TransferResult.Failure(CurlExitCode.UrlMalformat, message), result);
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.UrlMalformat, message), result);
-        Assert.HasCount(2, connector.Targets);
+        // curl 8.24.0 refuses the URL before ldap_init, so only its own connection opens (BL-7700).
+        Assert.HasCount(1, connector.Targets);
         Assert.IsEmpty(connection.Sent);
         Assert.IsTrue(connection.IsDisposed);
     }
