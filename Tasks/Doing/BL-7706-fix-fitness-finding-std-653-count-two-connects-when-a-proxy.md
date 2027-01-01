@@ -27,7 +27,7 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Notes
 
-Cause: NumberedConnectFailure dropped ConnectResult.ReconnectCount from a failed connect, and the HTTP handler's failed-connect report did not add it. A redial that never connected is still not counted (BL-7644). Tests: TcpConnectorTests (FitnessStd377Tests.cs, the finding's three proxy answers) and RedialedConnectFailureCountTests. Checked with fakes, not against a live mock proxy.
+Cause: NumberedConnectFailure dropped ConnectResult.ReconnectCount from a failed connect, and the HTTP handler's failed-connect report did not add it. A redial that never connected is still not counted (BL-7644). Tests: TcpConnectorTests (FitnessStd377Tests.cs, the finding's three proxy answers) and RedialedConnectFailureCountTests. The built curl, against a loopback mock proxy on Windows, prints [2] with exit 7, 56 and 8.
 
 ## Log
 

@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: the trace wrote the local address as the socket opened, before .NET can tell it. ADR-2049: lines after cf_socket_open are held until the dial ends. Tests: ConnectAttemptTraceEventsTests. The built curl on Windows writes 'local address 127.0.0.1 port <port>'; measured curl 8.24.0 writes the same, with no trailing dots. Not changed: a refused attempt still says port 0 (curl's Windows build names the bound port), and the CONNECTTIMEOUT expires-in pair still comes earlier than curl's (filed).
 
 ## Log
 

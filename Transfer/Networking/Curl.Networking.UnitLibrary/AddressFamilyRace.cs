@@ -76,6 +76,7 @@ internal sealed class AddressFamilyRace(
         var (outcome, exception) = await RaceCapturingExceptionAsync(first, second, race.Token).ConfigureAwait(false);
         await race.CancelAsync().ConfigureAwait(false);
         await CloseAbandonedAsync().ConfigureAwait(false);
+        trace?.RaceEnded();
         exception?.Throw();
         return outcome;
     }
@@ -262,7 +263,7 @@ internal sealed class AddressFamilyRace(
         {
             var dialed = await attempt.Dial.ConfigureAwait(false);
             log.Connected(attempt.RemoteEndPoint, dialed.LocalEndPoint);
-            trace?.AttemptConnected(attempt.RemoteEndPoint);
+            trace?.AttemptConnected(attempt.RemoteEndPoint, dialed.LocalEndPoint);
             return dialed;
         }
         catch (SocketException exception)
@@ -270,7 +271,7 @@ internal sealed class AddressFamilyRace(
             // curl moves on to the next address; only when every one fails is it exit 7.
             _lastError = exception.SocketErrorCode;
             _lastBindFailure = (exception as LocalBindException)?.Failure;
-            trace?.AttemptFailing(attempt.RemoteEndPoint);
+            trace?.AttemptFailing(attempt.RemoteEndPoint, (exception as BoundConnectFailedException)?.LocalEndPoint);
             events.ReportInfo(ConnectFailedLine(attempt.RemoteEndPoint, exception));
             trace?.AttemptFailed(attempt.RemoteEndPoint);
             log.DialFailed(attempt.RemoteEndPoint, exception);

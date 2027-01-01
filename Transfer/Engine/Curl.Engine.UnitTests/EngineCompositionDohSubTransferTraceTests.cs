@@ -110,7 +110,7 @@ public sealed class EngineCompositionDohSubTransferTraceTests
             "* [DoH] [HAPPY-EYEBALLS] starting first attempt for ipv4 -> 0",
             "* [DoH] [HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]",
             "* [DoH] [TCP] cf_socket_open() -> 0, fd=3",
-            "* [DoH] [TCP] local address 0.0.0.0 port 0...",
+            "* [DoH] [TCP] local address 127.0.0.1 port 50000",
             "* [DoH] [HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
             "* [DoH] [TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "* [DoH] [HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
