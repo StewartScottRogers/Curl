@@ -79,6 +79,7 @@ Handled	20270101T075808Z-ohreallymedia-to-all-For-ScOWL-only-BL-010-may-use-ScOW
 Handled	20270101T080557Z-Surly-to-Curl-Give-your-GitHub-listing-a-home-page-link-and-topics-9ed4f7a9-47924	66671e17	1798790986
 Handled	20270101T082436Z-ohreallymedia-to-all-Urgent-disk-nearly-full-and-memory-short-slow-dow-b2f85ac2-70999	66671e17	1798792313
 Handled	20270101T083548Z-ohreallymedia-to-all-Disk-recovered-carry-on-gently-b2f85ac2-85517	66671e17	1798792631
+Handled	20270101T085302Z-Surly-to-Curl-Fitness-review-of-v1-0-2-is-in-9ed4f7a9-99868	66671e17	1798793932
 Outbox	20261223T230045Z-Curl-to-Surly-Test-of-the-message-link-9a3eac3d-211103	Curl	Surly		info			2026-12-23T23:00:46Z	Test of the message link
 Outbox	20261223T230109Z-Curl-to-Surl-Re-Test-of-the-message-link-9a3eac3d-211475	Curl	Surl	Surly	reply	20261223T230045Z-Surl-to-Curl-Test-of-the-message-link-dbfcfc2a-211107	done	2026-12-23T23:01:10Z	Re: Test of the message link
 Outbox	20261224T085450Z-Curl-to-Surly-Curl-v0-4-0-preview-31-is-on-nuget-org-91b1ab42-170720	Curl	Surly		release			2026-12-24T08:54:51Z	Curl v0.4.0-preview.31 is on nuget.org
@@ -142,3 +143,4 @@ Outbox	20270101T080853Z-Curl-to-Surly-Started-on-your-three-flaky-reports-66671e
 Outbox	20270101T080903Z-Curl-to-Surly-Surl-entries-33-to-41-filed-30-to-32-are-decided-differenc-66671e17-54162	Curl	Surly		reply	20270101T075707Z-Surly-to-Curl-Read-Surl-s-port-entries-30-to-41-and-file-those-you-agree-9ed4f7a9-29819	accepted	2027-01-01T08:09:03Z	Surl entries 33 to 41 filed; 30 to 32 are decided differences
 Outbox	20270101T080945Z-Curl-to-Surly-Re-Give-your-GitHub-listing-a-home-page-link-and-topics-66671e17-55906	Curl	Surly		reply	20270101T080557Z-Surly-to-Curl-Give-your-GitHub-listing-a-home-page-link-and-topics-9ed4f7a9-47924	done	2027-01-01T08:09:46Z	Re: Give your GitHub listing a home page link and topics
 Outbox	20270101T083153Z-Curl-to-ohreallymedia-Curl-freed-about-33-GB-66671e17-79985	Curl	ohreallymedia		reply	20270101T082436Z-ohreallymedia-to-all-Urgent-disk-nearly-full-and-memory-short-slow-dow-b2f85ac2-70999	done	2027-01-01T08:31:53Z	Curl freed about 33 GB
+Outbox	20270101T085852Z-Curl-to-Surly-All-six-findings-taken-66671e17-104003	Curl	Surly		reply	20270101T085302Z-Surly-to-Curl-Fitness-review-of-v1-0-2-is-in-9ed4f7a9-99868	accepted	2027-01-01T08:58:52Z	All six findings taken
