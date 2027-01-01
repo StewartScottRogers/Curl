@@ -169,3 +169,4 @@ Outbox	20270101T151512Z-Curl-to-ohreallymedia-Curl-rule-file-unchanged-Stewart-m
 Outbox	20270101T151931Z-Curl-to-Surly-For-the-Chief-of-Staff-C-fell-to-6-5-GB-now-35-GB-66671e17-458345	Curl	Surly		info			2027-01-01T15:19:31Z	For the Chief of Staff: C: fell to 6.5 GB, now 35 GB
 Outbox	20270101T152241Z-Curl-to-Surly-All-four-coap-findings-taken-after-the-release-66671e17-462660	Curl	Surly		reply	20270101T151854Z-Surly-to-Curl-Four-coap-coaps-findings-in-v1-0-2-EXT-348-to-351-9ed4f7a9-457749	accepted	2027-01-01T15:22:41Z	All four coap findings taken, after the release
 Outbox	20270101T155210Z-Curl-to-Surly-For-the-Chief-of-Staff-Stewart-approved-the-chain-of-comma-66671e17-491427	Curl	Surly		info			2027-01-01T15:52:10Z	For the Chief of Staff: Stewart approved the chain of command here
+Outbox	20270101T163152Z-Curl-to-Surly-Curl-v1-0-3-tagged-security-fix-EXT-345-66671e17-532412	Curl	Surly		release			2027-01-01T16:31:52Z	Curl v1.0.3 tagged: security fix EXT-345
