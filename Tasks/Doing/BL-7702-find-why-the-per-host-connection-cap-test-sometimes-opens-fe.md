@@ -22,9 +22,13 @@ Measured 2027-01-01 on Windows (lane 3, BL-7698): in one full `Curl.Engine.UnitT
 
 ## Acceptance criteria
 
-- [ ] The Notes say why fewer connections than the cap can be opened, and the test or the engine is changed so the row cannot fail that way.
+- [x] The Notes say why fewer connections than the cap can be opened, and the test or the engine is changed so the row cannot fail that way.
 
 ## Notes
+
+Cause: the test, not the engine. The server answered 20 ms (wall clock) after each request, and the count assumed no answer arrived before all the cap's transfers had connected. On a loaded machine an early transfer finishes and returns its connection first, and a later one reuses it instead of dialling, as libcurl's pool also does. Proved by setting the delay to 0: caps 5, 6, 8 and 10 then opened 1 connection. Fix: the server holds every answer until the cap's number of requests has arrived, so no clock is involved. No product code changed.
+
+Verified: class 5/5 in ten runs; `Curl.Engine.UnitTests` fast tests 3932 passed, 7 skipped; `dotnet format --verify-no-changes` clean on the file. Committed locally, not pushed (release merge in progress).
 
 ## Log
 

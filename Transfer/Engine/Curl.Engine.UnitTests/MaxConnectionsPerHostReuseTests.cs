@@ -28,7 +28,7 @@ public sealed class MaxConnectionsPerHostReuseTests
     [DataRow(10)]
     public async Task PerformAsync_FiftyTransfersToOneKeepAliveServer_OpensExactlyTheCapConnections(int cap)
     {
-        KeepAliveServer server = new();
+        KeepAliveServer server = new(requestsHeld: cap);
         await using ManagedCurlEngine engine = new(TimeProvider.System, null, dialing: new EngineDialing(new KeepAliveDialer(server), new LoopbackDnsResolver(), new RecordingDatagramConnector(CurlExitCode.CouldntConnect, "no udp")));
         await using IMultiTransfer multi = engine.CreateMulti();
         multi.Options = multi.Options with { MaxHostConnections = cap };
@@ -45,7 +45,7 @@ public sealed class MaxConnectionsPerHostReuseTests
 
         Assert.AreEqual(RequestCount, finished);
         Assert.AreEqual(cap, server.ConnectionsAccepted);
-        Assert.AreEqual(RequestCount, server.RequestsServed);
+        Assert.AreEqual(RequestCount, server.RequestsReceived);
     }
 
     private static async Task<int> RunToCompletionAsync(IMultiTransfer multi)
@@ -71,21 +71,36 @@ public sealed class MaxConnectionsPerHostReuseTests
         return finished;
     }
 
-    /// <summary>A keep-alive HTTP/1.1 server in memory: it counts the connections it accepts and the requests it answers.</summary>
-    private sealed class KeepAliveServer
+    /// <summary>
+    /// A keep-alive HTTP/1.1 server in memory: it counts the connections it accepts and the requests it receives, and
+    /// answers none until <paramref name="requestsHeld" /> requests have arrived. No transfer can then finish and hand
+    /// its connection to a later one before that many are each on a connection of their own, however slow the machine
+    /// (BL-7702).
+    /// </summary>
+    private sealed class KeepAliveServer(int requestsHeld)
     {
+        private readonly TaskCompletionSource answering = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         private int connectionsAccepted;
 
-        private int requestsServed;
+        private int requestsReceived;
 
         public int ConnectionsAccepted => Volatile.Read(ref connectionsAccepted);
 
-        public int RequestsServed => Volatile.Read(ref requestsServed);
+        public int RequestsReceived => Volatile.Read(ref requestsReceived);
 
         public IConnection Accept()
         {
             Interlocked.Increment(ref connectionsAccepted);
-            return new KeepAliveConnection(() => Interlocked.Increment(ref requestsServed));
+            return new KeepAliveConnection(ReceiveRequest, answering.Task);
+        }
+
+        private void ReceiveRequest()
+        {
+            if (Interlocked.Increment(ref requestsReceived) == requestsHeld)
+            {
+                answering.SetResult();
+            }
         }
     }
 
@@ -103,11 +118,9 @@ public sealed class MaxConnectionsPerHostReuseTests
     }
 
     /// <summary>One server-side connection: each request head written to it is answered with a small keep-alive response, and it never closes.</summary>
-    private sealed class KeepAliveConnection(Action requestServed) : IConnection
+    private sealed class KeepAliveConnection(Action requestReceived, Task answering) : IConnection
     {
         private static readonly byte[] Response = Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello");
-
-        private static readonly TimeSpan ThinkTime = TimeSpan.FromMilliseconds(20);
 
         private readonly Lock gate = new();
 
@@ -145,13 +158,13 @@ public sealed class MaxConnectionsPerHostReuseTests
                 for (int end = text.IndexOf("\r\n\r\n", StringComparison.Ordinal); end >= 0; end = text.IndexOf("\r\n\r\n", end + 4, StringComparison.Ordinal))
                 {
                     heads++;
-                    requestServed();
+                    requestReceived();
                 }
 
                 if (heads > 0)
                 {
                     unparsed.Clear();
-                    _ = AnswerAfterThinkingAsync(heads);
+                    _ = AnswerOnceServerAnswersAsync(heads);
                 }
             }
 
@@ -162,10 +175,10 @@ public sealed class MaxConnectionsPerHostReuseTests
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-        /// <summary>Answers after a short pause, so the other transfers are still running and each needs a connection of its own.</summary>
-        private async Task AnswerAfterThinkingAsync(int heads)
+        /// <summary>Answers once the server has started answering.</summary>
+        private async Task AnswerOnceServerAnswersAsync(int heads)
         {
-            await Task.Delay(ThinkTime);
+            await answering;
             lock (gate)
             {
                 unread = Concat(unread, heads);
