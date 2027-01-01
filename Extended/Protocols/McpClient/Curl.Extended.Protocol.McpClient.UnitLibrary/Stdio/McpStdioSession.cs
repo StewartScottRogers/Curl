@@ -50,7 +50,11 @@ public sealed class McpStdioSession : IAsyncDisposable
 
     /// <summary>Writes <paramref name="message"/>, such as a notification, as one line on the server's standard input.</summary>
     /// <exception cref="ArgumentException"><paramref name="message"/> holds a line break, which the stdio transport forbids.</exception>
-    public async Task SendMessageAsync(byte[] message, CancellationToken cancellationToken)
+    /// <exception cref="McpServerExitedException">The server has exited, or closed its standard input.</exception>
+    public Task SendMessageAsync(byte[] message, CancellationToken cancellationToken) =>
+        WriteLineAsync(message, "The MCP server exited before it read a message.", cancellationToken);
+
+    private async Task WriteLineAsync(byte[] message, string exitedText, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(message);
         if (message.AsSpan().IndexOfAny((byte)'\n', (byte)'\r') >= 0)
@@ -59,9 +63,17 @@ public sealed class McpStdioSession : IAsyncDisposable
         }
 
         var input = process.StandardInput;
-        await input.WriteAsync(message, cancellationToken).ConfigureAwait(false);
-        await input.WriteAsync(Newline, cancellationToken).ConfigureAwait(false);
-        await input.FlushAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await input.WriteAsync(message, cancellationToken).ConfigureAwait(false);
+            await input.WriteAsync(Newline, cancellationToken).ConfigureAwait(false);
+            await input.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException failure)
+        {
+            // A server that has exited leaves a pipe nobody reads, which the write finds before standard output is read.
+            throw new McpServerExitedException(exitedText, failure);
+        }
     }
 
     /// <summary>
@@ -69,16 +81,17 @@ public sealed class McpStdioSession : IAsyncDisposable
     /// standard output line by line. A server's <c>ping</c> is answered with an empty result; empty lines, server
     /// notifications, other server requests and responses to other ids are skipped.
     /// </summary>
-    /// <exception cref="McpServerExitedException">Standard output ended before the response came.</exception>
+    /// <exception cref="McpServerExitedException">The server closed its standard input before it read the request, or its standard output before the response came.</exception>
     /// <exception cref="McpWireFormatException">A line is not a JSON-RPC 2.0 message, or the response is malformed.</exception>
     public async Task<McpResponse> SendRequestAsync(McpOutgoingRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        await SendMessageAsync(request.Bytes, cancellationToken).ConfigureAwait(false);
+        string exitedText = $"The MCP server exited before it answered request {request.Id}.";
+        await WriteLineAsync(request.Bytes, exitedText, cancellationToken).ConfigureAwait(false);
         while (true)
         {
             var line = await lineReader.ReadLineAsync(cancellationToken).ConfigureAwait(false)
-                ?? throw new McpServerExitedException($"The MCP server exited before it answered request {request.Id}.");
+                ?? throw new McpServerExitedException(exitedText);
             if (line.Length == 0)
             {
                 continue;
@@ -91,7 +104,7 @@ public sealed class McpStdioSession : IAsyncDisposable
 
             if (McpResponseReader.WritePingAnswer(line) is { } answer)
             {
-                await SendMessageAsync(answer, cancellationToken).ConfigureAwait(false);
+                await WriteLineAsync(answer, exitedText, cancellationToken).ConfigureAwait(false);
             }
         }
     }

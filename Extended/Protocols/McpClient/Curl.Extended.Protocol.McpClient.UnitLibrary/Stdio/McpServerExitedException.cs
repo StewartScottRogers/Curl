@@ -1,6 +1,6 @@
 namespace Curl.Extended.Protocol.McpClient.Stdio;
 
-/// <summary>The MCP server closed its standard output, so it exited, before it sent the awaited response.</summary>
+/// <summary>The MCP server closed its standard input or output, so it exited, before it sent the awaited response.</summary>
 public sealed class McpServerExitedException : Exception
 {
     /// <summary>Creates the exception with no message.</summary>

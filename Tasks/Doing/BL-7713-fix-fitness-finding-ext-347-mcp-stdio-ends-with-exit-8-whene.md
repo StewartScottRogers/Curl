@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it.
-- [ ] The report's loop of 40 runs of mcp+stdio://localhost/true on Linux prints exit 8 forty times.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it.
+- [x] The report's loop of 40 runs of mcp+stdio://localhost/true on Linux prints exit 8 forty times.
 
 ## Notes
+
+Cause: an `IOException` from writing to the exited server was not mapped. `McpStdioSession` now throws `McpServerExitedException` for it, with the text a closed standard output gives (ADR-1074). On Linux in a container the loop of 40 printed exit 2 forty times before the fix and exit 8 forty times after. Commit: `fix(mcp): BL-7713`.
 
 ## Log
 
