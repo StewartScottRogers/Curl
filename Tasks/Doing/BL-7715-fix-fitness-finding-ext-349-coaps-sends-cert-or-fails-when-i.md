@@ -22,10 +22,14 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0811.md (commit c
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Commits 0c0209a6b4 and 413054f162, ADR-2054. Cause: the handshake had no client certificate at all, and failed when a server asked for one. It now sends the `--cert` chain and a CertificateVerify, or fails with exit 58. Measured on Windows against libcoap 4.3.4a: `--cert nosuch.pem` exit 58 with nothing on stdout; a server that demands a certificate refuses without one (exit 35) and serves the resource with a P12 one. `CoapsTlsOptionsTests`, which fail with the fix switched off.
+
+GitHub run 53202877275 on the same code: tests passed on Windows, Linux and macOS and all four gates passed; its macOS audit self-tests and Curl.Mcp pack were still queued.
 
 ## Log
 

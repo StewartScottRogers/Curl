@@ -22,10 +22,14 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0811.md (commit c
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Commit dc8a0bb415, ADR-2055. Cause: the handler never read `ConnectTimeout`. `CoapConnectLimit` holds the lookup and the handshake to it, 300 seconds by default. Measured on Windows with a silent UDP port: the finding's repro is exit 28 with `time_total` 2.09. `CoapsConnectTimeoutTests`, which hang until the run is aborted with the fix switched off.
+
+GitHub run 53202877275 on the same code: tests passed on Windows, Linux and macOS and all four gates passed; its macOS audit self-tests and Curl.Mcp pack were still queued.
 
 ## Log
 

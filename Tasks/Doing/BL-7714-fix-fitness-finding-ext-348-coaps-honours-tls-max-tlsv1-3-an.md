@@ -22,10 +22,14 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0811.md (commit c
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Commit 0c0209a6b4, ADR-2054. Cause: the DTLS handshake read no TLS option but the trust settings. `ITlsProvider.TermsOfOwnTls12Handshake` now gives it the suites allowed, or the refusal. Measured on Windows against libcoap 4.3.4a: `--tls-max 1.1` and `--tlsv1.3` exit 35, `--ciphers NOPE` exit 59, all with nothing on stdout; `--tlsv1.2` exit 0. `CoapsTlsOptionsTests` and `OwnTls12HandshakeTermsTests`; the former fail with the fix switched off. Left over: BL-7720, BL-7721.
+
+GitHub run 53202877275 on the same code: tests passed on Windows, Linux and macOS and all four gates passed; its macOS audit self-tests and Curl.Mcp pack were still queued.
 
 ## Log
 
