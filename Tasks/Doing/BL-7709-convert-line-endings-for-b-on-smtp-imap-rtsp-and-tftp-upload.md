@@ -29,3 +29,4 @@ Found while fixing BL-7705 (read only, not measured): curl off Windows treats -B
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 65613f39.
