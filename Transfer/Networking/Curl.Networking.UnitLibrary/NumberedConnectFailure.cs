@@ -14,10 +14,10 @@ internal static class NumberedConnectFailure
     /// <see cref="ConnectResult.ConnectionNumber" />, keeping its exit code, message, timings,
     /// last socket error, SOCKS proxy error, peer certificates, whether it was refused, whether its TCP connection was open (STD-231), the
     /// CONNECT reply it carries (BL-7644), the
-    /// <c>Proxy-Authorization</c> its CONNECT carried (BL-7557) and the challenges that refused it (BL-7609).
+    /// <c>Proxy-Authorization</c> its CONNECT carried (BL-7557) the challenges that refused it (BL-7609) and its redials (BL-7706).
     /// </summary>
     public static ConnectResult Of(ConnectResult failure, long connectionNumber) =>
         failure.IsConnectionRefused
-            ? ConnectResult.Refused(failure.ErrorMessage!, failure.Timings, connectionNumber).WithConnectReply(failure.ProxyConnectResponseCode, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges)
-            : ConnectResult.Failed(failure.ExitCode, failure.ErrorMessage!, failure.Timings, connectionNumber, failure.ProxyConnectResponseCode, failure.LastSocketError, failure.ProxyError, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(failure.LocalEndPointBeforeFailure, failure.RemoteEndPointBeforeFailure).WithPeerCertificates(failure.PeerCertificates).WithProxyAuthorizationSent(failure.ProxyAuthorizationSent).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges);
+            ? ConnectResult.Refused(failure.ErrorMessage!, failure.Timings, connectionNumber).WithConnectReply(failure.ProxyConnectResponseCode, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges).WithReconnectCount(failure.ReconnectCount)
+            : ConnectResult.Failed(failure.ExitCode, failure.ErrorMessage!, failure.Timings, connectionNumber, failure.ProxyConnectResponseCode, failure.LastSocketError, failure.ProxyError, failure.ConnectReplyHeadersStored, failure.ProxyConnectHeaderBytes).WithTcpConnectedBeforeFailure(failure.IsTcpConnectedBeforeFailure).WithEndPointsBeforeFailure(failure.LocalEndPointBeforeFailure, failure.RemoteEndPointBeforeFailure).WithPeerCertificates(failure.PeerCertificates).WithProxyAuthorizationSent(failure.ProxyAuthorizationSent).WithProxyRefusingChallenges(failure.ProxyRefusingChallenges).WithReconnectCount(failure.ReconnectCount);
 }

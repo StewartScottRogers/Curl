@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: NumberedConnectFailure dropped ConnectResult.ReconnectCount from a failed connect, and the HTTP handler's failed-connect report did not add it. A redial that never connected is still not counted (BL-7644). Tests: TcpConnectorTests (FitnessStd377Tests.cs, the finding's three proxy answers) and RedialedConnectFailureCountTests. Checked with fakes, not against a live mock proxy.
 
 ## Log
 
