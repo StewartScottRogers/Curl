@@ -18,13 +18,13 @@ internal sealed class MultiCallbackQueue
     private readonly Lock whereRaisedGate = new();
     private int performingThread;
 
-    /// <summary>Gets whether a callback waits for the next perform.</summary>
     /// <summary>
     /// Gets or sets whether <see cref="Run{T}" /> runs every callback on the thread that raises it, one at a time, and
     /// queues none (<c>MultiOptions.CallbacksRunWhereRaised</c>, ADR-2046).
     /// </summary>
     public bool RunsWhereRaised { get; set; }
 
+    /// <summary>Gets whether a callback waits for the next perform.</summary>
     public bool HasQueued => QueuedCount > 0;
 
     /// <summary>Gets how many callbacks wait for the next perform.</summary>
