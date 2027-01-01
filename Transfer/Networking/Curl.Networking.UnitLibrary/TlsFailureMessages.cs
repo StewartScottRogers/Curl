@@ -1717,7 +1717,7 @@ internal static class TlsFailureMessages
             return "unsuitable certificate purpose (26)";
         }
 
-        return OpenSslTrustedChainFaultError(status, OpenSslVerifyResult.CertificatesOf(chain), chain.ChainPolicy.VerificationTime.ToUniversalTime())
+        return OpenSslTrustedChainFaultError(status, OpenSslVerifyResult.PathOf(chain), chain.ChainPolicy.VerificationTime.ToUniversalTime())
             ?? OpenSslTrustError(chain);
     }
 

@@ -278,5 +278,5 @@ internal sealed partial class ServerCertificateVerification
     }
 
     private static bool EndsAtAnchor(X509Chain rebuilt, X509Certificate2Collection anchors) =>
-        anchors.Any(anchor => anchor.Thumbprint == rebuilt.ChainElements[^1].Certificate.Thumbprint);
+        anchors.Any(anchor => anchor.Thumbprint == OpenSslVerifyResult.PathOf(rebuilt)[^1].Thumbprint);
 }

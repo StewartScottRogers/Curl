@@ -82,7 +82,9 @@ Per ADR-1804 (BL-7213) `ReadTrustAnchors` gives both builds a chain policy witho
 Windows would otherwise fetch the issuer a certificate names on the handshake's own thread, up to about 15 seconds past `-m`.
 Per ADR-1997 (BL-7040, STD-551) the OpenSSL build refuses in OpenSSL's order: the chain's building, purpose and extensions, the
 revocation lists, then signature, dates and name constraints, the host name last. A listed intermediate that is the anchor must be
-in date, and with `--crlfile` it is no anchor (verify result 2). `SharedTrustAnchorNotingTransferEvents` marks the trust of an
+in date, and with `--crlfile` it is no anchor (verify result 2). Where a platform's chain engine leaves an out-of-date issuer
+out of a partial chain, as macOS's does, `OpenSslVerifyResult.OmittedOutOfDateIssuers` finds it among the certificates given to
+the chain and refuses it for its dates (BL-7693). `SharedTrustAnchorNotingTransferEvents` marks the trust of an
 origin that shares its HTTPS proxy's anchors, which `-v` then names once (ADR-1998).
 Per ADR-1684 (BL-6975, STD-519) the OpenSSL build's `Judge` also holds the chain to `SecurityLevel`, OpenSSL's
 level 2, what the system's `openssl.cnf` sets instead, or what `@SECLEVEL=` in the handshake's own `--ciphers` sets (`OpenSslSecurityLevel`; no option changes it over HTTP/3):
