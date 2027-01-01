@@ -24,7 +24,7 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// <c>coaps://</c> runs the same requests over DTLS 1.2 to port 5684 (RFC 7252 section 9.1, ADR-1042), connecting within <c>--connect-timeout</c> (ADR-2055). Through an HTTP
 /// or HTTPS proxy (<c>-x</c>, <c>ALL_PROXY</c>) the datagrams go in a CONNECT-UDP tunnel (RFC 9298, BL-6468), through a
 /// SOCKS5 proxy through its UDP relay (RFC 1928 section 7, BL-6469); through a SOCKS4 proxy without <c>--masque</c> the
-/// transfer is refused with exit 97 and sends nothing (ADR-1546).
+/// transfer is refused with exit 97 and sends nothing (ADR-1546). Credentials, which CoAP has no field for, are refused with exit 4 (ADR-2056).
 /// </summary>
 /// <param name="connector">Opens the datagram channel to the server.</param>
 /// <param name="randomBytes">Gives the given number of random bytes, for the Message ID, the token and the timeout's random factor.</param>
@@ -50,7 +50,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (SslRequiredRefusal.RefusalOf(context, CoapRequest.SecureScheme) is { } refusal)
+        if ((SslRequiredRefusal.RefusalOf(context, CoapRequest.SecureScheme) ?? CredentialRefusal(context)) is { } refusal)
         {
             return refusal;
         }
@@ -73,6 +73,24 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     /// <returns>The timeout.</returns>
     internal static TimeSpan InitialTimeoutOf(byte random) =>
         AcknowledgementTimeout + (AcknowledgementTimeout / 2 * random / byte.MaxValue);
+
+    /// <summary>
+    /// Gives the failure for a transfer that carries credentials: CoAP has no user name, password or bearer token, so
+    /// leaving them out would let the user believe the request was authenticated (EXT-351, ADR-2056).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>Exit 4 naming where the credentials come from, or <see langword="null" />.</returns>
+    private static TransferResult? CredentialRefusal(ITransferContext context)
+    {
+        if (context.Credentials is not null)
+        {
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support -u/--user, nor credentials from a netrc file or the URL: CoAP has no user name or password");
+        }
+
+        return context.Http?.BearerToken is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support --oauth2-bearer: CoAP has no field for a token");
+    }
 
     /// <summary>
     /// Gives the failure for a transfer whose proxy the datagram connector would bypass: a proxy is selected
