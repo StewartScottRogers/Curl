@@ -30,3 +30,4 @@ DarkFactory/SessionLanes/Handover.md, 2026-12-31: the test hung for 2 minutes in
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 908ae86d 97bac394.
