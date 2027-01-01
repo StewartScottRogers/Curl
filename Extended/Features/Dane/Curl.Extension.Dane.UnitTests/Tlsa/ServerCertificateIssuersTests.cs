@@ -78,6 +78,7 @@ public sealed class ServerCertificateIssuersTests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // macOS loads no certificate holding these bytes.
     public void Among_AnIssuerWhoseBasicConstraintsDoNotParse_LeavesItOut()
     {
         Issued malformed = Issued.SelfSigned("CN=Malformed", MalformedBasicConstraints);

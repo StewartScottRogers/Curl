@@ -150,8 +150,15 @@ public sealed class PhysicalFileSystemReplaceTests
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     [DataRow(Mode0666, DisplayName = "0666")]
-    [DataRow(Mode0666 | UnixFileMode.SetGroup, DisplayName = "2666")]
-    public async Task TryReplaceFileAsync_FileOffWindows_KeepsItsExactModeWhateverTheUmask(UnixFileMode mode)
+    public Task TryReplaceFileAsync_FileOffWindows_KeepsItsExactModeWhateverTheUmask(UnixFileMode mode) =>
+        AssertReplacingKeepsModeAsync(mode);
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)] // macOS drops set-group-ID on a file whose group the user is not in, as the temporary directory's is.
+    public Task TryReplaceFileAsync_SetGroupFileOnLinux_KeepsItsSetGroupBit() =>
+        AssertReplacingKeepsModeAsync(Mode0666 | UnixFileMode.SetGroup);
+
+    private async Task AssertReplacingKeepsModeAsync(UnixFileMode mode)
     {
         if (OperatingSystem.IsWindows())
         {

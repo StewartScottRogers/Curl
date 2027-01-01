@@ -186,6 +186,7 @@ public sealed class Pkcs12MismatchedRsaKeyTests
 
     // Only an RSA or EC key is made to sign for its certificate.
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // macOS makes no 2048-bit DSA key for the test to load.
     public void ADsaKey_IsLoadedWithItsCertificate()
     {
         using var key = DSA.Create(2048);

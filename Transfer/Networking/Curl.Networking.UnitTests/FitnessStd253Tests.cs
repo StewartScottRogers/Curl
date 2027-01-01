@@ -348,6 +348,7 @@ public sealed class FitnessStd253Tests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The SslStream test server cannot speak TLS 1.3 on macOS (BL-1176).
     public async Task ReadAsync_SchannelVerifiedRefusalAlertDecryptedThenTheServerClosedGracefully_IsTheAlertsStatus()
     {
         var (client, server) = InMemoryDuplexStream.CreatePair();
@@ -361,6 +362,7 @@ public sealed class FitnessStd253Tests
     }
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The SslStream test server cannot speak TLS 1.3 on macOS (BL-1176).
     public async Task ReadAsync_SchannelInsecureRefusalAlertDecrypted_IsTheAlertsStatusWithoutWaitingForTheEnd()
     {
         var transport = new DiscardingOnResetConnection();
@@ -403,6 +405,7 @@ public sealed class FitnessStd253Tests
 
     // A reset later than curl's request leaves curl the alert, so the wait for one is short (BL-7607).
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The SslStream test server cannot speak TLS 1.3 on macOS (BL-1176).
     public async Task ReadAsync_SchannelVerifiedRefusalAlertAndNoResetWithinTheWait_IsTheAlertsStatus()
     {
         var clock = new ManualTimeProvider();

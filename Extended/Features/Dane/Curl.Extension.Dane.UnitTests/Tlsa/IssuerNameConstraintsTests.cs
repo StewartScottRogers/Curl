@@ -135,6 +135,7 @@ public sealed class IssuerNameConstraintsTests
         AssertMatches(false, Names([Host]), Constraints([(Dns, "good.test"u8.ToArray())], [], minimum: 1));
 
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // macOS loads no certificate holding these bytes.
     [DataRow(new byte[] { 0x30, 0x05 })]
     [DataRow(new byte[] { 0x30, 0x02, 0x05, 0x00 })]
     [DataRow(new byte[] { 0x30, 0x07, 0xA0, 0x05, 0x30, 0x03, 0x02, 0x01, 0x05 })]

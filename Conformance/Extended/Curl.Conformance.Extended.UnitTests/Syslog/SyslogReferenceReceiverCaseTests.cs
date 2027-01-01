@@ -113,8 +113,16 @@ public sealed class SyslogReferenceReceiverCaseTests
     [TestMethod]
     [SpecRequirement("Syslog:case-C4")]
     [DataRow("--tls-max", "1.2")]
-    [DataRow("--tlsv1.3")]
-    public async Task UntrustedCertificate_EndsWithExit60AndTheReceiverDecryptsNothing(params string[] version)
+    public Task UntrustedCertificate_EndsWithExit60AndTheReceiverDecryptsNothing(params string[] version) =>
+        AssertUntrustedCertificateRefusedAsync(version);
+
+    [TestMethod]
+    [SpecRequirement("Syslog:case-C4")]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The SslStream receiver cannot speak TLS 1.3 on macOS (BL-1176).
+    public Task UntrustedCertificateOverTls13_EndsWithExit60AndTheReceiverDecryptsNothing() =>
+        AssertUntrustedCertificateRefusedAsync("--tlsv1.3");
+
+    private async Task AssertUntrustedCertificateRefusedAsync(params string[] version)
     {
         SyslogReferenceReceiver receiver = ReceiverFor("tls");
 
