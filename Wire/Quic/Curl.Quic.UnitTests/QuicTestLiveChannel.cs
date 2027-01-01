@@ -224,8 +224,15 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
         called.SetResult();
         try
         {
-            // A wait that is cancelled takes no count, so the datagram stays queued for the next receive.
             await inboundCount.WaitAsync(cancellationToken);
+
+            // The wait ends a cancel asynchronously, so what is queued just after one can still complete it (BL-7692):
+            // give the count back, so a cancelled receive takes nothing.
+            if (cancellationToken.IsCancellationRequested)
+            {
+                inboundCount.Release();
+                cancellationToken.ThrowIfCancellationRequested();
+            }
         }
         catch (OperationCanceledException) when (CancelledReceiveReleased is not null)
         {
