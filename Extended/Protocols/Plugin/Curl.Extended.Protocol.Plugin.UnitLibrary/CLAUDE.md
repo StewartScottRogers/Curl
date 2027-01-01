@@ -6,7 +6,7 @@ runs through a program named `curl-proto-<scheme>` on `PATH`, git's remote-helpe
 
 - `PluginProtocolExtension` holds the `ExtensionDescription`, `CurlSchemes` (the schemes a helper never takes) and
   `CreateHandler`, which `Curl.Extension.Composition`'s `ExtensionCatalogue` calls with the other extensions' schemes.
-- `HelperProgramSearch` finds the programs in the `PATH` directories (`PATHEXT` on Windows); `HelperProgramDirectory`
+- `HelperProgramSearch` finds the programs in the absolute `PATH` directories (ADR-2052; `PATHEXT` on Windows); `HelperProgramDirectory`
   lists one directory's `curl-proto-*` files, excluded from coverage (ADR-0083).
 - `HelperProtocolHandler` serves one scheme per program found, starting it through an `IHelperProcessStarter`;
   `HelperExchange` holds the conversation (`capabilities`, `get` or `put`, the `ok` or `error` reply and the body);

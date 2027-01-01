@@ -11,7 +11,7 @@ namespace Curl.Extension.OsCredentialStore;
 /// <param name="runner">Runs the <c>secret-tool</c> tool.</param>
 internal sealed class LibsecretStore(ICommandRunner runner) : ICredentialStore
 {
-    /// <summary>The <c>secret-tool</c> tool, found on the path.</summary>
+    /// <summary>The <c>secret-tool</c> tool, found in the <c>PATH</c> directories.</summary>
     internal const string SecretTool = "secret-tool";
 
     public string Name => "Secret Service (libsecret)";
