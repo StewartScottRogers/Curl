@@ -28,4 +28,22 @@ public sealed class QuicTestLiveChannelTests
             Assert.AreSame(queued, thrown);
         }
     }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ReceiveAsync_ReceivesBroken_EveryReceiveFails()
+    {
+        QuicTestServer server = new();
+        await using QuicTestLiveChannel channel = new(server);
+        IOException broken = new("broken");
+
+        channel.BreakReceives(broken);
+
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            IOException thrown = await Assert.ThrowsExactlyAsync<IOException>(
+                () => channel.ReceiveAsync(new byte[1], TestContext.CancellationToken).AsTask());
+            Assert.AreSame(broken, thrown);
+        }
+    }
 }

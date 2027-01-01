@@ -41,6 +41,9 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
 
     private bool silent;
 
+    // What every receive ends with once the receives are broken.
+    private Exception? brokenBy;
+
     /// <summary>When set, a receive its token cancels ends with it, as a receive the cancel aborted (<see cref="AbortedReceive" />) or one that really failed while the cancel raced it does.</summary>
     public Exception? CancelledReceiveFailure { get; set; }
 
@@ -102,6 +105,17 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
 
     /// <summary>Makes the next receive throw <paramref name="error" />.</summary>
     public void FailNextReceive(Exception error) => Enqueue((null, ServerEndPoint, error));
+
+    /// <summary>
+    /// Makes the next receive and every one after it throw <paramref name="error" />, as a broken socket does. The
+    /// connection takes an aborted receive for its own when a wake cancels it as it fails, so a test that expects
+    /// the failure cannot rest on one receive (BL-7697).
+    /// </summary>
+    public void BreakReceives(Exception error)
+    {
+        brokenBy = error;
+        FailNextReceive(error);
+    }
 
     /// <summary>Returns the frames of type <typeparamref name="T" /> the server has taken from the client in 1-RTT packets.</summary>
     public List<T> Sent<T>()
@@ -255,6 +269,11 @@ internal sealed class QuicTestLiveChannel(QuicTestServer server) : IDatagramChan
         (byte[]? datagram, EndPoint from, Exception? error) = next;
         if (error is not null)
         {
+            if (ReferenceEquals(error, brokenBy))
+            {
+                FailNextReceive(error);
+            }
+
             throw error;
         }
 

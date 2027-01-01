@@ -339,7 +339,7 @@ public sealed class QuicConnectionTests
         {
             Task<IMultiplexedStream> accept = connection.AcceptUnidirectionalStreamAsync(TestContext.CancellationToken).AsTask();
 
-            channel.FailNextReceive(QuicTestLiveChannel.AbortedReceive(overStream));
+            channel.BreakReceives(QuicTestLiveChannel.AbortedReceive(overStream));
 
             MultiplexedConnectionFailedException error = await Assert.ThrowsExactlyAsync<MultiplexedConnectionFailedException>(() => accept);
             Assert.AreEqual(CurlExitCode.RecvError, error.ExitCode);
