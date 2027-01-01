@@ -15,7 +15,7 @@ namespace Curl.Original.Protocol.Rtsp;
 /// </param>
 internal sealed record RtspRequestPlan(RtspRequestKind Kind, string Target, string? Transport, byte[]? Body, bool IsToolTransfer)
 {
-    /// <summary>The exit 25 message for a request with a body while line-ending conversion is on.</summary>
+    /// <summary>The exit 25 message for a request with a body under <c>--crlf</c>; <c>-B</c> alone converts the body instead.</summary>
     internal const string CrlfUploadRefused = "Cannot do CRLF conversions on upload";
 
     /// <summary>The exit 43 message for a <c>SETUP</c> with no <c>Transport</c>, <c>lib/rtsp.c</c>'s text.</summary>
