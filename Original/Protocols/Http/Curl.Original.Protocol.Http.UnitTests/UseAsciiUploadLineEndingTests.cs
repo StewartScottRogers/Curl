@@ -21,20 +21,23 @@ public sealed class UseAsciiUploadLineEndingTests
     private TestDiagnostics Diagnostics => TestDiagnostics.For(TestContext);
 
     [TestMethod]
-    [DataRow(true, Head + "Transfer-Encoding: chunked\r\n\r\n3\r\nq\r\n\r\n0\r\n\r\n")]
-    [DataRow(false, Head + "Content-Length: 2\r\n\r\nq\n")]
-    public async Task ExecuteAsync_UploadWithUseAscii_ConvertsLineEndingsOnlyWhereAsciiUploadsAreConverted(bool convertsAsciiUploads, string expectedSent)
+    [DataRow(true, false, true, Head + "Transfer-Encoding: chunked\r\n\r\n3\r\nq\r\n\r\n0\r\n\r\n")]
+    [DataRow(true, false, false, Head + "Content-Length: 2\r\n\r\nq\n")]
+    [DataRow(false, true, false, Head + "Transfer-Encoding: chunked\r\n\r\n3\r\nq\r\n\r\n0\r\n\r\n")]
+    [DataRow(false, false, true, Head + "Content-Length: 2\r\n\r\nq\n")]
+    public async Task ExecuteAsync_Upload_ConvertsLineEndingsForCrlfAndForUseAsciiOnlyOffWindows(bool useAscii, bool crlf, bool convertsAsciiUploads, string expectedSent)
     {
         ScriptedConnection connection = new(Encoding.Latin1.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"), 65536);
         HttpProtocolHandler handler = new(QueueConnector.For(connection), new SilentAuthenticator()) { ConvertsAsciiUploads = convertsAsciiUploads };
-        Diagnostics.Arrange("-B -T of q and a line feed, converts", convertsAsciiUploads);
+        Diagnostics.Arrange("-B, --crlf, converts for -B", string.Join(", ", useAscii, crlf, convertsAsciiUploads));
 
         TransferResult result = await handler.ExecuteAsync(new TransferContext
         {
             Url = CurlUrl.Parse("http://127.0.0.1:21612/u"),
             Output = new MemoryStream(),
             Upload = new MemoryStream("q\n"u8.ToArray()),
-            UseAscii = true,
+            UseAscii = useAscii,
+            ConvertLineEndings = crlf,
             Http = new HttpRequestOptions { UserAgent = "curl/8.24.0" },
         });
 
