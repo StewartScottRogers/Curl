@@ -1,0 +1,32 @@
+---
+id: BL-7699
+title: Re-measure Surl port entries 35 to 39 against curl 8.24.0 and fix what differs
+priority: Normal
+assignee: Claude
+pipeline: direct
+depends-on: []
+touches: [Original/Protocols/Http, Transfer/Core]
+requirement: none
+created: 2027-01-01
+completed:
+---
+# BL-7699 — Re-measure Surl port entries 35 to 39 against curl 8.24.0 and fix what differs
+
+## Goal
+
+Resumed PUT, --raw output, -d with -C, a bad CONNECT answer and --no-clobber behave as curl 8.24.0 does, against a real server and not only the test stand-in.
+
+## Context
+
+Surl Documentation/Conformance/CurlPort/Port-Board-Handoff.md (sibling checkout ../Surl, or gh api repos/StewartScottRogers/Surl/contents/<path>), asked for by the Surly Cookbook Author on 2027-01-01. Surl measured port commit b2557fd against curl 8.21.0; Curl targets 8.24.0, which decides where they differ. The named upstream cases are already on PassingUpstreamCases.txt, but Surl ran them against its own surl server.
+
+## Acceptance criteria
+
+- [ ] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
+- [ ] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
+
+## Notes
+
+## Log
+
+- 2027-01-01: Created.
