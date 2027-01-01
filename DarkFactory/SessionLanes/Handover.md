@@ -1,26 +1,24 @@
-# Handover, 2026-12-31, session wrapped up
+# Handover, 2027-01-01
 
 Check each line against GitHub before acting on it.
 
-## Released
+## Done since `v1.0.2`
 
-- `v1.0.2`: Stewart approved candidate `887a2f8998`; merged to `master` as `2034264a29` (pull request 536), CI passed
-  there, tag pushed. The release is public and latest, the 16 packages are on nuget.org, and Surly's book is on it.
-- After the tag, on `work/dark-factory` only: BL-7689 to BL-7691 (Windows reports a read or write Curl cancelled itself
-  as a failure; the MASQUE one Surly saw, and the TCP cases).
+On `work/dark-factory`, not yet on `master`:
+- BL-7692: the flaky QUIC test (its fake channel let a cancelled receive take the next failure).
+- `SKIP_MACOS_TESTS` is deleted. The 17 macOS failures that had built up are dealt with (BL-7693): six by two fixes in
+  `Curl.Networking` (expired intermediates; EC client keys that spell out their curve), ten tests that ask what macOS or
+  the test server cannot do are excluded there, and one is a known gap, BL-7694.
+- CI run 53103520441 (commit `4a10a9bae4`) passed on all three platforms.
 
 ## State
 
-- Board: nothing in `Doing` or `Backlog`. BL-7647 and BL-7680 are `Deferred`: only a factory shift could measure them.
-- Audit `20261230-132323` merged (pull request 535). Gap run `2026-12-31_0906`: 100% on Windows, Linux and macOS, no
-  new tasks (pull request 537).
+- Board: BL-7694 in `Backlog`, nothing in `Doing`. BL-7647 and BL-7680 are `Deferred`.
 - No lanes running.
 
 ## Next
 
-1. The macOS fast tests are still switched off (`SKIP_MACOS_TESTS`). Today the macOS jobs started, after waiting. Try
-   deleting the variable and watch one full run.
-2. Pull request 538 ("Standing delegation") is merged into `master`, with the reporting line to the Surly Cookbook
-   Author; both are now in `CLAUDE.md`.
-3. One QUIC unit test (`a UDP socket's SocketException`) hung for 2 minutes in CI on `41c31d2c3a` and passed on the next
-   commit. File it as a flaky-test task.
+1. Merge `work/dark-factory` into `master`: needs approval, and the review of what will be merged first (ADR-0710).
+2. The audit is due and has no result: audit `20261231-212811` was stopped for low memory in its first auditor. Run it
+   when fewer other sessions are open on the computer, then the gap analysis. Its scratch folders are still beside the clone.
+3. BL-7694.

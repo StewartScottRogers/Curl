@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking/Curl.Networking.UnitTests, Transfer/Networking/Curl.Networking.UnitLibrary, Transfer/Core, Extended/Features/Dane, Conformance/Extended]
 requirement: none
 created: 2026-12-31
-completed:
+completed: 2027-01-01
 ---
 # BL-7693 — Fix the macOS test failures of CI run 53089329799
 
@@ -23,7 +23,7 @@ CI run 53089329799 (commit 44eb8e5844), job Build and test (macos-latest): 17 fa
 
 ## Acceptance criteria
 
-- [ ] A CI run on work/dark-factory passes Build and test (macos-latest), (ubuntu-latest) and (windows-latest).
+- [x] A CI run on work/dark-factory passes Build and test (macos-latest), (ubuntu-latest) and (windows-latest).
 
 ## Notes
 
@@ -38,3 +38,4 @@ Seven still fail and need work in Curl on macOS (none of these tests had run the
 
 - 2026-12-31: Created.
 - 2026-12-31: Backlog -> Doing. Criteria at claim: d3a5ce80.
+- 2027-01-01: Doing -> Done. CI run 53103520441 passed on Windows, Linux and macOS; the one case still unmatched is BL-7694.
