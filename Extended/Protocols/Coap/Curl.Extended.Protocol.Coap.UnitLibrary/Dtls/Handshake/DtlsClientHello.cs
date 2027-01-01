@@ -7,7 +7,7 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 
 /// <summary>
 /// The DTLS 1.2 ClientHello body (RFC 6347 section 4.2.1): TLS 1.2's ClientHello with a cookie after
-/// the session id. It offers TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 and
+/// the session id. It offers those the transfer's TLS options allow (ADR-2054) of TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 and
 /// TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 (RFC 5289) and TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8 (RFC 7251), the secp256r1 group, uncompressed points and the
 /// signature schemes <see cref="DtlsServerKeyExchangeSignature" /> verifies, extended_master_secret (RFC 7627), and names a host
 /// name target in server_name.
@@ -23,7 +23,7 @@ internal static class DtlsClientHello
     /// <summary>TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256.</summary>
     public const ushort EcdheRsaWithAes128GcmSha256 = 0xC02F;
 
-    /// <summary>Gets the cipher suites the client offers, in preference order.</summary>
+    /// <summary>Gets the cipher suites the client can run, in preference order.</summary>
     public static IReadOnlyList<ushort> CipherSuites { get; } = [EcdheEcdsaWithAes128GcmSha256, EcdheRsaWithAes128GcmSha256, EcdheEcdsaWithAes128Ccm8];
 
     /// <summary>
@@ -39,12 +39,12 @@ internal static class DtlsClientHello
         _ => "ECDHE-ECDSA-AES128-GCM-SHA256",
     };
 
-    /// <summary>Writes the ClientHello body with <paramref name="cookie" />, empty before a HelloVerifyRequest.</summary>
-    public static byte[] Encode(byte[] random, byte[] cookie, string targetHost)
+    /// <summary>Writes the ClientHello body offering <paramref name="cipherSuites" />, with <paramref name="cookie" />, empty before a HelloVerifyRequest.</summary>
+    public static byte[] Encode(byte[] random, byte[] cookie, string targetHost, IReadOnlyList<ushort> cipherSuites)
     {
         List<byte> body = [.. UInt16(DtlsRecordHeader.Dtls12Version), .. random, 0, (byte)cookie.Length, .. cookie];
-        body.AddRange(UInt16((ushort)(2 * CipherSuites.Count)));
-        foreach (ushort suite in CipherSuites)
+        body.AddRange(UInt16((ushort)(2 * cipherSuites.Count)));
+        foreach (ushort suite in cipherSuites)
         {
             body.AddRange(UInt16(suite));
         }

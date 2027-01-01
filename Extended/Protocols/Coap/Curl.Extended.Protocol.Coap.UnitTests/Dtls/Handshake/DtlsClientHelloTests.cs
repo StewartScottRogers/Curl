@@ -10,7 +10,7 @@ public sealed class DtlsClientHelloTests
     [TestMethod]
     public void Encode_Rfc6347Section4_2_1_PutsTheCookieAfterTheSessionIdThenTheSuitesAndNullCompression()
     {
-        byte[] body = DtlsClientHello.Encode(Random, [0xC0, 0x0C], "192.0.2.1");
+        byte[] body = DtlsClientHello.Encode(Random, [0xC0, 0x0C], "192.0.2.1", DtlsClientHello.CipherSuites);
 
         CollectionAssert.AreEqual(new byte[] { 0xFE, 0xFD }, body[..2]);
         CollectionAssert.AreEqual(Random, body[2..34]);

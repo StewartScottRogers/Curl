@@ -13,11 +13,12 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 /// <summary>
 /// Runs a DTLS 1.2 client handshake over a datagram channel (RFC 6347 section 4.2, RFC 5246 section
 /// 7.3): a ClientHello, again with the cookie of a HelloVerifyRequest; the server's ServerHello,
-/// Certificate, ServerKeyExchange and ServerHelloDone; the chain checked by the transfer's
+/// Certificate, ServerKeyExchange, CertificateRequest if it wants the client's certificate, and ServerHelloDone; the chain checked by the transfer's
 /// <see cref="ITlsProvider" /> and then by its certificate checks (ADR-1695), and the ECDHE parameters' signature by its
-/// leaf; then ClientKeyExchange, ChangeCipherSpec and Finished, and the server's Finished checked. Each
+/// leaf; then the <c>--cert</c> certificate if asked for, ClientKeyExchange, CertificateVerify, ChangeCipherSpec and Finished, and the server's Finished checked.
+/// The transfer's TLS options say first which cipher suites are offered, or refuse the handshake before anything is sent (ADR-2054). Each
 /// flight is resent by <see cref="DtlsFlightRetransmitter" />. A rejected chain fails with the verdict's
-/// exit code (60 for an untrusted one); every other failure, giving up after the retransmissions
+/// exit code (60 for an untrusted one), a client certificate that cannot be sent with 58; every other failure, giving up after the retransmissions
 /// included, with exit 35.
 /// </summary>
 internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider tlsProvider, string targetHost, int targetPort, TimeProvider timeProvider)
@@ -32,6 +33,9 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     private static readonly HandshakeType[] ServerHelloFlight =
         [HandshakeType.ServerHello, HandshakeType.Certificate, HandshakeType.ServerKeyExchange, HandshakeType.ServerHelloDone];
 
+    private static readonly HandshakeType[] ServerHelloFlightWithCertificateRequest =
+        [HandshakeType.ServerHello, HandshakeType.Certificate, HandshakeType.ServerKeyExchange, HandshakeType.CertificateRequest, HandshakeType.ServerHelloDone];
+
     private readonly DtlsFlightRetransmitter retransmitter = new((datagram, cancellationToken) => channel.SendAsync(datagram, channel.ServerEndPoint, cancellationToken), timeProvider);
 
     private readonly DtlsHandshakeMessageReader reader = new();
@@ -41,6 +45,8 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     private readonly byte[] clientRandom = RandomNumberGenerator.GetBytes(RandomLength);
 
     private readonly byte[] buffer = new byte[MaximumDatagramLength];
+
+    private readonly List<byte[]> keyExchangeFragments = [];
 
     private DtlsRecordOpener openRecord = OpenEpochZeroRecord;
 
@@ -57,10 +63,16 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     /// <exception cref="CoapException">The handshake failed; <see cref="CoapException.ExitCode" /> says why.</exception>
     public async ValueTask<DtlsClientSession> RunAsync(CancellationToken cancellationToken)
     {
+        using Tls12HandshakeTerms terms = tlsProvider.TermsOfOwnTls12Handshake(DtlsClientHello.CipherSuites);
+        if (terms.IsRefused)
+        {
+            throw new CoapException(terms.ExitCode, terms.ErrorMessage!);
+        }
+
         try
         {
-            List<DtlsHandshakeMessage> serverFlight = await ExchangeHellosAsync(cancellationToken).ConfigureAwait(false);
-            return await ExchangeKeysAsync(serverFlight, cancellationToken).ConfigureAwait(false);
+            List<DtlsHandshakeMessage> serverFlight = await ExchangeHellosAsync(terms.CipherSuites, cancellationToken).ConfigureAwait(false);
+            return await ExchangeKeysAsync(serverFlight, terms, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException exception)
         {
@@ -94,12 +106,12 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     }
 
     /// <summary>Sends the ClientHello, again with each HelloVerifyRequest's cookie, until the server answers with its hello flight (RFC 6347 section 4.2.1).</summary>
-    private async ValueTask<List<DtlsHandshakeMessage>> ExchangeHellosAsync(CancellationToken cancellationToken)
+    private async ValueTask<List<DtlsHandshakeMessage>> ExchangeHellosAsync(IReadOnlyList<ushort> cipherSuites, CancellationToken cancellationToken)
     {
         byte[] cookie = [];
         for (int verifyRequests = 0; ; verifyRequests++)
         {
-            DtlsHandshakeMessage hello = new(HandshakeType.ClientHello, nextMessageSequence++, DtlsClientHello.Encode(clientRandom, cookie, targetHost));
+            DtlsHandshakeMessage hello = new(HandshakeType.ClientHello, nextMessageSequence++, DtlsClientHello.Encode(clientRandom, cookie, targetHost, cipherSuites));
             List<DtlsHandshakeMessage> flight = await SendFlightAsync(
                 () => [Epoch0Record(TlsContentType.Handshake, hello.TranscriptBytes())],
                 type => type is DtlsHelloVerifyRequest.MessageType or HandshakeType.ServerHelloDone,
@@ -117,9 +129,12 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     }
 
     /// <summary>Checks the server's hello flight, then sends the key exchange and Finished and checks the server's Finished (RFC 5246 sections 7.4.1.3 to 7.4.9).</summary>
-    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, CancellationToken cancellationToken)
+    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, Tls12HandshakeTerms terms, CancellationToken cancellationToken)
     {
-        Require(serverFlight.Select(message => message.MessageType).SequenceEqual(ServerHelloFlight), "the server's hello flight is not ServerHello, Certificate, ServerKeyExchange and ServerHelloDone");
+        bool asksForCertificate = serverFlight.Count == ServerHelloFlightWithCertificateRequest.Length;
+        Require(
+            serverFlight.Select(message => message.MessageType).SequenceEqual(asksForCertificate ? ServerHelloFlightWithCertificateRequest : ServerHelloFlight),
+            "the server's hello flight is not ServerHello, Certificate, ServerKeyExchange, an optional CertificateRequest and ServerHelloDone");
         foreach (DtlsHandshakeMessage message in serverFlight)
         {
             transcript.AddRange(message.TranscriptBytes());
@@ -127,27 +142,43 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
 
         ServerHello hello = Decoded(ServerHello.Decode(serverFlight[0].Body), HandshakeType.ServerHello);
         Require(hello.LegacyVersion == DtlsRecordHeader.Dtls12Version, "the server did not choose DTLS 1.2");
-        Require(DtlsClientHello.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
+        Require(terms.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
         cipherSuite = hello.CipherSuite;
         byte[] leaf = await VerifyCertificateChainAsync(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate), cancellationToken).ConfigureAwait(false);
         Tls12ServerKeyExchange keyExchange = Decoded(Tls12ServerKeyExchange.Decode(serverFlight[2].Body, Tls12KeyExchange.Ecdhe, true, true), HandshakeType.ServerKeyExchange);
         Tls12EcdheParameters parameters = (Tls12EcdheParameters)keyExchange.Parameters;
         Require(parameters.NamedGroup == TlsNamedGroup.Secp256r1, $"the server chose group 0x{parameters.NamedGroup:X4}, which the client did not offer");
+        DtlsClientAuthentication? authentication = asksForCertificate
+            ? DtlsClientAuthentication.AnswerTo(Decoded(Tls12CertificateRequest.Decode(serverFlight[3].Body, hasSignatureAlgorithms: true), HandshakeType.CertificateRequest), terms)
+            : null;
         using EcdhKeyShare clientShare = EcdhKeyShare.Generate(TlsNamedGroup.Secp256r1);
         byte[]? preMasterSecret = clientShare.ComputeSharedSecret(parameters.PublicKey);
         Require(preMasterSecret is not null, "the server's ECDHE public value is not a point on secp256r1");
         Require(
             DtlsServerKeyExchangeSignature.Verify(leaf, keyExchange.SignatureAlgorithm!.Value, keyExchange.BuildSignedContent(clientRandom, hello.Random), keyExchange.Signature!),
             "the server's ServerKeyExchange signature does not verify with its certificate's key");
-        byte[] clientKeyExchange = new Tls12ClientKeyExchange(Tls12KeyExchange.Ecdhe, clientShare.PublicKey).Encode()[HandshakeMessage.HeaderLength..];
-        byte[] keyExchangeFragment = new DtlsHandshakeMessage(HandshakeType.ClientKeyExchange, nextMessageSequence++, clientKeyExchange).TranscriptBytes();
-        transcript.AddRange(keyExchangeFragment);
+        AddToKeyExchangeFlight(HandshakeType.Certificate, authentication?.CertificateBody);
+        AddToKeyExchangeFlight(HandshakeType.ClientKeyExchange, new Tls12ClientKeyExchange(Tls12KeyExchange.Ecdhe, clientShare.PublicKey).Encode()[HandshakeMessage.HeaderLength..]);
         // RFC 7627 section 4: the session hash covers the transcript through ClientKeyExchange.
         byte[] masterSecret = hello.Extensions.Any(extension => extension.Type == TlsExtensionType.ExtendedMasterSecret)
             ? TlsPrf.Sha256.ComputeExtendedMasterSecret(preMasterSecret!, SHA256.HashData([.. transcript]))
             : TlsPrf.Sha256.ComputeMasterSecret(preMasterSecret!, clientRandom, hello.Random);
+        AddToKeyExchangeFlight(HandshakeType.CertificateVerify, authentication?.CertificateVerifyBodyOver([.. transcript]));
         Tls12BulkCipher bulkCipher = hello.CipherSuite == DtlsClientHello.EcdheEcdsaWithAes128Ccm8 ? Tls12BulkCipher.Aes128Ccm8 : Tls12BulkCipher.Aes128Gcm;
-        return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, keyExchangeFragment, cancellationToken).ConfigureAwait(false);
+        return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Adds a message, unless its body is <see langword="null" />, to the client's second flight and to the transcript.</summary>
+    private void AddToKeyExchangeFlight(HandshakeType messageType, byte[]? body)
+    {
+        if (body is null)
+        {
+            return;
+        }
+
+        DtlsHandshakeMessage message = new(messageType, nextMessageSequence++, body);
+        transcript.AddRange(message.TranscriptBytes());
+        keyExchangeFragments.AddRange(message.FragmentsToSend());
     }
 
     private async ValueTask<byte[]> VerifyCertificateChainAsync(Tls12CertificateMessage certificate, CancellationToken cancellationToken)
@@ -168,8 +199,8 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
         return certificate.CertificateList[0];
     }
 
-    /// <summary>Sends ClientKeyExchange, ChangeCipherSpec and the protected Finished, and checks the server's Finished (RFC 5246 section 7.4.9).</summary>
-    private async ValueTask<DtlsClientSession> FinishAsync(byte[] masterSecret, Tls12KeyBlock keys, Tls12BulkCipher bulkCipher, byte[] keyExchangeFragment, CancellationToken cancellationToken)
+    /// <summary>Sends the key exchange messages, ChangeCipherSpec and the protected Finished, and checks the server's Finished (RFC 5246 section 7.4.9).</summary>
+    private async ValueTask<DtlsClientSession> FinishAsync(byte[] masterSecret, Tls12KeyBlock keys, Tls12BulkCipher bulkCipher, CancellationToken cancellationToken)
     {
         DtlsRecordProtector protector = new(keys.ClientWrite, 1, bulkCipher);
         DtlsRecordUnprotector unprotector = new(keys.ServerWrite, 1, bulkCipher);
@@ -181,7 +212,7 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
             byte[] finishedFragment = new DtlsHandshakeMessage(HandshakeType.Finished, nextMessageSequence++, verifyData).TranscriptBytes();
             transcript.AddRange(finishedFragment);
             List<DtlsHandshakeMessage> flight = await SendFlightAsync(
-                () => [Epoch0Record(TlsContentType.Handshake, keyExchangeFragment), Epoch0Record(TlsContentType.ChangeCipherSpec, [1]), protector.Protect(TlsContentType.Handshake, finishedFragment)],
+                () => [.. keyExchangeFragments.Select(fragment => (ReadOnlyMemory<byte>)Epoch0Record(TlsContentType.Handshake, fragment)), Epoch0Record(TlsContentType.ChangeCipherSpec, [1]), protector.Protect(TlsContentType.Handshake, finishedFragment)],
                 type => type == HandshakeType.Finished,
                 cancellationToken).ConfigureAwait(false);
             byte[] expected = TlsPrf.Sha256.ComputeServerVerifyData(masterSecret, SHA256.HashData([.. transcript]));

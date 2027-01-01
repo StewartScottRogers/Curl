@@ -162,7 +162,7 @@ public sealed class FitnessExt168Tests
         CoapMessageEncoding.Encode(new CoapMessage(CoapMessageType.Acknowledgement, CoapCode.Content, request.MessageId, request.Token, [], Hello));
 
     private static CoapProtocolHandler Handler(IDatagramConnector connector) =>
-        new(connector, length => new byte[length], null!);
+        new(connector, length => new byte[length], new Dtls.Handshake.TrustSettingTlsProvider(insecure: true));
 
     private static TransferContext Context(string url, Stream output) => new()
     {
