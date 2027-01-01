@@ -271,7 +271,7 @@ internal sealed class AddressFamilyRace(
             // curl moves on to the next address; only when every one fails is it exit 7.
             _lastError = exception.SocketErrorCode;
             _lastBindFailure = (exception as LocalBindException)?.Failure;
-            trace?.AttemptFailing(attempt.RemoteEndPoint, (exception as BoundConnectFailedException)?.LocalEndPoint);
+            trace?.AttemptFailing(attempt.RemoteEndPoint, BoundLocalEndOf(exception));
             events.ReportInfo(ConnectFailedLine(attempt.RemoteEndPoint, exception));
             trace?.AttemptFailed(attempt.RemoteEndPoint);
             log.DialFailed(attempt.RemoteEndPoint, exception);
@@ -320,12 +320,14 @@ internal sealed class AddressFamilyRace(
             return $"connect to {remoteEndPoint.Address} port {remoteEndPoint.Port} from  port 0 failed: {ConnectFailureReason.Describe(exception, OperatingSystem.IsWindows())}";
         }
 
-        var localEnd = exception is BoundConnectFailedException bound
-            ? bound.LocalEndPoint
-            : new IPEndPoint(remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
+        var localEnd = BoundLocalEndOf(exception)
+            ?? new IPEndPoint(remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
         var reason = ConnectFailureReason.Describe(exception, OperatingSystem.IsWindows());
         return $"connect to {remoteEndPoint.Address} port {remoteEndPoint.Port} from {localEnd.Address} port {localEnd.Port} failed: {reason}";
     }
+
+    private static IPEndPoint? BoundLocalEndOf(SocketException exception) =>
+        exception is BoundConnectFailedException bound ? bound.LocalEndPoint : null;
 
     /// <summary>One dial in flight: where it goes, the family it belongs to, and its outcome.</summary>
     private sealed record Attempt(IPEndPoint RemoteEndPoint, Queue<IPEndPoint> Family, Task<DialedTcpConnection> Dial);

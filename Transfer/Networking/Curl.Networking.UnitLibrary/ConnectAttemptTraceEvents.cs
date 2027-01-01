@@ -232,14 +232,17 @@ internal sealed class ConnectAttemptTraceEvents(
         }
 
         _awaitingLocalEnd = null;
-        var unspecified = awaiting.RemoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
-        var localEnd = (awaiting.RemoteEndPoint.Equals(endedAttempt) ? localEndPoint : null) ?? new IPEndPoint(unspecified, 0);
+        var ownEnd = awaiting.RemoteEndPoint.Equals(endedAttempt) ? localEndPoint : null;
+        var localEnd = ownEnd ?? UnspecifiedEndOf(awaiting.RemoteEndPoint.AddressFamily);
         WriteTcp($"local address {localEnd.Address} port {localEnd.Port}");
         foreach (var line in awaiting.Lines)
         {
             inner.ReportInfo(line);
         }
     }
+
+    private static IPEndPoint UnspecifiedEndOf(AddressFamily family) =>
+        new(family == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
 
     private void Write(string line)
     {
