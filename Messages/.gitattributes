@@ -1,3 +1,0 @@
-# Messages/ is read by a Unix shell on every platform, so it is checked out with LF everywhere.
-* text eol=lf
-Handled.txt merge=union

@@ -1,3 +1,0 @@
-<Project>
-  <!-- Stops MSBuild importing any Directory.Build.targets from the repository root. -->
-</Project>

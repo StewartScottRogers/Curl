@@ -1,1 +1,0 @@
-curl: unknown --write-out variable: 'zzz_nonexistent'
