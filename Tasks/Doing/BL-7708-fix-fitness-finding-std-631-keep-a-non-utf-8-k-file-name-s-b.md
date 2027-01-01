@@ -22,11 +22,14 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: WrappedMessage round-tripped the message through UTF-8, and the config-file refusal was written as UTF-8; both now keep escaped bytes (SurrogateEscapeUtf8). The fix is in CommandLine/Cli and Hosts/Curl (wider than touches). Test: Cgr015StderrEchoTests.RunAsync_ConfigFileWhoseNameIsNotUtf8_ShowsTheNamesOwnBytes (platform-neutral, injected runsOnWindows false); not run on a real Linux.
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 9ae3dc7a d3edcb24.

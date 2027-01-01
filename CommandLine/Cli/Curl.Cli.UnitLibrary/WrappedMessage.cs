@@ -1,5 +1,5 @@
 using System.Globalization;
-using System.Text;
+using Curl.Protocol.Abstractions;
 
 namespace Curl.Cli;
 
@@ -8,7 +8,8 @@ namespace Curl.Cli;
 /// error is not a terminal: each line starts with the prefix, and the text is cut so a line holds at
 /// most the terminal width (79 bytes unless <c>COLUMNS</c> says otherwise), at the last space or tab that fits (kept at the end of the line), or at the width
 /// itself when there is none. Ported from <c>voutf</c> in curl's <c>src/tool_msgs.c</c>; widths are
-/// counted in UTF-8 bytes, as curl counts them.
+/// counted in UTF-8 bytes, as curl counts them. A byte that is not UTF-8, held as <see cref="SurrogateEscapeUtf8" />
+/// holds it, stays that byte (BL-7708).
 /// </summary>
 public static class WrappedMessage
 {
@@ -63,16 +64,16 @@ public static class WrappedMessage
     {
         int width = columns - prefix.Length;
         List<string> lines = [];
-        byte[] bytes = Encoding.UTF8.GetBytes(message);
+        byte[] bytes = SurrogateEscapeUtf8.Encoding.GetBytes(message);
         ReadOnlySpan<byte> rest = bytes.AsSpan(0, Math.Min(bytes.Length, MaximumMessageBytes));
         while (rest.Length > width)
         {
             int cut = LastBlankAtOrBefore(rest, width - 1);
-            lines.Add(prefix + Encoding.UTF8.GetString(rest[..(cut + 1)]));
+            lines.Add(prefix + SurrogateEscapeUtf8.Encoding.GetString(rest[..(cut + 1)]));
             rest = rest[(cut + 1)..];
         }
 
-        lines.Add(prefix + Encoding.UTF8.GetString(rest));
+        lines.Add(prefix + SurrogateEscapeUtf8.Encoding.GetString(rest));
         return lines;
     }
 

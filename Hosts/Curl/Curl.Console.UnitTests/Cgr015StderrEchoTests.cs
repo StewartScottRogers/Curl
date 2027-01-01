@@ -44,6 +44,19 @@ public sealed class Cgr015StderrEchoTests
             Convert.ToHexString(standardError));
     }
 
+    [TestMethod]
+    public async Task RunAsync_ConfigFileWhoseNameIsNotUtf8_ShowsTheNamesOwnBytes()
+    {
+        // Surly fitness finding STD-631: curl -K <a, byte E9, b> names the file with the byte E9 (BL-7708).
+        InMemoryDataFileReader configFiles = new();
+        configFiles.Files["a\uDCE9b"] = "data"u8.ToArray();
+
+        byte[] standardError = await RunUnknownOptionAsync(runsOnWindows: false, ["-K", "a\uDCE9b", "http://127.0.0.1/"], configFiles);
+
+        byte[] expected = [.. "curl: a"u8, 0xE9, .. "b:1 config file option 'data' requires parameter"u8];
+        Assert.IsTrue(standardError.AsSpan().StartsWith(expected), Convert.ToHexString(standardError));
+    }
+
     private static Task<byte[]> RunUnknownOptionAsync(bool runsOnWindows) =>
         RunUnknownOptionAsync(runsOnWindows, ["--sélent", "http://127.0.0.1/"], new InMemoryDataFileReader());
 

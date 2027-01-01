@@ -17,12 +17,13 @@ internal sealed partial class CurlCommandRunner
     /// <summary>
     /// Writes a refused command line's lines to standard error: in <see cref="commandLineEchoEncoding" />
     /// when they echo command-line text, as UTF-8 when they echo a config file's
-    /// (<see cref="CommandLineRefusal.EchoesConfigFileText" />, ADR-0840).
+    /// (<see cref="CommandLineRefusal.EchoesConfigFileText" />, ADR-0840). Bytes of a <c>-K</c> file name that are
+    /// not UTF-8 are written as they were given (BL-7708).
     /// </summary>
     /// <param name="refusal">The refusal.</param>
     /// <returns>A task that completes when every line is flushed.</returns>
     private Task WriteRefusalLinesAsync(CommandLineRefusal refusal) =>
-        WriteErrorLinesAsync(refusal.StandardErrorLines, refusal.EchoesConfigFileText ? Encoding.UTF8 : commandLineEchoEncoding);
+        WriteErrorLinesAsync(refusal.StandardErrorLines, refusal.EchoesConfigFileText ? SurrogateEscapeUtf8.Encoding : commandLineEchoEncoding);
 
     /// <summary>
     /// Writes each of <paramref name="lines" /> to standard error in <paramref name="encoding" />, in order.
