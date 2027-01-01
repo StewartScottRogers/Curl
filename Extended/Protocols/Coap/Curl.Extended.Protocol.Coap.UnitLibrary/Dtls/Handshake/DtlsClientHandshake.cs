@@ -131,6 +131,34 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     /// <summary>Checks the server's hello flight, then sends the key exchange and Finished and checks the server's Finished (RFC 5246 sections 7.4.1.3 to 7.4.9).</summary>
     private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, Tls12HandshakeTerms terms, CancellationToken cancellationToken)
     {
+        Tls12CertificateRequest? certificateRequest = TakeServerFlight(serverFlight);
+        ServerHello hello = Decoded(ServerHello.Decode(serverFlight[0].Body), HandshakeType.ServerHello);
+        Require(hello.LegacyVersion == DtlsRecordHeader.Dtls12Version, "the server did not choose DTLS 1.2");
+        Require(terms.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
+        cipherSuite = hello.CipherSuite;
+        byte[] leaf = await VerifyCertificateChainAsync(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate), cancellationToken).ConfigureAwait(false);
+        Tls12ServerKeyExchange keyExchange = Decoded(Tls12ServerKeyExchange.Decode(serverFlight[2].Body, Tls12KeyExchange.Ecdhe, true, true), HandshakeType.ServerKeyExchange);
+        Tls12EcdheParameters parameters = (Tls12EcdheParameters)keyExchange.Parameters;
+        Require(parameters.NamedGroup == TlsNamedGroup.Secp256r1, $"the server chose group 0x{parameters.NamedGroup:X4}, which the client did not offer");
+        DtlsClientAuthentication? authentication = certificateRequest is null ? null : DtlsClientAuthentication.AnswerTo(certificateRequest, terms);
+        using EcdhKeyShare clientShare = EcdhKeyShare.Generate(TlsNamedGroup.Secp256r1);
+        byte[]? preMasterSecret = clientShare.ComputeSharedSecret(parameters.PublicKey);
+        Require(preMasterSecret is not null, "the server's ECDHE public value is not a point on secp256r1");
+        Require(
+            DtlsServerKeyExchangeSignature.Verify(leaf, keyExchange.SignatureAlgorithm!.Value, keyExchange.BuildSignedContent(clientRandom, hello.Random), keyExchange.Signature!),
+            "the server's ServerKeyExchange signature does not verify with its certificate's key");
+        AddToKeyExchangeFlight(HandshakeType.Certificate, authentication?.CertificateBody);
+        AddToKeyExchangeFlight(HandshakeType.ClientKeyExchange, new Tls12ClientKeyExchange(Tls12KeyExchange.Ecdhe, clientShare.PublicKey).Encode()[HandshakeMessage.HeaderLength..]);
+        byte[] masterSecret = MasterSecretFrom(preMasterSecret!, hello);
+        AddToKeyExchangeFlight(HandshakeType.CertificateVerify, authentication?.CertificateVerifyBodyOver([.. transcript]));
+        Tls12BulkCipher bulkCipher = hello.CipherSuite == DtlsClientHello.EcdheEcdsaWithAes128Ccm8 ? Tls12BulkCipher.Aes128Ccm8 : Tls12BulkCipher.Aes128Gcm;
+        return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Checks the order of the server's hello flight and adds it to the transcript.</summary>
+    /// <returns>The server's CertificateRequest, or <see langword="null" /> when it sent none.</returns>
+    private Tls12CertificateRequest? TakeServerFlight(List<DtlsHandshakeMessage> serverFlight)
+    {
         bool asksForCertificate = serverFlight.Count == ServerHelloFlightWithCertificateRequest.Length;
         Require(
             serverFlight.Select(message => message.MessageType).SequenceEqual(asksForCertificate ? ServerHelloFlightWithCertificateRequest : ServerHelloFlight),
@@ -140,33 +168,16 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
             transcript.AddRange(message.TranscriptBytes());
         }
 
-        ServerHello hello = Decoded(ServerHello.Decode(serverFlight[0].Body), HandshakeType.ServerHello);
-        Require(hello.LegacyVersion == DtlsRecordHeader.Dtls12Version, "the server did not choose DTLS 1.2");
-        Require(terms.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
-        cipherSuite = hello.CipherSuite;
-        byte[] leaf = await VerifyCertificateChainAsync(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate), cancellationToken).ConfigureAwait(false);
-        Tls12ServerKeyExchange keyExchange = Decoded(Tls12ServerKeyExchange.Decode(serverFlight[2].Body, Tls12KeyExchange.Ecdhe, true, true), HandshakeType.ServerKeyExchange);
-        Tls12EcdheParameters parameters = (Tls12EcdheParameters)keyExchange.Parameters;
-        Require(parameters.NamedGroup == TlsNamedGroup.Secp256r1, $"the server chose group 0x{parameters.NamedGroup:X4}, which the client did not offer");
-        DtlsClientAuthentication? authentication = asksForCertificate
-            ? DtlsClientAuthentication.AnswerTo(Decoded(Tls12CertificateRequest.Decode(serverFlight[3].Body, hasSignatureAlgorithms: true), HandshakeType.CertificateRequest), terms)
+        return asksForCertificate
+            ? Decoded(Tls12CertificateRequest.Decode(serverFlight[3].Body, hasSignatureAlgorithms: true), HandshakeType.CertificateRequest)
             : null;
-        using EcdhKeyShare clientShare = EcdhKeyShare.Generate(TlsNamedGroup.Secp256r1);
-        byte[]? preMasterSecret = clientShare.ComputeSharedSecret(parameters.PublicKey);
-        Require(preMasterSecret is not null, "the server's ECDHE public value is not a point on secp256r1");
-        Require(
-            DtlsServerKeyExchangeSignature.Verify(leaf, keyExchange.SignatureAlgorithm!.Value, keyExchange.BuildSignedContent(clientRandom, hello.Random), keyExchange.Signature!),
-            "the server's ServerKeyExchange signature does not verify with its certificate's key");
-        AddToKeyExchangeFlight(HandshakeType.Certificate, authentication?.CertificateBody);
-        AddToKeyExchangeFlight(HandshakeType.ClientKeyExchange, new Tls12ClientKeyExchange(Tls12KeyExchange.Ecdhe, clientShare.PublicKey).Encode()[HandshakeMessage.HeaderLength..]);
-        // RFC 7627 section 4: the session hash covers the transcript through ClientKeyExchange.
-        byte[] masterSecret = hello.Extensions.Any(extension => extension.Type == TlsExtensionType.ExtendedMasterSecret)
-            ? TlsPrf.Sha256.ComputeExtendedMasterSecret(preMasterSecret!, SHA256.HashData([.. transcript]))
-            : TlsPrf.Sha256.ComputeMasterSecret(preMasterSecret!, clientRandom, hello.Random);
-        AddToKeyExchangeFlight(HandshakeType.CertificateVerify, authentication?.CertificateVerifyBodyOver([.. transcript]));
-        Tls12BulkCipher bulkCipher = hello.CipherSuite == DtlsClientHello.EcdheEcdsaWithAes128Ccm8 ? Tls12BulkCipher.Aes128Ccm8 : Tls12BulkCipher.Aes128Gcm;
-        return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Derives the master secret; under extended_master_secret its session hash covers the transcript through ClientKeyExchange (RFC 7627 section 4).</summary>
+    private byte[] MasterSecretFrom(byte[] preMasterSecret, ServerHello hello) =>
+        hello.Extensions.Any(extension => extension.Type == TlsExtensionType.ExtendedMasterSecret)
+            ? TlsPrf.Sha256.ComputeExtendedMasterSecret(preMasterSecret, SHA256.HashData([.. transcript]))
+            : TlsPrf.Sha256.ComputeMasterSecret(preMasterSecret, clientRandom, hello.Random);
 
     /// <summary>Adds a message, unless its body is <see langword="null" />, to the client's second flight and to the transcript.</summary>
     private void AddToKeyExchangeFlight(HandshakeType messageType, byte[]? body)
