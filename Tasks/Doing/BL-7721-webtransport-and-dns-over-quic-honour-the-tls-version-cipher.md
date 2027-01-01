@@ -32,3 +32,4 @@ Found while fixing BL-7714 and BL-7715 (EXT-348, EXT-349), the same fault in `co
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 99314ba9 50763fc6 c14f6fdb 278e267a.
