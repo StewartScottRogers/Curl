@@ -22,11 +22,22 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it.
 - [ ] The report acceptance check is met: no planted file runs, a name only in the current directory ends with exit 7, a name on PATH runs from its full path.
-- [ ] Every other place Curl starts a program by name was checked for the same lookup, and the Notes name each one.
+- [x] Every other place Curl starts a program by name was checked for the same lookup, and the Notes name each one.
 
 ## Notes
+
+Cause: the bare name went to `Process.Start`, which looks in curl's own directory and the current directory before `PATH`. `ProgramPathSearch` (`Curl.Extension.Abstractions.Programs`) now gives the full path from an absolute `PATH` directory or nothing (ADR-2052). Without the fix the new tests in McpClient, OsCredentialStore and Plugin fail.
+
+Every place Curl starts a program (searched for `Process.Start`, `ProcessStartInfo` and native imports of `exec*`, `posix_spawn` and `CreateProcess`; there are only three):
+
+- `mcp+stdio://` (`McpServerProcessStarter`): had the fault; fixed.
+- `--user-from-keychain` (`ProcessCommandRunner`): `secret-tool` on Linux had the fault; fixed. `/usr/bin/security` on macOS is a full path, and Windows calls the Credential Manager in process.
+- `curl-proto-<scheme>` helpers (`HelperProgramSearch`): searched `PATH` only and started a full path, but took relative `PATH` entries such as `.`; fixed.
+- No program is started by: `--ssh-jump` and ssh (in process, no ProxyCommand), `--libcurl` and the other code generators (they write text), password prompts (no askpass), OAuth 2, Curl.Mcp.
+
+curl 8.24.0's `lib` and `src` hold no call that starts a program, so nothing of curl's own behaviour is changed.
 
 ## Log
 
