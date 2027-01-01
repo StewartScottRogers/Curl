@@ -50,6 +50,9 @@ internal sealed class TftpRequestFile
     /// <summary>Gets the transfer mode the request asks for: <c>netascii</c> or <c>octet</c>.</summary>
     internal string Mode { get; }
 
+    /// <summary>Gets whether the request asks for <c>netascii</c>, by <c>-B</c> or <c>;mode=netascii</c>.</summary>
+    internal bool IsNetascii => Mode == NetasciiMode;
+
     /// <summary>Gets the file name decoded for the diagnostic log.</summary>
     internal string LoggedName => Uri.UnescapeDataString(EncodedName);
 

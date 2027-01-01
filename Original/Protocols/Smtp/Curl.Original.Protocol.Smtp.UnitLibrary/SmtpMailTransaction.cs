@@ -42,6 +42,9 @@ namespace Curl.Original.Protocol.Smtp;
 internal sealed class SmtpMailTransaction(
     SmtpControlChannel channel, ITransferContext context, SmtpMailExtensions extensions, SmtpCommandLineText commandLineText)
 {
+    /// <summary>Gets whether each bare line feed of the message is converted to CRLF (<c>--crlf</c>, or <c>-B</c> off Windows).</summary>
+    public bool ConvertsLineEndings { get; init; }
+
     private const int ReadBufferSize = 65536;
 
     private const int DataAccepted = 354;
@@ -238,7 +241,7 @@ internal sealed class SmtpMailTransaction(
         SmtpStateTrace trace = channel.Trace;
         context.Progress.ReportDataPhaseBegan();
         bool sendsEachRead = trace.Enabled || expected is null;
-        var stuffer = new SmtpDotStuffer(context.ConvertLineEndings, expected);
+        var stuffer = new SmtpDotStuffer(ConvertsLineEndings, expected);
         byte[] buffer = new byte[ReadBufferSize];
         byte[] pending = [];
         int read;

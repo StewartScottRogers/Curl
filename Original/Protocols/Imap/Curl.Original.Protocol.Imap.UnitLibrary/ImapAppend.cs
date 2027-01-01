@@ -14,6 +14,9 @@ namespace Curl.Original.Protocol.Imap;
 /// checked before anything else (CGR-106, measured on curl 8.22.0: it wins over a missing
 /// mailbox and over <c>-T -</c>); it sends no <c>APPEND</c>. An empty file is the exception: conversion cannot change its
 /// size, so it is appended as <c>{0}</c> (STD-585, measured on curl 8.24.0).</item>
+/// <item><c>-B</c> off Windows converts too, so a non-empty upload is exit 25 <c>Cannot APPEND with unknown input file
+/// size</c>, also ahead of a missing mailbox; <c>--crlf</c> with it keeps the <c>--crlf</c> message (BL-7709, measured on
+/// curl 8.24.0 on Linux).</item>
 /// <item>No mailbox in the URL is exit 3 <c>Cannot APPEND without a mailbox.</c>, and an
 /// upload whose size cannot be known first (it cannot seek, as with <c>-T -</c>) exit 25
 /// <c>Cannot APPEND with unknown input file size</c>; neither sends <c>APPEND</c>.</item>
@@ -42,6 +45,9 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     /// (BL-559).
     /// </summary>
     public bool IsMessageSent { get; private set; }
+
+    /// <summary>Gets whether <c>-B</c> asks for the upload's line endings to be converted, as it does off Windows.</summary>
+    public bool ConvertsAsciiUploads { get; init; }
 
     /// <summary>
     /// Appends <paramref name="upload" /> to <paramref name="mailbox" />. The caller sends
@@ -76,14 +82,14 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
     }
 
     /// <summary>
-    /// Why no <c>APPEND</c> is sent: <c>--crlf</c> over anything but a file known to be empty, then no mailbox, then an
-    /// upload of unknown size; <see langword="null" /> when none applies.
+    /// Why no <c>APPEND</c> is sent: line-ending conversion over anything but a file known to be empty, then no mailbox,
+    /// then an upload of unknown size; <see langword="null" /> when none applies.
     /// </summary>
     private TransferResult? RefusalBeforeAppend(string? mailbox, Stream upload)
     {
-        if (context.ConvertLineEndings && !IsKnownEmpty(upload))
+        if (ConversionRefusal() is { } message && !IsKnownEmpty(upload))
         {
-            return TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithCrlfConversion);
+            return TransferResult.Failure(CurlExitCode.UploadFailed, message);
         }
 
         if (mailbox is null)
@@ -92,6 +98,20 @@ internal sealed class ImapAppend(ImapControlChannel channel, ITransferContext co
         }
 
         return upload.CanSeek ? null : TransferResult.Failure(CurlExitCode.UploadFailed, ImapSessionMessages.AppendWithUnknownSize);
+    }
+
+    /// <summary>
+    /// The message that refuses a conversion of the upload's line endings, or <see langword="null" /> when none is asked
+    /// for. curl names the unknown size under <c>-B</c> alone, and the conversion under <c>--crlf</c> (BL-7709).
+    /// </summary>
+    private string? ConversionRefusal()
+    {
+        if (context.ConvertLineEndings)
+        {
+            return ImapSessionMessages.AppendWithCrlfConversion;
+        }
+
+        return context.UseAscii && ConvertsAsciiUploads ? ImapSessionMessages.AppendWithUnknownSize : null;
     }
 
     private static bool IsKnownEmpty(Stream upload) => upload.CanSeek && upload.Length <= upload.Position;
