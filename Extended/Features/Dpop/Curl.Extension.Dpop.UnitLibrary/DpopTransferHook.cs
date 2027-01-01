@@ -176,7 +176,7 @@ internal sealed class DpopTransferHook(string keyFile) : IDpopKeySource
         {
             case null:
                 return true;
-            case { CanSeek: true }:
+            case { CanSeek: false }:
                 sent.Position = start;
                 return true;
             case IUploadRewinder rewinder:
