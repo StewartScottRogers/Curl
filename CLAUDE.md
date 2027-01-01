@@ -16,6 +16,10 @@ computer. The repository must stay workable from a fresh clone, and any computer
 (Stewart, 2026-12-23): keep tools, rules, decisions and shift state here or on GitHub, with no fixed drive, user or
 folder names. Session lanes and their scripts, and starting on a new computer: `DarkFactory/SessionLanes/README.md`.
 
+Anything of ours that plugs into another program (hooks, plugins, MCP servers) follows the compatibility standard,
+`Standards/Compatibility.md` in the ohreallymedia repository: it may go off line, and must never take its host down
+(Stewart, 2027-01-01: "approve the compatibility standard").
+
 ## Toolchain
 - .NET Software Development Kit 10 (`global.json` at the repository root pins SDK 10.0.401 with `rollForward: latestFeature`). Target framework: `net10.0` unless a project states otherwise.
 - The solution file lives at the repository root (`Curl.slnx` preferred, `Curl.sln` acceptable).
