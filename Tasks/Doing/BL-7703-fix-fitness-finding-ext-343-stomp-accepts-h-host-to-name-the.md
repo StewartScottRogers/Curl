@@ -5,7 +5,7 @@ priority: High
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Extended/Protocols/Stomp]
+touches: [Extended/Protocols/Stomp, Extended/Composition/Curl.Extension.Composition.UnitTests/RequestOptionDeclarationTests.cs]
 requirement: none
 created: 2027-01-01
 completed:
@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: ADR-2006 refuses `-H` for handlers that do not declare it, and stomp did not. Stomp now declares it and refuses itself any header but `host`, `content-type` and --json's `Accept` (ADR-2047). Reproduced and proved by FitnessExt343Tests over a scripted connection. Commit: `fix(stomp): BL-7703`.
 
 ## Log
 

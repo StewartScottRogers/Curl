@@ -38,7 +38,7 @@ public sealed class StompProtocolHandlerTests
             Url = CurlUrl.Parse("stomp://broker/queue/a"),
             Output = new MemoryStream(),
             PostData = Encoding.UTF8.GetBytes("hi"),
-            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { Headers = ["X-Other: 1", "Content-Type: text/plain"] },
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { Headers = ["Accept: application/json", "Content-Type: text/plain"] },
         };
 
         TransferResult result = await new StompProtocolHandler(new ScriptedStompConnector(ConnectResult.Connected(connection))).ExecuteAsync(context);

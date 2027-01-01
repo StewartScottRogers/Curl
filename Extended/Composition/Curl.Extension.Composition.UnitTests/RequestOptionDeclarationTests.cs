@@ -37,7 +37,7 @@ public sealed class RequestOptionDeclarationTests
         ["signalr"] = Headed,
         ["smb"] = RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Append,
         ["socketio"] = Headed,
-        ["stomp"] = Sent,
+        ["stomp"] = Sent | RequestOptions.Header,
         ["syslog"] = Sent,
         ["webtransport"] = Headed,
         ["xmpp"] = Sent,
