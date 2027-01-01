@@ -360,6 +360,155 @@ public sealed class StreamConnectionTests
         Assert.AreSame(other, failure);
     }
 
+    [TestMethod]
+    public async Task ReadAsync_WhenItsCancelledReadIsReportedAsAnAbortedOperation_ThrowsOperationCanceledException()
+    {
+        // BL-7690: on Windows a cancel that meets a socket read as it starts ends it this way.
+        var aborted = new IOException("Unable to read data.", new SocketException((int)SocketError.OperationAborted));
+        await using var connection = new StreamConnection(new ReadFailingStream(aborted), null);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Diagnostics.Arrange("read failure, token cancelled", "OperationAborted, true");
+
+        var canceled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => connection.ReadAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", canceled.GetType().Name);
+        Diagnostics.Assert("carries the read's token", cancellation.Token, canceled.CancellationToken);
+
+        Assert.AreEqual(cancellation.Token, canceled.CancellationToken);
+        Assert.AreSame(aborted, canceled.InnerException);
+    }
+
+    [TestMethod]
+    public async Task ReadAsync_WhenAnUncancelledReadFailsAsAnAbortedOperation_FailsWithItUnchanged()
+    {
+        var aborted = new IOException("Unable to read data.", new SocketException((int)SocketError.OperationAborted));
+        await using var connection = new StreamConnection(new ReadFailingStream(aborted), null);
+
+        Diagnostics.Arrange("read failure, token cancelled", "OperationAborted, false");
+
+        var failure = await Assert.ThrowsExactlyAsync<IOException>(() => connection.ReadAsync(new byte[8], CancellationToken.None).AsTask());
+
+        Diagnostics.Act("exception", failure.GetType().Name);
+        Diagnostics.Assert("failure is unchanged", true, ReferenceEquals(aborted, failure));
+
+        Assert.AreSame(aborted, failure);
+    }
+
+    [TestMethod]
+    [DataRow(null, DisplayName = "no socket error")]
+    [DataRow(SocketError.ConnectionReset, DisplayName = "a reset")]
+    public async Task ReadAsync_WhenACancelledReadFailsOtherwise_FailsWithItUnchanged(SocketError? socketError)
+    {
+        var other = new IOException("Unable to read data.", socketError is { } code ? new SocketException((int)code) : null);
+        await using var connection = new StreamConnection(new ReadFailingStream(other), null);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Diagnostics.Arrange("socket error, token cancelled", $"{socketError}, true");
+
+        var failure = await Assert.ThrowsExactlyAsync<IOException>(() => connection.ReadAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", failure.GetType().Name);
+        Diagnostics.Assert("failure is unchanged", true, ReferenceEquals(other, failure));
+
+        Assert.AreSame(other, failure);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_WhenItsCancelledWriteIsReportedAsAnAbortedOperation_ThrowsOperationCanceledException()
+    {
+        // BL-7691: on Windows a cancel that meets a socket write as it starts ends it this way.
+        var aborted = new IOException("Unable to write data.", new SocketException((int)SocketError.OperationAborted));
+        await using var connection = new StreamConnection(new WriteFailingStream(aborted), null) { SendsAsSpaceFrees = false };
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Diagnostics.Arrange("write failure, token cancelled", "OperationAborted, true");
+
+        var canceled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => connection.WriteAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", canceled.GetType().Name);
+        Diagnostics.Assert("carries the write's token", cancellation.Token, canceled.CancellationToken);
+
+        Assert.AreEqual(cancellation.Token, canceled.CancellationToken);
+        Assert.AreSame(aborted, canceled.InnerException);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_WhenCancelledWhileSendingAsSpaceFrees_ThrowsOperationCanceledExceptionWithoutSending()
+    {
+        // Linux's path: the token is checked before each send, so no send is left to be aborted.
+        var reset = new IOException("Unable to write data.", new SocketException((int)SocketError.ConnectionReset));
+        await using var connection = new StreamConnection(new WriteFailingStream(reset), null) { SendsAsSpaceFrees = true };
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        Diagnostics.Arrange("sends as space frees, token cancelled", "true, true");
+
+        var canceled = await Assert.ThrowsExactlyAsync<OperationCanceledException>(() => connection.WriteAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", canceled.GetType().Name);
+        Diagnostics.Assert("carries the write's token", cancellation.Token, canceled.CancellationToken);
+
+        Assert.AreEqual(cancellation.Token, canceled.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow(SocketError.OperationAborted, false, DisplayName = "an aborted operation, not cancelled")]
+    [DataRow(SocketError.ConnectionReset, true, DisplayName = "a reset, cancelled")]
+    public async Task WriteAsync_WhenItFailsOtherwise_FailsWithItUnchanged(SocketError socketError, bool cancel)
+    {
+        var other = new IOException("Unable to write data.", new SocketException((int)socketError));
+        await using var connection = new StreamConnection(new WriteFailingStream(other), null) { SendsAsSpaceFrees = false };
+        using var cancellation = new CancellationTokenSource();
+        if (cancel)
+        {
+            await cancellation.CancelAsync();
+        }
+
+        Diagnostics.Arrange("socket error, token cancelled", $"{socketError}, {cancel}");
+
+        var failure = await Assert.ThrowsExactlyAsync<IOException>(() => connection.WriteAsync(new byte[8], cancellation.Token).AsTask());
+
+        Diagnostics.Act("exception", failure.GetType().Name);
+        Diagnostics.Assert("failure is unchanged", true, ReferenceEquals(other, failure));
+
+        Assert.AreSame(other, failure);
+    }
+
+    [TestMethod]
+    public async Task WriteAsync_WhenAHeldUpWriteSucceeds_CompletesWithIt()
+    {
+        var sent = new TaskCompletionSource();
+        await using var connection = new StreamConnection(new HeldUpWriteStream(sent.Task), null) { SendsAsSpaceFrees = false };
+
+        var write = connection.WriteAsync(new byte[8], CancellationToken.None).AsTask();
+        var completedWhileHeld = write.IsCompleted;
+        sent.SetResult();
+        await write;
+
+        Diagnostics.Arrange("write", "held up, then sent");
+        Diagnostics.Assert("completed while held up", false, completedWhileHeld);
+
+        Assert.IsFalse(completedWhileHeld);
+    }
+
+    /// <summary>A stream whose every write completes when the given task does.</summary>
+    private sealed class HeldUpWriteStream(Task sent) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            new(sent);
+    }
+
+    /// <summary>A stream whose every write fails with the given exception.</summary>
+    private sealed class WriteFailingStream(IOException failure) : MemoryStream
+    {
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) =>
+            ValueTask.FromException(failure);
+    }
+
     /// <summary>A stream whose first read returns one byte and every later read fails with the given exception.</summary>
     private sealed class ReadOnceThenFailingStream(IOException failure) : MemoryStream
     {

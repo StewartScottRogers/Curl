@@ -157,7 +157,8 @@ complete in itself (built, fast tests green, covered by its own tests) is commit
 the task file and the shift integrates it; only unfinished or untested code is left
 uncommitted for the shift to stash (AF-0496). The lane prompt says what a lane may do beyond that (it never pushes,
 pulls, rebases, merges or switches branches itself). Never force-push, tag, release,
-delete a branch or merge to `master`.
+delete a branch or merge to `master`. A lane may sign its report and name itself in a commit message with its title,
+"Curl <job>" (Stewart, 2026-12-31).
 
 ## Audit and gap paths: stop
 `Audit/`, `Gap/`, `.claude/agents/audit-*`, `.claude/agents/gap-*` and the guard files

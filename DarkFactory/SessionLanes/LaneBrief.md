@@ -93,4 +93,5 @@ Stewart manages the lanes from the board page, so it must show what you are doin
 
 ## Final report (at most 15 lines)
 Per task: outcome, commit id, what was tested with its pass counts, the gate result, ADR used, follow-up tasks filed, and
-anything not done or not verified, plainly.
+anything not done or not verified, plainly. You may sign it, and name yourself in commit messages, with your title,
+"Curl <job>" (Stewart, 2026-12-31).

@@ -26,6 +26,12 @@ internal sealed class QuicTestChannel(QuicTestServer? server) : IDatagramChannel
     /// <summary>When set, every send after the first fails with it, as on a tunnel the proxy has ended.</summary>
     public Exception? LaterSendFailure { get; init; }
 
+    /// <summary>When set, a receive its token cancels ends with it, as one the cancel aborted does on Windows.</summary>
+    public Exception? CancelledReceiveFailure { get; init; }
+
+    /// <summary>When set, a receive with nothing queued fails with it at once, though nothing cancelled it.</summary>
+    public Exception? ReceiveFailure { get; init; }
+
     /// <summary>Queues a datagram for the client to receive, as if <paramref name="from" /> sent it.</summary>
     public void Enqueue(byte[] datagram, EndPoint from) => inbound.Enqueue((datagram, from));
 
@@ -54,8 +60,21 @@ internal sealed class QuicTestChannel(QuicTestServer? server) : IDatagramChannel
             return new DatagramReceived(next.Datagram.Length, next.From);
         }
 
+        if (ReceiveFailure is not null)
+        {
+            throw ReceiveFailure;
+        }
+
         WaitingToReceive.Release();
-        await Task.Delay(Timeout.Infinite, cancellationToken);
+        try
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        catch (OperationCanceledException) when (CancelledReceiveFailure is not null)
+        {
+            throw CancelledReceiveFailure;
+        }
+
         throw new UnreachableException();
     }
 

@@ -162,6 +162,9 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     /// of a connection it had a FIN on with WSAECONNABORTED however soon the receive runs.
     /// An unread FIN is not counted until the connection has read a byte, as Windows shows a peer's
     /// RST on a fresh connection that way (BL-5259).
+    /// A read its own token cancelled ends with <see cref="OperationCanceledException" /> even when Windows
+    /// reports it as <see cref="SocketError.OperationAborted" />, as it does for a cancel that meets the read
+    /// as it starts, so a time limit ends the transfer as that limit and not as a receive failure (BL-7690).
     /// </remarks>
     public async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -175,6 +178,10 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
         catch (IOException failure) when (ReportsAbortedReadAsReset && !_hadUnreadBytesOrEndAtLastWrite && IsConnectionAborted(failure))
         {
             throw new IOException(failure.Message, new SocketException((int)SocketError.ConnectionReset));
+        }
+        catch (IOException failure) when (cancellationToken.IsCancellationRequested && IsOperationAborted(failure))
+        {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
         }
     }
 
@@ -218,12 +225,17 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
     private static bool IsConnectionAborted(IOException failure) =>
         failure.InnerException is SocketException { SocketErrorCode: SocketError.ConnectionAborted };
 
+    private static bool IsOperationAborted(IOException failure) =>
+        failure.InnerException is SocketException { SocketErrorCode: SocketError.OperationAborted };
+
     /// <inheritdoc />
     /// <remarks>
     /// The checks before the write run only under <see cref="ReportsAbortedReadAsReset" />, which
     /// alone uses their answer. On Linux a peek at a reset connection takes the socket's pending
     /// error, so the write would fail with EPIPE where curl's <c>send</c> fails with ECONNRESET
     /// (ADR-1386, BL-5939).
+    /// A write its own token cancelled ends with <see cref="OperationCanceledException" /> even when Windows
+    /// reports it as <see cref="SocketError.OperationAborted" />, as <see cref="ReadAsync" /> does (BL-7691).
     /// </remarks>
     public ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken)
     {
@@ -234,7 +246,19 @@ public sealed class StreamConnection(Stream stream, EndPoint? remoteEndPoint, En
 
         ValueTask write = SendsAsSpaceFrees ? WriteAsSpaceFreesAsync(buffer, cancellationToken) : _stream.WriteAsync(buffer, cancellationToken);
         _lastWriteWasHeldUp = !write.IsCompletedSuccessfully;
-        return write;
+        return write.IsCompletedSuccessfully ? write : ReportAbortedWriteAsCancellationAsync(write, cancellationToken);
+    }
+
+    private static async ValueTask ReportAbortedWriteAsCancellationAsync(ValueTask write, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await write.ConfigureAwait(false);
+        }
+        catch (IOException failure) when (cancellationToken.IsCancellationRequested && IsOperationAborted(failure))
+        {
+            throw new OperationCanceledException(failure.Message, failure, cancellationToken);
+        }
     }
 
     /// <summary>

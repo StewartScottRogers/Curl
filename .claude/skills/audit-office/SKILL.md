@@ -39,7 +39,8 @@ whose pull requests an interactive session merges once CI is green (the standing
 in the root `CLAUDE.md`, "Git and GitHub"). A lane that meets an audit path stops and leaves it to an interactive
 session.
 
-Run an audit with `Audit\RunAudit.cmd -NewTab` (in herdr, like the factory; never with
+From a session, run an audit as a background command without `-NewTab` (Stewart, 2026-12-02: no console windows or
+herdr tabs); the `-NewTab` form below is for a person at a terminal. Run an audit with `Audit\RunAudit.cmd -NewTab` (in herdr, like the factory; never with
 `Start-Process`); on Linux and macOS, with `Audit/RunAudit.sh -NewTab` (PowerShell 7, `pwsh`,
 required; same arguments, BL-3927). `-Auditors` picks some of the five (and warns about any left out that have
 accepted findings, which go un-re-audited), `-Planted` the defect count (default
