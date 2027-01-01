@@ -22,10 +22,27 @@ Surl Documentation/Conformance/CurlPort/Port-Board-Handoff.md (sibling checkout 
 
 ## Acceptance criteria
 
-- [ ] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
-- [ ] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
+- [x] The Notes give, for each entry, what curl 8.24.0 and Curl each did, or why it could not be measured.
+- [x] Every entry that differs is fixed with a focused unit test, or an ADR records why the difference stays.
 
 ## Notes
+
+Measured 2027-01-01 with curl 8.24.0 (LibreSSL, `Get-ReferenceCurl.ps1`) and this branch's Curl, both against
+`Record-CurlExchange.ps1`'s loopback TCP server (not surl). No entry differs, so no code changed. Surl compared
+with curl 8.21.0; its entries 35, 37, 38 and 39 are behaviour curl changed after 8.21.0 (seen by comparing
+the `tests/data` files at tags `curl-8_21_0` and `curl-8_24_0`).
+
+- Entry 35 (resumed PUT: `-C 50`, `-C -`, and `--digest -x ... -C 2 -X GET` as 8.21.0's test1001): both exit 43,
+  `curl: (43) HTTP upload cannot be resumed`, no request sent. Cases 1002, 2058, 2059 and 2060 use `-C` too in
+  8.21.0 (not run one by one). 8.24.0's own test33 and test1041 expect this and are on `PassingUpstreamCases.txt`.
+- Entry 36 (`--raw`): with `Transfer-Encoding: gobbledigook`, `Content-Length: 4` and the body `abcd\n`, both
+  write all five bytes and exit 0. The "added" newline is a body byte past `Content-Length`; curl 8.24.0 writes
+  it too. Pinned by `HttpResponseBodyFramingTests` ("--raw ignores Content-Length beside an unknown Transfer-Encoding").
+- Entry 37 (`-d foobar -C 3`): both exit 43, same message, no request sent (test426, on the ratchet).
+- Entry 38 (HTML answer to CONNECT): both exit 8, `curl: (8) Invalid response header`, same CONNECT bytes
+  (test750, on the ratchet).
+- Entry 39 (`--no-clobber` with `.1` to `.100` taken): both exit 0 and write `.101`. The limit of 100 is gone
+  after 8.21.0; 8.24.0's test1683 sets `CURL_MAX_CLOBBER=100` on a debug build to get exit 23, and is on the ratchet.
 
 ## Log
 
