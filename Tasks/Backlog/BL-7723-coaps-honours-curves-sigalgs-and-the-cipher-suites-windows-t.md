@@ -1,5 +1,5 @@
 ---
-id: BL-7720
+id: BL-7723
 title: coaps honours --curves, --sigalgs and the cipher suites Windows turns off
 priority: Normal
 assignee: Claude
@@ -10,7 +10,7 @@ requirement: none
 created: 2027-01-01
 completed:
 ---
-# BL-7720 — coaps honours --curves, --sigalgs and the cipher suites Windows turns off
+# BL-7723 — coaps honours --curves, --sigalgs and the cipher suites Windows turns off
 
 ## Goal
 
