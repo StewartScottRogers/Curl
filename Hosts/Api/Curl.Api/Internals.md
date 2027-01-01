@@ -16,7 +16,7 @@ half of the partial `CurlClient`), `Messages/`, `ResponseBodies/`, `RequestBodie
 
 - `Progress/`: `CurlRequest.Progress` (BL-2505, ADR-0643), an `IProgress<CurlTransferProgress>` given a
   report (download and upload totals and counts, the engine's speeds, `CurlTransferPhase`) per
-  `CURLOPT_XFERINFOFUNCTION` call on the engine's thread. `TransferProgressReporter` is that callback,
+  `CURLOPT_XFERINFOFUNCTION` call, on whichever of the engine's threads raises it, one at a time. `TransferProgressReporter` is that callback,
   chained before the cancellation's; a report that throws aborts the transfer (`CurlException`,
   `AbortedByCallback`), and `ResponseBodyStream` ends its reports when perform returns. Its tests use
   `ProgressEasyTransfer` in `Hosts/Api/Curl.Api.UnitTests/Progress`.
@@ -24,7 +24,8 @@ half of the partial `CurlClient`), `Messages/`, `ResponseBodies/`, `RequestBodie
 - `Concurrency/`: `MultiTransferDriver` (BL-2509, ADR-0644) runs every `SendAsync` transfer of a client
   on one multi handle, created on the first transfer and disposed with the client: one loop adds,
   performs, finishes each `CURLMSG_DONE` transfer and waits in `PollAsync`, woken by `Wakeup`; only the
-  loop calls the handle. A cancelled call's transfer is removed from the handle. `CurlClientOptions`'
+  loop calls the handle. The handle sets `CallbacksRunWhereRaised`, so a transfer's thread never waits
+  for the loop to run its callbacks (ADR-2046). A cancelled call's transfer is removed from the handle. `CurlClientOptions`'
   `MaxConnections` and `MaxConnectionsPerHost` (this folder's partial half) set
   `CURLMOPT_MAX_TOTAL_CONNECTIONS` and `CURLMOPT_MAX_HOST_CONNECTIONS`, and `CurlClient`'s partial half
   here holds the driver and the closing token `DisposeAsync` cancels to abort every running transfer.

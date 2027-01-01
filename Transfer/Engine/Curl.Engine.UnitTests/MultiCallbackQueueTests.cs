@@ -78,6 +78,32 @@ public sealed class MultiCallbackQueueTests
     }
 
     [TestMethod]
+    public async Task Run_RunsWhereRaised_RunsOneCallbackAtATimeOnEachCallersThreadAndQueuesNone()
+    {
+        MultiCallbackQueue queue = new() { RunsWhereRaised = true };
+        int running = 0;
+        int mostRunning = 0;
+
+        bool[] onCallersThread = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            int caller = Environment.CurrentManagedThreadId;
+            return queue.Run(
+                () =>
+                {
+                    mostRunning = Math.Max(mostRunning, Interlocked.Increment(ref running));
+                    Thread.SpinWait(20000);
+                    Interlocked.Decrement(ref running);
+                    return Environment.CurrentManagedThreadId == caller;
+                },
+                CancellationToken.None);
+        })));
+
+        Assert.IsTrue(Array.TrueForAll(onCallersThread, onCaller => onCaller));
+        Assert.AreEqual(1, mostRunning);
+        Assert.IsFalse(queue.HasQueued);
+    }
+
+    [TestMethod]
     public async Task Run_CallbackThrows_ThrowsOnTheCallingThread()
     {
         MultiCallbackQueue queue = new();

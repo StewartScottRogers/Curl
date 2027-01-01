@@ -52,6 +52,7 @@ public sealed class CurlClientConcurrencyTests
         await Task.WhenAll(calls);
         Assert.AreEqual(2, engine.Multi.Options.MaxTotalConnections);
         Assert.AreEqual(1, engine.Multi.Options.MaxHostConnections);
+        Assert.IsTrue(engine.Multi.Options.CallbacksRunWhereRaised);
         Assert.AreEqual(2, engine.Multi.MostRunningAtOnce);
         Assert.AreEqual(1, engine.Multi.MostRunningOnOneHostAtOnce);
     }

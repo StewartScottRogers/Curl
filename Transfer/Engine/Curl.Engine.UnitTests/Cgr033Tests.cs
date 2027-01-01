@@ -92,6 +92,36 @@ public sealed class Cgr033Tests
         }
     }
 
+    // Curl.Api's loop needs a thread pool thread to perform; a transfer blocking one until it does can starve it (BL-7695).
+    [TestMethod]
+    public async Task PerformAsync_CallbacksRunWhereRaised_WriteFromAnotherThreadWaitsForNoFurtherPerform()
+    {
+        WritingWhenReleasedProtocolHandler handler = new();
+        await using ManagedCurlEngine engine = new(TimeProvider.System, (_, _, _) => new ProtocolDispatcher([handler]));
+        await using IMultiTransfer multi = engine.CreateMulti();
+        multi.Options = multi.Options with { CallbacksRunWhereRaised = true };
+        await using IEasyTransfer transfer = engine.CreateEasy();
+        TaskCompletionSource<int> written = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        transfer.Options = new EasyOptions
+        {
+            Network = new() { Url = "http://h/x" },
+            Callbacks = new()
+            {
+                Write = data =>
+                {
+                    written.TrySetResult(data.Length);
+                    return data.Length;
+                },
+            },
+        };
+        multi.Add(transfer);
+        await multi.PerformAsync(CancellationToken.None);
+
+        handler.Release();
+
+        Assert.IsGreaterThan(0, await written.Task.WaitAsync(WaitTimeout, TestContext.CancellationTokenSource.Token));
+    }
+
     [TestMethod]
     public async Task GetTimeout_WriteCallbackQueued_IsZeroAndAWaitCountsItReady()
     {
