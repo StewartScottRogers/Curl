@@ -35,6 +35,8 @@ Measured with curl 8.24.0 on Linux (docker image `curlimages/curl:8.24.0`; RTSP 
 
 Each handler converts off Windows (`ConvertsAsciiUploads`). No ADR: it matches the platform's curl. Tests: `SmtpUseAsciiUploadLineEndingTests`, `ImapUseAsciiAppendTests`, `TftpUseAsciiUploadLineEndingTests`, `RtspUseAsciiUploadLineEndingTests` (both platform branches).
 
+Not yet pushed to `work/dark-factory` (2027-01-01): the commit is on `lane-work/lane-2`. Done locally: `-warnaserror` builds and fast tests of the four UnitTests projects (Smtp 571, Imap 706, Rtsp 497, Tftp 351 passed, 0 failed), `dotnet format --verify-no-changes` on all eight projects, quality gates of Tftp (0 failing members). The gate results for Smtp, Imap and Rtsp were cut off from the local output, and CI run 53198975506 (`lane-check/lane-2`) was still queued after 2 hours. Next: when that run passes, or a new `Test-LaneOnGitHub.ps1` run does, rebase and push.
+
 ## Log
 
 - 2027-01-01: Created.
