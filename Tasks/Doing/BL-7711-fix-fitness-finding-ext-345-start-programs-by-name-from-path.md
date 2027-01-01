@@ -23,7 +23,7 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0647.md (commit d
 ## Acceptance criteria
 
 - [x] A focused unit test reproduces the finding, failing without the fix and passing with it.
-- [ ] The report acceptance check is met: no planted file runs, a name only in the current directory ends with exit 7, a name on PATH runs from its full path.
+- [x] The report acceptance check is met: no planted file runs, a name only in the current directory ends with exit 7, a name on PATH runs from its full path.
 - [x] Every other place Curl starts a program by name was checked for the same lookup, and the Notes name each one.
 
 ## Notes
