@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Http, Transfer/Core]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7699 — Re-measure Surl port entries 35 to 39 against curl 8.24.0 and fix what differs
 
@@ -50,3 +50,4 @@ Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the f
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: ebd72390 24a62064.
+- 2027-01-01: Doing -> Done. Measured, no entry differs, no code changed; covered by green CI run 53177861323.
