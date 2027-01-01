@@ -201,9 +201,9 @@ public sealed class Cgr175Tests
         (int exitCode, string stdout, _, List<long> sent) = await RunAsync(
             "-w", "%{conn_id} %{xfer_id} %{exitcode}\n", "-F", "f=@nofile.txt", "http://127.0.0.1:22000/a");
 
-        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(25, exitCode);
         Assert.IsEmpty(sent);
-        Assert.AreEqual("-1 -1 26\n", stdout.ReplaceLineEndings("\n"));
+        Assert.AreEqual("-1 -1 25\n", stdout.ReplaceLineEndings("\n"));
     }
 
     [TestMethod]
@@ -213,9 +213,9 @@ public sealed class Cgr175Tests
             "-w", "%{conn_id} %{xfer_id} %{exitcode}\n", "-F", "f=@nofile.txt", "http://127.0.0.1:22000/a",
             "--next", "-w", "%{conn_id} %{xfer_id} %{exitcode}\n", "http://127.0.0.1:22000/b");
 
-        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(25, exitCode);
         Assert.IsEmpty(sent);
-        Assert.AreEqual("-1 -1 26\n", stdout.ReplaceLineEndings("\n"));
+        Assert.AreEqual("-1 -1 25\n", stdout.ReplaceLineEndings("\n"));
     }
 
     private async Task<(int ExitCode, string Stdout, string Stderr, List<long> Sent)> RunAsync(params string[] form)

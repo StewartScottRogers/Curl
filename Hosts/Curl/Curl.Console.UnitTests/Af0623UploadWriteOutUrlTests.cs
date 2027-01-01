@@ -119,7 +119,7 @@ public sealed class Af0623UploadWriteOutUrlTests
 
         int exitCode = await RunAsync(["-s", "-o", "out", "-w", "[%{url_effective}]", .. arguments]);
 
-        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(arguments[0] == "-F" ? 25 : 26, exitCode);
         Assert.AreEqual(expected, StandardOutput);
     }
 

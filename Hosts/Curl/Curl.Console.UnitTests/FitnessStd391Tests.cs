@@ -22,7 +22,7 @@ public sealed class FitnessStd391Tests
 
     [TestMethod]
     [DataRow(new[] { "-T", "nofile.txt", "http://h/echo/" }, "GET/26")]
-    [DataRow(new[] { "-F", "f=@nofile.txt", "http://h/echo/" }, "GET/26")]
+    [DataRow(new[] { "-F", "f=@nofile.txt", "http://h/echo/" }, "GET/25")]
     [DataRow(new[] { "-T", "nofile.txt", "-X", "FOO", "http://h/echo/" }, "FOO/26")]
     [DataRow(new[] { "-T", "sub/f.txt", "http://a b/" }, "GET/3")]
     [DataRow(new[] { "-T", "sub/f.txt", "-X", "FOO", "http://a b/" }, "GET/3")]

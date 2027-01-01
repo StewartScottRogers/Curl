@@ -25,7 +25,7 @@ public sealed class FitnessStd417Tests
     [DataRow("smtp://h/h", new[] { "-F", "a=b" }, false, "POST/7")]
     [DataRow("smtp://h/h", new[] { "-T", "sub/f.txt" }, false, "PUT/7")]
     [DataRow("smtp://h/h", new[] { "-T", "nofile.txt" }, false, "GET/26")]
-    [DataRow("smtp://h/h", new[] { "-F", "=<nofile.txt" }, false, "GET/26")]
+    [DataRow("smtp://h/h", new[] { "-F", "=<nofile.txt" }, false, "GET/25")]
     public async Task RunAsync_MailTransferWhoseReportNamesNoMethod_PrintsTheMethodTheOptionsGive(
         string url,
         string[] options,

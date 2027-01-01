@@ -591,6 +591,9 @@ internal sealed partial class CurlCommandRunner(
     private static readonly TransferResult CannotOpenUploadFileFailure =
         TransferResult.Failure(CurlExitCode.ReadError, MultipartFormBodyBuilder.OpenFailedMessage);
 
+    private static readonly TransferResult CannotOpenFormFileFailure =
+        TransferResult.Failure(CurlExitCode.UploadFailed, MultipartFormBodyBuilder.OpenFailedMessage);
+
     /// <summary>
     /// Standard output, deferring a write failure as curl's stdio buffer does and recording
     /// it for the current transfer: every transfer's without <c>-Z</c>, and a <c>--trace -</c>
@@ -931,6 +934,7 @@ internal sealed partial class CurlCommandRunner(
     {
         CannotOpenForResumeFailure,
         CannotOpenUploadFileFailure,
+        CannotOpenFormFileFailure,
         CannotOpenHeaderFileFailure,
         CannotCreateDirectoryFailure,
         CannotCreateEtagDirectoryFailure,

@@ -201,6 +201,6 @@ internal sealed partial class CurlCommandRunner
         }
 
         NoteUploadFileCouldNotBeOpened(Running, options, transfer);
-        return CannotOpenUploadFileFailure;
+        return CannotOpenFormFileFailure;
     }
 }

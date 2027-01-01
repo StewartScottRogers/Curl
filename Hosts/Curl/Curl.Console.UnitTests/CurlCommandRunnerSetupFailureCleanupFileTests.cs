@@ -38,7 +38,7 @@ public sealed class CurlCommandRunnerSetupFailureCleanupFileTests
     }
 
     [TestMethod]
-    [DataRow(new[] { "-F", "f=@nofile.txt", Url }, 26, DisplayName = "-F missing file")]
+    [DataRow(new[] { "-F", "f=@nofile.txt", Url }, 25, DisplayName = "-F missing file")]
     [DataRow(new[] { "-Z", "-F", "f=@nofile.txt", Url }, 26, DisplayName = "-Z -F missing file")]
     [DataRow(new[] { "-D", "nodir/x", Url }, 23, DisplayName = "-D file that cannot be opened")]
     [DataRow(new[] { "-g", "http://[bad/" }, 3, DisplayName = "URL curl cannot parse")]

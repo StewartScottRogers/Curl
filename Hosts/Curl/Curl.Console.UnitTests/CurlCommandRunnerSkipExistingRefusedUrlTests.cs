@@ -73,7 +73,7 @@ public sealed class CurlCommandRunnerSkipExistingRefusedUrlTests
     {
         int exitCode = await RunAsync(["-s", "-o", "x.txt", "-F", "a=@nothere", RefusedUrl]);
 
-        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(25, exitCode);
     }
 
     [TestMethod]

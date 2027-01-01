@@ -80,7 +80,7 @@ public sealed class AeadChaCha20Poly1305 : IDisposable
         try
         {
             ComputeTag(nonce, associatedData, ciphertext, expectedTag);
-            if (!CryptographicOperations.FixedTimeEquals(expectedTag, tag))
+            if (!expectedTag.SequenceEqual(tag))
             {
                 CryptographicOperations.ZeroMemory(plaintext);
                 return false;

@@ -410,7 +410,7 @@
     finished), the last tool step and when the task started. It is rewritten on every phase
     change, on each new tool step and at least every 60 seconds during a run or a wait,
     through a temporary file and a rename, so a reader never sees half of one. Lanes never
-    push it. Every -HeartbeatMinutes (default 3; 0 turns publishing off) the coordinator
+    push it. Every -HeartbeatMinutes (default 5; 0 turns publishing off) the coordinator
     merges the shift's heartbeat files into one status.json, sorted by lane, and
     force-pushes it to the board branch as a single parentless commit built with plumbing
     (hash-object, mktree, commit-tree), so its checkout's working tree and index never

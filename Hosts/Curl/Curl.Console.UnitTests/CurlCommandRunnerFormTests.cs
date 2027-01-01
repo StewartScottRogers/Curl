@@ -147,22 +147,22 @@ public sealed class CurlCommandRunnerFormTests
     }
 
     [TestMethod]
-    public async Task RunAsync_FormFileThatCannotBeOpened_Exits26WithoutConnecting()
+    public async Task RunAsync_FormFileThatCannotBeOpened_Exits25WithoutConnecting()
     {
         files.UnreadablePaths.Add("nope.txt");
         Diagnostics.Arrange("unreadable path", "nope.txt");
 
         int exitCode = await RunAsync("-F", "a=b", "-F", "f=@nope.txt", Url);
 
-        Diagnostics.Assert("exit code", 26, exitCode);
+        Diagnostics.Assert("exit code", 25, exitCode);
         Diagnostics.Assert(
             "stderr",
-            $"curl: (26) {MultipartFormBodyBuilder.OpenFailedMessage}\n",
+            $"curl: (25) {MultipartFormBodyBuilder.OpenFailedMessage}\n",
             Lf(Encoding.UTF8.GetString(standardError.ToArray())));
         Diagnostics.Assert("requests sent", 0, server.Targets.Count);
-        Assert.AreEqual(26, exitCode);
+        Assert.AreEqual(25, exitCode);
         Assert.AreEqual(
-            $"curl: (26) {MultipartFormBodyBuilder.OpenFailedMessage}{Environment.NewLine}",
+            $"curl: (25) {MultipartFormBodyBuilder.OpenFailedMessage}{Environment.NewLine}",
             Encoding.UTF8.GetString(standardError.ToArray()));
         Assert.IsEmpty(server.Targets);
     }

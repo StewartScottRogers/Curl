@@ -38,7 +38,7 @@ public sealed class TraceFileOpenedOnFirstWriteStreamTests
                 formBodyBuilder: new MultipartFormBodyBuilder(files, Encoding.UTF8, () => "B", standardInput: null))
             .RunAsync(["-sS", trace, "tr.txt", option, value, "http://127.0.0.1:24000/echo/"]);
 
-        Assert.AreEqual((int)CurlExitCode.ReadError, exitCode);
+        Assert.AreEqual((int)(option == "-F" ? CurlExitCode.UploadFailed : CurlExitCode.ReadError), exitCode);
         Assert.IsFalse(files.Written.ContainsKey("tr.txt"));
     }
 

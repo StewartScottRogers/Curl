@@ -418,7 +418,7 @@ public sealed class TelnetProtocolHandlerTests
     }
 
     [TestMethod]
-    public async Task ExecuteAsync_SubnegotiationInterruptedByACommand_ExitsWith56()
+    public async Task ExecuteAsync_SubnegotiationInterruptedByACommand_ExitsWith55()
     {
         Exchange exchange = await RunAsync([], Read("61 FF FA 05 01 FF FB 01 62"));
 
