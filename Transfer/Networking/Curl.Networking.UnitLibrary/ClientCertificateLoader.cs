@@ -687,7 +687,7 @@ internal static class ClientCertificateLoader
         var (certificate, failure) = ImportedPkcs12Key(() => X509CertificateLoader.LoadPkcs12(contents, null, Pkcs12KeyStorage));
         if (certificate is null)
         {
-            return (null, failure);
+            return WithEcKeyTheSystemRefused(certificates, contents, securityLevel, (null, failure));
         }
 
         if (!certificate.HasPrivateKey || !IsKeyOfItsCertificate(certificate))
@@ -756,11 +756,63 @@ internal static class ClientCertificateLoader
     private static (X509Certificate2? Certificate, ConnectResult? Failure) WithHandBuiltPkcs12Key(
         X509Certificate2Collection certificates,
         byte[] privateKeyInfo,
-        int securityLevel)
+        int securityLevel) =>
+        WithSigningKey(
+            certificates,
+            certificate => HandBuiltSigningKeyFor(certificate, privateKeyInfo),
+            securityLevel,
+            Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing));
+
+    /// <summary>
+    /// macOS imports no key for a certificate whose public key spells out its curve's parameters, so an EC key the system refuses
+    /// is kept here and signed with, as a key <see cref="HandBuiltPrivateKeyReader" /> reads is (BL-7693).
+    /// </summary>
+    /// <param name="certificates">The file's certificates, without their keys.</param>
+    /// <param name="contents">The decrypted file.</param>
+    /// <param name="securityLevel">The level the certificate's key must reach.</param>
+    /// <param name="refusal">The failure of the system's import.</param>
+    /// <returns>The certificate with its key, or <paramref name="refusal" /> when no certificate's EC key is the file's first.</returns>
+    internal static (X509Certificate2? Certificate, ConnectResult? Failure) WithEcKeyTheSystemRefused(
+        X509Certificate2Collection certificates,
+        byte[] contents,
+        int securityLevel,
+        (X509Certificate2? Certificate, ConnectResult? Failure) refusal) =>
+        Pkcs12FirstPrivateKey.Read(contents, string.Empty) is { } privateKeyInfo && EcKeyOf(privateKeyInfo) is { } key
+            ? WithSigningKey(certificates, certificate => IsPublicKeyOf(certificate, key) ? new EcdsaTlsSigningKey(key) : null, securityLevel, refusal)
+            : refusal;
+
+    private static ECDsa? EcKeyOf(byte[] privateKeyInfo)
+    {
+        var key = ECDsa.Create();
+        try
+        {
+            key.ImportPkcs8PrivateKey(privateKeyInfo, out _);
+            return key;
+        }
+        catch (CryptographicException)
+        {
+            key.Dispose();
+            return null;
+        }
+    }
+
+    // The certificate's public key is the key's point, uncompressed.
+    private static bool IsPublicKeyOf(X509Certificate2 certificate, ECDsa key)
+    {
+        var point = key.ExportParameters(includePrivateParameters: false).Q;
+        return certificate.PublicKey.EncodedKeyValue.RawData.AsSpan().SequenceEqual((byte[])[4, .. point.X!, .. point.Y!]);
+    }
+
+    // The first certificate a signing key is given for, carrying the others.
+    private static (X509Certificate2? Certificate, ConnectResult? Failure) WithSigningKey(
+        X509Certificate2Collection certificates,
+        Func<X509Certificate2, TlsSigningKey?> signingKeyFor,
+        int securityLevel,
+        (X509Certificate2? Certificate, ConnectResult? Failure) noneFits)
     {
         foreach (var certificate in certificates)
         {
-            if (HandBuiltSigningKeyFor(certificate, privateKeyInfo) is { } signingKey)
+            if (signingKeyFor(certificate) is { } signingKey)
             {
                 byte[][] further = CertificatesBeside(certificate, certificates);
                 return CertificateSecurityLevel.OfKey(certificate) < securityLevel
@@ -769,7 +821,7 @@ internal static class ClientCertificateLoader
             }
         }
 
-        return Failed(TlsFailureMessages.OpenSslPkcs12ClientCertificateMissing);
+        return noneFits;
     }
 
     private static TlsSigningKey? HandBuiltSigningKeyFor(X509Certificate2 certificate, byte[] privateKeyInfo)

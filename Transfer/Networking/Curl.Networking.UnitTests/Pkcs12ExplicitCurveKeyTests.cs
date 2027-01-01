@@ -113,7 +113,63 @@ public sealed class Pkcs12ExplicitCurveKeyTests
         }
     }
 
+    // macOS imports no key for these certificates, so Curl keeps the key and signs with it itself (BL-7693).
     [TestMethod]
+    [OSCondition(OperatingSystems.OSX)]
+    [DataRow(P256)]
+    [DataRow(P384)]
+    [DataRow(P521)]
+    public void TheKey_OnMacOs_IsKeptToSignWith(string file)
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "client.p12");
+        File.WriteAllBytes(path, Convert.FromBase64String(file));
+
+        var (loaded, failure) = ClientCertificateLoader.LoadAsOpenSslBuild(path, "secret", null, "P12", null);
+
+        TestDiagnostics.For(TestContext).Act("failure", failure?.ErrorMessage);
+        Assert.IsNull(failure, failure?.ErrorMessage);
+        using (loaded)
+        {
+            Assert.IsInstanceOfType<HandBuiltKeyCertificate>(loaded);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(true, true)]
+    [DataRow(false, false)]
+    public void WithEcKeyTheSystemRefused_AnEcKey_IsKeptOnlyForItsOwnCertificate(bool isTheKeysOwn, bool isKept)
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=client", isTheKeysOwn ? key : other, HashAlgorithmName.SHA256);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+
+        var (loaded, failure) = ClientCertificateLoader.WithEcKeyTheSystemRefused([certificate], FileHolding(key), 0, (null, null));
+
+        TestDiagnostics.For(TestContext).Assert("key kept", isKept, loaded is HandBuiltKeyCertificate);
+        Assert.AreEqual(isKept, loaded is HandBuiltKeyCertificate);
+        Assert.IsNull(failure);
+        loaded?.Dispose();
+    }
+
+    [TestMethod]
+    public void WithEcKeyTheSystemRefused_AKeyThatIsNoEcKey_LeavesTheRefusal()
+    {
+        using var key = RSA.Create(2048);
+
+        var (loaded, failure) = ClientCertificateLoader.WithEcKeyTheSystemRefused([], FileHolding(key), 0, (null, null));
+
+        TestDiagnostics.For(TestContext).Assert("certificate", null, loaded);
+        Assert.IsNull(loaded);
+        Assert.IsNull(failure);
+    }
+
+    // A decrypted PKCS#12 file holding the key alone.
+    private static byte[] FileHolding(AsymmetricAlgorithm key) => FileOf(Safe(KeyBag(key.ExportPkcs8PrivateKey())));
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)]
     [DataRow(P256)]
     [DataRow(P384)]
     [DataRow(P521)]
