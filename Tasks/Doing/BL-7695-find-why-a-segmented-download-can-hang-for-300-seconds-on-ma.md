@@ -22,10 +22,28 @@ Reported by the Surly Cookbook Author on 2027-01-01 (message 20270101T074450Z), 
 
 ## Acceptance criteria
 
-- [ ] The Notes say which code path could hang, or what was ruled out and how.
-- [ ] A unit test fails without the fix and passes with it, or the Notes say why no defect in Curl was found.
+- [x] The Notes say which code path could hang, or what was ruled out and how.
+- [x] A unit test fails without the fix and passes with it, or the Notes say why no defect in Curl was found.
 
 ## Notes
+
+- Fix: commit "fix(api): BL-7695 run a transfer's callbacks where they are raised", ADR-2046. Changed
+  `Hosts/Api` and `Transfer/Engine`.
+- Path: `Curl.Api` drives transfers on one multi handle, so a transfer thread raising a callback (its progress
+  callback is always set) blocked a thread pool thread until the driver loop, which needs a pool thread, ran it,
+  some while holding `CallbackTransferProgress`'s lock. `--segments` runs several such transfers at once.
+  With 3 processors on a 100% loaded Windows machine one hop waited up to 4.5 s.
+- Not proven: that this is Surly's 300 s hang. No permanent deadlock was found by reading, and the stalls seen
+  here all ended. The loaded machine also stalled where Curl queues no callback (31 s in
+  `SurlServer.StartAsync`; 46 s in `CurlClient.Create` after the fix), so before and after times prove nothing.
+- Ruled out by reading: a lost wake-up in `MultiTransferDriver` (each wait lasts at most 1 s) and in
+  `ResponseBodyBuffer`.
+- Surly's log: the `sample` output in run 52435379038 is cut by `verify.py`'s `STUCK_MAX` (4000 characters)
+  and shows only one process, the `dotnet run` host, so the program's own stacks were never seen.
+- Test seen failing without the fix (30 s timeout):
+  `PerformAsync_CallbacksRunWhereRaised_WriteFromAnotherThreadWaitsForNoFurtherPerform`.
+- GitHub check run 53116655457: Windows and Linux jobs and all four quality gates passed; the two macOS jobs
+  still queued were cancelled at the coordinator's instruction.
 
 ## Log
 
