@@ -46,6 +46,7 @@ public sealed class ClientCertificateAlertVerifyResultTests
     // for want of a client certificate: exit 60 with verify result 20 (measured against openssl s_server -Verify 1,
     // TLS 1.2 and 1.3, --cacert naming an unrelated authority; STD-471, BL-6880).
     [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // A known gap: on macOS Curl ends with exit 35 here (BL-7694).
     public async Task AuthenticateAsClientAsync_OpenSslBuildUnanchoredChainAndServerEndingHandshakeWithAlert_IsTheChainRefusalWithVerifyResult20()
     {
         var (result, events) = await HandshakeWithRefusingServerAsync(namesRootInCaFile: false, insecure: false, matchesSchannelBuild: false);

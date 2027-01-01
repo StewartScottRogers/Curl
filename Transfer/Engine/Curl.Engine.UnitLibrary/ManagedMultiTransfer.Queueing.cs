@@ -140,6 +140,7 @@ internal sealed partial class ManagedMultiTransfer
 
         entry.SocketWait?.StopGating();
         entry.Cancellation.Cancel();
+        (entry.Transfer.PerformingTransfer as ManagedEasyTransfer)?.KeepRemovedPerform(this, entry.Perform);
         entries.Remove(entry);
         messages.RemoveAll(message => message.Transfer == entry.Transfer);
         owners.TryRemove(entry.Transfer, out _);

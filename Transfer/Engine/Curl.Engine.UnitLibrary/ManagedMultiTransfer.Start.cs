@@ -20,6 +20,7 @@ internal sealed partial class ManagedMultiTransfer
         entry.Multiplexed = IsMultiplexed(entry.Transfer, entry.Origin);
         await CloseIdleConnectionsForRoomAsync(entry.Transfer).ConfigureAwait(false);
         PerformingHandle.Value = this;
+        callbackQueue.RunsWhereRaised = Options.CallbacksRunWhereRaised;
         TransferCallbackMarshal callbacks = new(callbackQueue, entry.Cancellation.Token);
         if (entry.Transfer.PerformingTransfer is ManagedEasyTransfer easy)
         {

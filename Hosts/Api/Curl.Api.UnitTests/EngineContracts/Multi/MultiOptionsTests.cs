@@ -35,6 +35,7 @@ public sealed class MultiOptionsTests
         Assert.IsNull(Defaults.Timer);
         Assert.IsNull(Defaults.Push);
         Assert.IsNull(Defaults.Notify);
+        Assert.IsFalse(Defaults.CallbacksRunWhereRaised);
     }
 
     [TestMethod]
@@ -63,6 +64,7 @@ public sealed class MultiOptionsTests
             Timer = timer,
             Push = push,
             Notify = notify,
+            CallbacksRunWhereRaised = true,
         };
 
         Assert.AreEqual(8, options.MaxConnects);
@@ -75,5 +77,6 @@ public sealed class MultiOptionsTests
         Assert.AreSame(timer, options.Timer);
         Assert.AreSame(push, options.Push);
         Assert.AreSame(notify, options.Notify);
+        Assert.IsTrue(options.CallbacksRunWhereRaised);
     }
 }

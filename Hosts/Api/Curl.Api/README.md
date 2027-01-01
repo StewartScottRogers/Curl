@@ -349,7 +349,7 @@ catch (CurlException failure)
 
 Set `CurlRequest.Progress` to an `IProgress<CurlTransferProgress>`. Each report carries the
 download and upload totals and counts so far, the speeds and a `CurlTransferPhase`
-(`Connecting`, `Uploading` or `Downloading`), and arrives on the engine's thread, so `Progress<T>`
+(`Connecting`, `Uploading` or `Downloading`), and arrives on one of the engine's threads, so `Progress<T>`
 is the usual way to hop to your own context. A sink that throws aborts the transfer with a
 `CurlException`.
 

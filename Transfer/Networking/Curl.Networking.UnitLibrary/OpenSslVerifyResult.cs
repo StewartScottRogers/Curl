@@ -138,7 +138,7 @@ internal static class OpenSslVerifyResult
         }
 
         var status = StatusOf(chain);
-        var certificates = CertificatesOf(chain);
+        var certificates = PathOf(chain);
         return OfChainStatus(status, chain.ChainElements.Count, IsAnyNotYetValid(certificates, now), ExceedsAPathLength(certificates));
     }
 
@@ -158,6 +158,11 @@ internal static class OpenSslVerifyResult
         foreach (var chainStatus in chain.ChainStatus)
         {
             status |= chainStatus.Status;
+        }
+
+        if ((status & X509ChainStatusFlags.PartialChain) != 0 && OmittedOutOfDateIssuers(chain).Length > 0)
+        {
+            return (status & ~X509ChainStatusFlags.PartialChain) | X509ChainStatusFlags.NotTimeValid;
         }
 
         var isPartialAtListedCertificate =
@@ -192,8 +197,55 @@ internal static class OpenSslVerifyResult
         var moment = chain.ChainPolicy.VerificationTime.ToUniversalTime();
         return CertificatesOf(chain)
             .Take(ServerCertificateVerification.AnchorIndexOf(chain) + 1)
-            .Any(certificate => certificate.NotBefore.ToUniversalTime() > moment || certificate.NotAfter.ToUniversalTime() < moment);
+            .Any(certificate => IsOutOfDate(certificate, moment));
     }
+
+    /// <summary>
+    /// The certificates a platform chain engine left off the top of a partial chain, up to the lowest one the trust store
+    /// lists, when one of them is out of date. macOS leaves an expired issuer out, where OpenSSL builds through it and
+    /// refuses it for its dates (BL-7693).
+    /// </summary>
+    /// <param name="chain">A built chain.</param>
+    /// <returns>
+    /// The left-out certificates, the lowest first; empty when the issuers found end at no listed certificate, or all are in date.
+    /// </returns>
+    internal static X509Certificate2[] OmittedOutOfDateIssuers(X509Chain chain)
+    {
+        var listed = chain.ChainPolicy.CustomTrustStore;
+        var candidates = listed.Concat(chain.ChainPolicy.ExtraStore).ToArray();
+        var path = CertificatesOf(chain).ToList();
+        var built = path.Count;
+        while (path.Count > 0 && IssuerOutside(path, candidates) is { } issuer)
+        {
+            path.Add(issuer);
+            if (listed.Any(certificate => IsSame(certificate, issuer)))
+            {
+                var omitted = path.Skip(built).ToArray();
+                var moment = chain.ChainPolicy.VerificationTime.ToUniversalTime();
+                return omitted.Any(certificate => IsOutOfDate(certificate, moment)) ? omitted : [];
+            }
+        }
+
+        return [];
+    }
+
+    /// <summary>A chain's certificates with any out-of-date issuers the engine left out, the server's own first.</summary>
+    /// <param name="chain">The chain.</param>
+    /// <returns>Its certificates.</returns>
+    internal static X509Certificate2[] PathOf(X509Chain chain) =>
+        [.. CertificatesOf(chain), .. OmittedOutOfDateIssuers(chain)];
+
+    // The certificate whose subject is the issuer of the path's last one, and which the path does not hold yet.
+    private static X509Certificate2? IssuerOutside(List<X509Certificate2> path, X509Certificate2[] candidates) =>
+        Array.Find(candidates, candidate =>
+            candidate.SubjectName.RawData.AsSpan().SequenceEqual(path[^1].IssuerName.RawData)
+            && !path.Exists(held => IsSame(held, candidate)));
+
+    private static bool IsSame(X509Certificate2 first, X509Certificate2 second) =>
+        first.RawDataMemory.Span.SequenceEqual(second.RawDataMemory.Span);
+
+    private static bool IsOutOfDate(X509Certificate2 certificate, DateTime moment) =>
+        certificate.NotBefore.ToUniversalTime() > moment || certificate.NotAfter.ToUniversalTime() < moment;
 
     /// <summary>
     /// OpenSSL stops at the first name it refuses, but a platform chain engine keeps no order among the

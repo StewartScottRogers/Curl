@@ -5,6 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
 using Curl.Protocol.Abstractions;
+using Curl.Testing;
 
 namespace Curl.Networking;
 
@@ -24,6 +25,8 @@ public sealed class FitnessStd551Tests
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
 
     private string _directory = null!;
+
+    public TestContext TestContext { get; set; } = null!;
 
     [TestInitialize]
     public void CreateDirectory()
@@ -175,6 +178,64 @@ public sealed class FitnessStd551Tests
         Assert.AreEqual((CurlExitCode.PeerFailedVerification, "SSL certificate problem: " + expectedReason), failure);
     }
 
+    // The intermediate joins the trust store only after the build, so the chain is short of it on every platform, as macOS
+    // builds it when the intermediate has expired (BL-7693).
+    [TestMethod]
+    [DataRow(-30, -2, 10L)]
+    [DataRow(2, 30, 9L)]
+    [DataRow(-30, 30, 20L)]
+    public void Of_ChainShortOfAListedIntermediate_JudgesTheIntermediatesDates(int notBeforeDays, int notAfterDays, long expectedResult)
+    {
+        using var root = Authority("CN=STD551 Omitted Root", null, -60, 60);
+        using var intermediate = Authority("CN=STD551 Omitted Intermediate", root, notBeforeDays, notAfterDays);
+        using var leaf = Leaf(intermediate, -1, 1);
+        using var chain = ChainShortOfItsIssuers(leaf);
+        chain.ChainPolicy.CustomTrustStore.Add(intermediate);
+
+        var observed = OpenSslVerifyResult.Of(SslPolicyErrors.RemoteCertificateChainErrors, chain, Now);
+
+        TestDiagnostics.For(TestContext).Assert("verify result", expectedResult, observed);
+        Assert.AreEqual(expectedResult, observed);
+    }
+
+    [TestMethod]
+    public void OmittedOutOfDateIssuers_IssuersThatEndAtNoListedCertificate_AreNone()
+    {
+        using var root = Authority("CN=STD551 Unlisted Root", null, -60, 60);
+        using var intermediate = Authority("CN=STD551 Unlisted Intermediate", root, -30, -2);
+        using var leaf = Leaf(intermediate, -1, 1);
+        using var chain = ChainShortOfItsIssuers(leaf);
+        chain.ChainPolicy.ExtraStore.Add(intermediate);
+
+        var omitted = OpenSslVerifyResult.OmittedOutOfDateIssuers(chain);
+
+        TestDiagnostics.For(TestContext).Assert("omitted", 0, omitted.Length);
+        Assert.IsEmpty(omitted);
+    }
+
+    [TestMethod]
+    public void OmittedOutOfDateIssuers_ChainThatWasNeverBuilt_AreNone()
+    {
+        using var chain = new X509Chain();
+
+        var omitted = OpenSslVerifyResult.OmittedOutOfDateIssuers(chain);
+
+        TestDiagnostics.For(TestContext).Assert("omitted", 0, omitted.Length);
+        Assert.IsEmpty(omitted);
+    }
+
+    // A chain built with neither store holding an issuer, as it stands before one is added.
+    private static X509Chain ChainShortOfItsIssuers(X509Certificate2 leaf)
+    {
+        var chain = new X509Chain();
+        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        chain.ChainPolicy.DisableCertificateDownloads = true;
+        chain.ChainPolicy.VerificationTime = Now.LocalDateTime;
+        chain.Build(leaf);
+        return chain;
+    }
+
     private (PeerVerification Observed, (CurlExitCode ExitCode, string Message)? Failure) Judge(
         X509Certificate2[] listed,
         X509Certificate2[] sent,
@@ -197,6 +258,9 @@ public sealed class FitnessStd551Tests
         chain.ChainPolicy.VerificationTime = Now.AddDays(-builtDaysAgo).LocalDateTime;
         chain.Build(sent[0]);
         chain.ChainPolicy.VerificationTime = Now.LocalDateTime;
+        TestDiagnostics.For(TestContext).Act(
+            "chain",
+            string.Join("; ", chain.ChainElements.Select(element => element.Certificate.Subject + " " + string.Join('+', element.ChainElementStatus.Select(status => status.Status)))));
         return verification.Judge(
             errors,
             chain,

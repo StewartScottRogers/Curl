@@ -80,9 +80,36 @@ internal sealed partial class ManagedEasyTransfer
     /// <returns><see cref="CurlCode.Ok" />.</returns>
     public ValueTask<CurlCode> UpkeepAsync(CancellationToken cancellationToken) => ValueTask.FromResult(CurlCode.Ok);
 
+    private ManagedMultiTransfer? removedFrom;
+
+    private Task removedPerform = Task.CompletedTask;
+
+    /// <summary>
+    /// Keeps the perform <paramref name="multi" /> cancelled when it removed the handle, for <see cref="DisposeAsync" />
+    /// to wait on: <c>curl_multi_remove_handle</c> is done with the transfer's connection when it returns, and this
+    /// engine's cancelled perform may still be closing it, or returning it to the pool, on another thread (BL-7698).
+    /// </summary>
+    /// <param name="multi">The multi handle that removed this one.</param>
+    /// <param name="perform">The cancelled perform, or <see langword="null" /> when it never started.</param>
+    internal void KeepRemovedPerform(ManagedMultiTransfer multi, Task? perform)
+    {
+        removedFrom = multi;
+        removedPerform = perform ?? Task.CompletedTask;
+    }
+
+    // Not from inside one of that multi handle's transfers, where the perform waited for may be the one calling.
+    private async Task RemovedPerformToEndAsync()
+    {
+        if (removedFrom is { IsInTransferCallback: false })
+        {
+            await removedPerform.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
     /// <summary>
     /// <c>curl_easy_cleanup</c>: removes the handle from the multi handle it is still in, cancelling its perform, as
-    /// libcurl's <c>curl_easy_cleanup</c> calls <c>curl_multi_remove_handle</c> (upstream test753, BL-2636), hands the HSTS
+    /// libcurl's <c>curl_easy_cleanup</c> calls <c>curl_multi_remove_handle</c> (upstream test753, BL-2636), waits for a
+    /// perform a removal cancelled to end (<see cref="KeepRemovedPerform" />), hands the HSTS
     /// cache to <c>CURLOPT_HSTSWRITEFUNCTION</c> (<see cref="SaveHstsToCallback" />),
     /// writes the handle's alt-svc cache to its <c>CURLOPT_ALTSVC</c> file (<see cref="SaveAltSvcAsync" />) and the cookies of the last HTTP perform to its
     /// <c>CURLOPT_COOKIEJAR</c> file (<see cref="SaveCookieJarAsync" />),
@@ -100,6 +127,7 @@ internal sealed partial class ManagedEasyTransfer
             _ = multi.Remove(this);
         }
 
+        await RemovedPerformToEndAsync().ConfigureAwait(false);
         SaveHstsToCallback();
         await SaveAltSvcAsync().ConfigureAwait(false);
         await SaveCookieJarAsync().ConfigureAwait(false);

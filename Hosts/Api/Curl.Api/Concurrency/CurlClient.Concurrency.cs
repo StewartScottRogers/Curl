@@ -22,6 +22,7 @@ public sealed partial class CurlClient
         {
             MaxTotalConnections = Options.MaxConnections,
             MaxHostConnections = Options.MaxConnectionsPerHost,
+            CallbacksRunWhereRaised = true,
         };
         return multi;
     }

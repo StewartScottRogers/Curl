@@ -25,6 +25,14 @@ public sealed record MultiOptions
     /// <summary><c>CURLMOPT_NETWORK_CHANGED</c>: what to clear because the network changed. Default <see cref="CurlNetworkChange.None"/>.</summary>
     public CurlNetworkChange NetworkChanged { get; init; }
 
+    /// <summary>
+    /// Not a <c>CURLMOPT_</c> option. Whether a transfer's callback runs at once on the thread that raises it, one callback
+    /// at a time across the handle, instead of waiting for the next perform to run it on the performing thread.
+    /// <c>Curl.Api</c> sets it so that no thread pool thread blocks waiting for its driver loop (ADR-2046).
+    /// Default <see langword="false"/>, libcurl's behaviour.
+    /// </summary>
+    public bool CallbacksRunWhereRaised { get; init; }
+
     /// <summary><c>CURLMOPT_SOCKETFUNCTION</c>: the socket callback. Default <see langword="null"/>.</summary>
     public MultiSocketCallback? Socket { get; init; }
 

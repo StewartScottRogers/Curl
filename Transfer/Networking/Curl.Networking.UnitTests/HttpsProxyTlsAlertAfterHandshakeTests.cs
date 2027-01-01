@@ -17,8 +17,15 @@ public sealed class HttpsProxyTlsAlertAfterHandshakeTests
 
     [TestMethod]
     [DataRow(SslProtocolOfTheTunnel.Tls12, DecryptFailure)]
-    [DataRow(SslProtocolOfTheTunnel.Tls13, FitnessStd253Tests.UntrustedRootReadText)]
-    public async Task ReadAsync_RefusalAlertInsideATunnel_IsTheStatusHoweverTheTunnelEnds(SslProtocolOfTheTunnel protocol, string expected)
+    public Task ReadAsync_RefusalAlertInsideATunnel_IsTheStatusHoweverTheTunnelEnds(SslProtocolOfTheTunnel protocol, string expected) =>
+        AssertTunnelAlertStatusAsync(protocol, expected);
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // The SslStream test server cannot speak TLS 1.3 on macOS (BL-1176).
+    public Task ReadAsync_RefusalAlertInsideATls13Tunnel_IsTheStatusHoweverTheTunnelEnds() =>
+        AssertTunnelAlertStatusAsync(SslProtocolOfTheTunnel.Tls13, FitnessStd253Tests.UntrustedRootReadText);
+
+    private static async Task AssertTunnelAlertStatusAsync(SslProtocolOfTheTunnel protocol, string expected)
     {
         await using var scenario = await FitnessStd253Tests.AlertScenario.ConnectAsync(new ResetTunnel(), peerVerified: true, overTls12: protocol == SslProtocolOfTheTunnel.Tls12);
 
