@@ -30,3 +30,4 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0811.md (commit c
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
