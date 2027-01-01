@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T0150.md (commit 3
 
 ## Acceptance criteria
 
-- [ ] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test reproduces the finding, failing without the fix and passing with it, or the Notes prove it no longer reproduces.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: `BucketOf` cut the port off the authority and nothing else looked at it. Both handlers now refuse a URL that names a port with exit 3 before connecting (ADR-2048); FitnessExt344Tests in each, and the built curl run end to end. `az` and `abfs` honour a URL port, so they do not have this. Commit: `fix(storage): BL-7704`.
 
 ## Log
 
