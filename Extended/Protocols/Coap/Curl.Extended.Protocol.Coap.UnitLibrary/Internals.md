@@ -25,7 +25,7 @@ registered by one line in `ExtensionCatalogue.cs` and described in `ExtensionDes
 
 `Secure/` (namespace `Curl.Extended.Protocol.Coap.Secure`, ADR-1047) secures `coaps://` (RFC 7252 section 9.1):
 `DtlsDatagramChannel` runs the `Dtls/Handshake` client handshake over the UDP channel (which the handler disposes,
-whether or not the handshake succeeds) and then carries each CoAP datagram as one protected application data record, so `CoapExchange`,
+whether or not the handshake succeeds) within `CoapConnectLimit`, which holds the lookup and the handshake to `--connect-timeout`, 300 seconds by default, and ends them with exit 28 (ADR-2055), and then carries each CoAP datagram as one protected application data record, so `CoapExchange`,
 `Blockwise/` and `Observe/` run over it unchanged.
 
 `Observe/` (namespace `Curl.Extended.Protocol.Coap.Observe`, ADR-1064) observes a resource (RFC 7641):
