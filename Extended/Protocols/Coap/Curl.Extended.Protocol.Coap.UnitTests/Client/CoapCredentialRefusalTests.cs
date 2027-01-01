@@ -1,10 +1,14 @@
 using System.Net;
+using Curl.Extension.Abstractions;
 using Curl.Protocol.Abstractions;
 using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Extended.Protocol.Coap.Client;
 
-/// <summary>Pins that credentials, which CoAP cannot carry, are refused before anything is opened (EXT-351, ADR-2056).</summary>
+/// <summary>
+/// Pins that credentials, which CoAP cannot carry, are refused before anything is opened (EXT-351, ADR-2056), and which request
+/// options the handler understands, so that composition refuses every other.
+/// </summary>
 [TestClass]
 public sealed class CoapCredentialRefusalTests
 {
@@ -26,6 +30,14 @@ public sealed class CoapCredentialRefusalTests
 
         StringAssert.StartsWith(result.ErrorMessage, "coap:// does not support --oauth2-bearer");
         Assert.DoesNotContain("secret", result.ErrorMessage!);
+    }
+
+    [TestMethod]
+    public void UnderstoodRequestOptions_AreTheDataTheUploadAndTheMethod()
+    {
+        var handler = new CoapProtocolHandler(new ScriptedDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "unused")), length => new byte[length], null!);
+
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method, handler.UnderstoodRequestOptions);
     }
 
     private static async Task<TransferResult> RefusedAsync(TransferContext context)
