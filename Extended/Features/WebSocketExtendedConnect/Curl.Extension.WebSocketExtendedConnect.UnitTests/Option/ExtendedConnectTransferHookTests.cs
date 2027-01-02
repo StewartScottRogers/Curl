@@ -116,6 +116,23 @@ public sealed class ExtendedConnectTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_H3OverAUnixSocket_FailsAsHttp3DoesWithoutConnecting()
+    {
+        ScriptedConnector connector = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("wss://example.com/"),
+            Output = new MemoryStream(),
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { OverUnixSocket = true },
+        };
+
+        TransferResult result = await Hook("h3").ExecuteAsync(context, Services(connector), Unreached);
+
+        Assert.AreEqual((CurlExitCode.QuicConnectError, "HTTP/3 cannot be used over UNIX domain sockets"), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_H3ConnectFails_GivesTheConnectorsFailure()
     {
         ScriptedConnector connector = new(multiplexed: MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "no QUIC"));
@@ -198,6 +215,24 @@ public sealed class ExtendedConnectTransferHookTests
         TransferResult result = await Hook(version).ExecuteAsync(Context(url), Services(connector), Unreached);
 
         Assert.AreEqual("closed (\\x1B[31m\\x0Ared)", result.ErrorMessage);
+    }
+
+    // ADR-2064 (BL-7737): the WebSocket is the transfer, so it goes over the transfer's connector (--npipe, --vm-socket),
+    // not the one the hooks' requests to other hosts use.
+    [TestMethod]
+    [DataRow("h2", "ws://example.com/")]
+    [DataRow("h3", "wss://example.com/")]
+    public async Task ExecuteAsync_WithATransferConnector_ConnectsThroughItAlone(string version, string url)
+    {
+        ScriptedConnector requests = new();
+        ScriptedConnector transfer = new(ConnectResult.Failed(CurlExitCode.CouldntConnect, "no pipe"), MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "no pipe"));
+        TransferHookServices services = new(requests, new NoListener()) { TransferConnector = transfer };
+
+        TransferResult result = await Hook(version).ExecuteAsync(Context(url), services, Unreached);
+
+        Assert.AreEqual("no pipe", result.ErrorMessage);
+        Assert.HasCount(1, transfer.Targets);
+        Assert.IsEmpty(requests.Targets);
     }
 
     private static ExtendedConnectTransferHook Hook(string version) => new(version, Http3ServerBytes.FixedRandomSource);

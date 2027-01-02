@@ -11,6 +11,7 @@ integration services" (Hyper-V sockets), not against curl.
 - `VirtualMachineSocketAddress.TryParse` gives a `VsockAddress` (CID a number or `hypervisor`, `local`, `host`; a
   port) or a `HyperVSocketAddress` (VM a GUID or `parent`, `loopback`, `silohost`; a service GUID). Each gives its
   `sockaddr_vm` or `SOCKADDR_HV` bytes, which `VirtualMachineSocketEndPoint` serializes for `Socket.ConnectAsync`.
+- Every datagram socket is refused with exit 7 by `VirtualMachineSocketDatagramConnector`, so nothing is sent over IP (ADR-2062).
 - `VirtualMachineSocketConnectionHook` gives a `VirtualMachineSocketConnector`, which opens the socket through an
   `IVirtualMachineSocketOpener` for every connect, whatever host and port the URL names, and runs curl's TLS handshake
   over it for a TLS target, offering curl's ALPN list for `https`. `SystemVirtualMachineSocketOpener` is the thin

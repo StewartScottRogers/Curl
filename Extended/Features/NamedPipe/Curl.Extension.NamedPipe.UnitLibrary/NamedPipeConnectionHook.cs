@@ -18,6 +18,11 @@ internal sealed class NamedPipeConnectionHook(NamedPipeName name, INamedPipeOpen
     /// <summary>Gets <see langword="true" />: every connection opens the one pipe, whatever host is asked for.</summary>
     public bool ReachesOneEndpointOnly => true;
 
+    /// <summary>Refuses every datagram socket: nothing is sent over IP beside the stream (ADR-2062).</summary>
+    /// <param name="curlDatagramConnector">The datagram connector curl would use; set aside.</param>
+    /// <returns>The refusing datagram connector.</returns>
+    public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) => new NamedPipeDatagramConnector();
+
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector) => new NamedPipeConnector(name, opener);
 

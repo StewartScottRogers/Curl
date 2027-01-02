@@ -25,6 +25,10 @@ A new rule goes here, not only into the notes of the computer it was given on.
 - Never delete with a wildcard, such as `rm *` or `Remove-Item` with a `*` (2026-12-24). List the exact items first, check that each may go,
   then delete them by full literal path, so that the permission check can see the command is safe. What cannot be named stays where it is.
 - Lanes may run the curl they build, against test servers on the same computer only (2026-12-23). `LaneBrief.md` says how, without reading `bin/`.
+- When a lane or a task that built something is finished, clear its build output (Chief of Staff, 2027-01-02):
+  `pwsh -NoProfile -File <repos>/ohreallymedia/tools/Clear-BuildOutput.ps1 -Root <folder>`, where `<repos>` is the folder that holds the
+  clone and `<folder>` is a folder in it, such as the clone's `.lanes` folder. It removes only ignored, untracked `bin`, `obj` and
+  `TestResults` folders. Never run it while something is building there.
 
 ## This computer's Defender
 - Never raise Windows Defender alerts without warning (Chief of Staff, 2027-01-01). Do not build, unpack, copy or scan here any file

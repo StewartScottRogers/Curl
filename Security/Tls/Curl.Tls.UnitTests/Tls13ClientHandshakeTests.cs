@@ -593,6 +593,22 @@ public sealed class Tls13ClientHandshakeTests
         Assert.IsTrue(answer.Failure.ClientCertificateChainRefused);
     }
 
+    [TestMethod]
+    public void AnUninvitedPostHandshakeRequestPassedOverIsNeitherReadNorAnswered()
+    {
+        Tls13TestServer server = new(TestServerCredential.Ed25519());
+        using Tls13ClientHandshake client = Client(DefaultSettings with { PassesOverUninvitedCertificateRequest = true });
+        Assert.IsTrue(RunTimed(client, server).IsComplete);
+
+        Tls13HandshakeOutput answer = client.Receive(TlsEncryptionLevel.Application, server.CreatePostHandshakeCertificateRequest([5]));
+
+        WriteOutput(answer);
+        Assert.IsNull(answer.Failure);
+        Assert.IsEmpty(answer.BytesToSend);
+        Assert.AreEqual(0, client.PostHandshakeCertificateRequestCount);
+        Assert.IsFalse(client.ClientCertificateRequested);
+    }
+
     /// <summary>Completes a handshake whose client offers only <paramref name="credential" />'s scheme, which the default settings do not offer.</summary>
     private void AssertCompletesOfferingIt(TestServerCredential credential) =>
         AssertCompletes(credential, DefaultSettings with { SignatureAlgorithms = [credential.Scheme] });

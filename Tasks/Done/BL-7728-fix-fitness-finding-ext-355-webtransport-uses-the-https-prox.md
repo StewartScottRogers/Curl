@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7728 — Fix fitness finding EXT-355: webtransport uses the HTTPS_PROXY environment variable
 
@@ -22,11 +22,15 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Commit 064b56a8dc. Cause: `webtransport` was missing from `ProxySelector.HttpsProxySchemes` (ADR-1297, amended). Test: `ProxySelectorHttpsExtensionSchemeTests` row `webtransport`. Built curl: with HTTPS_PROXY=http://127.0.0.1:9 the repro is exit 7 and a UDP listener gets no datagram; with --noproxy '*' datagrams reach the listener directly (checked against a silent listener, not a WebTransport server).
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-02: Doing -> Done. CI run 53258828697 passed

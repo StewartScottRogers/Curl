@@ -9,7 +9,7 @@ namespace Curl.Extension.WebSocketExtendedConnect.Option;
 
 /// <summary>
 /// Opens a ws or wss transfer's WebSocket with extended CONNECT over HTTP/2 (<c>h2</c>, RFC 8441) or HTTP/3
-/// (<c>h3</c>, RFC 9220, wss only) on a connection from the host's connector, and runs it with
+/// (<c>h3</c>, RFC 9220, wss only) on a connection from the connector the transfer goes over (ADR-2064), and runs it with
 /// <see cref="ExtendedConnectSession" />; any other transfer goes on unchanged. The request carries the options' header
 /// fields and goes through the transfer's proxy; an option it cannot carry fails the transfer before anything is
 /// connected (<see cref="ExtendedConnectOptionFields" />, ADR-1812).
@@ -34,8 +34,8 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
 
         return version switch
         {
-            "h2" => new(OpenOverHttp2Async(context, services.Connector, secure)),
-            "h3" => new(OpenOverHttp3Async(context, services.Connector, secure)),
+            "h2" => new(OpenOverHttp2Async(context, services.TransferConnector, secure)),
+            "h3" => new(OpenOverHttp3Async(context, services.TransferConnector, secure)),
             _ => ValueTask.FromResult(TransferResult.Failure(CurlExitCode.FailedInit, $"--ws-extended-connect takes h2 or h3, not \"{version}\"")),
         };
     }
@@ -94,8 +94,8 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
         }
     }
 
-    // Why h3 cannot open the WebSocket, before anything is connected. The connector takes no SOCKS proxy for QUIC and
-    // would connect directly, so one is refused here (ADR-1812).
+    // Why h3 cannot open the WebSocket, before anything is connected. QUIC runs over UDP, which no Unix domain socket
+    // carries, so --unix-socket is refused as for https over HTTP/3 (BL-7732).
     private static TransferResult? Http3RefusalOf(ITransferContext context, bool secure)
     {
         if (!secure)
@@ -103,10 +103,16 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
             return TransferResult.Failure(CurlExitCode.UnsupportedProtocol, "--ws-extended-connect h3 needs a wss:// URL: HTTP/3 always runs over TLS");
         }
 
-        return context.Proxy is { Kind: not (ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https) }
+        return context.Http is { OverUnixSocket: true }
+            ? TransferResult.Failure(CurlExitCode.QuicConnectError, "HTTP/3 cannot be used over UNIX domain sockets")
+            : Http3ProxyRefusalOf(context);
+    }
+
+    // The connector takes no SOCKS proxy for QUIC and would connect directly, so one is refused here (ADR-1812).
+    private static TransferResult? Http3ProxyRefusalOf(ITransferContext context) =>
+        context.Proxy is { Kind: not (ProxyKind.Http or ProxyKind.Http10 or ProxyKind.Https) }
             ? TransferResult.Failure(CurlExitCode.Proxy, "--ws-extended-connect h3 cannot go through a SOCKS proxy: HTTP/3 reaches its server through an HTTP or HTTPS proxy only")
             : null;
-    }
 
     private static async Task<TransferResult> RunAndDisposeAsync(Http3ExtendedConnectWebSocket webSocket, ITransferContext context)
     {

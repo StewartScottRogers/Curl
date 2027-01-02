@@ -285,6 +285,58 @@ public sealed class DtlsClientHandshakeTests
     internal static async Task<DtlsClientSession> RunAsync(DtlsTestServerChannel channel, bool insecure, TimeProvider? clock = null) =>
         await RunAsync(channel, new TrustSettingTlsProvider(insecure), clock);
 
+    [TestMethod]
+    public async Task RunAsync_CertStatusAndNoStapledResponse_EndsWithExit91BeforeTheKeyExchange()
+    {
+        using DtlsTestServer server = new(DtlsTestServerKeyKind.Ecdsa);
+        byte[]? judged = [1];
+        TrustSettingTlsProvider provider = new(insecure: true) { Terms = JudgingStatus(response => { judged = response; return "No OCSP response received"; }) };
+
+        CoapException failure = await Assert.ThrowsExactlyAsync<CoapException>(() => RunAsync(new DtlsTestServerChannel(server), provider));
+
+        Assert.AreEqual((CurlExitCode.SslInvalidCertStatus, "No OCSP response received"), (failure.ExitCode, failure.Message));
+        Assert.IsTrue(server.ClientAskedForStatus);
+        Assert.IsNull(judged);
+        Assert.IsFalse(server.HandshakeComplete);
+        Assert.IsEmpty(server.ReceivedApplicationData);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_CertStatusAndAGoodStapledResponse_CompletesTheHandshake()
+    {
+        using DtlsTestServer server = new(DtlsTestServerKeyKind.Ecdsa) { StapledOcspResponse = [0x30, 0x03, 0x0A, 0x01, 0x00] };
+        byte[]? judged = null;
+        TrustSettingTlsProvider provider = new(insecure: true) { Terms = JudgingStatus(response => { judged = response; return null; }) };
+
+        using DtlsClientSession session = await RunAsync(new DtlsTestServerChannel(server), provider);
+
+        CollectionAssert.AreEqual(server.StapledOcspResponse, judged);
+        Assert.IsTrue(server.HandshakeComplete);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_WithoutCertStatus_AsksForNoStapledResponse()
+    {
+        using DtlsTestServer server = new(DtlsTestServerKeyKind.Ecdsa);
+
+        using DtlsClientSession session = await RunAsync(new DtlsTestServerChannel(server), new TrustSettingTlsProvider(insecure: true));
+
+        Assert.IsFalse(server.ClientAskedForStatus);
+    }
+
+    [TestMethod]
+    public async Task RunAsync_AStapledResponseThatWasNotAskedFor_FailsTheHandshake()
+    {
+        using DtlsTestServer server = new(DtlsTestServerKeyKind.Ecdsa) { StapledOcspResponse = [0x30, 0x03, 0x0A, 0x01, 0x00] };
+
+        CoapException failure = await Assert.ThrowsExactlyAsync<CoapException>(() => RunAsync(new DtlsTestServerChannel(server), new TrustSettingTlsProvider(insecure: true)));
+
+        Assert.AreEqual(CurlExitCode.SslConnectError, failure.ExitCode);
+    }
+
+    private static Func<IReadOnlyList<ushort>, OwnHandshakeTerms> JudgingStatus(Func<byte[]?, string?> refusalOf) =>
+        suites => OwnHandshakeTerms.Allowed(suites, _ => null, refusalOfStapledStatus: (_, _, response) => refusalOf(response));
+
     private static async Task<DtlsClientSession> RunAsync(DtlsTestServerChannel channel, ITlsProvider provider, TimeProvider? clock = null)
     {
         using CancellationTokenSource deadline = new(TimeSpan.FromSeconds(30));

@@ -103,13 +103,14 @@ resends them on a timer that starts at 1 second and doubles up to 60 seconds on 
 `Dtls/Handshake/` (namespace `Curl.Extended.Protocol.Coap.Dtls.Handshake`, ADR-1078) runs the DTLS 1.2 client handshake
 (RFC 6347 section 4.2, RFC 5246 section 7.3):
 
-- `DtlsClientHandshake` first asks `ITlsProvider.TermsOfOwnTls12Handshake` what the TLS options leave it (ADR-2054): a refusal (`--tls-max 1.1`, `--tlsv1.3`,
+- `DtlsClientHandshake` first asks `ITlsProvider.TermsOfOwnTls12Handshake` what the TLS options leave it (ADR-2054), and `DtlsOffer` drops a suite no offered scheme signs for and fails without secp256r1 or a suite (ADR-2065): a refusal (`--tls-max 1.1`, `--tlsv1.3`,
   `--ciphers` naming no suite it runs, a `--cert` that does not load) ends with the terms' exit code and nothing sent. It sends a `DtlsClientHello`
   (the suites the terms leave of TLS_ECDHE_ECDSA and TLS_ECDHE_RSA with AES-128-GCM and TLS_ECDHE_ECDSA with AES-128-CCM_8, secp256r1,
   server_name for a host name), again with a HelloVerifyRequest's cookie; takes ServerHello, Certificate,
   ServerKeyExchange, an optional CertificateRequest and ServerHelloDone through `DtlsHandshakeMessageReader` (message_seq order, fragments rebuilt,
   repeats dropped); hands the chain to `ITlsProvider.VerifyServerCertificateChain` (a rejection fails with its exit
-  code, 60 for an untrusted chain; `-k` accepts), then to the certificate checks (ADR-1695); checks the ECDHE signature with `DtlsServerKeyExchangeSignature`;
+  code, 60 for an untrusted chain; `-k` accepts), then to the certificate checks (ADR-1695); under `--cert-status` the hello carries `status_request`, the CertificateStatus after the Certificate is read,
+  and a response the terms refuse, or none, is exit 91 before the key exchange (ADR-2063); checks the ECDHE signature with `DtlsServerKeyExchangeSignature`;
   sends, when asked, the `--cert` chain in fragments of at most 1200 bytes and a CertificateVerify (`DtlsClientAuthentication`; an empty Certificate when there is none,
   exit 58 when its key fits no scheme the server accepts), ClientKeyExchange, ChangeCipherSpec and the protected Finished and checks the server's Finished over the
   transcript of section 4.2.6. Each flight goes through `DtlsFlightRetransmitter`; a fatal alert from the server ends

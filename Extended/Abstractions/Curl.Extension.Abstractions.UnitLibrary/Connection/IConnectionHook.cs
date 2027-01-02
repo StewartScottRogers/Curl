@@ -13,7 +13,7 @@ public interface IConnectionHook
     /// <summary>
     /// Gets a value indicating whether every connection the hook opens reaches the one endpoint its option names, such as a
     /// named pipe, whatever host is asked for. The requests extensions make of their own, to a token endpoint or a
-    /// collector, then keep curl's connector, as that endpoint is not the host they name; through a hook that reaches any
+    /// collector, then keep curl's connector (a hook that carries the transfer itself does not, ADR-2064), as that endpoint is not the host they name; through a hook that reaches any
     /// host, a tunnel, they go like the transfer (ADR-1815).
     /// </summary>
     bool ReachesOneEndpointOnly => false;

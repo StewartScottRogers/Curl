@@ -104,7 +104,10 @@ internal static class TlsClientOptionsMapping
             tracesHandshakeMessages,
             origin.CertificateBlob,
             origin.KeyBlob,
-            tls.ResumesOnlyFtpControlSession);
+            tls.ResumesOnlyFtpControlSession)
+        {
+            RequiresCertificateStatusOfOwnHandshake = tls.VerifyStatus,
+        };
         return WithStatusCheckedUnderHttp3(options, tls.VerifyStatus, httpVersion, OperatingSystem.IsWindows());
     }
 

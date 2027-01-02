@@ -72,6 +72,7 @@ internal sealed class ExtensionHookActivation(
             transfer.Options,
             new TransferHookServices(transfer.Connector, transfer.Listener)
             {
+                TransferConnector = transfer.TransferConnector,
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
                 EndpointProxySelector = transfer.TrySelectEndpointProxy,
@@ -113,7 +114,8 @@ internal sealed class ExtensionHookActivation(
     private static ExtensionTlsTrust TlsTrustOf(EasyTlsOptions tls) =>
         new(
             !tls.Origin.VerifyPeer, tls.Origin.CertificateAuthorityFile, tls.Origin.CertificateAuthorityPath, (tls.Origin.SslOptions & SslOptions.NoRevoke) != 0, tls.Origin.PinnedPublicKey,
-            !tls.Proxy.VerifyPeer, tls.Proxy.CertificateAuthorityFile, tls.Proxy.CertificateAuthorityPath, tls.Proxy.PinnedPublicKey);
+            !tls.Proxy.VerifyPeer, tls.Proxy.CertificateAuthorityFile, tls.Proxy.CertificateAuthorityPath, tls.Proxy.PinnedPublicKey,
+            (tls.Origin.SslOptions & SslOptions.RevokeBestEffort) != 0, tls.VerifyStatus, tls.Origin.RevocationListFile, tls.Proxy.RevocationListFile);
 
     private EngineExtensionHooks Activated(EasyOptions options, TransferHookServices? services, EndpointProxySelector selectProxy)
     {

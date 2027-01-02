@@ -131,7 +131,7 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
 
         DnsUdpTransport.ConnectToServer(channel);
         DnsQuicCertificateVerifier verifier = new(tlsProvider, host);
-        QuicHandshakeUnderTerms handshake = new(terms);
+        QuicHandshakeUnderTerms handshake = new(terms, host);
         QuicClientConnectionState state = new(handshake.SettingsFrom(CreateQuicSettings(host)), SystemTlsRandomSource.Instance, verifier, context.TimeProvider);
         Exception refusal;
         try

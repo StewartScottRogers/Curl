@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CodeGeneration]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7729 — Fix fitness finding EXT-356: --powershell and --csharp code does not send the cookie to another host on a redirect
 
@@ -22,11 +22,19 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: the cookie is a plain request field and both clients follow redirects with it. Code with a cookie now follows no redirect and a
+"Left out" comment says so (ADR-2059). Commit "fix(code-generation): BL-7729".
+
+Measured: a 302 from 127.0.0.1 to localhost. curl itself sent the cookie to the first server only; the generated `k.ps1` and `app.cs`
+never contacted the second.
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed

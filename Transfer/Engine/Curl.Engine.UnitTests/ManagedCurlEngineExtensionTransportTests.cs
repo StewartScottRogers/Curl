@@ -194,6 +194,31 @@ public sealed class ManagedCurlEngineExtensionTransportTests
         Assert.IsNotNull(givenTls);
     }
 
+    // ADR-2064 (BL-7737): a hook that carries the transfer itself gets the connection hook's connector, even past one that
+    // reaches one endpoint only and so leaves the extensions' own requests curl's.
+    [TestMethod]
+    public async Task PerformAsync_WithAOneEndpointConnectionHook_LendsItAsTheTransfersConnectorOnly()
+    {
+        EngineExtensionTransfer? asked = null;
+        RefusingConnector pipe = new();
+        await using ManagedCurlEngine engine = new(
+            null,
+            transfer =>
+            {
+                asked = transfer;
+                return new EngineExtensionHooks { ConnectorOver = (_, _) => pipe, ExtensionRequestConnectorOver = (curls, _) => curls };
+            });
+        await using IEasyTransfer easy = engine.CreateEasy();
+        easy.Options = new EasyOptions { Network = new EasyNetworkOptions { Url = "unsupported-scheme://host/" } };
+        ConnectTarget origin = new("origin.example", 80, false);
+
+        _ = await easy.PerformAsync(TestContext.CancellationToken);
+        _ = await asked!.TransferConnector.ConnectAsync(origin, TestContext.CancellationToken);
+
+        Assert.AreSame(origin, pipe.Targets.Single());
+        Assert.AreNotSame(asked.Connector, asked.TransferConnector);
+    }
+
     /// <summary>A connector that records every target and connects none.</summary>
     private sealed class RefusingConnector : IConnector
     {

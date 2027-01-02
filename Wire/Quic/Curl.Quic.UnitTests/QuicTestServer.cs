@@ -35,6 +35,9 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets the signature schemes the server asks for a client certificate with; empty to ask for none.</summary>
     public IReadOnlyList<ushort> ClientSignatureSchemes { get; init; } = [];
 
+    /// <summary>Gets the OCSP response stapled to the certificate, or <see langword="null" /> for none.</summary>
+    public byte[]? StapledOcspResponse { get; init; }
+
     /// <summary>Gets the versions a Version Negotiation packet lists in answer to the first Initial, or <see langword="null" /> to answer it normally.</summary>
     public IReadOnlyList<uint>? VersionNegotiation { get; init; }
 
@@ -212,7 +215,7 @@ internal sealed class QuicTestServer : IDisposable
             return;
         }
 
-        tls = new QuicTestTlsServer(CipherSuite) { ClientSignatureSchemes = ClientSignatureSchemes };
+        tls = new QuicTestTlsServer(CipherSuite) { ClientSignatureSchemes = ClientSignatureSchemes, StapledOcspResponse = StapledOcspResponse };
         QuicTransportParameters parameters = new()
         {
             OriginalDestinationConnectionId = OriginalDestinationConnectionId,

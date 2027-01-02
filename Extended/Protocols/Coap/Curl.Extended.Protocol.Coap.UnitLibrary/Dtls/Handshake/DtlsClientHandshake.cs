@@ -16,7 +16,9 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 /// Certificate, ServerKeyExchange, CertificateRequest if it wants the client's certificate, and ServerHelloDone; the chain checked by the transfer's
 /// <see cref="ITlsProvider" /> and then by its certificate checks (ADR-1695), and the ECDHE parameters' signature by its
 /// leaf; then the <c>--cert</c> certificate if asked for, ClientKeyExchange, CertificateVerify, ChangeCipherSpec and Finished, and the server's Finished checked.
-/// The transfer's TLS options say first which cipher suites are offered, or refuse the handshake before anything is sent (ADR-2054). Each
+/// The transfer's TLS options say first which cipher suites are offered, or refuse the handshake before anything is sent (ADR-2054). Under
+/// <c>--cert-status</c> the ClientHello asks for a stapled OCSP response, which the server sends as CertificateStatus after its Certificate, and
+/// a response the terms refuse, or none, fails with exit 91 before the key exchange is sent (ADR-2063). Each
 /// flight is resent by <see cref="DtlsFlightRetransmitter" />. A rejected chain fails with the verdict's
 /// exit code (60 for an untrusted one), a client certificate that cannot be sent with 58; every other failure, giving up after the retransmissions
 /// included, with exit 35.
@@ -69,10 +71,11 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
             throw new CoapException(terms.ExitCode, terms.ErrorMessage!);
         }
 
+        DtlsOffer offer = DtlsOffer.Under(terms);
         try
         {
-            List<DtlsHandshakeMessage> serverFlight = await ExchangeHellosAsync(terms.CipherSuites, cancellationToken).ConfigureAwait(false);
-            return await ExchangeKeysAsync(serverFlight, terms, cancellationToken).ConfigureAwait(false);
+            List<DtlsHandshakeMessage> serverFlight = await ExchangeHellosAsync(terms, offer, cancellationToken).ConfigureAwait(false);
+            return await ExchangeKeysAsync(serverFlight, terms, offer, cancellationToken).ConfigureAwait(false);
         }
         catch (TimeoutException exception)
         {
@@ -106,12 +109,12 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     }
 
     /// <summary>Sends the ClientHello, again with each HelloVerifyRequest's cookie, until the server answers with its hello flight (RFC 6347 section 4.2.1).</summary>
-    private async ValueTask<List<DtlsHandshakeMessage>> ExchangeHellosAsync(IReadOnlyList<ushort> cipherSuites, CancellationToken cancellationToken)
+    private async ValueTask<List<DtlsHandshakeMessage>> ExchangeHellosAsync(OwnHandshakeTerms terms, DtlsOffer offer, CancellationToken cancellationToken)
     {
         byte[] cookie = [];
         for (int verifyRequests = 0; ; verifyRequests++)
         {
-            DtlsHandshakeMessage hello = new(HandshakeType.ClientHello, nextMessageSequence++, DtlsClientHello.Encode(clientRandom, cookie, targetHost, cipherSuites));
+            DtlsHandshakeMessage hello = new(HandshakeType.ClientHello, nextMessageSequence++, DtlsClientHello.Encode(clientRandom, cookie, targetHost, offer.CipherSuites, terms.RefusalOfStapledStatus is not null, offer.SignatureSchemes));
             List<DtlsHandshakeMessage> flight = await SendFlightAsync(
                 () => [Epoch0Record(TlsContentType.Handshake, hello.TranscriptBytes())],
                 type => type is DtlsHelloVerifyRequest.MessageType or HandshakeType.ServerHelloDone,
@@ -129,17 +132,20 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     }
 
     /// <summary>Checks the server's hello flight, then sends the key exchange and Finished and checks the server's Finished (RFC 5246 sections 7.4.1.3 to 7.4.9).</summary>
-    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, OwnHandshakeTerms terms, CancellationToken cancellationToken)
+    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, OwnHandshakeTerms terms, DtlsOffer offer, CancellationToken cancellationToken)
     {
-        Tls12CertificateRequest? certificateRequest = TakeServerFlight(serverFlight);
+        Tls12CertificateRequest? certificateRequest = TakeServerFlight(serverFlight, terms.RefusalOfStapledStatus is not null, out byte[]? stapledStatus);
         ServerHello hello = Decoded(ServerHello.Decode(serverFlight[0].Body), HandshakeType.ServerHello);
         Require(hello.LegacyVersion == DtlsRecordHeader.Dtls12Version, "the server did not choose DTLS 1.2");
-        Require(terms.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
+        Require(offer.CipherSuites.Contains(hello.CipherSuite), $"the server chose cipher suite 0x{hello.CipherSuite:X4}, which the client did not offer");
         cipherSuite = hello.CipherSuite;
-        byte[] leaf = await VerifyCertificateChainAsync(Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate), cancellationToken).ConfigureAwait(false);
+        Tls12CertificateMessage certificate = Decoded(Tls12CertificateMessage.Decode(serverFlight[1].Body), HandshakeType.Certificate);
+        byte[] leaf = await VerifyCertificateChainAsync(certificate, cancellationToken).ConfigureAwait(false);
+        RequireAcceptedStatus(terms, certificate, stapledStatus);
         Tls12ServerKeyExchange keyExchange = Decoded(Tls12ServerKeyExchange.Decode(serverFlight[2].Body, Tls12KeyExchange.Ecdhe, true, true), HandshakeType.ServerKeyExchange);
         Tls12EcdheParameters parameters = (Tls12EcdheParameters)keyExchange.Parameters;
         Require(parameters.NamedGroup == TlsNamedGroup.Secp256r1, $"the server chose group 0x{parameters.NamedGroup:X4}, which the client did not offer");
+        Require(offer.SignatureSchemes.Contains(keyExchange.SignatureAlgorithm!.Value), $"the server signed with scheme 0x{keyExchange.SignatureAlgorithm.Value:X4}, which the client did not offer");
         DtlsClientAuthentication? authentication = certificateRequest is null ? null : DtlsClientAuthentication.AnswerTo(certificateRequest, terms);
         using EcdhKeyShare clientShare = EcdhKeyShare.Generate(TlsNamedGroup.Secp256r1);
         byte[]? preMasterSecret = clientShare.ComputeSharedSecret(parameters.PublicKey);
@@ -155,18 +161,45 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
         return await FinishAsync(masterSecret, DtlsKeyBlock.Derive(masterSecret, clientRandom, hello.Random, bulkCipher), bulkCipher, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Checks the order of the server's hello flight and adds it to the transcript.</summary>
-    /// <returns>The server's CertificateRequest, or <see langword="null" /> when it sent none.</returns>
-    private Tls12CertificateRequest? TakeServerFlight(List<DtlsHandshakeMessage> serverFlight)
+    /// <summary>
+    /// Takes the CertificateStatus out of the server's hello flight, where it follows the Certificate (RFC 6066 section 8).
+    /// One that was not asked for is left, and fails the flight's order.
+    /// </summary>
+    /// <returns>The DER OCSP response, or <see langword="null" /> when the server stapled none.</returns>
+    private byte[]? TakeStapledStatus(List<DtlsHandshakeMessage> serverFlight, bool wasAskedFor)
     {
-        bool asksForCertificate = serverFlight.Count == ServerHelloFlightWithCertificateRequest.Length;
-        Require(
-            serverFlight.Select(message => message.MessageType).SequenceEqual(asksForCertificate ? ServerHelloFlightWithCertificateRequest : ServerHelloFlight),
-            "the server's hello flight is not ServerHello, Certificate, ServerKeyExchange, an optional CertificateRequest and ServerHelloDone");
+        if (!wasAskedFor || serverFlight.Count < 3 || serverFlight[2].MessageType != HandshakeType.CertificateStatus)
+        {
+            return null;
+        }
+
+        DtlsHandshakeMessage status = serverFlight[2];
+        serverFlight.RemoveAt(2);
+        return Decoded(StatusRequestExtension.DecodeOcspResponse(status.Body), HandshakeType.CertificateStatus);
+    }
+
+    private void RequireAcceptedStatus(OwnHandshakeTerms terms, Tls12CertificateMessage certificate, byte[]? stapledStatus)
+    {
+        if (terms.RefusalOfStapledStatus?.Invoke(certificate.CertificateList, targetHost, stapledStatus) is { } refusal)
+        {
+            throw new CoapException(CurlExitCode.SslInvalidCertStatus, refusal);
+        }
+    }
+
+    /// <summary>Adds the server's hello flight to the transcript, takes its stapled OCSP response and checks the order of the rest.</summary>
+    /// <returns>The server's CertificateRequest, or <see langword="null" /> when it sent none.</returns>
+    private Tls12CertificateRequest? TakeServerFlight(List<DtlsHandshakeMessage> serverFlight, bool askedForStatus, out byte[]? stapledStatus)
+    {
         foreach (DtlsHandshakeMessage message in serverFlight)
         {
             transcript.AddRange(message.TranscriptBytes());
         }
+
+        stapledStatus = TakeStapledStatus(serverFlight, askedForStatus);
+        bool asksForCertificate = serverFlight.Count == ServerHelloFlightWithCertificateRequest.Length;
+        Require(
+            serverFlight.Select(message => message.MessageType).SequenceEqual(asksForCertificate ? ServerHelloFlightWithCertificateRequest : ServerHelloFlight),
+            "the server's hello flight is not ServerHello, Certificate, ServerKeyExchange, an optional CertificateRequest and ServerHelloDone");
 
         return asksForCertificate
             ? Decoded(Tls12CertificateRequest.Decode(serverFlight[3].Body, hasSignatureAlgorithms: true), HandshakeType.CertificateRequest)

@@ -9,7 +9,7 @@ public static class WebTransportExtension
     /// <summary>Gets what <c>curl --extended-help</c> and <c>curl --ai-help extensions</c> say of it.</summary>
     public static ExtensionDescription Description { get; } = new(
         "webtransport",
-        "Opens a WebTransport session over HTTP/3 (draft-ietf-webtrans-http3-16) at webtransport://host[:port]/path[?wt=uni|datagram] (UDP port 443, spoken as https to the server) and sends the -d data on a bidirectional stream, writing the server's answer on it; with ?wt=uni sends it on a unidirectional stream and writes the server's first unidirectional stream; with ?wt=datagram sends it in one HTTP/3 datagram and writes the server's first datagram; then closes the session.",
+        "Opens a WebTransport session over HTTP/3 (draft-ietf-webtrans-http3-16) at webtransport://host[:port]/path[?wt=uni|datagram] (UDP port 443, spoken as https to the server) and sends the -d data on a bidirectional stream, writing the server's answer on it; with ?wt=uni sends it on a unidirectional stream and writes the server's first unidirectional stream; with ?wt=datagram sends it in one HTTP/3 datagram and writes the server's first datagram; then closes the session. A webtransport:// URL uses webtransport_proxy, else https_proxy or HTTPS_PROXY, else ALL_PROXY, as wss:// does (ADR-1297).",
         ["webtransport"],
         [],
         new Uri("https://datatracker.ietf.org/doc/html/draft-ietf-webtrans-http3-16"));

@@ -30,6 +30,9 @@ internal sealed class QuicTestTlsServer : IDisposable
     /// <summary>Gets the signature schemes a CertificateRequest in the flight lists; empty to ask for no client certificate.</summary>
     public IReadOnlyList<ushort> ClientSignatureSchemes { get; init; } = [];
 
+    /// <summary>Gets the OCSP response stapled to the certificate, or <see langword="null" /> for none.</summary>
+    public byte[]? StapledOcspResponse { get; init; }
+
     /// <summary>Gets the DER certificates the client answered a CertificateRequest with, none for an empty Certificate, or <see langword="null" /> before it did.</summary>
     public IReadOnlyList<byte[]>? ClientCertificates { get; private set; }
 
@@ -133,7 +136,8 @@ internal sealed class QuicTestTlsServer : IDisposable
             Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientSignatureSchemes)]).Encode());
         }
 
-        Add(flight, new CertificateMessage([], [new CertificateEntry(Credential.Value.Certificate, [])]).Encode());
+        TlsExtension[] stapled = StapledOcspResponse is { } response ? [StatusRequestExtension.EncodeOcspResponse(response)] : [];
+        Add(flight, new CertificateMessage([], [new CertificateEntry(Credential.Value.Certificate, stapled)]).Encode());
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(true, TranscriptHash());
         Add(flight, new CertificateVerify(TlsSignatureScheme.EcdsaSecp256r1Sha256, new EcdsaTlsSigningKey(Credential.Value.Key).Sign(TlsSignatureScheme.EcdsaSecp256r1Sha256, content)).Encode());
         Add(flight, new Finished(schedule.ComputeFinishedVerifyData(ServerHandshakeSecret, TranscriptHash())).Encode());

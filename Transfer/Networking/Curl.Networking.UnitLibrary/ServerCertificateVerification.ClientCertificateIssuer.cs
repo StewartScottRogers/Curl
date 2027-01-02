@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Tls;
@@ -33,6 +34,26 @@ internal sealed partial class ServerCertificateVerification
                 issuerName => [.. chainPolicy!.CustomTrustStore, .. anchorsBesideSystemStore, .. BuiltInBundleCertificates(), .. DefaultDirectoryCertificatesNamed(issuerName)],
                 securityLevel,
                 timeProvider.GetUtcNow());
+
+    /// <summary>
+    /// <see cref="WithIssuer" /> over the anchors <see cref="ReadTrustAnchors" /> reads, for a handler's own QUIC handshake
+    /// (ADR-1735).
+    /// </summary>
+    /// <param name="presented">The client certificate.</param>
+    /// <param name="securityLevel">The OpenSSL security level the issuer's key must reach.</param>
+    /// <returns>The certificate, with its issuer when one is listed; as given when the anchors cannot be read, which the server's check then reports.</returns>
+    internal TlsClientCertificate WithIssuerFromItsAnchors(TlsClientCertificate presented, int securityLevel)
+    {
+        try
+        {
+            var (chainPolicy, anchorsBesideSystemStore, _) = ReadTrustAnchors();
+            return WithIssuer(presented, chainPolicy, anchorsBesideSystemStore, securityLevel)!;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            return presented;
+        }
+    }
 
     // --cacert, CURL_CA_BUNDLE and SSL_CERT_FILE replace the built-in bundle, and --capath does not.
     private IEnumerable<X509Certificate2> BuiltInBundleCertificates() =>

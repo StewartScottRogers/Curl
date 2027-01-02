@@ -71,6 +71,18 @@ public sealed class ExtensionCommandLineOptionTests
     }
 
     [TestMethod]
+    public async Task RunAsync_TheRevocationOptions_ReachTheExtensionsAsTheTransfersTlsTrust_Adr2060()
+    {
+        string listFile = typeof(ExtensionCommandLineOptionTests).Assembly.Location;
+        int exitCode = await RunAsync(["--ssl-revoke-best-effort", "--cert-status", "--crlfile", listFile, "--proxy-crlfile", listFile, "file:///x"], _ => null);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.AreEqual(
+            new ExtensionTlsTrust(RevocationCheckBestEffort: true, RequiresCertificateStatus: true, CertificateRevocationListFile: listFile, ProxyCertificateRevocationListFile: listFile),
+            transferValues!.TlsTrust);
+    }
+
+    [TestMethod]
     public async Task RunAsync_CertAndProxyCert_ReachTheExtensionsAsTheTransfersClientCertificatesWithoutPassPhrases()
     {
         int exitCode = await RunAsync(["--cert", "c.pem:secret", "--cert-type", "PEM", "--key", "k.key", "--proxy-cert", "p.p12:other", "--proxy-cert-type", "P12", "--proxy-key", "pk.key", "file:///x"], _ => null);

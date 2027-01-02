@@ -14,6 +14,8 @@ Accepted
 
 For `oci`, `s3`, `gs`, `az` and `signalrs`, the variables are `<scheme>_proxy`, `<SCHEME>_PROXY`, `https_proxy`, `HTTPS_PROXY`, `all_proxy`, `ALL_PROXY`, in that order, as for `wss`. `http_proxy` is never read for them. The rule is limited to these extension schemes: curl's own schemes are unchanged. `--noproxy` and `NO_PROXY` apply as before. The rule is in `Documentation/Protocols.md` and each scheme's `--extended-help` text.
 
+`webtransport` was added on 2027-01-01 (BL-7728, finding EXT-355): its server is spoken as https over HTTP/3, so it takes the same variables, named `webtransport_proxy` first.
+
 ## Consequences
 
 The one selector serves every extension, so no extension reads a variable itself.

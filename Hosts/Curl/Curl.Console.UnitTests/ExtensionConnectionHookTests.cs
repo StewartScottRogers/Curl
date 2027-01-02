@@ -258,6 +258,29 @@ public sealed class ExtensionConnectionHookTests
         Assert.AreSame(isTunnelled ? hookServer : curlServer, transferHook.Services!.Connector);
     }
 
+    // ADR-2064 (BL-7737): a hook that carries the transfer itself goes over the connection hook's connector, while its
+    // own requests to other hosts keep curl's past a hook that reaches one endpoint only (ADR-1815).
+    [TestMethod]
+    public async Task RunAsync_WithAOneEndpointHook_LendsATransferHookItAsTheTransfersConnectorOnly()
+    {
+        ServicesRecordingHook transferHook = new();
+
+        int exitCode = await CurlComposition.CreateRunner(
+                standardOutput,
+                standardError,
+                new MemoryStream(),
+                curlServer,
+                curlDatagrams,
+                extensionOptions: [PipeOption],
+                extensionTransferHookActivators: [_ => transferHook],
+                extensionConnectionHookActivators: [_ => new OneEndpointHook(PipeOption, hookServer)])
+            .RunAsync(["-sS", "--test-pipe", "x", "http://127.0.0.1:20602/"]);
+
+        Assert.AreEqual(0, exitCode, StandardErrorText);
+        Assert.AreSame(curlServer, transferHook.Services!.Connector);
+        Assert.AreSame(hookServer, transferHook.Services.TransferConnector);
+    }
+
     private static byte[] SelfSignedCertificate()
     {
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -297,6 +320,15 @@ public sealed class ExtensionConnectionHookTests
     private sealed class ConnectorReplacingHook(ExtensionOption option, IConnector connector) : IConnectionHook
     {
         public ExtensionOption Option => option;
+
+        public IConnector ConnectorOver(IConnector curlConnector) => connector;
+    }
+
+    private sealed class OneEndpointHook(ExtensionOption option, IConnector connector) : IConnectionHook
+    {
+        public ExtensionOption Option => option;
+
+        public bool ReachesOneEndpointOnly => true;
 
         public IConnector ConnectorOver(IConnector curlConnector) => connector;
     }

@@ -9,6 +9,7 @@ against curl.
   the connection hook activator `Curl.Extension.Composition` registers: `null` without `--npipe`, an
   `ArgumentException` (curl's exit 2) for a value that is not a pipe name.
 - `NamedPipeName` parses `\\<server>\pipe\<name>` (`.` for this machine), as "Pipe Names" defines it.
+- Every datagram socket is refused with exit 7 by `NamedPipeDatagramConnector`, so nothing is sent over IP (ADR-2062).
 - `NamedPipeConnectionHook` gives a `NamedPipeConnector`, which opens the pipe through an `INamedPipeOpener`
   for every connect, whatever host and port the URL names, and wraps it in a `NamedPipeConnection`. For a TLS
   target it runs the handshake over the pipe with the TLS provider the host hands the hook (curl's, built from the

@@ -5,7 +5,8 @@ public sealed partial class TransferHookingProtocolHandlerTests
     [TestMethod]
     public async Task ExecuteAsync_WithAHookHoldingADpopKey_LendsItToTheOtherHooksBesideTheConnectorAndListener()
     {
-        TransferHookServices services = UnusedTransferHookServices.Create();
+        TransferHookServices created = UnusedTransferHookServices.Create();
+        TransferHookServices services = new(created.Connector, created.Listener) { TransferConnector = UnusedTransferHookServices.Create().Connector };
         TokenHook hook = new();
         KeyHoldingHook keyHolder = new();
 
@@ -13,6 +14,7 @@ public sealed partial class TransferHookingProtocolHandlerTests
 
         Assert.AreSame(keyHolder, hook.Services!.DpopKeySource);
         Assert.AreSame(services.Connector, hook.Services.Connector);
+        Assert.AreSame(services.TransferConnector, hook.Services.TransferConnector);
         Assert.AreSame(services.Listener, hook.Services.Listener);
         Assert.IsNull(services.DpopKeySource);
     }

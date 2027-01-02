@@ -60,7 +60,8 @@ The handshake (BL-724, RFC 9000 sections 5 to 8, 17 and 18, RFC 9001 section 4, 
 - `QuicClientConnector`: runs a handshake over `IDatagramChannel` with the injected
   `TimeProvider`; 10 s without `--connect-timeout` is exit 55, the timeout exit 28.
 - `QuicHandshakeUnderTerms`: one handshake a handler runs itself, held to the `OwnHandshakeTerms` its TLS provider gives: their
-  cipher suites, their client certificate, and exit 58 when that fits none of the server's signature schemes (ADR-2057).
+  cipher suites, their client certificate, and exit 58 when that fits none of the server's signature schemes (ADR-2057); under `--cert-status` it asks for the
+  stapled OCSP response and ends with exit 91 when the terms refuse it (ADR-2061).
 - `AbortedChannelOperation`: tells the errors a cancelled channel operation ends with on Windows, a `SocketException`
   or an `IOException` over one for `OperationAborted`. The connector and `QuicConnection` take one for their
   own cancel only when they cancelled the operation; any other is a failure (BL-5565, BL-7689).

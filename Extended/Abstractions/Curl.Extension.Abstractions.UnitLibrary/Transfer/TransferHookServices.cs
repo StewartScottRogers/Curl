@@ -16,6 +16,14 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     /// <summary>Gets the option group's connector, the one curl's own handlers connect through.</summary>
     public IConnector Connector { get; } = connector ?? throw new ArgumentNullException(nameof(connector));
 
+    /// <summary>
+    /// Gets the connector the transfer itself goes over, for a hook that carries the transfer in curl's handler's place, such
+    /// as <c>--ws-extended-connect</c> (ADR-2064): the activated connection hook's, even one that reaches one endpoint only
+    /// (<c>--npipe</c>, <c>--vm-socket</c>), which <see cref="Connector" /> leaves aside. <see cref="Connector" /> where the
+    /// host gives none.
+    /// </summary>
+    public IConnector TransferConnector { get => field ?? Connector; init; }
+
     /// <summary>Gets the listener for a local port connections are made to the hook on.</summary>
     public IConnectionListener Listener { get; } = listener ?? throw new ArgumentNullException(nameof(listener));
 
@@ -78,6 +86,6 @@ public sealed class TransferHookServices(IConnector connector, IConnectionListen
     {
         IDpopKeySource? source = hooks.OfType<IDpopKeySource>().FirstOrDefault();
         bool refuses = handler is IAuthorizationRefusingProtocolHandler;
-        return source is null && !refuses ? this : new(Connector, Listener) { DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError, EndpointProxySelector = EndpointProxySelector, ContentDecoding = ContentDecoding };
+        return source is null && !refuses ? this : new(Connector, Listener) { TransferConnector = TransferConnector, DpopKeySource = source, HandlerRefusesAuthorization = refuses, StandardInput = StandardInput, StandardError = StandardError, EndpointProxySelector = EndpointProxySelector, ContentDecoding = ContentDecoding };
     }
 }

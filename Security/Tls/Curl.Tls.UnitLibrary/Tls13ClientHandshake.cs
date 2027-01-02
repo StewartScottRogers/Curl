@@ -158,6 +158,9 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// </summary>
     public OcspStapleOutcome? CertificateStatus { get; private set; }
 
+    /// <summary>Gets the DER OCSP response the server stapled to its certificate, or <see langword="null" />.</summary>
+    public byte[]? OcspResponse { get; private set; }
+
     /// <summary>Gets a value indicating whether the server sent a CertificateRequest, during the handshake or after it.</summary>
     public bool ClientCertificateRequested => requestedSchemes is not null;
 
@@ -440,9 +443,12 @@ public sealed class Tls13ClientHandshake : IDisposable
         _ => ExpectedPostHandshakeType(arrived),
     };
 
-    /// <summary>RFC 8446 section 4.6.2: a CertificateRequest may follow the handshake only once <c>post_handshake_auth</c> was offered.</summary>
+    /// <summary>
+    /// RFC 8446 section 4.6.2: a CertificateRequest may follow the handshake only once <c>post_handshake_auth</c> was offered,
+    /// unless <see cref="Tls13ClientSettings.PassesOverUninvitedCertificateRequest" /> passes it over.
+    /// </summary>
     private HandshakeType ExpectedPostHandshakeType(HandshakeType arrived) =>
-        arrived == HandshakeType.CertificateRequest && WasOffered(TlsExtensionType.PostHandshakeAuth)
+        arrived == HandshakeType.CertificateRequest && (WasOffered(TlsExtensionType.PostHandshakeAuth) || settings.PassesOverUninvitedCertificateRequest)
             ? HandshakeType.CertificateRequest
             : HandshakeType.NewSessionTicket;
 
@@ -819,6 +825,12 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     private TlsAlertDescription? ReceiveCertificateRequest(byte[] body, byte[] encoded, Tls13HandshakeOutputBuilder output)
     {
+        // Only a client that passes uninvited requests over lets one this far: it is neither read nor answered.
+        if (state == State.Connected && !WasOffered(TlsExtensionType.PostHandshakeAuth))
+        {
+            return null;
+        }
+
         TlsDecodeResult<CertificateRequest> decoded = CertificateRequest.Decode(body);
         if (!decoded.Succeeded)
         {
@@ -960,6 +972,8 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <summary>Hands the chain to the verifier, then with <c>--cert-status</c> checks the response stapled to the leaf.</summary>
     private TlsAlertDescription? VerifyServerCertificates(byte[]? ocspResponse)
     {
+        OcspResponse = ocspResponse;
+
         // RFC 9849 section 6.1.6: after a rejection the server is authenticated as the public name.
         string? name = ech is { Rejected: true } ? ech.Config.PublicName : settings.ServerName;
         ServerCertificateVerdict verdict = verifier.Verify(new ServerCertificateChain(ServerCertificates, name, ocspResponse)

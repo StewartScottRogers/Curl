@@ -266,12 +266,12 @@ public sealed class ProxySelector(Func<string, string?> readEnvironmentVariable)
 
     private static readonly HashSet<string> HttpProxySchemes = ["ws", "mcp", "grpc", "socketio", "signalr", "mqtt5+ws"];
 
-    private static readonly HashSet<string> HttpsProxySchemes = ["wss", "mcps", "grpcs", "socketios", "oci", "s3", "gs", "az", "abfs", "abfss", "signalrs"];
+    private static readonly HashSet<string> HttpsProxySchemes = ["wss", "mcps", "grpcs", "socketios", "oci", "s3", "gs", "az", "abfs", "abfss", "signalrs", "webtransport"];
 
     /// <summary>
     /// The variables curl reads for <paramref name="scheme" />, in order: <c>&lt;scheme&gt;_proxy</c>, its upper
     /// case form (not for <c>http</c>), the HTTP proxy variable curl falls back to for a WebSocket URL
-    /// (<c>http_proxy</c> for <c>ws</c> and the cleartext extension schemes <c>mcp</c>, <c>grpc</c>, <c>socketio</c> and <c>signalr</c>, <c>https_proxy</c> then <c>HTTPS_PROXY</c> for <c>wss</c> and for the extension schemes that always speak HTTPS: <c>mcps</c>, <c>grpcs</c>, <c>socketios</c>, <c>oci</c>, <c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c> and <c>signalrs</c>, ADR-1297), then
+    /// (<c>http_proxy</c> for <c>ws</c> and the cleartext extension schemes <c>mcp</c>, <c>grpc</c>, <c>socketio</c> and <c>signalr</c>, <c>https_proxy</c> then <c>HTTPS_PROXY</c> for <c>wss</c> and for the extension schemes that always speak HTTPS: <c>mcps</c>, <c>grpcs</c>, <c>socketios</c>, <c>oci</c>, <c>s3</c>, <c>gs</c>, <c>az</c>, <c>abfs</c>, <c>abfss</c>, <c>signalrs</c> and <c>webtransport</c>, ADR-1297), then
     /// <c>all_proxy</c> and <c>ALL_PROXY</c>.
     /// </summary>
     private static IEnumerable<string> ProxyVariableNames(string scheme)
