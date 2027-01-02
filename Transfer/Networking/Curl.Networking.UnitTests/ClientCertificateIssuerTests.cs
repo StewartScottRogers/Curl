@@ -225,6 +225,41 @@ public sealed class ClientCertificateIssuerTests
         }
     }
 
+    // BL-7724 (ADR-2057): a handler's own QUIC handshake sends the issuer --cacert holds, as --http3 does (ADR-1735).
+    [TestMethod]
+    [DataRow(false, 2, DisplayName = "OpenSSL build")]
+    [DataRow(true, 1, DisplayName = "Schannel build")]
+    public void TermsOfOwnQuicHandshake_ACertWhoseIssuerTheCaCertHolds_PresentsTheIssuerInTheOpenSslBuild(bool matchesSchannelBuild, int sent)
+    {
+        var directory = Directory.CreateTempSubdirectory("curl-own-quic-issuer-").FullName;
+        try
+        {
+            var certificate = Path.Combine(directory, "client.pem");
+            var authorities = Path.Combine(directory, "ca.pem");
+            File.WriteAllText(certificate, s_client.ExportCertificatePem() + "\n" + _clientKey.ExportPkcs8PrivateKeyPem());
+            File.WriteAllText(authorities, s_root.ExportCertificatePem() + "\n" + s_intermediate.ExportCertificatePem());
+            var provider = new HandBuiltTlsProvider(new TlsClientOptions(CaCertificateFile: authorities, ClientCertificate: certificate), matchesSchannelBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance);
+
+            using var terms = provider.TermsOfOwnQuicHandshake();
+
+            Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
+            Assert.HasCount(sent, terms.ClientCertificateFor([])!.CertificateChain);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void WithIssuerFromItsAnchors_AnUnreadableCaCert_GivesTheCertificateAsLoaded()
+    {
+        var verification = new ServerCertificateVerification(new TlsClientOptions(CaCertificateFile: Path.Combine(Path.GetTempPath(), "curl-no-such-ca.pem")), matchesSchannelBuild: false, TimeProvider.System);
+        var presented = Presented(s_client);
+
+        Assert.AreSame(presented, verification.WithIssuerFromItsAnchors(presented, securityLevel: 2));
+    }
+
     private void AssertSent(X509Certificate2[] expected, TlsClientCertificate presented, params X509Certificate2[] anchors)
     {
         var completed = ClientCertificateIssuer.Complete(presented, _ => anchors, 2, Now)!;
