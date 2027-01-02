@@ -8,7 +8,7 @@ depends-on: []
 touches: [Original/Protocols/Smtp, Original/Protocols/Imap, Original/Protocols/Rtsp, Original/Protocols/Tftp]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7709 — Convert line endings for -B on SMTP, IMAP, RTSP and TFTP uploads where curl does
 
@@ -41,3 +41,4 @@ Not yet pushed to `work/dark-factory` (2027-01-01): the commit is on `lane-work/
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 65613f39.
+- 2027-01-01: Doing -> Done. CI run 53230970622 passed

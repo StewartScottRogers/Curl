@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7714 — Fix fitness finding EXT-348: coaps honours --tls-max, --tlsv1.3 and --ciphers or refuses them
 
@@ -35,3 +35,4 @@ GitHub run 53202877275 on the same code: tests passed on Windows, Linux and macO
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53230970622 passed
