@@ -72,6 +72,7 @@ internal sealed class ExtensionHookActivation(
             transfer.Options,
             new TransferHookServices(transfer.Connector, transfer.Listener)
             {
+                TransferConnector = transfer.TransferConnector,
                 StandardInput = transfer.Options.ExtensionStandardInput ?? Stream.Null,
                 StandardError = transfer.Options.ExtensionStandardError ?? TextWriter.Null,
                 EndpointProxySelector = transfer.TrySelectEndpointProxy,

@@ -16,6 +16,13 @@ namespace Curl.Engine;
 public sealed record EngineExtensionTransfer(EasyOptions Options, IConnector Connector, IConnectionListener Listener)
 {
     /// <summary>
+    /// Gets the connector the transfer itself goes over, for a hook that carries the transfer in curl's handler's place
+    /// (ADR-2064): the activated connection hook's, even one that reaches one endpoint only. <see cref="Connector" />
+    /// unless the engine gives another.
+    /// </summary>
+    public IConnector TransferConnector { get => field ?? Connector; init; }
+
+    /// <summary>
     /// Gets the selector that reads the proxy environment variables for the hooks' own requests: the engine's
     /// (<see cref="ManagedEngineSharedState.ProxySelector" />), or by default one that reads none.
     /// </summary>

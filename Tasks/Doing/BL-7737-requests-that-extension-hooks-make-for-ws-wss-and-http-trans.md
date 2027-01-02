@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Abstractions/Curl.Extension.Abstractions.UnitLibrary, Extended/Features/WebSocketExtendedConnect]
+touches: [Extended/Abstractions, Extended/Features/WebSocketExtendedConnect, Extended/Features/WebSocketRepl, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionConnectionHookTests.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Transfer/Engine]
 requirement: none
 created: 2027-01-01
 completed:
@@ -22,11 +22,15 @@ Found while fixing BL-7731. Measured with the built curl: `--npipe \\.\pipe\nosu
 
 ## Acceptance criteria
 
-- [ ] The measured command sends nothing to port P.
-- [ ] Requests to another host (token endpoint, collector) still keep curl's connector.
-- [ ] Focused unit tests pin both.
+- [x] The measured command sends nothing to port P.
+- [x] Requests to another host (token endpoint, collector) still keep curl's connector.
+- [x] Focused unit tests pin both.
 
 ## Notes
+
+- Cause: ADR-1815 lends hooks curl's own connector past a one-endpoint hook, and the `--ws-extended-connect` and `--ws-repl` hooks, which carry the transfer, used that connector. Fixed with `TransferHookServices.TransferConnector` (ADR-2064).
+- Measured with the built curl: `-v --npipe \\.\pipe\nosuch --ws-extended-connect h2 ws://127.0.0.1:1/a` ends `curl: (7) Failed to connect to the named pipe \\.\pipe\nosuch: The named pipe was not found`, with no TCP connect line.
+- `--ws-repl` had the same fault and is fixed too. No other transfer hook opens the transfer's own connection through `Connector` (read from the code).
 
 ## Log
 

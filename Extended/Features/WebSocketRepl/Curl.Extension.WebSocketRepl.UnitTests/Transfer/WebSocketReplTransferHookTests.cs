@@ -174,6 +174,20 @@ public sealed class WebSocketReplTransferHookTests
         Assert.AreEqual(0x88, connection.Writes[2][0]);
     }
 
+    // ADR-2064 (BL-7737): the session is the transfer, so it goes over the transfer's connector (--npipe, --vm-socket).
+    [TestMethod]
+    public async Task ExecuteAsync_WithATransferConnector_ConnectsThroughIt()
+    {
+        TransferHookServices services = new(new RecordingConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "by address")), new UnusedListener())
+        {
+            TransferConnector = new RecordingConnector(ConnectResult.Failed(CurlExitCode.CouldntConnect, "no pipe")),
+        };
+
+        TransferResult result = await Hook(new ScriptedLineReader(true)).ExecuteAsync(Context("ws://server.example.com/chat"), services, NeverSent);
+
+        Assert.AreEqual("no pipe", result.ErrorMessage);
+    }
+
     private static WebSocketReplTransferHook Hook(TextReader input) =>
         new(OneReader(input), new FixedRandomSource(Encoding.ASCII.GetBytes("the sample nonce")));
 

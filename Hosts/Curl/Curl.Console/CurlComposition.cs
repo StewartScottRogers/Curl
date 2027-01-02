@@ -146,7 +146,7 @@ internal static class CurlComposition
         CertificateCheckHooks certificateCheckHooks = ExtensionCertificateCheckHooksOf(options, new ProxySelector(ProcessEnvironmentVariable));
         CurlTransports transports = CreateNetworkTransports(options, resolverHooks, connectionHooks, runConnections, tlsSessions, runLog, runDnsCache, performer);
         certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, transports.PoolingConnector, transports.ConnectionHookTlsProvider, transports.UdpDatagramConnector);
-        return CreateTransferDispatch(transports, cookies, NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(transports.PoolingConnector, transports.ConnectionHookTlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, runStandardError.Writer, new ProxySelector(ProcessEnvironmentVariable)), connectionHooks, resolverHooks, certificateCheckHooks, runStandardError.Redirected);
+        return CreateTransferDispatch(transports, cookies, NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(transports.PoolingConnector, transports.ConnectionHookTlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, runStandardError.Writer, new ProxySelector(ProcessEnvironmentVariable), ExtensionTransferConnectorOf(transports.PoolingConnector, transports.ConnectionHookTlsProvider, connectionHooks, certificateCheckHooks)), connectionHooks, resolverHooks, certificateCheckHooks, runStandardError.Redirected);
     }
 
     /// <summary>
@@ -639,7 +639,7 @@ internal static class CurlComposition
         certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, poolingConnector, hookTlsProvider, datagramConnector);
         proxyContexts.Bind(securityContexts);
         return new(
-            new ProtocolDispatcher(CreateProtocolHandlers(poolingConnector, datagramConnector, tlsProvider, dnsResolver, cookies?.HandlerStore, securityContexts, proxyAuthSchemes: proxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: NegotiateOptionsMapping.Of(authentication), signingClock: signingClock, ftpDataConnector: poolingConnector.Over(tcpConnector.ForFtpDataConnections()), diagnosticLog: diagnosticLog, ftpListener: ftpListener, webSocketRandomSource: webSocketRandomSource, digestRandomBytes: digestRandomBytes, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(poolingConnector, hookTlsProvider, connectionHooks, certificateCheckHooks), ftpListener ?? new TcpConnectionListener(), standardInput, runStandardError.Writer, new ProxySelector(readEnvironmentVariable)), extensionConnector: ExtensionConnectorOf(connectionHooks, hookTlsProvider), extensionFtpListener: connectionHooks.FtpListenerOver, extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks, certificateCheckHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), redirectedStandardError: runStandardError.Redirected, extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks), extensionProcessStarter: extensionProcessStarter, tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(tlsClientOptions))),
+            new ProtocolDispatcher(CreateProtocolHandlers(poolingConnector, datagramConnector, tlsProvider, dnsResolver, cookies?.HandlerStore, securityContexts, proxyAuthSchemes: proxyTunnelOptions.ProxyAuthSchemes, negotiateOptions: NegotiateOptionsMapping.Of(authentication), signingClock: signingClock, ftpDataConnector: poolingConnector.Over(tcpConnector.ForFtpDataConnections()), diagnosticLog: diagnosticLog, ftpListener: ftpListener, webSocketRandomSource: webSocketRandomSource, digestRandomBytes: digestRandomBytes, extensionHandlers: ExtendedProtocolHandlers.For(readEnvironmentVariable), extensionTransferHooks: ExtensionHandlerHooksOf(options, ExtensionRequestConnectorOf(poolingConnector, hookTlsProvider, connectionHooks, certificateCheckHooks), ftpListener ?? new TcpConnectionListener(), standardInput, runStandardError.Writer, new ProxySelector(readEnvironmentVariable), ExtensionTransferConnectorOf(poolingConnector, hookTlsProvider, connectionHooks, certificateCheckHooks)), extensionConnector: ExtensionConnectorOf(connectionHooks, hookTlsProvider), extensionFtpListener: connectionHooks.FtpListenerOver, extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks, certificateCheckHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), redirectedStandardError: runStandardError.Redirected, extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks), extensionProcessStarter: extensionProcessStarter, tlsUsesCustomCertificateAuthority: TlsClientOptionsMapping.NamesCertificateAuthority(tlsClientOptions))),
             ProxyDisabledLinesOf(featureMask, proxy),
             cookies,
             new ProxySelector(readEnvironmentVariable),
@@ -836,12 +836,14 @@ internal static class CurlComposition
     /// <param name="standardError">The run's standard error, lent to the hooks as <see cref="TransferHookServices.StandardError" /> (ADR-1635); <see cref="TextWriter.Null" /> when <see langword="null" />.</param>
     /// <returns><see cref="TransferHooks.Around" /> of the activated hooks, or <see langword="null" /> when the group activated none, so the engine runs no hook.</returns>
     /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
-    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionTransferHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> activators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null)
+    /// <param name="transferConnector">The connector the transfer itself goes over, lent as <see cref="TransferHookServices.TransferConnector" /> (ADR-2064); <paramref name="connector" /> when <see langword="null" />.</param>
+    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionTransferHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> activators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null, IConnector? transferConnector = null)
     {
         try
         {
             TransferHookServices services = new(connector, listener)
             {
+                TransferConnector = transferConnector ?? connector,
                 StandardInput = standardInput ?? Stream.Null,
                 StandardError = standardError ?? TextWriter.Null,
                 ContentDecoding = HttpRecordedContent.DecodeAsync,
@@ -886,8 +888,9 @@ internal static class CurlComposition
     /// <returns>The hooks around a handler, or <see langword="null" /> when the group activated none.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options each serve a curl scheme.</exception>
     /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
-    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null) =>
-        HandlerHooksOver(ExtensionTransferHooksOf(options, ExtensionTransferHookCatalogue.Entries, connector, listener, standardInput, standardError, proxySelector), ExtensionSchemeHooksOf(options, ExtensionSchemeHookCatalogue.Entries, new TransferHookServices(connector, listener)));
+    /// <param name="transferConnector">The connector the transfer itself goes over, lent as <see cref="TransferHookServices.TransferConnector" /> (ADR-2064); <paramref name="connector" /> when <see langword="null" />.</param>
+    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null, IConnector? transferConnector = null) =>
+        HandlerHooksOver(ExtensionTransferHooksOf(options, ExtensionTransferHookCatalogue.Entries, connector, listener, standardInput, standardError, proxySelector, transferConnector), ExtensionSchemeHooksOf(options, ExtensionSchemeHookCatalogue.Entries, new TransferHookServices(connector, listener)));
 
     /// <summary>
     /// Gives what the engine puts each of an option group's protocol handlers through: the scheme hook
@@ -904,8 +907,9 @@ internal static class CurlComposition
     /// <returns>The hooks around a handler, or <see langword="null" /> when the group activated none.</returns>
     /// <exception cref="ExtensionOptionConflictException">Two of the group's extension options each serve a curl scheme.</exception>
     /// <param name="proxySelector">Reads the proxy environment variables for the hooks' own requests (<see cref="EndpointProxySelectorOf" />, ADR-1662); <see langword="null" /> lends the hooks none, so they go through the transfer's proxy.</param>
-    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> transferActivators, IEnumerable<Func<ExtensionOptionValues, ISchemeHook?>> schemeActivators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null) =>
-        HandlerHooksOver(ExtensionTransferHooksOf(options, transferActivators, connector, listener, standardInput, standardError, proxySelector), ExtensionSchemeHooksOf(options, schemeActivators, new TransferHookServices(connector, listener)));
+    /// <param name="transferConnector">The connector the transfer itself goes over, lent as <see cref="TransferHookServices.TransferConnector" /> (ADR-2064); <paramref name="connector" /> when <see langword="null" />.</param>
+    internal static Func<IProtocolHandler, IProtocolHandler>? ExtensionHandlerHooksOf(CommandLineOptions options, IEnumerable<Func<ExtensionOptionValues, ITransferHook?>> transferActivators, IEnumerable<Func<ExtensionOptionValues, ISchemeHook?>> schemeActivators, IConnector connector, IConnectionListener listener, Stream? standardInput = null, TextWriter? standardError = null, ProxySelector? proxySelector = null, IConnector? transferConnector = null) =>
+        HandlerHooksOver(ExtensionTransferHooksOf(options, transferActivators, connector, listener, standardInput, standardError, proxySelector, transferConnector), ExtensionSchemeHooksOf(options, schemeActivators, new TransferHookServices(connector, listener)));
 
     /// <summary>
     /// Gives the scheme hook <paramref name="activators" /> activate for an option group's extension options
@@ -1071,6 +1075,18 @@ internal static class CurlComposition
     private static IConnector ExtensionRequestConnectorOf(IConnector connector, ITlsProvider tlsProvider, ConnectionHooks connectionHooks, CertificateCheckHooks certificateCheckHooks) =>
         certificateCheckHooks.ConnectorOver(connectionHooks.ExtensionRequestConnectorOver(connector, tlsProvider));
 
+    /// <summary>
+    /// Gives the connector a hook that carries the transfer itself opens through (ADR-2064): the group's connection hook's,
+    /// even one that reaches one endpoint only, checked by the group's certificate checks (ADR-1016).
+    /// </summary>
+    /// <param name="connector">The group's connector.</param>
+    /// <param name="tlsProvider">The group's TLS provider.</param>
+    /// <param name="connectionHooks">The group's connection hook.</param>
+    /// <param name="certificateCheckHooks">The group's certificate checks.</param>
+    /// <returns>The connector to lend the hooks as the transfer's.</returns>
+    private static IConnector ExtensionTransferConnectorOf(IConnector connector, ITlsProvider tlsProvider, ConnectionHooks connectionHooks, CertificateCheckHooks certificateCheckHooks) =>
+        certificateCheckHooks.ConnectorOver(connectionHooks.ConnectorOver(connector, tlsProvider));
+
     /// <summary>Gives the engine's <c>extensionDatagramConnector</c> for an option group's connection hook.</summary>
     /// <param name="hooks">The group's connection hook, or <see langword="null" /> for none.</param>
     /// <returns><see cref="ConnectionHooks.DatagramConnectorOver" />, or <see langword="null" /> without a hook, so the engine keeps curl's datagram connector.</returns>
@@ -1216,7 +1232,7 @@ internal static class CurlComposition
         CertificateCheckHooks certificateCheckHooks = ExtensionCertificateCheckHooksOf(options, extensionCertificateCheckHookActivators, proxySelector ?? new ProxySelector(_ => null));
         certificateCheckHooks.LookUpThroughTunnelOf(connectionHooks, connector, tlsProvider, datagramConnector);
         return new(
-            new ProtocolDispatcher(CreateProtocolHandlers(connector, datagramConnector, tlsProvider, new SystemDnsResolver(), cookies?.HandlerStore, securityContexts, EasyOptionsFromCommandLine.ProxyAuthSchemesOf(options), NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), signingClock, diagnosticLog: diagnosticLog, extensionTransferHooks: ExtensionHandlerHooksOf(options, extensionTransferHookActivators, extensionSchemeHookActivators, ExtensionRequestConnectorOf(connector, tlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, runStandardError.Writer, proxySelector), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionFtpListener: connectionHooks.FtpListenerOver, extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), redirectedStandardError: runStandardError.Redirected, extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks))),
+            new ProtocolDispatcher(CreateProtocolHandlers(connector, datagramConnector, tlsProvider, new SystemDnsResolver(), cookies?.HandlerStore, securityContexts, EasyOptionsFromCommandLine.ProxyAuthSchemesOf(options), NegotiateOptionsMapping.Of(EasyOptionsFromCommandLine.AuthenticationOf(options)), signingClock, diagnosticLog: diagnosticLog, extensionTransferHooks: ExtensionHandlerHooksOf(options, extensionTransferHookActivators, extensionSchemeHookActivators, ExtensionRequestConnectorOf(connector, tlsProvider, connectionHooks, certificateCheckHooks), new TcpConnectionListener(), standardInput, runStandardError.Writer, proxySelector, ExtensionTransferConnectorOf(connector, tlsProvider, connectionHooks, certificateCheckHooks)), extensionConnector: ExtensionConnectorOf(connectionHooks, tlsProvider), extensionFtpListener: connectionHooks.FtpListenerOver, extensionDatagramConnector: ExtensionDatagramConnectorOf(connectionHooks), extensionCertificateConnector: ExtensionCertificateConnectorOf(certificateCheckHooks), redirectedStandardError: runStandardError.Redirected, extensionTlsProvider: ExtensionTlsProviderOf(certificateCheckHooks))),
             [],
             cookies,
             proxySelector);

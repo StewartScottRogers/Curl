@@ -37,8 +37,8 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
   context that implements `IWrappingTransferContext`; a hook listed after `--dpop`'s that wraps a context implements it.
 - `Connection/IConnectionHook` supplies the connector (and maybe the datagram connector) a
   transfer runs over in place of curl's, given curl's for a first hop. `ConnectionHooks.ActivatedBy` throws an
-  `ArgumentException` naming every option for two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), which keep curl's
-  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815). `OpensTunnel` is true unless a hook says not;
+  `ArgumentException` naming every option for two; a host passes `ConnectorOver` and `DatagramConnectorOver` to the engine (ADR-1010), keeping curl's
+  without one, and `ExtensionRequestConnectorOver` to other hooks (ADR-1815; one carrying the transfer uses `TransferConnector`, ADR-2064). `OpensTunnel` is true unless a hook says not;
   FTP's `-P` is refused under one (ADR-1829).
 - `Resolution/IResolverHook` supplies the `IDnsResolver` a transfer looks host names up with in place
   of curl's (DNS-over-TLS, DNS-over-QUIC, Oblivious DoH), given curl's. `ResolverHooks.ActivatedBy`
@@ -82,5 +82,4 @@ The contract for extensions that need more than a URL scheme (ADR-0999). Namespa
 - Uploads (ADR-2004): Composition gives a handler a `Transfer/StartLengthUploadStream`, which fails if the file shrinks, so a handler finds
   its own hook's context with `context.FindContext<T>()`, never a cast. An `IUploadLengthCheckingProtocolHandler` checks itself.
 
-Held to the four quality gates in the root `CLAUDE.md`. Its tests are in
-`Curl.Extension.Abstractions.UnitTests`.
+Held to the root quality gates; tests in `Curl.Extension.Abstractions.UnitTests`.
