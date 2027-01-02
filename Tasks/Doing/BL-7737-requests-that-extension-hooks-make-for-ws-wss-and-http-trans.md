@@ -28,6 +28,8 @@ Found while fixing BL-7731. Measured with the built curl: `--npipe \\.\pipe\nosu
 
 ## Notes
 
+- Commit 0048df119b.
+
 - Cause: ADR-1815 lends hooks curl's own connector past a one-endpoint hook, and the `--ws-extended-connect` and `--ws-repl` hooks, which carry the transfer, used that connector. Fixed with `TransferHookServices.TransferConnector` (ADR-2064).
 - Measured with the built curl: `-v --npipe \\.\pipe\nosuch --ws-extended-connect h2 ws://127.0.0.1:1/a` ends `curl: (7) Failed to connect to the named pipe \\.\pipe\nosuch: The named pipe was not found`, with no TCP connect line.
 - `--ws-repl` had the same fault and is fixed too. No other transfer hook opens the transfer's own connection through `Connector` (read from the code).

@@ -119,14 +119,9 @@ internal static class QuicTlsOptions
     /// <returns>The terms, or the refusal: exit 53 or 66 for <c>--engine</c>, 35 for the version, 59 for the cipher suites or the curves, 58 for the certificate.</returns>
     internal static OwnHandshakeTerms TermsOfOwnHandshake(TlsClientOptions options, bool matchesSchannelBuild, StapledStatusRefusal refusalOfStapledStatus, ServerCertificateVerification? issuers = null)
     {
-        if (OpenSslEngineLoad.Failure(options.Engine, matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        if (RefusalBeforeTheLists(options, matchesSchannelBuild) is { } refusal)
         {
-            return OwnHandshakeTerms.Refused(engineExitCode, engineMessage);
-        }
-
-        if (ExcludesTls13(options))
-        {
-            return OwnHandshakeTerms.Refused(CurlExitCode.SslConnectError, VersionRuledOut);
+            return refusal;
         }
 
         var (suites, suiteFailure) = SelectCipherSuites(options);
@@ -145,8 +140,22 @@ internal static class QuicTlsOptions
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
             : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnHandshake ? refusalOfStapledStatus : null,
-                presented => issuers?.WithIssuerFromItsAnchors(presented, SecurityLevel(options, matchesSchannelBuild)) ?? presented);
+                IssuerAdder(options, matchesSchannelBuild, issuers));
     }
+
+    // The engine comes before everything, as for --http3, then the version.
+    private static OwnHandshakeTerms? RefusalBeforeTheLists(TlsClientOptions options, bool matchesSchannelBuild)
+    {
+        if (OpenSslEngineLoad.Failure(options.Engine, matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        {
+            return OwnHandshakeTerms.Refused(engineExitCode, engineMessage);
+        }
+
+        return ExcludesTls13(options) ? OwnHandshakeTerms.Refused(CurlExitCode.SslConnectError, VersionRuledOut) : null;
+    }
+
+    private static Func<TlsClientCertificate, TlsClientCertificate>? IssuerAdder(TlsClientOptions options, bool matchesSchannelBuild, ServerCertificateVerification? issuers) =>
+        issuers is null ? null : presented => issuers.WithIssuerFromItsAnchors(presented, SecurityLevel(options, matchesSchannelBuild));
 
     // The groups a handler's hello offers, which is the OpenSSL build's in both builds.
     private static (OfferedTlsGroups? Groups, ConnectResult? Failure) SelectGroups(TlsClientOptions options, bool matchesSchannelBuild)
@@ -182,7 +191,7 @@ internal static class QuicTlsOptions
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, OwnTls12HandshakeTerms.ClientCertificateUnusable);
         }
 
-        TlsClientCertificate sent = completeChain?.Invoke(presented) ?? presented;
+        TlsClientCertificate sent = completeChain is null ? presented : completeChain(presented);
         return OwnHandshakeTerms.Allowed(suites, _ => new OwnQuicHandshakeClientCertificate(sent), certificate, groups, refusalOfStapledStatus);
     }
 }

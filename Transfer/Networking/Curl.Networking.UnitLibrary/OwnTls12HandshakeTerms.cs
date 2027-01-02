@@ -74,10 +74,10 @@ internal static class OwnTls12HandshakeTerms
     /// <returns>The terms, or exit 58 when a certificate was given and cannot be presented.</returns>
     internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser, StapledStatusRefusal? refusalOfStapledStatus = null, ClientHelloProfile? offer = null)
     {
-        OfferedTlsGroups? groups = offer is null ? null : new OfferedTlsGroups(offer.SupportedGroups, offer.KeyShareGroups);
+        var (groups, schemes) = OfferedBy(offer);
         if (chooser is not null)
         {
-            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned, groups, refusalOfStapledStatus, offer?.SignatureAlgorithms);
+            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned, groups, refusalOfStapledStatus, schemes);
         }
 
         if (owned is not null && presented is null)
@@ -86,8 +86,11 @@ internal static class OwnTls12HandshakeTerms
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, ClientCertificateUnusable);
         }
 
-        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned, groups, refusalOfStapledStatus, offer?.SignatureAlgorithms);
+        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned, groups, refusalOfStapledStatus, schemes);
     }
+
+    private static (OfferedTlsGroups? Groups, IReadOnlyList<ushort>? SignatureSchemes) OfferedBy(ClientHelloProfile? offer) =>
+        offer is null ? (null, null) : (new OfferedTlsGroups(offer.SupportedGroups, offer.KeyShareGroups), offer.SignatureAlgorithms);
 
     private static bool AllowsTls12(TlsClientOptions options) =>
         options.MinimumVersion is not TlsVersion.Tls13 && options.MaximumVersion is not (TlsVersion.Tls10 or TlsVersion.Tls11);

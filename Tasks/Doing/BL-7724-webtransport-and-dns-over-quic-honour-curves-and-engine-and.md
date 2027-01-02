@@ -28,6 +28,8 @@ Found while fixing BL-7721. `QuicTlsOptions.TermsOfOwnHandshake` (ADR-2057) leav
 
 ## Notes
 
+- Commit 4ae33801ce.
+
 - `QuicTlsOptions.TermsOfOwnHandshake` now fails `--engine` first and completes the `--cert` chain through `ServerCertificateVerification.WithIssuerFromItsAnchors`. Networking unit tests 8678 passed, 42 skipped.
 - `coaps` has the same `--engine` gap and is filed apart.
 

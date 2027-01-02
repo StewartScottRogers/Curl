@@ -26,6 +26,8 @@ Failed once on 2027-01-01 with `ERR_IDLE_CLOSE` after 53 s, in a run where every
 
 ## Notes
 
+- Commit d60a8fe3f2.
+
 - The test now runs the transfer on `ManualTimerTimeProvider` (linked from `Curl.Quic.UnitTests`) and moves the clock only until the query is resent, so the idle timeout is never reached. DnsQuery unit tests 321 passed, 8 skipped; the test passed 3 more times alone.
 
 ## Log

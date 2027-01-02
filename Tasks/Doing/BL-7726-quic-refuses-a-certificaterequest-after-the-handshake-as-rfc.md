@@ -27,6 +27,8 @@ Found while fixing BL-7721. `QuicClientSettings.CreateOpenSslTlsSettings` offers
 
 ## Notes
 
+- Commit 7bbffb13a8.
+
 - Measured curl 8.24.0, ADR-2066: the Windows build (LibreSSL) neither answers nor closes; an OpenSSL build (Alpine container) answers with an empty Certificate, or with the `--cert` certificate and CertificateVerify, and goes on. Neither closes with PROTOCOL_VIOLATION, so the Goal and title are not what was done: Curl matches curl.
 - The premise that signing may throw does not hold: `QuicDialer` disposes the certificate, not the key taken from it. Curl with the LibreSSL settings closed with 0x10a; it now passes the request over.
 - Tests: Quic 584 passed, TLS 1833 passed.
