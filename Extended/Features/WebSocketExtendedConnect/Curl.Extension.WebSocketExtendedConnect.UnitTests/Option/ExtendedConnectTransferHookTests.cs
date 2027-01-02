@@ -116,6 +116,23 @@ public sealed class ExtendedConnectTransferHookTests
     }
 
     [TestMethod]
+    public async Task ExecuteAsync_H3OverAUnixSocket_FailsAsHttp3DoesWithoutConnecting()
+    {
+        ScriptedConnector connector = new();
+        TransferContext context = new()
+        {
+            Url = CurlUrl.Parse("wss://example.com/"),
+            Output = new MemoryStream(),
+            Http = new Curl.Protocol.Abstractions.HttpRequestOptions { OverUnixSocket = true },
+        };
+
+        TransferResult result = await Hook("h3").ExecuteAsync(context, Services(connector), Unreached);
+
+        Assert.AreEqual((CurlExitCode.QuicConnectError, "HTTP/3 cannot be used over UNIX domain sockets"), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(connector.Targets);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_H3ConnectFails_GivesTheConnectorsFailure()
     {
         ScriptedConnector connector = new(multiplexed: MultiplexedConnectResult.Failed(CurlExitCode.CouldntConnect, "no QUIC"));

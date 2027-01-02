@@ -30,3 +30,5 @@ server they meant to reach through a proxy. ADR-1111 listed proxies as left out,
 - The ordinary HTTP/1.1 upgrade still sends no `Cookie` for `-b`, as curl 8.24.0 does not (measured with the verified 8.24.0 build:
   `-b c=d ws://` sends none, `-H 'Cookie: c=d'` sends it). `--ws-extended-connect` is an extension, so it follows its own rule: an
   option is sent or refused, never dropped.
+
+Added on 2027-01-01 (BL-7732, finding EXT-359): `h3` with `--unix-socket` or `--abstract-unix-socket` is exit 96 ("HTTP/3 cannot be used over UNIX domain sockets"), as `--http3-only` is, and nothing is sent.

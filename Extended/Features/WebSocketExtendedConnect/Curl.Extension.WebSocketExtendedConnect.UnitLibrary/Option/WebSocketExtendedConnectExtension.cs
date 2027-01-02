@@ -21,7 +21,7 @@ public static class WebSocketExtendedConnectExtension
     /// <summary>Gets what <c>curl --extended-help</c> says about the extension.</summary>
     public static ExtensionDescription Description { get; } = new(
         "ws-extended-connect",
-        "Opens a ws:// or wss:// WebSocket with extended CONNECT over HTTP/2 (RFC 8441) or HTTP/3 (RFC 9220) instead of the HTTP/1.1 upgrade, sends any -d data as one text message and writes each data message received, answering pings, until the server closes.",
+        "Opens a ws:// or wss:// WebSocket with extended CONNECT over HTTP/2 (RFC 8441) or HTTP/3 (RFC 9220) instead of the HTTP/1.1 upgrade, sends any -d data as one text message and writes each data message received, answering pings, until the server closes. h3 with --unix-socket or --abstract-unix-socket is refused with exit 96 and nothing is sent.",
         [],
         [Option],
         new Uri("https://www.rfc-editor.org/rfc/rfc9220"));
