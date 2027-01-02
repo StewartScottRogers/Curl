@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Wire/Quic/Curl.Quic.UnitLibrary/QuicClientConnectionState.cs]
+touches: [Wire/Quic, Security/Tls]
 requirement: none
 created: 2027-01-01
 completed:
@@ -22,11 +22,16 @@ Found while fixing BL-7721. `QuicClientSettings.CreateOpenSslTlsSettings` offers
 
 ## Acceptance criteria
 
-- [ ] The Notes say what curl 8.24.0 does when a server asks for a certificate after a QUIC handshake.
-- [ ] A focused unit test in `Curl.Quic.UnitTests` pins the same outcome, with a client certificate whose key is disposed.
+- [x] The Notes say what curl 8.24.0 does when a server asks for a certificate after a QUIC handshake.
+- [x] A focused unit test in `Curl.Quic.UnitTests` pins the same outcome, with a client certificate whose key is disposed.
 
 ## Notes
+
+- Measured curl 8.24.0, ADR-2066: the Windows build (LibreSSL) neither answers nor closes; an OpenSSL build (Alpine container) answers with an empty Certificate, or with the `--cert` certificate and CertificateVerify, and goes on. Neither closes with PROTOCOL_VIOLATION, so the Goal and title are not what was done: Curl matches curl.
+- The premise that signing may throw does not hold: `QuicDialer` disposes the certificate, not the key taken from it. Curl with the LibreSSL settings closed with 0x10a; it now passes the request over.
+- Tests: Quic 584 passed, TLS 1833 passed.
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: dd600cfa 7a9e6d71.

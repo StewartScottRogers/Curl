@@ -166,6 +166,13 @@ public sealed record Tls13ClientSettings
     public bool AcceptsCertificateRequestContextInHandshake { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether a CertificateRequest after the handshake, without <c>post_handshake_auth</c> offered, is
+    /// passed over unread and unanswered, as LibreSSL's QUIC does (measured with curl 8.24.0, ADR-2066), instead of refused
+    /// with <c>unexpected_message</c> (RFC 8446 section 4.6.2).
+    /// </summary>
+    public bool PassesOverUninvitedCertificateRequest { get; init; }
+
+    /// <summary>
     /// Gets the extensions the TLS library being matched knows. One it does not know, sent in EncryptedExtensions or beside a
     /// certificate without having been offered, is passed over, as OpenSSL and LibreSSL do (measured with curl 8.24.0, ADR-1895).
     /// <see langword="null" /> refuses every extension that was not offered, as RFC 8446 section 4.2 says.
