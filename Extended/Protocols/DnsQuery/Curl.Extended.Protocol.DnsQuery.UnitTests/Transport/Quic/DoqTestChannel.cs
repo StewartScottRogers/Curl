@@ -17,6 +17,7 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     private readonly Lock gate = new();
     private int framesSeen;
     private readonly List<byte[]> held = [];
+    private readonly TaskCompletionSource firstQueryHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Gets the frames the server answers a finished query stream with.</summary>
     public Func<ulong, byte[], QuicFrame[]> Answer { get; init; } = (_, _) => [];
@@ -30,6 +31,9 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
     /// acknowledgement is: the client's probe timeout resends it.
     /// </summary>
     public bool HoldFirstQueryAnswers { get; init; }
+
+    /// <summary>Gets a task that completes when <see cref="HoldFirstQueryAnswers" /> has held the first query's answers back.</summary>
+    public Task FirstQueryHeld => firstQueryHeld.Task;
 
     /// <summary>Gets how many STREAM frames with FIN the client has sent, resent ones among them.</summary>
     public int FinFramesReceived { get; private set; }
@@ -48,6 +52,7 @@ internal sealed class DoqTestChannel(QuicTestServer server) : IDatagramChannel
             if (HoldFirstQueryAnswers && FinFramesReceived == 1)
             {
                 held.AddRange(answers);
+                firstQueryHeld.TrySetResult();
                 return ValueTask.CompletedTask;
             }
 
