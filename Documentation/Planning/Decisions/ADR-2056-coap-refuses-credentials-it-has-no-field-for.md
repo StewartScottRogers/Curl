@@ -18,4 +18,4 @@ This is what a `curl-proto-<scheme>` helper does with credentials it cannot pass
 ## Consequences
 
 A netrc file read with `--netrc` or `--netrc-optional` whose `default` entry matches every host stops `coap` too. Leave the
-option out for these URLs. Other extended schemes that drop `-u` are not changed here.
+option out for these URLs. ADR-2058 does the same for the other extended schemes.

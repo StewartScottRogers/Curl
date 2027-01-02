@@ -5,14 +5,16 @@ namespace Curl.Extension.Composition;
 
 /// <summary>
 /// Every extended scheme names the request options it understands, and any other is refused with exit 4 before anything
-/// is connected (EXT-312, EXT-324, ADR-2006). The services are <see langword="null" />, so a handler that ran would fail.
+/// is connected (EXT-312, EXT-324, ADR-2006, ADR-2058). The services are <see langword="null" />, so a handler that ran would fail.
 /// </summary>
 [TestClass]
 public sealed class RequestOptionDeclarationTests
 {
-    private const RequestOptions Sent = RequestOptions.Data | RequestOptions.UploadFile;
+    private const RequestOptions Authorized = RequestOptions.Credentials | RequestOptions.BearerToken;
 
-    private const RequestOptions Headed = Sent | RequestOptions.Header | RequestOptions.Cookie;
+    private const RequestOptions Sent = RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
+
+    private const RequestOptions Headed = Sent | Authorized | RequestOptions.Header | RequestOptions.Cookie;
 
     private const RequestOptions Storage = Headed | RequestOptions.Form | RequestOptions.Head | RequestOptions.Method | RequestOptions.TimeCondition | RequestOptions.Append;
 
@@ -22,12 +24,12 @@ public sealed class RequestOptionDeclarationTests
         ["amqp"] = Sent,
         ["amqp1"] = Sent,
         ["az"] = Storage,
-        ["coap"] = Sent | RequestOptions.Method,
+        ["coap"] = Sent | Authorized | RequestOptions.Method,
         ["dns"] = RequestOptions.None,
         ["gs"] = Storage,
         ["grpc"] = Sent | RequestOptions.Header,
-        ["kafka"] = Sent,
-        ["mcp"] = RequestOptions.Data | RequestOptions.Header,
+        ["kafka"] = Sent | Authorized,
+        ["mcp"] = Authorized | RequestOptions.Data | RequestOptions.Header,
         ["memcached"] = Sent,
         ["mqtt5"] = Headed,
         ["nats"] = Sent,
@@ -35,7 +37,7 @@ public sealed class RequestOptionDeclarationTests
         ["redis"] = Sent,
         ["s3"] = Storage,
         ["signalr"] = Headed,
-        ["smb"] = RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Append,
+        ["smb"] = RequestOptions.Credentials | RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Append,
         ["socketio"] = Headed,
         ["stomp"] = Sent | RequestOptions.Header,
         ["syslog"] = Sent,
@@ -100,6 +102,8 @@ public sealed class RequestOptionDeclarationTests
         yield return (RequestOptions.Method, new() { Url = url, Output = Stream.Null, Http = new() { CustomMethod = "DELETE" } });
         yield return (RequestOptions.Header, new() { Url = url, Output = Stream.Null, Http = new() { Headers = ["X-A: b"] } });
         yield return (RequestOptions.Cookie, new() { Url = url, Output = Stream.Null, Http = new() { CookieStrings = "c=d" } });
+        yield return (RequestOptions.Credentials, new() { Url = url, Output = Stream.Null, Credentials = new System.Net.NetworkCredential("u", "p") });
+        yield return (RequestOptions.BearerToken, new() { Url = url, Output = Stream.Null, Http = new() { BearerToken = "t" } });
         yield return (RequestOptions.Quote, new() { Url = url, Output = Stream.Null, QuoteCommands = ["noop"] });
     }
 }

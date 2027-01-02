@@ -34,7 +34,7 @@ namespace Curl.Extended.Protocol.Smb;
 public sealed class SmbProtocolHandler : IUploadLengthCheckingProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Append;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.UploadFile | RequestOptions.Head | RequestOptions.Append | RequestOptions.Credentials;
 
     /// <summary>The user name or password held a byte below 0x20 (exit 43), curl 8.22.0's text (BL-2179).</summary>
     private const string CredentialsHaveControlCode = "control code detected in credentials";

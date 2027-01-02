@@ -33,11 +33,11 @@ public sealed class CoapCredentialRefusalTests
     }
 
     [TestMethod]
-    public void UnderstoodRequestOptions_AreTheDataTheUploadAndTheMethod()
+    public void UnderstoodRequestOptions_AreTheDataTheUploadTheMethodAndTheCredentialsItRefusesItself()
     {
         var handler = new CoapProtocolHandler(new ScriptedDatagramConnector(DatagramOpenResult.Failed(CurlExitCode.CouldntConnect, "unused")), length => new byte[length], null!);
 
-        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method, handler.UnderstoodRequestOptions);
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method | RequestOptions.Credentials | RequestOptions.BearerToken, handler.UnderstoodRequestOptions);
     }
 
     private static async Task<TransferResult> RefusedAsync(TransferContext context)

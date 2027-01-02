@@ -28,6 +28,8 @@ public sealed class UnderstoodRequestOptionRefusalTests
             (new() { Url = Url, Output = Stream.Null, Append = true, Upload = Stream.Null }, "-a/--append"),
             (new() { Url = Url, Output = Stream.Null, QuoteCommands = ["noop"] }, "-Q/--quote"),
             (Plain(new() { CookieStrings = "c=d" }), "-b/--cookie"),
+            (new() { Url = Url, Output = Stream.Null, Credentials = new System.Net.NetworkCredential("u", "p") }, "-u/--user, nor credentials from a netrc file or the URL"),
+            (Plain(new() { BearerToken = "t" }), "--oauth2-bearer"),
         ];
 
         foreach ((TransferContext context, string name) in cases)

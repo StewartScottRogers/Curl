@@ -17,7 +17,7 @@ namespace Curl.Extended.Protocol.McpClient.Client;
 internal sealed class McpProtocolHandler(IConnector connector, IMcpServerProcessStarter processStarter, Func<Stream?>? redirectedStandardError = null) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.Header | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     /// <summary>The scheme of the local-process form.</summary>
     internal const string StdioScheme = "mcp+stdio";
