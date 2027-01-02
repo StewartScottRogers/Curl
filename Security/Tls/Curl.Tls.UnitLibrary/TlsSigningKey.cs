@@ -24,11 +24,18 @@ public abstract class TlsSigningKey
             : throw new ArgumentException($"This key cannot sign with signature scheme 0x{scheme:x4}.", nameof(scheme));
     }
 
+    /// <summary>
+    /// Returns whether this key can sign a TLS 1.3 CertificateVerify with <paramref name="scheme" /> and the salt TLS signs
+    /// RSA-PSS with, which <see cref="CanSign(ushort)" /> leaves out, as OpenSSL finds that out only when it signs.
+    /// </summary>
+    /// <param name="scheme">The signature scheme code point.</param>
+    /// <returns><see langword="true" /> when the scheme fits the key.</returns>
+    public bool CanSignTls13(ushort scheme) => CanSignWithTlsSalt(TlsSignatureScheme.FindRule(scheme));
+
     /// <summary>Returns whether this key can sign a TLS 1.2 CertificateVerify with <paramref name="scheme" />, with the salt TLS signs RSA-PSS with.</summary>
     /// <param name="scheme">The signature scheme code point.</param>
     /// <returns><see langword="true" /> when the scheme fits the key.</returns>
-    public bool CanSignTls12(ushort scheme) =>
-        TlsSignatureScheme.FindTls12Rule(scheme) is { } rule && Fits(rule) && !RequiresLongerSaltThan(rule);
+    public bool CanSignTls12(ushort scheme) => CanSignWithTlsSalt(TlsSignatureScheme.FindTls12Rule(scheme));
 
     /// <summary>Signs <paramref name="content" /> with the TLS 1.2 scheme <paramref name="scheme" />.</summary>
     /// <param name="scheme">A scheme <see cref="CanSignTls12" /> accepts.</param>
@@ -52,6 +59,8 @@ public abstract class TlsSigningKey
     /// ends the handshake.
     /// </summary>
     internal virtual bool RequiresLongerSaltThan(TlsSignatureRule rule) => false;
+
+    private bool CanSignWithTlsSalt(TlsSignatureRule? rule) => rule is not null && Fits(rule) && !RequiresLongerSaltThan(rule);
 
     private protected abstract bool Fits(TlsSignatureRule rule);
 

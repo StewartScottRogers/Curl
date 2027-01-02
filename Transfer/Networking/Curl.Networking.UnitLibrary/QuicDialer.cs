@@ -126,8 +126,7 @@ public sealed class QuicDialer
         };
     }
 
-    // The system's openssl.cnf sets one for every context, a QUIC one too (ADR-1879).
-    private int SecurityLevel => _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.OfSystem(_options);
+    private int SecurityLevel => QuicTlsOptions.SecurityLevel(_options, _matchesSchannelBuild);
 
     /// <summary>Gets the hashed directory trusted beside <c>--cacert</c>, or <see langword="null" /> on the Windows build, which has none (ADR-1866).</summary>
     internal string? DefaultCaCertificateDirectory => _verification.DefaultCaCertificateDirectory;
@@ -292,9 +291,9 @@ public sealed class QuicDialer
             request.Target.Events.ReportInfo($"  Trying {endPoint}...");
         }
 
-        if (CeilingExcludesTls13)
+        if (QuicTlsOptions.ExcludesTls13(_options))
         {
-            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
+            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, QuicTlsOptions.VersionRuledOut) { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
             return Failed(request, endPoint, noVersion);
         }
 
@@ -499,24 +498,20 @@ public sealed class QuicDialer
         }
 
         var prepared = PrepareTlsSettings(request, endPoint);
-        if (prepared.Tls is null || CanWriteHelloWith(prepared.Tls))
+        if (prepared.Tls is null || QuicTlsOptions.CanWriteHelloWith(prepared.Tls, _matchesSchannelBuild))
         {
             return prepared;
         }
 
         prepared.ClientCertificate?.Dispose();
-        var unwritable = new QuicHandshakeFailure(CurlExitCode.SendError, "ngtcp2_conn_writev_stream returned error: ERR_CALLBACK_FAILURE") { EndsWithFailedToConnect = true };
+        var unwritable = new QuicHandshakeFailure(CurlExitCode.SendError, QuicTlsOptions.HelloUnwritable) { EndsWithFailedToConnect = true };
         return (null, null, Failed(request, endPoint, unwritable));
     }
-
-    // LibreSSL fails to write a hello that needs a key share on a curve it cannot make one for (BL-7330).
-    private bool CanWriteHelloWith(Tls13ClientSettings tls) =>
-        !_matchesSchannelBuild || tls.KeyShareGroups.All(TlsNamedGroup.CanLibreSslShare);
 
     private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTlsSettings(QuicDialRequest request, IPEndPoint endPoint)
     {
         var targetHost = request.Target.Host;
-        var (suites, cipherFailure) = SelectCipherSuites();
+        var (suites, cipherFailure) = QuicTlsOptions.SelectCipherSuites(_options);
         if (cipherFailure is not null)
         {
             return (null, null, Failed(request, endPoint, RefusedCipherSetting(cipherFailure)));
@@ -524,25 +519,21 @@ public sealed class QuicDialer
 
         var serverName = HandBuiltTlsProvider.ServerNameFor(targetHost);
         var profile = HelloProfileFor(serverName);
-        var (groups, curvesFailure) = ApplyCurves(profile);
+        var (groups, curvesFailure) = QuicTlsOptions.ApplyCurves(_options, _matchesSchannelBuild, profile);
         if (curvesFailure is not null)
         {
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(
-            _options,
-            SecurityLevel,
-            _matchesSchannelBuild ? ClientCertificateLibrary.LibreSsl : ClientCertificateLibrary.OpenSsl);
+        var (certificate, certificateFailure) = QuicTlsOptions.LoadClientCertificate(_options, _matchesSchannelBuild);
         if (certificateFailure is not null)
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
-
         var tls = groups! with
         {
-            CipherSuites = suites ?? profile.CipherSuites,
+            CipherSuites = suites,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
         return (AskingForTheStatus(tls), certificate, null);
@@ -566,64 +557,6 @@ public sealed class QuicDialer
     // connection filter, so the closing "Failed to connect to" line is the error (STD-428).
     private static QuicHandshakeFailure RefusedCipherSetting(string message) =>
         new(CurlExitCode.SslCipher, message) { EndsWithFailedToConnect = true };
-
-    // --curves over the groups and key shares the QUIC hello offers, read as the build's TLS library reads it:
-    // LibreSSL in the Windows build (ADR-1923), OpenSSL elsewhere.
-    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurves(Tls13ClientSettings profile) =>
-        _matchesSchannelBuild && _options.Curves is { } curves ? ApplyCurvesAsLibreSsl(profile, curves) : ApplyCurvesAsOpenSsl(profile);
-
-    private static (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsLibreSsl(Tls13ClientSettings profile, string curves) =>
-        LibreSslGroupList.Parse(curves) is { } offered
-            ? (profile with { SupportedGroups = offered.Groups, KeyShareGroups = offered.KeyShares }, null)
-            : (null, ConnectResult.Failed(CurlExitCode.SslCipher, TlsFailureMessages.CurvesListRefused(curves)));
-
-    // The same reading the TCP path gives it (BL-6572, STD-385); without --curves the hello's own stay. QUIC always offers
-    // TLS 1.3, so the TLS 1.3 failures apply. The lists of the system's openssl.cnf stand where no option does; --sigalgs
-    // reaches no QUIC handshake (ADR-1879).
-    private (Tls13ClientSettings? Groups, ConnectResult? Failure) ApplyCurvesAsOpenSsl(Tls13ClientSettings profile)
-    {
-        if (_options.Curves is null && _options.SystemPolicy.KeepsDefaultGroupsAndSignatureAlgorithms)
-        {
-            return (profile, null);
-        }
-
-        var offered = ClientHelloProfile.OpenSsl with
-        {
-            SupportedGroups = profile.SupportedGroups,
-            KeyShareGroups = profile.KeyShareGroups,
-            SignatureAlgorithms = profile.SignatureAlgorithms,
-        };
-        var (applied, failure) = CurvesAndSignatureAlgorithms.Apply(offered, _options with { SignatureAlgorithms = null, MaximumVersion = TlsVersion.Tls13 }, matchesSchannelBuild: false, securityLevel: 0);
-        return applied is null
-            ? (null, failure)
-            : (profile with
-            {
-                SupportedGroups = applied.SupportedGroups,
-                KeyShareGroups = applied.KeyShareGroups,
-                SignatureAlgorithms = _options.SystemPolicy.SignatureAlgorithms is null ? profile.SignatureAlgorithms : applied.SignatureAlgorithms,
-            }, null);
-    }
-
-    // QUIC carries TLS 1.3 only, so a --tls-max (or --tlsv1.0/1.1/1.2 ceiling) below it leaves no
-    // version to offer: curl 8.23.0's --http3-only ends in exit 35 "SSL connect error" (BL-6572, STD-385).
-    private bool CeilingExcludesTls13 => _options.MaximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11 or TlsVersion.Tls12;
-
-    // --ciphers and --tls13-ciphers as the OpenSSL build reads them (ADR-0011), cut to the
-    // TLS 1.3 suites QUIC protects packets with; a list leaving none is exit 59 with
-    // HandBuiltTlsProvider's message.
-    private (IReadOnlyList<ushort>? Suites, string? FailureMessage) SelectCipherSuites()
-    {
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
-        if (suites is null)
-        {
-            return (null, failureMessage);
-        }
-
-        ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(QuicPacketProtection.CanProtect)];
-        return offered.Length == 0
-            ? (null, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers))
-            : (offered, null);
-    }
 
     // The verifier over the --cacert or system anchors and the --crlfile lists, and the --cert certificate with the
     // issuer those anchors list in the OpenSSL build (ADR-1735), or what reading them threw.

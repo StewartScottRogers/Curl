@@ -4,7 +4,7 @@ using Curl.Tls;
 namespace Curl.Networking;
 
 /// <summary>
-/// Works out <see cref="Tls12HandshakeTerms" /> from the TLS options for a handler that runs its own TLS 1.2 or DTLS 1.2
+/// Works out <see cref="OwnHandshakeTerms" /> from the TLS options for a handler that runs its own TLS 1.2 or DTLS 1.2
 /// handshake, such as <c>coaps://</c>, by the rules each curl build applies to its own handshakes (ADR-2054).
 /// </summary>
 internal static class OwnTls12HandshakeTerms
@@ -36,20 +36,20 @@ internal static class OwnTls12HandshakeTerms
     /// <param name="presented">The one certificate to present, or <see langword="null" />.</param>
     /// <param name="chooser">Chooses among the store's certificates at the CertificateRequest, or <see langword="null" />.</param>
     /// <returns>The terms, or exit 58 when a certificate was given and cannot be presented.</returns>
-    internal static Tls12HandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser)
+    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser)
     {
         if (chooser is not null)
         {
-            return Tls12HandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned);
+            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned);
         }
 
         if (owned is not null && presented is null)
         {
             owned.Dispose();
-            return Tls12HandshakeTerms.Refused(CurlExitCode.SslCertProblem, ClientCertificateUnusable);
+            return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, ClientCertificateUnusable);
         }
 
-        return Tls12HandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned);
+        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned);
     }
 
     private static bool AllowsTls12(TlsClientOptions options) =>

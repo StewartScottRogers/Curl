@@ -12,7 +12,7 @@ namespace Curl.Extended.Protocol.WebTransport;
 [TestClass]
 public sealed class WebTransportExtensionTests
 {
-    private static readonly ProtocolHandlerServices Services = new(null!, new FakeDatagramConnector(null), null!, null!);
+    private static readonly ProtocolHandlerServices Services = new(null!, new FakeDatagramConnector(null), new AcceptingTlsProvider(), null!);
 
     [TestMethod]
     public void Description_NamesTheSchemeAndTheDraft()
@@ -182,5 +182,5 @@ public sealed class WebTransportQuicDialerTests
     }
 
     private static WebTransportQuicDialer Dialer(FakeDatagramConnector connector) =>
-        new(connector, host => new TlsProviderCertificateVerifier(new AcceptingTlsProvider(), host), TimeProvider.System);
+        new(connector, new AcceptingTlsProvider(), TimeProvider.System);
 }

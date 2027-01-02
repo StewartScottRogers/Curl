@@ -7,7 +7,7 @@ using CertificateRequest = System.Security.Cryptography.X509Certificates.Certifi
 namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 
 /// <summary>A self-signed RSA client certificate, followed in its chain by <paramref name="furtherCertificateLength" /> bytes of another one.</summary>
-internal sealed class FakeTls12ClientCertificate(int furtherCertificateLength = 0) : ITls12ClientCertificate, IDisposable
+internal sealed class FakeTls12ClientCertificate(int furtherCertificateLength = 0) : IOwnHandshakeClientCertificate, IDisposable
 {
     private readonly RSA key = RSA.Create(2048);
 
@@ -23,7 +23,7 @@ internal sealed class FakeTls12ClientCertificate(int furtherCertificateLength = 
     public bool CanSign(ushort signatureScheme) => new RsaTlsSigningKey(key).CanSignTls12(signatureScheme);
 
     /// <inheritdoc />
-    public byte[] Sign(ushort signatureScheme, byte[] handshakeMessages) => new RsaTlsSigningKey(key).SignTls12(signatureScheme, handshakeMessages);
+    public byte[] Sign(ushort signatureScheme, byte[] content) => new RsaTlsSigningKey(key).SignTls12(signatureScheme, content);
 
     /// <inheritdoc />
     public void Dispose()

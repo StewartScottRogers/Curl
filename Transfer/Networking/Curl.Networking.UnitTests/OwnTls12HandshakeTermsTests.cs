@@ -31,7 +31,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [DataRow(OpenSsl)]
     public void Terms_WithoutOptions_LeaveEverySuiteAndGiveNoCertificate(bool matchesSchannelBuild)
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(), matchesSchannelBuild);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(), matchesSchannelBuild);
 
         Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
         CollectionAssert.AreEqual(Runnable, terms.CipherSuites.ToArray());
@@ -49,7 +49,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [DataRow(OpenSsl, TlsVersion.Tls10, TlsVersion.Tls12, true)]
     public void Terms_AVersionRange_RefuseWithExit35OnlyOneThatLeavesOutTls12(bool matchesSchannelBuild, TlsVersion minimum, TlsVersion maximum, bool isAllowed)
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(MinimumVersion: minimum, MaximumVersion: maximum), matchesSchannelBuild);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(MinimumVersion: minimum, MaximumVersion: maximum), matchesSchannelBuild);
 
         Assert.AreEqual(isAllowed ? CurlExitCode.Ok : CurlExitCode.SslConnectError, terms.ExitCode);
         Assert.AreEqual(isAllowed ? null : OwnTls12HandshakeTerms.VersionRuledOut, terms.ErrorMessage);
@@ -63,7 +63,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [DataRow(OpenSsl, "ECDHE-ECDSA-AES128-GCM-SHA256:@SECLEVEL=4", CurlExitCode.SslConnectError)]
     public void Terms_CiphersThatNameNoneOfTheHandlers_RefuseTheHandshake(bool matchesSchannelBuild, string ciphers, CurlExitCode expected)
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild);
 
         Assert.AreEqual(expected, terms.ExitCode);
         Assert.IsFalse(string.IsNullOrEmpty(terms.ErrorMessage));
@@ -77,7 +77,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [DataRow(OpenSsl, "ECDHE-ECDSA-AES128-CCM8:ECDHE-ECDSA-AES128-GCM-SHA256:@SECLEVEL=3", new[] { EcdsaGcm })]
     public void Terms_CiphersThatNameSomeOfTheHandlers_LeaveThoseInItsOrder(bool matchesSchannelBuild, string ciphers, ushort[] expected)
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Ciphers: ciphers), matchesSchannelBuild);
 
         Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
         CollectionAssert.AreEqual(expected, terms.CipherSuites.ToArray());
@@ -86,7 +86,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [TestMethod]
     public void Terms_Tls13CiphersAlone_LeaveTheTls12Suites()
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(Tls13Ciphers: "TLS_AES_128_GCM_SHA256"), OpenSsl);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Tls13Ciphers: "TLS_AES_128_GCM_SHA256"), OpenSsl);
 
         CollectionAssert.AreEqual(Runnable, terms.CipherSuites.ToArray());
     }
@@ -104,7 +104,7 @@ public sealed class OwnTls12HandshakeTermsTests
     [DataRow(OpenSsl)]
     public void Terms_AMissingCertificateFile_AreCurlsExit58(bool matchesSchannelBuild)
     {
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions(ClientCertificate: "nosuch.pem"), matchesSchannelBuild);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(ClientCertificate: "nosuch.pem"), matchesSchannelBuild);
 
         Assert.AreEqual(CurlExitCode.SslCertProblem, terms.ExitCode);
         StringAssert.Contains(terms.ErrorMessage, "nosuch.pem");
@@ -116,10 +116,10 @@ public sealed class OwnTls12HandshakeTermsTests
         using X509Certificate2 certificate = ClientCertificate();
         byte[] pem = System.Text.Encoding.ASCII.GetBytes(certificate.ExportCertificatePem() + "\n" + certificate.GetECDsaPrivateKey()!.ExportPkcs8PrivateKeyPem());
 
-        using Tls12HandshakeTerms terms = Terms(new TlsClientOptions { ClientCertificateBlob = pem }, OpenSsl);
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions { ClientCertificateBlob = pem }, OpenSsl);
 
         Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
-        ITls12ClientCertificate given = terms.ClientCertificateFor([])!;
+        IOwnHandshakeClientCertificate given = terms.ClientCertificateFor([])!;
         CollectionAssert.AreEqual(certificate.RawData, given.CertificateChain[0]);
         Assert.IsTrue(given.CanSign(TlsSignatureScheme.EcdsaSecp256r1Sha256));
         Assert.IsFalse(given.CanSign(TlsSignatureScheme.RsaPkcs1Sha256));
@@ -133,7 +133,7 @@ public sealed class OwnTls12HandshakeTermsTests
     {
         DisposalRecorder owned = new();
 
-        using Tls12HandshakeTerms terms = OwnTls12HandshakeTerms.With(Runnable, owned, null, null);
+        using OwnHandshakeTerms terms = OwnTls12HandshakeTerms.With(Runnable, owned, null, null);
 
         Assert.AreEqual(CurlExitCode.SslCertProblem, terms.ExitCode);
         Assert.AreEqual(OwnTls12HandshakeTerms.ClientCertificateUnusable, terms.ErrorMessage);
@@ -147,7 +147,7 @@ public sealed class OwnTls12HandshakeTermsTests
         IReadOnlyList<byte[]>? asked = null;
         byte[][] authorities = [[0x30, 0x00]];
 
-        Tls12HandshakeTerms terms = OwnTls12HandshakeTerms.With(Runnable, owned, null, names =>
+        OwnHandshakeTerms terms = OwnTls12HandshakeTerms.With(Runnable, owned, null, names =>
         {
             asked = names;
             return null;
@@ -178,9 +178,9 @@ public sealed class OwnTls12HandshakeTermsTests
         ITlsProvider allowing = Provider(new TlsClientOptions(), Schannel);
         var target = new ConnectTarget("proxy.example", 443, UseTls: true) { IsForwardProxy = true };
 
-        using Tls12HandshakeTerms sslStream = refusing.TermsOfOwnTls12Handshake(Runnable);
-        using Tls12HandshakeTerms origin = new ForwardProxyAwareTlsProvider(refusing, allowing).TermsOfOwnTls12Handshake(Runnable);
-        using Tls12HandshakeTerms proxy = new ForwardProxyAwareTlsProvider(allowing, refusing).TrustedFor(target).TermsOfOwnTls12Handshake(Runnable);
+        using OwnHandshakeTerms sslStream = refusing.TermsOfOwnTls12Handshake(Runnable);
+        using OwnHandshakeTerms origin = new ForwardProxyAwareTlsProvider(refusing, allowing).TermsOfOwnTls12Handshake(Runnable);
+        using OwnHandshakeTerms proxy = new ForwardProxyAwareTlsProvider(allowing, refusing).TrustedFor(target).TermsOfOwnTls12Handshake(Runnable);
 
         Assert.IsTrue(sslStream.IsRefused);
         Assert.IsTrue(origin.IsRefused);
@@ -188,7 +188,7 @@ public sealed class OwnTls12HandshakeTermsTests
         Assert.ThrowsExactly<ArgumentNullException>(() => allowing.TermsOfOwnTls12Handshake(null!));
     }
 
-    private static Tls12HandshakeTerms Terms(TlsClientOptions options, bool matchesSchannelBuild) =>
+    private static OwnHandshakeTerms Terms(TlsClientOptions options, bool matchesSchannelBuild) =>
         Provider(options, matchesSchannelBuild).TermsOfOwnTls12Handshake(Runnable);
 
     private static HandBuiltTlsProvider Provider(TlsClientOptions options, bool matchesSchannelBuild) =>

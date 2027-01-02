@@ -11,10 +11,10 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 internal sealed class TrustSettingTlsProvider(bool insecure) : ITlsProvider
 {
     /// <summary>Gets what the TLS options leave a handshake, for the suites it can run.</summary>
-    public Func<IReadOnlyList<ushort>, Tls12HandshakeTerms> Terms { get; init; } = suites => Tls12HandshakeTerms.Allowed(suites, _ => null);
+    public Func<IReadOnlyList<ushort>, OwnHandshakeTerms> Terms { get; init; } = suites => OwnHandshakeTerms.Allowed(suites, _ => null);
 
     /// <inheritdoc />
-    public Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => Terms(runnableCipherSuites);
+    public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => Terms(runnableCipherSuites);
 
     /// <summary>Gets the certificates of the last chain verified.</summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> VerifiedCertificates { get; private set; } = [];

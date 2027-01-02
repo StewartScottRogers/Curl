@@ -18,9 +18,10 @@ namespace Curl.Extended.Protocol.DnsQuery.Transport.Quic;
 /// message closes the connection with DOQ_PROTOCOL_ERROR and is exit 8; otherwise the connection closes with
 /// DOQ_NO_ERROR (sections 4.3 and 4.5). A server address whose UDP port is closed is passed over for the name's next
 /// one, and with none left the transfer ends with exit 7 (EXT-279). A query to UDP port 53 is refused unsent with exit 7 (section 4.1.1, ADR-1233).
+/// The handshake keeps to the transfer's TLS options, and nothing is sent when they rule it out (ADR-2057).
 /// </summary>
 /// <param name="connector">Opens the UDP datagram channel to the server.</param>
-/// <param name="tlsProvider">Judges the certificate chain the server presents.</param>
+/// <param name="tlsProvider">Judges the certificate chain the server presents and says what the TLS options leave the handshake.</param>
 internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvider tlsProvider) : IDnsQueryTransport
 {
     /// <summary>The ALPN token RFC 9250 section 4.1.1 assigns to DNS over QUIC.</summary>
@@ -84,10 +85,16 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
     /// <summary>
     /// Opens the channel and runs the QUIC handshake at the host's first address and, when its port answers with an
     /// ICMP port unreachable, at the next resolved address, as <c>--dns-transport udp</c> does (EXT-279). With no
-    /// address left the first refusal ends the transfer, exit 7.
+    /// address left the first refusal ends the transfer, exit 7. Nothing is opened when the TLS options rule the handshake out.
     /// </summary>
     private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, DnsQuicCertificateVerifier Verifier)> HandshakeAtAnAddressAsync(string host, int port, ITransferContext context)
     {
+        using OwnHandshakeTerms terms = tlsProvider.TermsOfOwnQuicHandshake();
+        if (terms.IsRefused)
+        {
+            throw new DnsQueryException(terms.ExitCode, terms.ErrorMessage!);
+        }
+
         DatagramOpenResult open = await connector.OpenAsync(host, port, context.CancellationToken).ConfigureAwait(false);
         var walk = new DatagramAddressWalk(open.Resolution);
         SocketException? firstRefusal = null;
@@ -95,7 +102,7 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
         {
             try
             {
-                return await HandshakeOverOpenedAsync(host, open, walk, context).ConfigureAwait(false);
+                return await HandshakeOverOpenedAsync(host, open, walk, terms, context).ConfigureAwait(false);
             }
             catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
             {
@@ -115,7 +122,7 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
     // Runs the handshake over the channel open gives, connected so that Linux and macOS report a closed port as
     // Windows does rather than let the handshake time out; a refused channel is disposed, recorded in the walk, and
     // the refusal rethrown.
-    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, DnsQuicCertificateVerifier Verifier)> HandshakeOverOpenedAsync(string host, DatagramOpenResult open, DatagramAddressWalk walk, ITransferContext context)
+    private async ValueTask<(QuicClientConnectionState State, IDatagramChannel Channel, DnsQuicCertificateVerifier Verifier)> HandshakeOverOpenedAsync(string host, DatagramOpenResult open, DatagramAddressWalk walk, OwnHandshakeTerms terms, ITransferContext context)
     {
         if (open.Channel is not { } channel)
         {
@@ -124,11 +131,12 @@ internal sealed class DnsQuicTransport(IDatagramConnector connector, ITlsProvide
 
         DnsUdpTransport.ConnectToServer(channel);
         DnsQuicCertificateVerifier verifier = new(tlsProvider, host);
-        QuicClientConnectionState state = new(CreateQuicSettings(host), SystemTlsRandomSource.Instance, verifier, context.TimeProvider);
+        QuicHandshakeUnderTerms handshake = new(terms);
+        QuicClientConnectionState state = new(handshake.SettingsFrom(CreateQuicSettings(host)), SystemTlsRandomSource.Instance, verifier, context.TimeProvider);
         Exception refusal;
         try
         {
-            if (await new QuicClientConnector(context.TimeProvider).RunHandshakeAsync(state, channel, null, context.CancellationToken).ConfigureAwait(false) is { } failure)
+            if (await handshake.RunAsync(state, channel, context.TimeProvider, context.CancellationToken).ConfigureAwait(false) is { } failure)
             {
                 throw new DnsQueryException(failure.ExitCode, failure.Message);
             }

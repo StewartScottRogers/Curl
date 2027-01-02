@@ -10,7 +10,7 @@ namespace Curl.Extended.Protocol.WebTransport.Session;
 /// codecs, key schedule and signing key with a generated ECDSA P-256 certificate. It
 /// answers a ClientHello with the ServerHello and the encrypted flight (EncryptedExtensions
 /// with ALPN and <c>quic_transport_parameters</c>, Certificate, CertificateVerify, Finished)
-/// and checks the client's Finished against its own transcript.
+/// and checks the client's Finished, and its CertificateVerify when <see cref="ClientSignatureSchemes" /> asks for a certificate, against its own transcript.
 /// </summary>
 internal sealed class QuicTestTlsServer : IDisposable
 {
@@ -22,9 +22,17 @@ internal sealed class QuicTestTlsServer : IDisposable
 
     private readonly X25519KeyShare share = new(RandomNumberGenerator.GetBytes(32));
 
+    private readonly List<byte> clientFlight = [];
+
     public QuicTestTlsServer(ushort cipherSuite) => suite = Tls13CipherSuite.Find(cipherSuite)!;
 
     public Tls13CipherSuite Suite => suite;
+
+    /// <summary>Gets the signature schemes a CertificateRequest in the flight lists; empty to ask for no client certificate.</summary>
+    public IReadOnlyList<ushort> ClientSignatureSchemes { get; init; } = [];
+
+    /// <summary>Gets the DER certificates the client answered a CertificateRequest with, none for an empty Certificate, or <see langword="null" /> before it did.</summary>
+    public IReadOnlyList<byte[]>? ClientCertificates { get; private set; }
 
     public byte[] ClientHandshakeSecret { get; private set; } = [];
 
@@ -55,12 +63,37 @@ internal sealed class QuicTestTlsServer : IDisposable
         return (serverHello, EncryptedFlight(share.ComputeSharedSecret(clientShare.KeyExchange)!, applicationProtocol, transportParameters));
     }
 
-    /// <summary>Checks the client's Finished.</summary>
-    public void ReceiveClientFinished(byte[] message)
+    /// <summary>
+    /// Takes the client's Handshake-level bytes, which may arrive in pieces: keeps its certificates, checks an ECDSA P-256
+    /// CertificateVerify against them, and checks its Finished.
+    /// </summary>
+    /// <returns><see langword="true" /> once the client's Finished has arrived and checked out.</returns>
+    public bool ReceiveClientFlight(byte[] bytes)
     {
-        HandshakeMessageReadResult finished = HandshakeMessageReader.Read(message);
-        Assert.AreEqual(HandshakeType.Finished, finished.Message!.Type);
-        CollectionAssert.AreEqual(suite.KeySchedule.ComputeFinishedVerifyData(ClientHandshakeSecret, TranscriptHash()), finished.Message.Body);
+        clientFlight.AddRange(bytes);
+        while (HandshakeMessageReader.Read(clientFlight.ToArray()) is { Message: { } message, BytesConsumed: var consumed })
+        {
+            clientFlight.RemoveRange(0, consumed);
+            if (message.Type == HandshakeType.Finished)
+            {
+                CollectionAssert.AreEqual(suite.KeySchedule.ComputeFinishedVerifyData(ClientHandshakeSecret, TranscriptHash()), message.Body);
+                return true;
+            }
+
+            if (message.Type == HandshakeType.Certificate)
+            {
+                ClientCertificates = [.. CertificateMessage.Decode(message.Body).Value!.CertificateList.Select(entry => entry.CertificateData)];
+            }
+            else
+            {
+                Assert.AreEqual(HandshakeType.CertificateVerify, message.Type);
+                CheckClientSignature(CertificateVerify.Decode(message.Body).Value!);
+            }
+
+            transcript.Add(message.Encode());
+        }
+
+        return false;
     }
 
     public void Dispose() => share.Dispose();
@@ -96,6 +129,11 @@ internal sealed class QuicTestTlsServer : IDisposable
 
         List<byte[]> flight = [];
         Add(flight, new EncryptedExtensions(extensions).Encode());
+        if (ClientSignatureSchemes.Count > 0)
+        {
+            Add(flight, new CertificateRequest([], [SignatureAlgorithmsExtension.Encode(ClientSignatureSchemes)]).Encode());
+        }
+
         Add(flight, new CertificateMessage([], [new CertificateEntry(Credential.Value.Certificate, [])]).Encode());
         byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(true, TranscriptHash());
         Add(flight, new CertificateVerify(TlsSignatureScheme.EcdsaSecp256r1Sha256, new EcdsaTlsSigningKey(Credential.Value.Key).Sign(TlsSignatureScheme.EcdsaSecp256r1Sha256, content)).Encode());
@@ -104,6 +142,14 @@ internal sealed class QuicTestTlsServer : IDisposable
         ClientApplicationSecret = schedule.DeriveClientApplicationTrafficSecret(masterSecret, serverFinishedHash);
         ServerApplicationSecret = schedule.DeriveServerApplicationTrafficSecret(masterSecret, serverFinishedHash);
         return [.. flight.SelectMany(message => message)];
+    }
+
+    private void CheckClientSignature(CertificateVerify verify)
+    {
+        using var certificate = System.Security.Cryptography.X509Certificates.X509CertificateLoader.LoadCertificate(ClientCertificates![0]);
+        using ECDsa key = System.Security.Cryptography.X509Certificates.ECDsaCertificateExtensions.GetECDsaPublicKey(certificate)!;
+        byte[] content = TlsSignatureScheme.BuildCertificateVerifyContent(false, TranscriptHash());
+        Assert.IsTrue(key.VerifyData(content, verify.Signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence), "the client's CertificateVerify");
     }
 
     private void Add(List<byte[]> flight, byte[] message)

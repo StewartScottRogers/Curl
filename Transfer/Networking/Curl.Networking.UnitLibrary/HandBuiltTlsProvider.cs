@@ -196,29 +196,32 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
-    public Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites)
+    public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites)
     {
         ArgumentNullException.ThrowIfNull(runnableCipherSuites);
         var (suites, suiteFailure) = OwnTls12HandshakeTerms.SelectCipherSuites(_options, _matchesSchannelBuild, _windowsOffer.Failure, runnableCipherSuites);
         if (suiteFailure is not null)
         {
-            return Tls12HandshakeTerms.Refused(suiteFailure.ExitCode, suiteFailure.ErrorMessage!);
+            return OwnHandshakeTerms.Refused(suiteFailure.ExitCode, suiteFailure.ErrorMessage!);
         }
 
         var (loaded, certificateFailure) = LoadClientCertificate();
         return certificateFailure is not null
-            ? Tls12HandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
+            ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
             : OwnTls12HandshakeTerms.With(suites, loaded!.Owned, loaded.Presented, loaded.Chooser);
     }
+
+    /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild);
 
     /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
 
     /// <inheritdoc />
-    public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_options));
+    public ITlsProvider WithSystemStoreOnlyTrust() => WithOptions(ISystemStoreTrustTlsProvider.SystemStoreOnly(_windowsOffer.OptionsAsGiven));
 
     /// <inheritdoc />
-    public ITlsProvider WithInsecureIgnored() => WithOptions(IInsecureIgnoringTlsProvider.InsecureIgnored(_options));
+    public ITlsProvider WithInsecureIgnored() => WithOptions(IInsecureIgnoringTlsProvider.InsecureIgnored(_windowsOffer.OptionsAsGiven));
 
     // A copy of this provider with other settings, sharing everything else it holds.
     private HandBuiltTlsProvider WithOptions(TlsClientOptions options) =>

@@ -5,7 +5,7 @@ namespace Curl.Networking;
 
 /// <summary>Lets a handler that runs its own TLS 1.2 or DTLS 1.2 handshake present the client certificate the TLS options give (ADR-2054).</summary>
 /// <param name="certificate">The certificate and its key.</param>
-internal sealed class OwnTls12HandshakeClientCertificate(TlsClientCertificate certificate) : ITls12ClientCertificate
+internal sealed class OwnTls12HandshakeClientCertificate(TlsClientCertificate certificate) : IOwnHandshakeClientCertificate
 {
     /// <inheritdoc />
     public IReadOnlyList<byte[]> CertificateChain => certificate.CertificateChain;
@@ -22,5 +22,5 @@ internal sealed class OwnTls12HandshakeClientCertificate(TlsClientCertificate ce
     public bool CanSign(ushort signatureScheme) => !certificate.IsChainRefused && certificate.SigningKey.CanSignTls12(signatureScheme);
 
     /// <inheritdoc />
-    public byte[] Sign(ushort signatureScheme, byte[] handshakeMessages) => certificate.SigningKey.SignTls12(signatureScheme, handshakeMessages);
+    public byte[] Sign(ushort signatureScheme, byte[] content) => certificate.SigningKey.SignTls12(signatureScheme, content);
 }

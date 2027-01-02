@@ -13,7 +13,7 @@ ends these with exit 35, 35 or 59, and 58.
 
 ## Decision
 
-`ITlsProvider.TermsOfOwnTls12Handshake` takes the cipher suites a handler can run and gives `Tls12HandshakeTerms`: the
+`ITlsProvider.TermsOfOwnTls12Handshake` takes the cipher suites a handler can run and gives `OwnHandshakeTerms` (named `Tls12HandshakeTerms` until ADR-2057): the
 suites it may offer and the client certificate to present, or a refusal with its exit code. `coaps` asks before it sends
 its first datagram.
 
