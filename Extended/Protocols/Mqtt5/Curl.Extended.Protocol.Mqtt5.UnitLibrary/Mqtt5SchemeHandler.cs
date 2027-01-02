@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.Mqtt5;
 public sealed class Mqtt5SchemeHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     private const string WebSocketScheme = "mqtt5+ws";
 

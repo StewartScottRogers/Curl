@@ -15,7 +15,7 @@ namespace Curl.Extended.Protocol.Memcached.Client;
 internal sealed class MemcachedProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
 
     /// <summary>The port connected to when the URL names none.</summary>
     internal const int DefaultPort = 11211;

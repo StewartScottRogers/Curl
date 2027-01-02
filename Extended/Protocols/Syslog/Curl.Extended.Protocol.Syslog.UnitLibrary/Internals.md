@@ -21,7 +21,7 @@ ones; a line over 1 MiB is exit 55.
 
 `SyslogExtension` holds the description, `--syslog-transport`, the handler factory and the hook activator;
 `SyslogTransferHook` hands the option to the handler as a `SyslogContext`. `SyslogProtocolHandler` refuses, before any
-connection: an unknown transport (exit 2), a user name or password from `-u`, netrc or the URL (4), a bad URL (3),
+connection: an unknown transport (exit 2), a user name or password from `-u`, netrc or the URL (4; `--oauth2-bearer` is refused by composition, ADR-2058), a bad URL (3),
 `--ssl-reqd` (64), and neither `-d` nor `-T` (2). `SyslogTexts` gives `-T`'s lines, or `-d`'s data; with `-T` it opens
 no connection until a line with text is read, and with none sends nothing and succeeds. Nothing is written to the output.
 `-T` adds no file name to a `syslog:` URL: `Curl.Cli`'s `UploadUrl` leaves it as typed (ADR-1972).

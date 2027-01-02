@@ -39,4 +39,10 @@ public enum RequestOptions
 
     /// <summary><c>-b</c> with a cookie string; a cookie file or jar is not counted.</summary>
     Cookie = 512,
+
+    /// <summary><c>-u</c>, or a user name or password from a netrc file or the URL.</summary>
+    Credentials = 1024,
+
+    /// <summary><c>--oauth2-bearer</c>, or a token an extension option fetched.</summary>
+    BearerToken = 2048,
 }

@@ -14,7 +14,7 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Credentials;
 
     /// <summary>The port <c>stomp://</c> connects to when the URL names none.</summary>
     internal const int DefaultPort = 61613;
