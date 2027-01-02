@@ -29,3 +29,4 @@ Found while doing BL-7709; read only, not measured. The SMB library reads neithe
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: 21673c99.
