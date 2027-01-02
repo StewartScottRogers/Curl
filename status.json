@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "shift": "session-20270101",
+  "branch": "work/dark-factory",
+  "state": "running",
+  "publishedAt": "2027-01-02T16:39:00Z",
+  "autoLanes": null,
+  "lanes": [
+    {
+      "lane": 1,
+      "task": "BL-7738",
+      "title": "coaps fails --engine and sends the issuer of --cert found in --cacert, as https does",
+      "model": "",
+      "modelWhy": "",
+      "phase": "working",
+      "step": "quality gates",
+      "taskStartedAt": "2027-01-02T16:10:32Z",
+      "heartbeatAt": "2027-01-02T16:39:00Z"
+    },
+    {
+      "lane": 2,
+      "task": "BL-7720",
+      "title": "Convert line endings for --crlf and -B on SMB uploads as curl does",
+      "model": "",
+      "modelWhy": "",
+      "phase": "working",
+      "step": "testing and quality gates",
+      "taskStartedAt": "2027-01-02T16:12:22Z",
+      "heartbeatAt": "2027-01-02T16:39:00Z"
+    },
+    {
+      "lane": 3,
+      "task": "BL-7719",
+      "title": "Make curl-mcp meet the compatibility standard",
+      "model": "",
+      "modelWhy": "",
+      "phase": "working",
+      "step": "quality gates",
+      "taskStartedAt": "2027-01-02T16:12:14Z",
+      "heartbeatAt": "2027-01-02T16:39:00Z"
+    }
+  ]
+}
