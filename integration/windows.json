@@ -1,25 +1,25 @@
 {
   "platform": "Windows",
-  "commit": "92a559b5682f62907f775aa14f90b92dbd8c691e",
-  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/53285970648",
-  "measuredAt": "2027-01-02T11:17:53Z",
+  "commit": "b57d86f019a31b9af993b05e3ec6f70aa3fdea2c",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/53321999299",
+  "measuredAt": "2027-01-02T16:33:46Z",
   "resultFiles": 254,
   "projects": 10,
   "passed": 122,
   "failed": 12,
   "notRun": 5,
   "failedTests": [
+    "curl.conformance.differential.integrationtests: Run_PrintfScenarios_WritesPrintfReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
+    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
     "curl.conformance.differential.integrationtests: RunAsync_CliTlsCaseFile_WritesDiffReport",
     "curl.conformance.differential.integrationtests: RunAsync_InlineEchoCases_WritesDiffReport",
-    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport",
-    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport",
-    "curl.conformance.differential.integrationtests: Run_PrintfScenarios_WritesPrintfReport",
-    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
-    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
     "curl.conformance.differential.integrationtests: RunAsync_EasyHandleCases_WritesEasyReport",
+    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport",
     "curl.conformance.differential.integrationtests: RunAsync_FormaddCases_WritesFormaddReport",
-    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
-    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
-    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport"
+    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport"
   ]
 }
