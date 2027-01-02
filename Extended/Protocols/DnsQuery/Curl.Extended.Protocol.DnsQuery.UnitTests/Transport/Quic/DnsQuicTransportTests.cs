@@ -20,6 +20,8 @@ public sealed class DnsQuicTransportTests
 {
     private const int HangTimeoutMilliseconds = 120_000;
 
+    public TestContext TestContext { get; set; } = null!;
+
     private static readonly byte[] Query = new DnsWire().Header(0x1234, 0x0100, 1, 0, 0, 0).Question(DnsWire.Name("example.com"), 1, 1).ToArray();
 
     [TestMethod]
@@ -66,8 +68,20 @@ public sealed class DnsQuicTransportTests
     {
         using QuicTestServer server = DoqServer();
         DoqTestChannel channel = new(server) { Answer = Answering, HoldFirstQueryAnswers = true };
+        ManualTimerTimeProvider clock = new();
 
-        await new DnsQuicTransport(new FakeDatagramConnector(channel), new HandshakingTlsProvider()).ExchangeAsync("dns.example", 853, Query, ContextOf());
+        Task<byte[]> exchange = new DnsQuicTransport(new FakeDatagramConnector(channel), new HandshakingTlsProvider()).ExchangeAsync("dns.example", 853, Query, ContextOf(clock)).AsTask();
+        await channel.FirstQueryHeld.WaitAsync(TestContext.CancellationToken);
+
+        // The clock moves only here, to the connection's next timer, and only until the query has been resent, so the
+        // probe timeout fires and the idle timeout is never reached, however slow the computer is.
+        while (channel.FinFramesReceived < 2)
+        {
+            await clock.WaitForPendingTimerAsync().WaitAsync(TestContext.CancellationToken);
+            clock.AdvanceToNextTimer();
+        }
+
+        await exchange;
 
         Assert.IsGreaterThan(1, channel.FinFramesReceived, "the probe timeout resent the query");
         Assert.HasCount(1, channel.Queries);
@@ -176,7 +190,7 @@ public sealed class DnsQuicTransportTests
         Assert.AreEqual("Could not connect to server", failure.Message);
     }
 
-    private static TransferContext ContextOf() => new() { Url = CurlUrl.Parse("dns://dns.example/example.com"), Output = new MemoryStream(), TimeProvider = TimeProvider.System };
+    private static TransferContext ContextOf(TimeProvider? clock = null) => new() { Url = CurlUrl.Parse("dns://dns.example/example.com"), Output = new MemoryStream(), TimeProvider = clock ?? TimeProvider.System };
 
     internal static QuicTestServer DoqServer() => new()
     {
