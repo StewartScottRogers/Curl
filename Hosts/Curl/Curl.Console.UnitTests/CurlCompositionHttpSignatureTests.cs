@@ -50,7 +50,7 @@ public sealed class CurlCompositionHttpSignatureTests
     [DataRow(2, "curl: --httpsig-keyid is required\ncurl: (2) Failed initialization", new[] { "--httpsig-key", "00" }, DisplayName = "no key id")]
     [DataRow(2, "", new[] { "--no-show-error", "--httpsig-keyid", "k" }, DisplayName = "no key, errors hidden")]
     [DataRow(2, "curl: --httpsig-algo: unsupported algorithm 'rsa'\ncurl: (2) Failed initialization", new[] { "--httpsig-algo", "rsa", "--httpsig-key", "00", "--httpsig-keyid", "k" }, DisplayName = "unknown algorithm")]
-    [DataRow(26, "curl: httpsig: cannot open key file 'no-such-dir/no-such.key'\ncurl: (26) Failed to open/read local data from file/application", new[] { "--httpsig-key", "@no-such-dir/no-such.key", "--httpsig-keyid", "k" }, DisplayName = "missing key file")]
+    [DataRow(26, "curl: httpsig: cannot open key file 'no-such-dir/no-such.key'\ncurl: (26) Failed to open/read Local data from file/application", new[] { "--httpsig-key", "@no-such-dir/no-such.key", "--httpsig-keyid", "k" }, DisplayName = "missing key file")]
     [DataRow(43, "curl: (43) httpsig: invalid hex at position 0 ('zz')", new[] { "--httpsig-key", "zz", "--httpsig-keyid", "k" }, DisplayName = "bad hex")]
     [DataRow(43, "curl: (43) httpsig: unknown component '@x'", new[] { "--httpsig-key", Ed25519Key, "--httpsig-keyid", "k", "--httpsig-headers", "@x" }, DisplayName = "unknown component")]
     public async Task RunAsync_RefusedOptions_ExitWithCurlsCodeAndLine(int expectedExitCode, string expectedLine, string[] options)
@@ -65,7 +65,7 @@ public sealed class CurlCompositionHttpSignatureTests
     }
 
     [TestMethod]
-    public async Task RunAsync_EmptyKeyFile_ExitsWith43()
+    public async Task RunAsync_EmptyKeyFile_ExitsWith26()
     {
         string directory = Directory.CreateTempSubdirectory("curl-httpsig-").FullName;
         try

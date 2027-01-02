@@ -460,7 +460,7 @@ public sealed class MultipartFormBodyBuilderTests
     public async Task AFileThatCannotBeOpenedIsReadErrorBeforeAnythingIsSent(FileAccessStatus status, bool unreadableFileFailsTheRead)
     {
         // Measured: -F a=b -F f=@nope.txt and -F f=<nope.txt both exit 26 with
-        // "curl: (26) Failed to open/read local data from file/application" and no connection.
+        // "curl: (26) Failed to open/read Local data from file/application" and no connection.
         // A refused file reads like this on Windows only (STD-474): off Windows it is the read error.
         FormFileSystem files = new FormFileSystem().WithFile("t.txt", "tt").WithFailure("nope.txt", status);
         MultipartFormBodyBuilder builder = new(files, Encoding.UTF8, () => "------------------------0000000000000000000000")
@@ -479,8 +479,8 @@ public sealed class MultipartFormBodyBuilderTests
         Assert.IsNull(result.Body);
         diagnostics.Assert("exit code", CurlExitCode.ReadError, result.Failure.ExitCode);
         Assert.AreEqual(CurlExitCode.ReadError, result.Failure.ExitCode);
-        diagnostics.Assert("error message", "Failed to open/read local data from file/application", result.Failure.ErrorMessage);
-        Assert.AreEqual("Failed to open/read local data from file/application", result.Failure.ErrorMessage);
+        diagnostics.Assert("error message", "Failed to open/read Local data from file/application", result.Failure.ErrorMessage);
+        Assert.AreEqual("Failed to open/read Local data from file/application", result.Failure.ErrorMessage);
         diagnostics.Assert("error message constant", MultipartFormBodyBuilder.OpenFailedMessage, result.Failure.ErrorMessage);
         Assert.AreEqual(MultipartFormBodyBuilder.OpenFailedMessage, result.Failure.ErrorMessage);
         diagnostics.Assert("opened file disposed", true, files.Opened.Single().IsDisposed);

@@ -44,6 +44,8 @@ internal sealed class HttpChunkedDecoder
 
     private long remaining;
 
+    private byte[] decoded = [];
+
     private enum State
     {
         Size,
@@ -95,7 +97,7 @@ internal sealed class HttpChunkedDecoder
     /// </summary>
     /// <param name="input">The bytes to decode.</param>
     /// <param name="consumed">How many bytes of <paramref name="input" /> were decoded.</param>
-    /// <returns>The chunk data found, a slice of <paramref name="input" />; empty when none.</returns>
+    /// <returns>The chunk data found; empty when none.</returns>
     /// <exception cref="HttpTransferException">
     /// A chunk size is malformed or too large, or a line ending is malformed (exit 56), a
     /// trailer line has no colon (exit 8), a trailer line is too long, or one more trailer line than <see cref="TrailerLimit" /> arrives (exit 100).
@@ -108,11 +110,11 @@ internal sealed class HttpChunkedDecoder
             if (state == State.Data)
             {
                 int length = (int)Math.Min(remaining, input.Length - consumed);
-                ReadOnlyMemory<byte> data = input.Slice(consumed, length);
+                decoded = decoded.Concat(input.Slice(consumed, length).ToArray()).ToArray();
                 consumed += length;
                 remaining -= length;
                 state = remaining == 0 ? State.DataEnd : State.Data;
-                return data;
+                return decoded.AsMemory(decoded.Length - length);
             }
 
             Accept(input.Span[consumed]);

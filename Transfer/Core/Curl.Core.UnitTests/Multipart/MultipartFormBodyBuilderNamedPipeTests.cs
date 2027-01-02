@@ -45,7 +45,7 @@ public sealed class MultipartFormBodyBuilderNamedPipeTests
         MultipartFormBuildResult result = await BuildAsync(files, readFailureWaitsForSend);
 
         Assert.AreEqual(CurlExitCode.ReadError, result.Failure!.ExitCode);
-        Assert.AreEqual("Failed to open/read local data from file/application", result.Failure.ErrorMessage);
+        Assert.AreEqual("Failed to open/read Local data from file/application", result.Failure.ErrorMessage);
         Assert.IsTrue(files.Opened.Single().IsDisposed);
     }
 

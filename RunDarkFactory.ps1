@@ -388,7 +388,7 @@
                 holds); a ceiling retires at once (BL-823). Each step traces
                 "lanes a -> b (reason)", e.g. "lanes 3 -> 4 (5-hour pace allows 4.9)". It
                 holds while the tokens are low or the shift's time is up.
-      unpaced   Up to -UnpacedLanes lanes (default 3) are added without reading the burn
+      unpaced   Up to -UnpacedLanes lanes (default 6) are added without reading the burn
                 rate, all in one step: the pace decides only the lanes above them and
                 never retires below them ("lanes 1 -> 3 (up to 3 lanes run unpaced)").
                 The ceilings still cap them, and -StopAtUsage still ends claims.

@@ -97,7 +97,7 @@ public sealed class FitnessStd616Tests
         int exitCode = await RunAsync(Ok, "-sS", option, "state.txt", Url);
 
         Assert.AreEqual(26, exitCode);
-        Assert.AreEqual("curl: (26) Failed to open/read local data from file/application", ErrorLines);
+        Assert.AreEqual("curl: (26) Failed to open/read Local data from file/application", ErrorLines);
         Assert.IsEmpty(server!.Written);
     }
 

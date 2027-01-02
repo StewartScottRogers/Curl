@@ -70,7 +70,7 @@ internal sealed class PublicSuffixList
     /// <see cref="LongestHost"/> characters, which curl refuses before asking the list.
     /// </summary>
     /// <param name="cookieDomain">The cookie's domain, without the file's leading dot.</param>
-    public static bool IsTooLongForACookie(string cookieDomain) => WithoutTrailingDot(cookieDomain).Length > LongestHost;
+    public static bool IsShortEnoughForACookie(string cookieDomain) => WithoutTrailingDot(cookieDomain).Length > LongestHost;
 
     /// <summary>
     /// libpsl's <c>psl_is_public_suffix</c> on a domain read from a <c>-b</c> file, with one trailing dot left off,

@@ -106,7 +106,7 @@ internal sealed class AwsSigV4HttpAuthenticator(IHttpAuthenticator otherSchemes,
         }
 
         string? value = ReportSigning(request, result);
-        request.Events.ReportInfo($"Server auth using AWS_SIGV4 with user '{credential.UserName}'");
+        request.Events.ReportInfo($"Server auth using AWS_SIGV4 with user '{credential.UserName}:{credential.Password}'");
         return value;
     }
 

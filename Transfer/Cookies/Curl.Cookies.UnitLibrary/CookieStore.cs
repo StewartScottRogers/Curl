@@ -629,7 +629,7 @@ public sealed class CookieStore : ICookieStore
             return null;
         }
 
-        if (PublicSuffixList.IsTooLongForACookie(domain))
+        if (PublicSuffixList.IsShortEnoughForACookie(domain))
         {
             events.ReportInfo($"cookie '{cookie.Name}' dropped, domain '[file]' must not set cookies for '{domain}'");
             return null;

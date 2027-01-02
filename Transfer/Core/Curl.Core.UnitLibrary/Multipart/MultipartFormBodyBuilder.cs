@@ -134,7 +134,7 @@ public sealed class MultipartFormBodyBuilder(
     public Func<bool> StandardInputIsFile { get; init; } = static () => false;
 
     /// <summary>The message curl 8.21.0 gives, with exit 26, for a form file it cannot open.</summary>
-    public const string OpenFailedMessage = "Failed to open/read local data from file/application";
+    public const string OpenFailedMessage = "Failed to open/read Local data from file/application";
 
     /// <summary>The message curl 8.21.0 gives, with exit 26, for a form file that is a directory.</summary>
     public const string ReadFailedMessage = "read error getting mime data";

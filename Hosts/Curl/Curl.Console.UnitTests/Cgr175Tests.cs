@@ -85,7 +85,7 @@ public sealed class Cgr175Tests
         Assert.AreEqual(26, exitCode);
         Assert.IsEmpty(sent);
         Assert.AreEqual("0 26 000 0\n", stdout.ReplaceLineEndings("\n"));
-        Assert.Contains("curl: (26) Failed to open/read local data from file/application", stderr);
+        Assert.Contains("curl: (26) Failed to open/read Local data from file/application", stderr);
         Assert.AreEqual(1, stderr.Split("curl: (26)").Length - 1);
     }
 
@@ -96,7 +96,7 @@ public sealed class Cgr175Tests
             "-w", "%{conn_id}|%{xfer_id}|%{errormsg}\n", "-Z", "-F", "f=@nofile.txt",
             "http://127.0.0.1:22000/a", "http://127.0.0.1:22000/b");
 
-        Assert.AreEqual("-1|-1|Failed to open/read local data from file/application\n", stdout.ReplaceLineEndings("\n"));
+        Assert.AreEqual("-1|-1|Failed to open/read Local data from file/application\n", stdout.ReplaceLineEndings("\n"));
     }
 
     [TestMethod]
@@ -135,7 +135,7 @@ public sealed class Cgr175Tests
         Assert.AreEqual(expectedStdout, stdout.ReplaceLineEndings("\n"));
         Assert.AreEqual(
             string.Concat(Enumerable.Repeat(
-                "curl: (26) Failed to open/read local data from file/application\n",
+                "curl: (26) Failed to open/read Local data from file/application\n",
                 expectedStdout.Count(character => character == '\n'))),
             stderr);
     }
