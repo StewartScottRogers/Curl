@@ -22,11 +22,13 @@ Found while fixing BL-7727 (ADR-2061). Read from the code, not measured: the Coa
 
 ## Acceptance criteria
 
-- [ ] `coaps` with `--cert-status` against a server that staples nothing is exit 91 and sends no request.
-- [ ] A good stapled response lets the transfer go on.
-- [ ] Focused unit tests pin both.
+- [x] `coaps` with `--cert-status` against a server that staples nothing is exit 91 and sends no request.
+- [x] A good stapled response lets the transfer go on.
+- [x] Focused unit tests pin both.
 
 ## Notes
+
+Cause: `TermsOfOwnTls12Handshake` gave no judge and the DTLS client asked for no `status_request`. Both done (ADR-2063); the option property is renamed `RequiresCertificateStatusOfOwnHandshake`. Tests: `DtlsClientHandshakeTests` (no staple is exit 91 with no application data; a good one completes; unasked one fails), `OwnTls12HandshakeTermsTests`, `QuicTlsOptionsTests`. Verified against the in-memory DTLS server only; no real CoAPS server with stapling was measured.
 
 ## Log
 

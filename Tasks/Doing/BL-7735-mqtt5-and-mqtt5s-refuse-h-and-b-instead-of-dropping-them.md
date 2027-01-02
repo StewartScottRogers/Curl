@@ -31,3 +31,4 @@ Found while fixing BL-7725. Read from the code, not measured: only `Mqtt5WebSock
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: c2339da9 9d3735de 4dcb4cdd.
