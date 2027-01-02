@@ -22,10 +22,16 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: the cookie is a plain request field and both clients follow redirects with it. Code with a cookie now follows no redirect and a
+"Left out" comment says so (ADR-2059). Commit "fix(code-generation): BL-7729".
+
+Measured: a 302 from 127.0.0.1 to localhost. curl itself sent the cookie to the first server only; the generated `k.ps1` and `app.cs`
+never contacted the second.
 
 ## Log
 

@@ -22,12 +22,16 @@ Found while fixing BL-7722 (ADR-2058). `Mqtt5SchemeHandler` declares one set of 
 
 ## Acceptance criteria
 
-- [ ] `--oauth2-bearer` on `mqtt5` and `mqtt5s` is exit 4 and opens no connection.
-- [ ] `mqtt5+ws` still sends `Authorization: Bearer`.
-- [ ] Focused unit tests pin both.
+- [x] `--oauth2-bearer` on `mqtt5` and `mqtt5s` is exit 4 and opens no connection.
+- [x] `mqtt5+ws` still sends `Authorization: Bearer`.
+- [x] Focused unit tests pin both.
 
 ## Notes
+
+`Mqtt5SchemeHandler` refuses the token itself for `mqtt5` and `mqtt5s`, since a handler declares one answer for its schemes (ADR-2058,
+amended). Commit "fix(mqtt5): BL-7725". Measured: exit 4 for both with no connection; `mqtt5+ws` sent `Authorization: Bearer tok`.
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 7eef3e57 7a26fd76 4dcb4cdd.

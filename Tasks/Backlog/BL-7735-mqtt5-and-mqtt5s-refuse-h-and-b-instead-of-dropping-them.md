@@ -1,0 +1,33 @@
+---
+id: BL-7735
+title: mqtt5 and mqtt5s refuse -H and -b instead of dropping them
+priority: Normal
+assignee: Claude
+pipeline: feature
+depends-on: []
+touches: [Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Mqtt5SchemeHandler.cs]
+requirement: none
+created: 2027-01-01
+completed:
+---
+# BL-7735 — mqtt5 and mqtt5s refuse -H and -b instead of dropping them
+
+## Goal
+
+`-H` and `-b` on `mqtt5://` and `mqtt5s://` are exit 4 before anything is connected, while `mqtt5+ws://` still sends them.
+
+## Context
+
+Found while fixing BL-7725. Read from the code, not measured: only `Mqtt5WebSocketUpgrade` reads headers and cookies. `Mqtt5SchemeHandler` already refuses `--oauth2-bearer` this way.
+
+## Acceptance criteria
+
+- [ ] `-H` and `-b` on `mqtt5` and `mqtt5s` are exit 4 and open no connection.
+- [ ] `mqtt5+ws` still sends both.
+- [ ] Focused unit tests pin both.
+
+## Notes
+
+## Log
+
+- 2027-01-01: Created.

@@ -22,10 +22,17 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: the handler's own QUIC handshake neither asked for a stapled OCSP response nor judged one, and on Windows the option was
+dropped before it. `OwnHandshakeTerms` now carries the judge `--http3` uses, and `QuicHandshakeUnderTerms` asks and ends with exit 91
+(ADR-2061). `dns://` with `--dns-transport quic` shares the code and is fixed with it. Commit "fix(quic): BL-7727".
+
+Measured on Windows against a .NET `QuicListener` that staples nothing: exit 91 and no stream opened, as `--http3-only` gives 91.
+A good staple is covered by unit tests only. `coaps` has the same gap (BL-7734).
 
 ## Log
 

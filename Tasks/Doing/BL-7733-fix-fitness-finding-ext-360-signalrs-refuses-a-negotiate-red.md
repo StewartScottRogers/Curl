@@ -22,10 +22,16 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: `SignalRNegotiator` followed any `http` or `https` url of a negotiate response. Connections now open through `SslRequiredConnector`
+(exit 64, ADR-1752) and the negotiator asks `--proto-redir` before it contacts the target (exit 1). Commit "fix(signalr): BL-7733".
+
+Measured with the built curl against loopback servers: with either option the second server got no request (exit 64, exit 1); with
+neither it got the negotiate request and the access token, as before.
 
 ## Log
 
