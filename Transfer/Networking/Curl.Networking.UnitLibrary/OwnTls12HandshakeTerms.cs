@@ -30,18 +30,54 @@ internal static class OwnTls12HandshakeTerms
         return (suites ?? runnable, failure);
     }
 
+    // Windows has no TLS_ECDHE_ECDSA_WITH_AES_128_CCM_8, so its settings for it are those of the GCM suite of the same
+    // key exchange, authentication and cipher key (ADR-2065).
+    private const ushort EcdheEcdsaWithAes128Ccm8 = 0xC0AE;
+
+    private const ushort EcdheEcdsaWithAes128GcmSha256 = 0xC02B;
+
+    /// <summary>Leaves out the suites an administrator's Windows settings turn off, in the Schannel build (ADR-2065).</summary>
+    /// <param name="suites">The suites the options leave.</param>
+    /// <param name="matchesSchannelBuild">Whether curl's Schannel build is matched; the OpenSSL build does not follow Windows' settings.</param>
+    /// <param name="offer">What the build offers under Windows' settings.</param>
+    /// <returns>The suites left, or exit 35 when Windows leaves none.</returns>
+    internal static (IReadOnlyList<ushort> Suites, ConnectResult? Failure) KeepToWindows(IReadOnlyList<ushort> suites, bool matchesSchannelBuild, ClientHelloProfile offer)
+    {
+        if (!matchesSchannelBuild)
+        {
+            return (suites, null);
+        }
+
+        ushort[] left = [.. suites.Where(suite => offer.CipherSuites.Contains(suite == EcdheEcdsaWithAes128Ccm8 ? EcdheEcdsaWithAes128GcmSha256 : suite))];
+        return (left, left.Length == 0 ? ConnectResult.Failed(CurlExitCode.SslConnectError, TlsFailureMessages.SchannelNothingToOffer) : null);
+    }
+
+    /// <summary>
+    /// Gives the groups and signature schemes the handshake may offer: in the OpenSSL build what <c>--curves</c>,
+    /// <c>--sigalgs</c> and <c>openssl.cnf</c> leave, refused as for <c>https</c> under a TLS 1.2 ceiling; in the Schannel
+    /// build, which ignores both options, what Windows' settings leave.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <param name="matchesSchannelBuild">Whether curl's Schannel build is matched.</param>
+    /// <param name="offer">What the build offers under Windows' settings.</param>
+    /// <returns>The profile holding both, or the failure.</returns>
+    internal static (ClientHelloProfile? Profile, ConnectResult? Failure) SelectGroupsAndSignatureSchemes(TlsClientOptions options, bool matchesSchannelBuild, ClientHelloProfile offer) =>
+        CurvesAndSignatureAlgorithms.Apply(offer, options with { MaximumVersion = TlsVersion.Tls12 }, matchesSchannelBuild, matchesSchannelBuild ? 0 : OpenSslSecurityLevel.Of(options));
+
     /// <summary>Gives the terms once the cipher suites and the client certificate are known.</summary>
     /// <param name="suites">The suites to offer.</param>
     /// <param name="owned">The loaded certificates, disposed with the terms; <see langword="null" /> when none was given.</param>
     /// <param name="presented">The one certificate to present, or <see langword="null" />.</param>
     /// <param name="chooser">Chooses among the store's certificates at the CertificateRequest, or <see langword="null" />.</param>
     /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, or <see langword="null" /> to ask for none.</param>
+    /// <param name="offer">Holds the groups and signature schemes to offer; <see langword="null" /> for the handler's own.</param>
     /// <returns>The terms, or exit 58 when a certificate was given and cannot be presented.</returns>
-    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser, StapledStatusRefusal? refusalOfStapledStatus = null)
+    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser, StapledStatusRefusal? refusalOfStapledStatus = null, ClientHelloProfile? offer = null)
     {
+        OfferedTlsGroups? groups = offer is null ? null : new OfferedTlsGroups(offer.SupportedGroups, offer.KeyShareGroups);
         if (chooser is not null)
         {
-            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned, refusalOfStapledStatus: refusalOfStapledStatus);
+            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned, groups, refusalOfStapledStatus, offer?.SignatureAlgorithms);
         }
 
         if (owned is not null && presented is null)
@@ -50,7 +86,7 @@ internal static class OwnTls12HandshakeTerms
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, ClientCertificateUnusable);
         }
 
-        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned, refusalOfStapledStatus: refusalOfStapledStatus);
+        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned, groups, refusalOfStapledStatus, offer?.SignatureAlgorithms);
     }
 
     private static bool AllowsTls12(TlsClientOptions options) =>

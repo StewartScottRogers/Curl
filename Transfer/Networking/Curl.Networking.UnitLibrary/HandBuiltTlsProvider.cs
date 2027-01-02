@@ -200,15 +200,17 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     {
         ArgumentNullException.ThrowIfNull(runnableCipherSuites);
         var (suites, suiteFailure) = OwnTls12HandshakeTerms.SelectCipherSuites(_options, _matchesSchannelBuild, _windowsOffer.Failure, runnableCipherSuites);
-        if (suiteFailure is not null)
+        var (allowed, windowsFailure) = OwnTls12HandshakeTerms.KeepToWindows(suites, _matchesSchannelBuild, _windowsOffer.Profile);
+        var (offer, offerFailure) = OwnTls12HandshakeTerms.SelectGroupsAndSignatureSchemes(_options, _matchesSchannelBuild, _windowsOffer.Profile);
+        if ((suiteFailure ?? windowsFailure ?? offerFailure) is { } refusal)
         {
-            return OwnHandshakeTerms.Refused(suiteFailure.ExitCode, suiteFailure.ErrorMessage!);
+            return OwnHandshakeTerms.Refused(refusal.ExitCode, refusal.ErrorMessage!);
         }
 
         var (loaded, certificateFailure) = LoadClientCertificate();
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : OwnTls12HandshakeTerms.With(suites, loaded!.Owned, loaded.Presented, loaded.Chooser, _options.RequiresCertificateStatusOfOwnHandshake ? _verification.RefusalOfStapledStatus : null);
+            : OwnTls12HandshakeTerms.With(allowed, loaded!.Owned, loaded.Presented, loaded.Chooser, _options.RequiresCertificateStatusOfOwnHandshake ? _verification.RefusalOfStapledStatus : null, offer);
     }
 
     /// <inheritdoc />

@@ -33,4 +33,4 @@ its first datagram.
 
 ## Consequences
 
-`--curves`, `--sigalgs` and a cipher suite an administrator turned off in Windows are not part of the terms yet.
+`--curves`, `--sigalgs` and a cipher suite an administrator turned off in Windows are part of the terms since [ADR-2065](ADR-2065-coaps-offers-only-what-curves-sigalgs-and-windows-settings-leave.md).

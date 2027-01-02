@@ -55,7 +55,7 @@ none, in both providers (`SslStreamTlsProvider.ToCertificateSelection`, and the 
 ADR-1605); `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
 a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response builder. Both
 implement `ITlsProviderWithWarnings`. Both answer `TermsOfOwnQuicHandshake`, for a handler that runs a QUIC handshake itself (`webtransport`, `--dns-transport quic`), through `QuicTlsOptions`, which also reads the version, cipher, `--curves` and `--cert` options for `QuicDialer` (ADR-2057), with the judge of the stapled OCSP response under `--cert-status` (`ServerCertificateVerification.RefusalOfStapledStatus`, ADR-2061), and `TermsOfOwnTls12Handshake`, for a handler that runs a TLS 1.2 or DTLS 1.2
-handshake itself (`coaps`), through `OwnTls12HandshakeTerms`: the suites `--ciphers` leaves and the `--cert` certificate to sign with,
+handshake itself (`coaps`), through `OwnTls12HandshakeTerms`: the suites `--ciphers` and Windows' settings leave, the groups and signature schemes `--curves`, `--sigalgs` and Windows leave (ADR-2065), and the `--cert` certificate to sign with,
 or the refusal of a version range without TLS 1.2 (ADR-2054), and the same judge of the stapled OCSP response under `--cert-status` (ADR-2063). `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range
 spanning both, `Tls13ClientConnection` for a TLS 1.3 minimum and `Tls12ClientConnection` for a
