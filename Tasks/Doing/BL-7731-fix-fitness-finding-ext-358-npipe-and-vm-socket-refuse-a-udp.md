@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: both hooks replaced the stream connector only. Each now supplies a refusing datagram connector, exit 7 (ADR-2062). Tests in each feature's extension tests. Built curl: the syslog, coap, dns, tftp, webtransport and wsec h3 repros under both options are exit 7 and a UDP logger gets nothing. Seen while checking: `--ws-extended-connect h2` under `--npipe` still goes over TCP (filed as a follow-up).
 
 ## Log
 
