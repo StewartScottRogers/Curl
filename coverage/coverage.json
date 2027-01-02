@@ -1,0 +1,1980 @@
+{
+    "measuredAt":  "2027-01-02T15:00:29Z",
+    "thresholds":  {
+                       "linePercent":  100,
+                       "branchPercent":  100,
+                       "complexity":  10,
+                       "crap":  30
+                   },
+    "totals":  {
+                   "linePercent":  100,
+                   "branchPercent":  100,
+                   "linesCovered":  212271,
+                   "linesTotal":  212271,
+                   "branchesCovered":  84344,
+                   "branchesTotal":  84344,
+                   "libraries":  120,
+                   "librariesAtGate":  120,
+                   "failingMembers":  0
+               },
+    "libraries":  [
+                      {
+                          "name":  "Curl.Api",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2362,
+                          "linesTotal":  2362,
+                          "branchesCovered":  740,
+                          "branchesTotal":  740,
+                          "members":  523,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Api.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  190,
+                          "linesTotal":  190,
+                          "branchesCovered":  6,
+                          "branchesTotal":  6,
+                          "members":  49,
+                          "failingMembers":  0,
+                          "worstCrap":  4
+                      },
+                      {
+                          "name":  "Curl.Authentication.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2498,
+                          "linesTotal":  2498,
+                          "branchesCovered":  1240,
+                          "branchesTotal":  1240,
+                          "members":  493,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Cli.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  7269,
+                          "linesTotal":  7269,
+                          "branchesCovered":  2673,
+                          "branchesTotal":  2673,
+                          "members":  1372,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Config.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  96,
+                          "linesTotal":  96,
+                          "branchesCovered":  38,
+                          "branchesTotal":  38,
+                          "members":  36,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.Differential.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3365,
+                          "linesTotal":  3365,
+                          "branchesCovered":  904,
+                          "branchesTotal":  904,
+                          "members":  948,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.Extended.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  6214,
+                          "linesTotal":  6214,
+                          "branchesCovered":  1961,
+                          "branchesTotal":  1961,
+                          "members":  1328,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.Http2Server.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  358,
+                          "linesTotal":  358,
+                          "branchesCovered":  130,
+                          "branchesTotal":  130,
+                          "members":  69,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.Http3Server.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  795,
+                          "linesTotal":  795,
+                          "branchesCovered":  282,
+                          "branchesTotal":  282,
+                          "members":  129,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.LibTest.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  14752,
+                          "linesTotal":  14752,
+                          "branchesCovered":  3611,
+                          "branchesTotal":  3611,
+                          "members":  2115,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.SshServer.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1025,
+                          "linesTotal":  1025,
+                          "branchesCovered":  283,
+                          "branchesTotal":  283,
+                          "members":  152,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  10387,
+                          "linesTotal":  10387,
+                          "branchesCovered":  4916,
+                          "branchesTotal":  4916,
+                          "members":  2126,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Conformance.UnitProgram.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  5134,
+                          "linesTotal":  5134,
+                          "branchesCovered":  828,
+                          "branchesTotal":  828,
+                          "members":  642,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Console",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  8096,
+                          "linesTotal":  8096,
+                          "branchesCovered":  3474,
+                          "branchesTotal":  3474,
+                          "members":  1761,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Cookies.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  708,
+                          "linesTotal":  708,
+                          "branchesCovered":  382,
+                          "branchesTotal":  382,
+                          "members":  129,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Core.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  4874,
+                          "linesTotal":  4874,
+                          "branchesCovered":  2574,
+                          "branchesTotal":  2574,
+                          "members":  910,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Cryptography.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  6941,
+                          "linesTotal":  6941,
+                          "branchesCovered":  1421,
+                          "branchesTotal":  1421,
+                          "members":  891,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Engine.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  9569,
+                          "linesTotal":  9569,
+                          "branchesCovered":  5269,
+                          "branchesTotal":  5269,
+                          "members":  2293,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Amqp0.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1010,
+                          "linesTotal":  1010,
+                          "branchesCovered":  176,
+                          "branchesTotal":  176,
+                          "members":  350,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Amqp1.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1036,
+                          "linesTotal":  1036,
+                          "branchesCovered":  370,
+                          "branchesTotal":  370,
+                          "members":  264,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.AzureStorage.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1050,
+                          "linesTotal":  1050,
+                          "branchesCovered":  510,
+                          "branchesTotal":  510,
+                          "members":  224,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Coap.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1572,
+                          "linesTotal":  1572,
+                          "branchesCovered":  530,
+                          "branchesTotal":  530,
+                          "members":  308,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.DnsQuery.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1242,
+                          "linesTotal":  1242,
+                          "branchesCovered":  360,
+                          "branchesTotal":  360,
+                          "members":  258,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.GoogleCloudStorage.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  757,
+                          "linesTotal":  757,
+                          "branchesCovered":  402,
+                          "branchesTotal":  402,
+                          "members":  184,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Grpc.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  885,
+                          "linesTotal":  885,
+                          "branchesCovered":  348,
+                          "branchesTotal":  348,
+                          "members":  238,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Kafka.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1664,
+                          "linesTotal":  1664,
+                          "branchesCovered":  556,
+                          "branchesTotal":  556,
+                          "members":  232,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.McpClient.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1081,
+                          "linesTotal":  1081,
+                          "branchesCovered":  468,
+                          "branchesTotal":  468,
+                          "members":  186,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Memcached.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  415,
+                          "linesTotal":  415,
+                          "branchesCovered":  188,
+                          "branchesTotal":  188,
+                          "members":  71,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Mqtt5.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1333,
+                          "linesTotal":  1333,
+                          "branchesCovered":  457,
+                          "branchesTotal":  457,
+                          "members":  237,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Nats.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  421,
+                          "linesTotal":  421,
+                          "branchesCovered":  200,
+                          "branchesTotal":  200,
+                          "members":  70,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.OciRegistry.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  823,
+                          "linesTotal":  823,
+                          "branchesCovered":  550,
+                          "branchesTotal":  550,
+                          "members":  164,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Plugin.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  350,
+                          "linesTotal":  350,
+                          "branchesCovered":  157,
+                          "branchesTotal":  157,
+                          "members":  60,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Redis.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  339,
+                          "linesTotal":  339,
+                          "branchesCovered":  134,
+                          "branchesTotal":  134,
+                          "members":  64,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.S3.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  855,
+                          "linesTotal":  855,
+                          "branchesCovered":  441,
+                          "branchesTotal":  441,
+                          "members":  211,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.SignalR.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  863,
+                          "linesTotal":  863,
+                          "branchesCovered":  328,
+                          "branchesTotal":  328,
+                          "members":  154,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Smb.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  832,
+                          "linesTotal":  832,
+                          "branchesCovered":  304,
+                          "branchesTotal":  304,
+                          "members":  136,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.SocketIo.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  478,
+                          "linesTotal":  478,
+                          "branchesCovered":  236,
+                          "branchesTotal":  236,
+                          "members":  67,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Stomp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  364,
+                          "linesTotal":  364,
+                          "branchesCovered":  136,
+                          "branchesTotal":  136,
+                          "members":  61,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Syslog.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  565,
+                          "linesTotal":  565,
+                          "branchesCovered":  248,
+                          "branchesTotal":  248,
+                          "members":  161,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.WebTransport.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  478,
+                          "linesTotal":  478,
+                          "branchesCovered":  150,
+                          "branchesTotal":  150,
+                          "members":  79,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extended.Protocol.Xmpp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  488,
+                          "linesTotal":  488,
+                          "branchesCovered":  140,
+                          "branchesTotal":  140,
+                          "members":  122,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Abstractions.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1217,
+                          "linesTotal":  1217,
+                          "branchesCovered":  544,
+                          "branchesTotal":  544,
+                          "members":  419,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.CertificateTransparency.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  67,
+                          "linesTotal":  67,
+                          "branchesCovered":  32,
+                          "branchesTotal":  32,
+                          "members":  13,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.Checksum.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  279,
+                          "linesTotal":  279,
+                          "branchesCovered":  88,
+                          "branchesTotal":  88,
+                          "members":  68,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ClientHints.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  42,
+                          "linesTotal":  42,
+                          "branchesCovered":  28,
+                          "branchesTotal":  28,
+                          "members":  11,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.CodeGeneration.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  434,
+                          "linesTotal":  434,
+                          "branchesCovered":  272,
+                          "branchesTotal":  272,
+                          "members":  90,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Composition.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  423,
+                          "linesTotal":  423,
+                          "branchesCovered":  88,
+                          "branchesTotal":  88,
+                          "members":  66,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.CompressionDictionary.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1297,
+                          "linesTotal":  1297,
+                          "branchesCovered":  588,
+                          "branchesTotal":  588,
+                          "members":  208,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ConnectRpc.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  203,
+                          "linesTotal":  203,
+                          "branchesCovered":  62,
+                          "branchesTotal":  62,
+                          "members":  75,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ContentDigest.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  150,
+                          "linesTotal":  150,
+                          "branchesCovered":  112,
+                          "branchesTotal":  112,
+                          "members":  46,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Dane.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1155,
+                          "linesTotal":  1155,
+                          "branchesCovered":  584,
+                          "branchesTotal":  584,
+                          "members":  231,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.DeltaDownload.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  285,
+                          "linesTotal":  285,
+                          "branchesCovered":  146,
+                          "branchesTotal":  146,
+                          "members":  50,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Dpop.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  316,
+                          "linesTotal":  316,
+                          "branchesCovered":  122,
+                          "branchesTotal":  122,
+                          "members":  65,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.EncryptedDns.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  416,
+                          "linesTotal":  416,
+                          "branchesCovered":  154,
+                          "branchesTotal":  154,
+                          "members":  78,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.GraphQl.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  233,
+                          "linesTotal":  233,
+                          "branchesCovered":  78,
+                          "branchesTotal":  78,
+                          "members":  92,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.GrpcWeb.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  190,
+                          "linesTotal":  190,
+                          "branchesCovered":  54,
+                          "branchesTotal":  54,
+                          "members":  75,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.Har.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  353,
+                          "linesTotal":  353,
+                          "branchesCovered":  150,
+                          "branchesTotal":  150,
+                          "members":  69,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.HttpCache.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  743,
+                          "linesTotal":  743,
+                          "branchesCovered":  436,
+                          "branchesTotal":  436,
+                          "members":  147,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.HttpFile.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  363,
+                          "linesTotal":  363,
+                          "branchesCovered":  192,
+                          "branchesTotal":  192,
+                          "members":  62,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.JsonRpc.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  228,
+                          "linesTotal":  228,
+                          "branchesCovered":  82,
+                          "branchesTotal":  82,
+                          "members":  77,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Masque.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  617,
+                          "linesTotal":  617,
+                          "branchesCovered":  234,
+                          "branchesTotal":  234,
+                          "members":  114,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.MlDsaCertificates.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  156,
+                          "linesTotal":  156,
+                          "branchesCovered":  68,
+                          "branchesTotal":  68,
+                          "members":  33,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.NamedPipe.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  76,
+                          "linesTotal":  76,
+                          "branchesCovered":  36,
+                          "branchesTotal":  36,
+                          "members":  26,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.Ntlm.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  7,
+                          "linesTotal":  7,
+                          "branchesCovered":  0,
+                          "branchesTotal":  0,
+                          "members":  1,
+                          "failingMembers":  0,
+                          "worstCrap":  1
+                      },
+                      {
+                          "name":  "Curl.Extension.OAuth2.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1156,
+                          "linesTotal":  1156,
+                          "branchesCovered":  460,
+                          "branchesTotal":  460,
+                          "members":  201,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ObliviousDoh.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  374,
+                          "linesTotal":  374,
+                          "branchesCovered":  180,
+                          "branchesTotal":  180,
+                          "members":  67,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ObliviousHttp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  562,
+                          "linesTotal":  562,
+                          "branchesCovered":  206,
+                          "branchesTotal":  206,
+                          "members":  113,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.OpenApi.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  842,
+                          "linesTotal":  842,
+                          "branchesCovered":  514,
+                          "branchesTotal":  514,
+                          "members":  143,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.OpenTelemetry.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  395,
+                          "linesTotal":  395,
+                          "branchesCovered":  196,
+                          "branchesTotal":  196,
+                          "members":  64,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.OsCredentialStore.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  148,
+                          "linesTotal":  148,
+                          "branchesCovered":  52,
+                          "branchesTotal":  52,
+                          "members":  79,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.PrivacyPass.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  792,
+                          "linesTotal":  792,
+                          "branchesCovered":  332,
+                          "branchesTotal":  332,
+                          "members":  133,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.QuicMigration.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  113,
+                          "linesTotal":  113,
+                          "branchesCovered":  38,
+                          "branchesTotal":  38,
+                          "members":  24,
+                          "failingMembers":  0,
+                          "worstCrap":  6
+                      },
+                      {
+                          "name":  "Curl.Extension.RateLimit.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  113,
+                          "linesTotal":  113,
+                          "branchesCovered":  62,
+                          "branchesTotal":  62,
+                          "members":  25,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.RecordReplay.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  331,
+                          "linesTotal":  331,
+                          "branchesCovered":  190,
+                          "branchesTotal":  190,
+                          "members":  68,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ResumableUpload.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  619,
+                          "linesTotal":  619,
+                          "branchesCovered":  310,
+                          "branchesTotal":  310,
+                          "members":  193,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.SegmentedDownload.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  198,
+                          "linesTotal":  198,
+                          "branchesCovered":  144,
+                          "branchesTotal":  144,
+                          "members":  58,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.ServerSentEvents.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  212,
+                          "linesTotal":  212,
+                          "branchesCovered":  80,
+                          "branchesTotal":  80,
+                          "members":  53,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.Sigstore.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  900,
+                          "linesTotal":  900,
+                          "branchesCovered":  504,
+                          "branchesTotal":  504,
+                          "members":  202,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.SshJump.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  177,
+                          "linesTotal":  177,
+                          "branchesCovered":  92,
+                          "branchesTotal":  92,
+                          "members":  45,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.StructuredFields.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  356,
+                          "linesTotal":  356,
+                          "branchesCovered":  218,
+                          "branchesTotal":  218,
+                          "members":  81,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.VirtualMachineSocket.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  155,
+                          "linesTotal":  155,
+                          "branchesCovered":  58,
+                          "branchesTotal":  58,
+                          "members":  49,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Extension.WebDavTools.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  389,
+                          "linesTotal":  389,
+                          "branchesCovered":  196,
+                          "branchesTotal":  196,
+                          "members":  78,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.WebSocketExtendedConnect.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  467,
+                          "linesTotal":  467,
+                          "branchesCovered":  194,
+                          "branchesTotal":  194,
+                          "members":  110,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.WebSocketRepl.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  376,
+                          "linesTotal":  376,
+                          "branchesCovered":  138,
+                          "branchesTotal":  138,
+                          "members":  59,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.WebSocketSubprotocols.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  126,
+                          "linesTotal":  126,
+                          "branchesCovered":  28,
+                          "branchesTotal":  28,
+                          "members":  70,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Extension.WireGuard.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2081,
+                          "linesTotal":  2081,
+                          "branchesCovered":  656,
+                          "branchesTotal":  656,
+                          "members":  331,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Http2.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1289,
+                          "linesTotal":  1289,
+                          "branchesCovered":  409,
+                          "branchesTotal":  409,
+                          "members":  169,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Http3.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1367,
+                          "linesTotal":  1367,
+                          "branchesCovered":  292,
+                          "branchesTotal":  292,
+                          "members":  220,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.HttpDatagram.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  134,
+                          "linesTotal":  134,
+                          "branchesCovered":  44,
+                          "branchesTotal":  44,
+                          "members":  17,
+                          "failingMembers":  0,
+                          "worstCrap":  6
+                      },
+                      {
+                          "name":  "Curl.HttpMessageSignatures.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  204,
+                          "linesTotal":  204,
+                          "branchesCovered":  106,
+                          "branchesTotal":  106,
+                          "members":  36,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Kerberos.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3564,
+                          "linesTotal":  3564,
+                          "branchesCovered":  980,
+                          "branchesTotal":  980,
+                          "members":  652,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Mcp",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  442,
+                          "linesTotal":  442,
+                          "branchesCovered":  122,
+                          "branchesTotal":  122,
+                          "members":  77,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Mcp.Protocol.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  583,
+                          "linesTotal":  583,
+                          "branchesCovered":  152,
+                          "branchesTotal":  152,
+                          "members":  111,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Mcp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1536,
+                          "linesTotal":  1536,
+                          "branchesCovered":  790,
+                          "branchesTotal":  790,
+                          "members":  294,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Networking.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  20633,
+                          "linesTotal":  20633,
+                          "branchesCovered":  9933,
+                          "branchesTotal":  9933,
+                          "members":  3764,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Ntlm.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  451,
+                          "linesTotal":  451,
+                          "branchesCovered":  92,
+                          "branchesTotal":  92,
+                          "members":  58,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Dict.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  290,
+                          "linesTotal":  290,
+                          "branchesCovered":  116,
+                          "branchesTotal":  116,
+                          "members":  47,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.File.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  850,
+                          "linesTotal":  850,
+                          "branchesCovered":  336,
+                          "branchesTotal":  336,
+                          "members":  117,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Ftp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  4278,
+                          "linesTotal":  4278,
+                          "branchesCovered":  1802,
+                          "branchesTotal":  1802,
+                          "members":  693,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Gopher.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  301,
+                          "linesTotal":  301,
+                          "branchesCovered":  118,
+                          "branchesTotal":  118,
+                          "members":  49,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Http.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  10305,
+                          "linesTotal":  10305,
+                          "branchesCovered":  5588,
+                          "branchesTotal":  5588,
+                          "members":  1903,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Imap.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1649,
+                          "linesTotal":  1649,
+                          "branchesCovered":  764,
+                          "branchesTotal":  764,
+                          "members":  270,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Ldap.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2397,
+                          "linesTotal":  2397,
+                          "branchesCovered":  1178,
+                          "branchesTotal":  1178,
+                          "members":  419,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Mqtt.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  665,
+                          "linesTotal":  665,
+                          "branchesCovered":  230,
+                          "branchesTotal":  230,
+                          "members":  108,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Pop3.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1121,
+                          "linesTotal":  1121,
+                          "branchesCovered":  516,
+                          "branchesTotal":  516,
+                          "members":  190,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Rtsp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1220,
+                          "linesTotal":  1220,
+                          "branchesCovered":  642,
+                          "branchesTotal":  642,
+                          "members":  189,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Smtp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1391,
+                          "linesTotal":  1391,
+                          "branchesCovered":  566,
+                          "branchesTotal":  566,
+                          "members":  215,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Ssh.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2207,
+                          "linesTotal":  2207,
+                          "branchesCovered":  724,
+                          "branchesTotal":  724,
+                          "members":  360,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Telnet.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  960,
+                          "linesTotal":  960,
+                          "branchesCovered":  358,
+                          "branchesTotal":  358,
+                          "members":  125,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Tftp.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1138,
+                          "linesTotal":  1138,
+                          "branchesCovered":  432,
+                          "branchesTotal":  432,
+                          "members":  165,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Original.Protocol.Ws.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  1685,
+                          "linesTotal":  1685,
+                          "branchesCovered":  808,
+                          "branchesTotal":  808,
+                          "members":  289,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Output.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3680,
+                          "linesTotal":  3680,
+                          "branchesCovered":  1287,
+                          "branchesTotal":  1287,
+                          "members":  598,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Protobuf.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  2596,
+                          "linesTotal":  2596,
+                          "branchesCovered":  1050,
+                          "branchesTotal":  1050,
+                          "members":  406,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Protocol.Abstractions.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3363,
+                          "linesTotal":  3363,
+                          "branchesCovered":  1279,
+                          "branchesTotal":  1279,
+                          "members":  695,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Quic.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3258,
+                          "linesTotal":  3258,
+                          "branchesCovered":  1253,
+                          "branchesTotal":  1253,
+                          "members":  615,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Ssh.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3413,
+                          "linesTotal":  3413,
+                          "branchesCovered":  988,
+                          "branchesTotal":  988,
+                          "members":  670,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.Tls.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  6511,
+                          "linesTotal":  6511,
+                          "branchesCovered":  2366,
+                          "branchesTotal":  2366,
+                          "members":  1140,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Curl.WebSocket.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  235,
+                          "linesTotal":  235,
+                          "branchesCovered":  90,
+                          "branchesTotal":  90,
+                          "members":  42,
+                          "failingMembers":  0,
+                          "worstCrap":  8
+                      },
+                      {
+                          "name":  "Curl.Zstandard.UnitLibrary",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  929,
+                          "linesTotal":  929,
+                          "branchesCovered":  341,
+                          "branchesTotal":  341,
+                          "members":  131,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      },
+                      {
+                          "name":  "Libcurl",
+                          "linePercent":  100,
+                          "branchPercent":  100,
+                          "linesCovered":  3960,
+                          "linesTotal":  3960,
+                          "branchesCovered":  1473,
+                          "branchesTotal":  1473,
+                          "members":  1116,
+                          "failingMembers":  0,
+                          "worstCrap":  10
+                      }
+                  ],
+    "failing":  [
+
+                ],
+    "exclusions":  [
+                       {
+                           "file":  "CommandLine\\Cli\\Curl.Cli.UnitLibrary\\PosixTerminalPasswordInput.cs",
+                           "line":  21,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin /dev/tty, tcgetattr and tcsetattr adapter, used off Windows only.\")]"
+                       },
+                       {
+                           "file":  "CommandLine\\Cli\\Curl.Cli.UnitLibrary\\ProcessStandardError.cs",
+                           "line":  12,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin adapter over the process\u0027s real standard error.\")]"
+                       },
+                       {
+                           "file":  "CommandLine\\Cli\\Curl.Cli.UnitLibrary\\UserDatabaseHomeDirectory.cs",
+                           "line":  19,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin getpwuid_r adapter, tested off Windows.\")]"
+                       },
+                       {
+                           "file":  "CommandLine\\Cli\\Curl.Cli.UnitLibrary\\WindowsConsolePasswordInput.cs",
+                           "line":  18,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin CONIN$, SetConsoleMode and ReadConsole adapter that needs a real console.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Abstractions\\Curl.Extension.Abstractions.UnitLibrary\\Programs\\ProgramFile.cs",
+                           "line":  14,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin file system adapter with one branch per platform.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\NamedPipe\\Curl.Extension.NamedPipe.UnitLibrary\\SystemNamedPipeOpener.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin named pipe adapter; every line needs a live pipe.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\OsCredentialStore\\Curl.Extension.OsCredentialStore.UnitLibrary\\NativeWindowsCredentialReader.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin CredReadW and CredFree adapter; the blob is decoded and tested in WindowsCredentialManagerStore.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\OsCredentialStore\\Curl.Extension.OsCredentialStore.UnitLibrary\\ProcessCommandRunner.cs",
+                           "line":  16,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Process.Start adapter; what the tools print is parsed and tested in MacKeychainStore and LibsecretStore.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\VirtualMachineSocket\\Curl.Extension.VirtualMachineSocket.UnitLibrary\\SystemVirtualMachineSocketOpener.cs",
+                           "line":  49,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: needs a host that offers AF_VSOCK or AF_HYPERV.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\VirtualMachineSocket\\Curl.Extension.VirtualMachineSocket.UnitLibrary\\SystemVirtualMachineSocketOpener.cs",
+                           "line":  56,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: needs a live vsock or Hyper-V peer.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Features\\WireGuard\\Curl.Extension.WireGuard.UnitLibrary\\Tunnel\\SystemWireGuardUdpOpener.cs",
+                           "line":  9,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin UDP socket adapter; every line needs a live socket.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Protocols\\McpClient\\Curl.Extended.Protocol.McpClient.UnitLibrary\\Stdio\\McpServerProcessStarter.cs",
+                           "line":  18,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-1031: a thin System.Diagnostics.Process adapter.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Protocols\\Plugin\\Curl.Extended.Protocol.Plugin.UnitLibrary\\HelperProgramDirectory.cs",
+                           "line":  12,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin file system adapter; its catch needs an unreadable directory.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Protocols\\Plugin\\Curl.Extended.Protocol.Plugin.UnitLibrary\\SystemHelperProcessStarter.cs",
+                           "line":  12,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Process adapter; every line needs a child process.\")]"
+                       },
+                       {
+                           "file":  "Extended\\Protocols\\Plugin\\Curl.Extended.Protocol.Plugin.UnitLibrary\\SystemHelperProcessStarter.cs",
+                           "line":  92,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Process adapter; every line needs a child process.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeArgumentBlanking.cs",
+                           "line":  118,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1265: picks the platform\u0027s argv writer, which only that platform has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeArgumentBlanking.cs",
+                           "line":  133,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1265: writes process memory through a file only Linux has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeArgumentBlanking.cs",
+                           "line":  163,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1265: a thin libSystem adapter only macOS has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeExtendedAttributeWriter.cs",
+                           "line":  20,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0320: a thin libc adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeInheritedFileDescriptor.cs",
+                           "line":  22,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0869: a thin fcntl adapter, tested off Windows.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeRegularFileTest.cs",
+                           "line":  19,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0332: a thin stat adapter, tested off Windows.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeSharedOffsetWrite.cs",
+                           "line":  17,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0945: a thin WriteFile and write(2) adapter.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\NativeTerminalWindowSize.cs",
+                           "line":  20,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0866: a thin TIOCGWINSZ adapter, used off Windows.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\PhysicalOutputPaths.cs",
+                           "line":  102,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\PhysicalOutputPaths.cs",
+                           "line":  119,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawByteFileName.cs",
+                           "line":  127,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0920: a thin adapter over an open only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawByteFileName.cs",
+                           "line":  161,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0920: a thin adapter over a mkdir only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawByteFileName.cs",
+                           "line":  202,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0920: a thin adapter over a stat only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawByteFileName.cs",
+                           "line":  219,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0920: a thin adapter over an unlink only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawCommandLineArguments.cs",
+                           "line":  23,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0909: picks the platform\u0027s argv reader, which only that platform has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawCommandLineArguments.cs",
+                           "line":  27,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0909: picks the platform\u0027s argv reader, which only that platform has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawCommandLineArguments.cs",
+                           "line":  88,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0909: reads a file only Linux has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\RawCommandLineArguments.cs",
+                           "line":  107,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0909: a thin libSystem adapter only macOS has.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardDescriptorReopening.cs",
+                           "line":  25,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: replaces the running process, which only Linux and macOS do.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardDescriptorReopening.cs",
+                           "line":  67,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: a thin adapter over Linux and macOS\u0027s open.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardDescriptorReopening.cs",
+                           "line":  76,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: a thin adapter over Linux and macOS\u0027s execv.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardInputUploadStream.cs",
+                           "line":  112,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1579: the process\u0027s standard input picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardInputUploadStream.cs",
+                           "line":  134,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1579: the process\u0027s standard input picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardInputUploadStream.cs",
+                           "line":  220,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1579: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Curl\\Curl.Console\\StandardInputUploadStream.cs",
+                           "line":  232,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1373: the platform and the process\u0027s standard input pick the branch.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp\\Program.cs",
+                           "line":  8,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a two-line entry point that serves the real standard input and output, measured by Curl.Mcp.IntegrationTests (BL-2390).\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp\\Tools\\CurlCommandMcpToolJson.cs",
+                           "line":  10,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes every member; the tests reach them through CurlCommandMcpTool.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp\\Tools\\TransferMcpToolJson.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes every member; the tests reach them through TransferMcpTool.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp\\Tools\\UrlMcpToolJson.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes every member; the tests reach them through ParseUrlMcpTool and BuildUrlMcpTool.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp\\Tools\\VersionMcpToolJson.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes every member; the tests reach them through VersionMcpTool.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp.Protocol.UnitLibrary\\JsonRpc\\JsonRpcJsonContext.cs",
+                           "line":  10,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes these members; the tests reach them through JsonRpcResponseWriter.\")]"
+                       },
+                       {
+                           "file":  "Hosts\\Mcp\\Curl.Mcp.Protocol.UnitLibrary\\Model\\McpModelJsonContext.cs",
+                           "line":  10,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0575: the JSON source generator writes these members; the Model serialization tests reach them.\")]"
+                       },
+                       {
+                           "file":  "Original\\Protocols\\File\\Curl.Original.Protocol.File.UnitLibrary\\FileProtocolHandler.cs",
+                           "line":  395,
+                           "text":  "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Original\\Protocols\\File\\Curl.Original.Protocol.File.UnitLibrary\\FileProtocolHandler.cs",
+                           "line":  403,
+                           "text":  "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Original\\Protocols\\File\\Curl.Original.Protocol.File.UnitLibrary\\SourceLastWriteReaders.cs",
+                           "line":  88,
+                           "text":  "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin adapter over statx and fgetattrlist, tested on Linux and macOS by FileProtocolHandlerSourceLastWriteTests.\")]"
+                       },
+                       {
+                           "file":  "Protocols\\Abstractions\\Curl.Protocol.Abstractions.UnitLibrary\\EnvironmentVariableBytes.cs",
+                           "line":  18,
+                           "text":  "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Protocols\\Abstractions\\Curl.Protocol.Abstractions.UnitLibrary\\EnvironmentVariableBytes.cs",
+                           "line":  29,
+                           "text":  "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: a thin adapter over Linux and macOS\u0027s getenv.\")]"
+                       },
+                       {
+                           "file":  "Protocols\\Abstractions\\Curl.Protocol.Abstractions.UnitLibrary\\NativePathSystemCalls.cs",
+                           "line":  8,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-2007: a thin adapter over calls only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Core\\Curl.Core.UnitLibrary\\FileSystem\\NativeFileTimeSetter.cs",
+                           "line":  19,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin adapter over SetFileTime and utimes, tested on each platform by PhysicalFileSystemTests.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Core\\Curl.Core.UnitLibrary\\FileSystem\\PhysicalFileSystem.cs",
+                           "line":  624,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-0839: a thin adapter over an open only Linux and macOS take raw bytes in.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Core\\Curl.Core.UnitLibrary\\FileSystem\\PhysicalFileSystem.ReplaceableMode.cs",
+                           "line":  62,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083, ADR-1368: a thin adapter over an fstat only Linux and macOS have.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Engine\\Curl.Engine.UnitLibrary\\LinuxKerberosKeyring.cs",
+                           "line":  20,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin keyctl adapter, used on Linux only.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Engine\\Curl.Engine.UnitLibrary\\UnixSocketKerberosKcmConnector.cs",
+                           "line":  12,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Unix socket adapter; every line needs a live KCM daemon.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\DarwinFastOpenConnect.cs",
+                           "line":  18,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin adapter over macOS system calls, measured by the macOS test.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\DnsServerResolver.cs",
+                           "line":  53,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"Only passes the production pieces to the tested constructor.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\DnsServerResolver.cs",
+                           "line":  142,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"Reads this machine\u0027s interfaces; the lookup it feeds is tested through the injected one.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\DnsSocketOpener.cs",
+                           "line":  25,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\HandBuiltTlsConnection.cs",
+                           "line":  77,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\NonBlockingSocketSend.cs",
+                           "line":  28,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\QualityOfServiceSocketOptions.cs",
+                           "line":  49,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\RevocationListDownload.cs",
+                           "line":  11,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin HTTP adapter that needs a live server; tests replace ServerCertificateVerification.FetchRevocationList.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\SslStreamConnection.cs",
+                           "line":  297,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  93,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  97,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  101,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  105,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  113,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  133,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  138,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  213,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  302,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  309,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  373,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\StreamConnection.cs",
+                           "line":  391,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  132,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  145,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  159,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  174,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  192,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  210,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: binds the real socket, as its method does.\")] (string name) =\u003e TryBindToDevice(socket, name),"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  212,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: binds the real socket, as its method does.\")] (IPEndPoint localEndPoint) =\u003e BindLocalEnd(socket, localEndPoint, localPortCount, events),"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  268,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  293,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  302,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  322,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  380,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  475,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: the platform picks the branch.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  495,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpDialer.cs",
+                           "line":  530,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter whose branch the platform picks.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TcpPendingConnection.cs",
+                           "line":  91,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TerminalPemPassPhrasePrompt.cs",
+                           "line":  63,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: reads the process\u0027s own console, which the tests replace through ReadConsoleLine\u0027s parameters.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\TlsSessionVerificationKey.cs",
+                           "line":  173,
+                           "text":  "[ExcludeFromCodeCoverage]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\UdpDatagramChannel.cs",
+                           "line":  168,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Transfer\\Networking\\Curl.Networking.UnitLibrary\\UdpDatagramChannel.cs",
+                           "line":  188,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Wire\\Ssh\\Curl.Ssh.UnitLibrary\\Authentication\\SystemSshAgentConnector.cs",
+                           "line":  57,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin named pipe adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Wire\\Ssh\\Curl.Ssh.UnitLibrary\\Authentication\\SystemSshAgentConnector.cs",
+                           "line":  75,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Unix socket adapter, measured by the Integration run.\")]"
+                       },
+                       {
+                           "file":  "Wire\\Ssh\\Curl.Ssh.UnitLibrary\\Authentication\\WindowsPageantWindow.cs",
+                           "line":  13,
+                           "text":  "[ExcludeFromCodeCoverage(Justification = \"ADR-0083: a thin Win32 adapter, measured by the Integration run.\")]"
+                       }
+                   ],
+    "missingLibraries":  [
+
+                         ]
+}

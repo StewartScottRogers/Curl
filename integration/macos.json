@@ -1,0 +1,27 @@
+{
+  "platform": "macOS",
+  "commit": "92a559b5682f62907f775aa14f90b92dbd8c691e",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/53285970648",
+  "measuredAt": "2027-01-02T11:15:21Z",
+  "resultFiles": 254,
+  "projects": 10,
+  "passed": 111,
+  "failed": 14,
+  "notRun": 14,
+  "failedTests": [
+    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport",
+    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_InlineEchoCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_FormaddCases_WritesFormaddReport",
+    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
+    "curl.conformance.differential.integrationtests: RunAsync_EasyHandleCases_WritesEasyReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliTlsCaseFile_WritesDiffReport",
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_ServerAsksForACertificate_ReceivesTheOneOfThePkcs12File (\"EC\",Tls13)",
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_WhenTheServerSendsAnIntermediate_ReportsItAfterTheServersCertificate",
+    "curl.networking.integrationtests: AuthenticateAsClientAsync_ServerAsksForACertificate_ReceivesTheOneOfThePkcs12File (\"RSA\",Tls13)"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "platform": "Linux",
+  "commit": "92a559b5682f62907f775aa14f90b92dbd8c691e",
+  "runUrl": "https://github.com/StewartScottRogers/Curl/actions/runs/53285970648",
+  "measuredAt": "2027-01-02T11:14:45Z",
+  "resultFiles": 254,
+  "projects": 10,
+  "passed": 116,
+  "failed": 11,
+  "notRun": 12,
+  "failedTests": [
+    "curl.conformance.differential.integrationtests: RunAsync_CliHttpCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_WebSocketCases_WritesWebSocketReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MultiAndShareCases_WritesMultiReport",
+    "curl.conformance.differential.integrationtests: RunAsync_FormaddCases_WritesFormaddReport",
+    "curl.conformance.differential.integrationtests: Replay_ScenJsonScenarios_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliProtocolCaseFiles_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_CliTlsCaseFile_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_ApiCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_EasyHandleCases_WritesEasyReport",
+    "curl.conformance.differential.integrationtests: RunAsync_InlineEchoCases_WritesDiffReport",
+    "curl.conformance.differential.integrationtests: RunAsync_MimeCases_WritesMimeReport"
+  ]
+}
