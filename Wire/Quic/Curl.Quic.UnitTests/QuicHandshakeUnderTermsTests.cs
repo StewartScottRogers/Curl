@@ -69,17 +69,58 @@ public sealed class QuicHandshakeUnderTermsTests
         using OwnHandshakeTerms given = OwnHandshakeTerms.Allowed([0x1301], _ => null, groups: new OfferedTlsGroups([TlsNamedGroup.Secp256r1, TlsNamedGroup.X25519], [TlsNamedGroup.Secp256r1]));
         using OwnHandshakeTerms none = OwnHandshakeTerms.Allowed([0x1301], _ => null);
 
-        Tls13ClientSettings applied = new QuicHandshakeUnderTerms(given).SettingsFrom(own).Tls;
+        Tls13ClientSettings applied = new QuicHandshakeUnderTerms(given, "h").SettingsFrom(own).Tls;
 
         CollectionAssert.AreEqual(new ushort[] { TlsNamedGroup.Secp256r1, TlsNamedGroup.X25519 }, applied.SupportedGroups.ToArray());
         CollectionAssert.AreEqual(new ushort[] { TlsNamedGroup.Secp256r1 }, applied.KeyShareGroups.ToArray());
-        Assert.AreSame(own.Tls.SupportedGroups, new QuicHandshakeUnderTerms(none).SettingsFrom(own).Tls.SupportedGroups);
-        Assert.AreSame(own.Tls.KeyShareGroups, new QuicHandshakeUnderTerms(none).SettingsFrom(own).Tls.KeyShareGroups);
+        Assert.AreSame(own.Tls.SupportedGroups, new QuicHandshakeUnderTerms(none, "h").SettingsFrom(own).Tls.SupportedGroups);
+        Assert.AreSame(own.Tls.KeyShareGroups, new QuicHandshakeUnderTerms(none, "h").SettingsFrom(own).Tls.KeyShareGroups);
+    }
+
+    [TestMethod]
+    [Timeout(QuicTest.HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task RunAsync_TheTermsJudgeTheStapledStatus_AsksForItAndFailsWithExit91WhenTheyRefuse()
+    {
+        List<(IReadOnlyList<byte[]> Certificates, string Host, byte[]? Staple)> judged = [];
+        string? refusal = "No OCSP response received";
+        using OwnHandshakeTerms terms = OwnHandshakeTerms.Allowed([0x1301], _ => null, refusalOfStapledStatus: (certificates, host, staple) =>
+        {
+            judged.Add((certificates, host, staple));
+            return refusal;
+        });
+        using QuicTestServer silent = new();
+        using QuicTestServer stapling = new() { StapledOcspResponse = [0x30, 0x00] };
+
+        Assert.AreEqual(new QuicHandshakeFailure(CurlExitCode.SslInvalidCertStatus, refusal), await RunAsync(silent, terms));
+        refusal = null;
+        Assert.IsNull(await RunAsync(stapling, terms));
+
+        Assert.HasCount(2, judged);
+        Assert.IsTrue(judged.All(static given => given.Host == "quic.example" && given.Certificates.Count == 1));
+        Assert.IsNull(judged[0].Staple);
+        CollectionAssert.AreEqual(new byte[] { 0x30, 0x00 }, judged[1].Staple);
+    }
+
+    [TestMethod]
+    public void SettingsFrom_OnlyTermsThatJudgeTheStatus_AskForItAfterTheGroups()
+    {
+        QuicClientSettings own = QuicClientConnectionStateTest.CurlSettingsWithoutMlKem;
+        using OwnHandshakeTerms judging = OwnHandshakeTerms.Allowed([0x1301], _ => null, refusalOfStapledStatus: (_, _, _) => null);
+        using OwnHandshakeTerms none = OwnHandshakeTerms.Allowed([0x1301], _ => null);
+
+        Tls13ClientSettings asking = new QuicHandshakeUnderTerms(judging, "h").SettingsFrom(own).Tls;
+        Tls13ClientSettings silent = new QuicHandshakeUnderTerms(none, "h").SettingsFrom(own).Tls;
+
+        List<TlsExtensionType> order = [.. asking.ExtensionOrder];
+        Assert.IsTrue(asking.RequestOcspStatus);
+        Assert.AreEqual(order.IndexOf(TlsExtensionType.SupportedGroups) + 1, order.IndexOf(TlsExtensionType.StatusRequest));
+        Assert.IsFalse(silent.RequestOcspStatus);
+        Assert.AreSame(own.Tls.ExtensionOrder, silent.ExtensionOrder);
     }
 
     private async Task<QuicHandshakeFailure?> RunAsync(QuicTestServer server, OwnHandshakeTerms terms)
     {
-        QuicHandshakeUnderTerms handshake = new(terms);
+        QuicHandshakeUnderTerms handshake = new(terms, "quic.example");
         using QuicClientConnectionState state = QuicClientConnectionStateTest.Client(handshake.SettingsFrom(QuicClientConnectionStateTest.CurlSettingsWithoutMlKem));
         return await handshake.RunAsync(state, new QuicTestChannel(server), new ManualTimerTimeProvider(), TestContext.CancellationToken);
     }

@@ -267,6 +267,24 @@ internal sealed partial class ServerCertificateVerification(TlsClientOptions opt
         }
     }
 
+    /// <summary>
+    /// Judges the OCSP response stapled to a chain <see cref="VerifyChain" /> accepted, as <c>--http3</c> judges it under
+    /// <c>--cert-status</c> (ADR-1795, ADR-2061): the chain is verified again, because the issuer is looked for in the verified chain,
+    /// which a server need not send whole.
+    /// </summary>
+    /// <param name="certificates">The DER certificates the server sent, its own first.</param>
+    /// <param name="targetHost">The host the certificate was checked against.</param>
+    /// <param name="ocspResponse">The DER response, or <see langword="null" /> when the server stapled none.</param>
+    /// <returns>curl's message for the refusal, or <see langword="null" /> when the response vouches for the certificate.</returns>
+    internal string? RefusalOfStapledStatus(IReadOnlyList<byte[]> certificates, string targetHost, byte[]? ocspResponse)
+    {
+        var (chainPolicy, anchorsBesideSystemStore, revocationLists) = ReadTrustAnchors();
+        var verifier = new HandBuiltCertificateVerifier(this, chainPolicy, anchorsBesideSystemStore, revocationLists, targetHost);
+        verifier.Verify(new ServerCertificateChain(certificates, targetHost, ocspResponse));
+        var outcome = StapledCertificateStatus.Check(verifier, options.Insecure, timeProvider.GetUtcNow());
+        return outcome.IsGood ? null : CertificateStatusFailureMessages.For(outcome);
+    }
+
     private static ServerCertificateChainVerdict Rejection((CurlExitCode ExitCode, string Message) failure) =>
         ServerCertificateChainVerdict.Rejected(failure.ExitCode, failure.Message);
 

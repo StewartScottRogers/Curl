@@ -65,6 +65,20 @@ public sealed class DnsQuicTlsOptionsTests
         Assert.IsEmpty(channel.Queries);
     }
 
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task ExchangeAsync_TheStapledStatusIsRefused_FailsWithExit91AndSendsNoQuery()
+    {
+        using QuicTestServer server = Server();
+        DoqTestChannel channel = new(server);
+
+        DnsQueryException failure = await Assert.ThrowsExactlyAsync<DnsQueryException>(async () =>
+            await ExchangeAsync(channel, () => OwnHandshakeTerms.Allowed([0x1301], _ => null, refusalOfStapledStatus: static (_, _, _) => "No OCSP response received")));
+
+        Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, failure.ExitCode);
+        Assert.IsEmpty(channel.Queries);
+    }
+
     private static QuicTestServer Server(ushort cipherSuite = 0x1301, params ushort[] clientSignatureSchemes) => new()
     {
         ApplicationProtocol = DnsQuicTransport.ApplicationProtocol,

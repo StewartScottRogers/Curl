@@ -212,7 +212,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     /// <inheritdoc />
-    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild);
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild, _verification.RefusalOfStapledStatus);
 
     /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);

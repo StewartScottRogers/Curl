@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Curl.Networking.Fakes;
+using Curl.Networking.Fakes.Tls13Server;
 using Curl.Protocol.Abstractions;
 using Curl.Tls;
 
@@ -139,10 +140,59 @@ public sealed class QuicTlsOptionsTests
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using X509Certificate2 certificate = new CertificateRequest("CN=client", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
 
-        using OwnHandshakeTerms terms = QuicTlsOptions.With(DefaultSuites, null, X509CertificateLoader.LoadCertificate(certificate.RawData));
+        using OwnHandshakeTerms terms = QuicTlsOptions.With(DefaultSuites, null, X509CertificateLoader.LoadCertificate(certificate.RawData), null);
 
         Assert.AreEqual(CurlExitCode.SslCertProblem, terms.ExitCode);
         Assert.AreEqual(OwnTls12HandshakeTerms.ClientCertificateUnusable, terms.ErrorMessage);
+    }
+
+    [TestMethod]
+    [DataRow(Schannel)]
+    [DataRow(OpenSsl)]
+    public void Terms_CertStatus_HoldTheJudgeOfTheStapledResponseInBothBuilds(bool matchesSchannelBuild)
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using X509Certificate2 certificate = new CertificateRequest("CN=client", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
+        byte[] pem = System.Text.Encoding.ASCII.GetBytes(certificate.ExportCertificatePem() + "\n" + key.ExportPkcs8PrivateKeyPem());
+        TlsClientOptions asked = new() { RequiresCertificateStatusOfOwnQuicHandshake = true };
+
+        using OwnHandshakeTerms terms = Terms(asked, matchesSchannelBuild);
+        using OwnHandshakeTerms withCertificate = Terms(asked with { ClientCertificateBlob = pem }, matchesSchannelBuild);
+        using OwnHandshakeTerms without = Terms(new TlsClientOptions(), matchesSchannelBuild);
+
+        Assert.AreEqual("judged", terms.RefusalOfStapledStatus!([], "h", null));
+        Assert.AreEqual("judged", withCertificate.RefusalOfStapledStatus!([], "h", null));
+        Assert.IsNull(without.RefusalOfStapledStatus);
+    }
+
+    [TestMethod]
+    [DataRow(false, true, null)]
+    [DataRow(false, false, "No OCSP response received")]
+    [DataRow(true, true, "OCSP response verification failed")]
+    [DataRow(true, false, "No OCSP response received")]
+    public void EveryProvider_JudgesTheStapledResponseAsHttp3Does(bool insecure, bool staples, string? refusal)
+    {
+        using OcspTestPki pki = new();
+        byte[]? staple = staples ? pki.Response(DateTimeOffset.UtcNow).Build() : null;
+        TlsClientOptions options = new(Insecure: insecure)
+        {
+            CaCertificateBlob = System.Text.Encoding.ASCII.GetBytes(pki.Ca.ExportCertificatePem()),
+            RequiresCertificateStatusOfOwnQuicHandshake = true,
+        };
+        ITlsProvider[] providers =
+        [
+            new HandBuiltTlsProvider(options, OpenSsl, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance),
+            new SslStreamTlsProvider(options, OpenSsl, TimeProvider.System, new FakeClientCertificateStore()),
+        ];
+
+        foreach (ITlsProvider provider in providers)
+        {
+            using OwnHandshakeTerms terms = provider.TermsOfOwnQuicHandshake();
+
+            // The server sends its leaf alone: the issuer is found in the chain that verified (ADR-1795).
+            IReadOnlyList<byte[]> sent = insecure ? pki.Chain : [pki.Leaf.RawData];
+            Assert.AreEqual(refusal, terms.RefusalOfStapledStatus!(sent, "localhost", staple), provider.GetType().Name);
+        }
     }
 
     [TestMethod]
@@ -177,5 +227,5 @@ public sealed class QuicTlsOptionsTests
     }
 
     private static OwnHandshakeTerms Terms(TlsClientOptions options, bool matchesSchannelBuild) =>
-        QuicTlsOptions.TermsOfOwnHandshake(options, matchesSchannelBuild);
+        QuicTlsOptions.TermsOfOwnHandshake(options, matchesSchannelBuild, static (_, _, _) => "judged");
 }

@@ -114,8 +114,9 @@ internal static class QuicTlsOptions
     /// <summary>Gives the terms of a QUIC handshake a handler runs itself.</summary>
     /// <param name="options">The options as given, not narrowed by Windows' settings for Schannel, which LibreSSL does not read.</param>
     /// <param name="matchesSchannelBuild">Whether the Windows build is matched.</param>
+    /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, which the terms hold only under <c>--cert-status</c>.</param>
     /// <returns>The terms, or the refusal: exit 35 for the version, 59 for the cipher suites or the curves, 58 for the certificate.</returns>
-    internal static OwnHandshakeTerms TermsOfOwnHandshake(TlsClientOptions options, bool matchesSchannelBuild)
+    internal static OwnHandshakeTerms TermsOfOwnHandshake(TlsClientOptions options, bool matchesSchannelBuild, StapledStatusRefusal refusalOfStapledStatus)
     {
         if (ExcludesTls13(options))
         {
@@ -137,7 +138,7 @@ internal static class QuicTlsOptions
         var (certificate, certificateFailure) = LoadClientCertificate(options, matchesSchannelBuild);
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : With(suites, groups, certificate);
+            : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnQuicHandshake ? refusalOfStapledStatus : null);
     }
 
     // The groups a handler's hello offers, which is the OpenSSL build's in both builds.
@@ -158,12 +159,13 @@ internal static class QuicTlsOptions
     /// <param name="suites">The suites to offer.</param>
     /// <param name="groups">The groups to offer.</param>
     /// <param name="certificate">The loaded certificate, disposed with the terms; <see langword="null" /> when none was given.</param>
+    /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, or <see langword="null" /> to ask for none.</param>
     /// <returns>The terms, or exit 58 when a certificate was given and its key cannot sign.</returns>
-    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, OfferedTlsGroups? groups, X509Certificate2? certificate)
+    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, OfferedTlsGroups? groups, X509Certificate2? certificate, StapledStatusRefusal? refusalOfStapledStatus)
     {
         if (certificate is null)
         {
-            return OwnHandshakeTerms.Allowed(suites, _ => null, groups: groups);
+            return OwnHandshakeTerms.Allowed(suites, _ => null, groups: groups, refusalOfStapledStatus: refusalOfStapledStatus);
         }
 
         if (HandBuiltTlsProvider.ToTlsClientCertificate(certificate) is not { } presented)
@@ -172,6 +174,6 @@ internal static class QuicTlsOptions
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, OwnTls12HandshakeTerms.ClientCertificateUnusable);
         }
 
-        return OwnHandshakeTerms.Allowed(suites, _ => new OwnQuicHandshakeClientCertificate(presented), certificate, groups);
+        return OwnHandshakeTerms.Allowed(suites, _ => new OwnQuicHandshakeClientCertificate(presented), certificate, groups, refusalOfStapledStatus);
     }
 }

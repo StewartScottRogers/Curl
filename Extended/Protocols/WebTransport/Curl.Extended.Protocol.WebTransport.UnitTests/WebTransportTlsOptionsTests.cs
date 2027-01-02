@@ -61,6 +61,33 @@ public sealed class WebTransportTlsOptionsTests
         Assert.IsTrue(channel.IsDisposed);
     }
 
+    [TestMethod]
+    [Timeout(HangTimeoutMilliseconds, CooperativeCancellation = true)]
+    public async Task DialAsync_CertStatusAndAServerThatStaplesNothing_FailsWithExit91BeforeTheSessionStarts()
+    {
+        using QuicTestServer server = new();
+        QuicTestChannel channel = new(server);
+        (string Host, byte[]? Staple)? judged = null;
+        ITlsProvider provider = new AcceptingTlsProvider
+        {
+            QuicTerms = () => OwnHandshakeTerms.Allowed([0x1301], _ => null, refusalOfStapledStatus: (_, host, staple) =>
+            {
+                judged = (host, staple);
+                return "No OCSP response received";
+            }),
+        };
+
+        WebTransportException failure = await Assert.ThrowsExactlyAsync<WebTransportException>(async () =>
+            await new WebTransportQuicDialer(new FakeDatagramConnector(channel), provider, TimeProvider.System).DialAsync(WebTransportRequest.Of(CurlUrl.Parse(Url), null), CancellationToken.None));
+
+        Assert.AreEqual(CurlExitCode.SslInvalidCertStatus, failure.ExitCode);
+        Assert.AreEqual("No OCSP response received", failure.Message);
+        Assert.AreEqual(("wt.example", null), judged);
+        Assert.IsTrue(server.Tls!.ClientHello!.Extensions.Any(static extension => extension.Type == TlsExtensionType.StatusRequest), "the server was asked");
+        Assert.IsFalse(server.ClientPackets.SelectMany(static packet => packet.Frames).OfType<QuicStreamFrame>().Any(), "nothing of the session was sent");
+        Assert.IsTrue(channel.IsDisposed);
+    }
+
     private static WebTransportQuicDialer Dialer(QuicTestServer server, Func<OwnHandshakeTerms> terms) =>
         new(new FakeDatagramConnector(new QuicTestChannel(server)), new AcceptingTlsProvider { QuicTerms = terms }, TimeProvider.System);
 }

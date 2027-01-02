@@ -180,8 +180,9 @@ public interface ITlsProvider
     /// <summary>
     /// Gives what the transfer's TLS options leave a protocol handler that runs a QUIC handshake itself
     /// (<c>webtransport://</c>, <c>dns://</c> with <c>--dns-transport quic</c>), as <c>--http3</c> reads them: the TLS 1.3 cipher
-    /// suites and groups it offers and the client certificate it presents, or the refusal the transfer ends with, so <c>--tls-max</c>,
-    /// <c>--curves</c>, <c>--ciphers</c>, <c>--tls13-ciphers</c> and <c>--cert</c> are never ignored (ADR-2057).
+    /// suites and groups it offers, the client certificate it presents and the judge of the stapled OCSP response, or the refusal the
+    /// transfer ends with, so <c>--tls-max</c>, <c>--curves</c>, <c>--ciphers</c>, <c>--tls13-ciphers</c>, <c>--cert</c> (ADR-2057) and
+    /// <c>--cert-status</c> (ADR-2061) are never ignored.
     /// </summary>
     /// <remarks>By default the handshake is refused, as <see cref="TermsOfOwnTls12Handshake" /> refuses one.</remarks>
     /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
