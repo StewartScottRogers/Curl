@@ -103,7 +103,7 @@ resends them on a timer that starts at 1 second and doubles up to 60 seconds on 
 `Dtls/Handshake/` (namespace `Curl.Extended.Protocol.Coap.Dtls.Handshake`, ADR-1078) runs the DTLS 1.2 client handshake
 (RFC 6347 section 4.2, RFC 5246 section 7.3):
 
-- `DtlsClientHandshake` first asks `ITlsProvider.TermsOfOwnTls12Handshake` what the TLS options leave it (ADR-2054): a refusal (`--tls-max 1.1`, `--tlsv1.3`,
+- `DtlsClientHandshake` first asks `ITlsProvider.TermsOfOwnTls12Handshake` what the TLS options leave it (ADR-2054), and `DtlsOffer` drops a suite no offered scheme signs for and fails without secp256r1 or a suite (ADR-2065): a refusal (`--tls-max 1.1`, `--tlsv1.3`,
   `--ciphers` naming no suite it runs, a `--cert` that does not load) ends with the terms' exit code and nothing sent. It sends a `DtlsClientHello`
   (the suites the terms leave of TLS_ECDHE_ECDSA and TLS_ECDHE_RSA with AES-128-GCM and TLS_ECDHE_ECDSA with AES-128-CCM_8, secp256r1,
   server_name for a host name), again with a HelloVerifyRequest's cookie; takes ServerHello, Certificate,

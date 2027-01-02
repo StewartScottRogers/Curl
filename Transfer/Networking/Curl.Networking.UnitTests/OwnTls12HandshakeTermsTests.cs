@@ -200,6 +200,57 @@ public sealed class OwnTls12HandshakeTermsTests
         Assert.ThrowsExactly<ArgumentNullException>(() => allowing.TermsOfOwnTls12Handshake(null!));
     }
 
+    // ADR-2065 (BL-7723): the OpenSSL build reads --curves and --sigalgs as for https; the Schannel build ignores both.
+    [TestMethod]
+    public void Terms_CurvesAndSigalgsInTheOpenSslBuild_LeaveOnlyWhatTheyName()
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Curves: "X25519", SignatureAlgorithms: "ECDSA+SHA384"), OpenSsl);
+
+        CollectionAssert.AreEqual(new ushort[] { 0x001D }, terms.Groups!.Supported.ToArray());
+        CollectionAssert.AreEqual(new ushort[] { 0x0503 }, terms.SignatureSchemes!.ToArray());
+    }
+
+    [TestMethod]
+    public void Terms_CurvesAndSigalgsInTheSchannelBuild_AreIgnored()
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Curves: "X25519", SignatureAlgorithms: "ECDSA+SHA384"), Schannel);
+
+        CollectionAssert.Contains(terms.Groups!.Supported.ToArray(), (ushort)0x0017);
+        CollectionAssert.Contains(terms.SignatureSchemes!.ToArray(), (ushort)0x0403);
+    }
+
+    [TestMethod]
+    [DataRow("nosuchcurve", null, CurlExitCode.SslCipher)]
+    [DataRow(null, "nosuchscheme", CurlExitCode.SslCipher)]
+    public void Terms_ARefusedCurvesOrSigalgsList_RefusesAsForHttps(string? curves, string? signatureAlgorithms, CurlExitCode expected)
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Curves: curves, SignatureAlgorithms: signatureAlgorithms), OpenSsl);
+
+        Assert.AreEqual(expected, terms.ExitCode);
+    }
+
+    [TestMethod]
+    public void Terms_ASuiteWindowsTurnsOff_IsNotOffered()
+    {
+        using OwnHandshakeTerms withoutAes128Gcm = TermsUnder(new WindowsTlsPolicy { CipherSuites = ["TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"] }, Schannel);
+        using OwnHandshakeTerms openSsl = TermsUnder(new WindowsTlsPolicy { CipherSuites = [] }, OpenSsl);
+
+        CollectionAssert.AreEqual(new[] { RsaGcm }, withoutAes128Gcm.CipherSuites.ToArray(), "CCM_8 goes with the ECDSA AES 128 GCM suite");
+        CollectionAssert.AreEqual(Runnable, openSsl.CipherSuites.ToArray());
+    }
+
+    [TestMethod]
+    public void Terms_WindowsTurningEverySuiteOff_RefusesWithExit35()
+    {
+        using OwnHandshakeTerms terms = TermsUnder(new WindowsTlsPolicy { CipherSuites = ["TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"] }, Schannel);
+
+        Assert.AreEqual((CurlExitCode.SslConnectError, TlsFailureMessages.SchannelNothingToOffer), (terms.ExitCode, terms.ErrorMessage));
+    }
+
+    private static OwnHandshakeTerms TermsUnder(WindowsTlsPolicy policy, bool matchesSchannelBuild) =>
+        new HandBuiltTlsProvider(new TlsClientOptions(), matchesSchannelBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance, windowsPolicy: policy)
+            .TermsOfOwnTls12Handshake(Runnable);
+
     private static OwnHandshakeTerms Terms(TlsClientOptions options, bool matchesSchannelBuild) =>
         Provider(options, matchesSchannelBuild).TermsOfOwnTls12Handshake(Runnable);
 

@@ -1986,3 +1986,4 @@ Each option and the specific reason it lost.
 | [2062](ADR-2062-npipe-and-vm-socket-refuse-udp-transfers.md) | `--npipe` and `--vm-socket` refuse a UDP transfer with exit 7 and send nothing over IP | Accepted | 2027-01-01 |
 | [2063](ADR-2063-coaps-checks-cert-status-on-its-dtls-handshake.md) | `coaps://` asks for the stapled OCSP response under `--cert-status` and ends with exit 91 unless it is good | Accepted | 2027-01-01 |
 | [2064](ADR-2064-a-hook-that-carries-the-transfer-goes-over-the-transfers-connector.md) | `--ws-extended-connect` and `--ws-repl` go over the connection hook's connector, `--npipe` and `--vm-socket` included (BL-7737; amends ADR-1815) | Accepted | 2027-01-02 |
+| [2065](ADR-2065-coaps-offers-only-what-curves-sigalgs-and-windows-settings-leave.md) | `coaps` offers only what `--curves`, `--sigalgs` and Windows' cipher settings leave (BL-7723; amends ADR-2054) | Accepted | 2027-01-02 |

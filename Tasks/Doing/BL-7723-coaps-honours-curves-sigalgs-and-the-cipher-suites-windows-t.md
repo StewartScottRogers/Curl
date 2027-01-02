@@ -5,7 +5,7 @@ priority: Normal
 assignee: Claude
 pipeline: feature
 depends-on: []
-touches: [Extended/Protocols/Coap, Transfer/Networking/Curl.Networking.UnitLibrary/OwnTls12HandshakeTerms.cs]
+touches: [Extended/Protocols/Coap, Transfer/Networking, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/OwnHandshakeTerms.cs]
 requirement: none
 created: 2027-01-01
 completed:
@@ -22,12 +22,15 @@ Found while fixing BL-7714. `OwnTls12HandshakeTerms` (ADR-2054) gives `coaps` on
 
 ## Acceptance criteria
 
-- [ ] In the OpenSSL build, `--curves` without P-256, and `--sigalgs` naming none of the schemes `coaps` verifies, fail the transfer before anything is sent.
-- [ ] A suite Windows' settings turn off is not offered by `coaps` in the Schannel build.
-- [ ] Focused unit tests pin each.
+- [x] In the OpenSSL build, `--curves` without P-256, and `--sigalgs` naming none of the schemes `coaps` verifies, fail the transfer before anything is sent.
+- [x] A suite Windows' settings turn off is not offered by `coaps` in the Schannel build.
+- [x] Focused unit tests pin each.
 
 ## Notes
+
+- `OwnHandshakeTerms` now carries the groups and signature schemes the options leave; `DtlsOffer` offers only those `coaps` runs, and `KeepToWindows` drops the suites Windows turns off (ADR-2065). Networking 8672 passed (42 skipped), Coap 394, Protocol.Abstractions 2257 (14 skipped).
 
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: ec651c45 8d4e16ce 278e267a.

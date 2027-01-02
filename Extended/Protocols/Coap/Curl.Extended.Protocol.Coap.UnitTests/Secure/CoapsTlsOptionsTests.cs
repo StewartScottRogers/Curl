@@ -38,6 +38,36 @@ public sealed class CoapsTlsOptionsTests
         Assert.AreEqual(0, output.Length);
     }
 
+    // ADR-2065 (BL-7723): what --curves, --sigalgs or the system's settings leave out is not offered, and with nothing the
+    // handshake runs left it fails before anything is sent.
+    [TestMethod]
+    [DataRow((ushort)0x001D, TlsSignatureScheme.EcdsaSecp256r1Sha256, DtlsOffer.GroupRuledOut)]
+    [DataRow((ushort)0x0017, TlsSignatureScheme.EcdsaSecp384r1Sha384, DtlsOffer.SignatureSchemesRuledOut)]
+    public async Task ExecuteAsync_TheOptionsLeaveNoGroupOrSchemeItRuns_FailsWithExit35AndSendsNothing(ushort group, ushort scheme, string message)
+    {
+        using DtlsTestServer server = Server();
+        DtlsTestServerChannel channel = new(server);
+
+        TransferResult result = await ExecuteAsync(channel, new MemoryStream(), suites => OwnHandshakeTerms.Allowed(suites, _ => null, groups: new OfferedTlsGroups([group], []), signatureSchemes: [scheme]));
+
+        Assert.AreEqual((CurlExitCode.SslConnectError, message), (result.ExitCode, result.ErrorMessage));
+        Assert.IsEmpty(channel.Sent);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_TheOptionsLeaveOneSignatureScheme_OffersItAndItsSuitesAlone()
+    {
+        using DtlsTestServer server = Server();
+        DtlsTestServerChannel channel = new(server);
+
+        TransferResult result = await ExecuteAsync(channel, new MemoryStream(), suites => OwnHandshakeTerms.Allowed(suites, _ => null, signatureSchemes: [TlsSignatureScheme.EcdsaSecp256r1Sha256]));
+
+        Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
+        byte[] hello = channel.Sent.First()[(DtlsRecordHeader.HeaderLength + DtlsHandshakeHeader.HeaderLength)..];
+        CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 4, 0xC0, 0x2B, 0xC0, 0xAE, 1, 0 }, hello[34..44]);
+        Assert.IsGreaterThanOrEqualTo(0, hello.AsSpan().IndexOf(new byte[] { 0x00, 0x0D, 0x00, 0x04, 0x00, 0x02, 0x04, 0x03 }), "signature_algorithms lists the one scheme");
+    }
+
     [TestMethod]
     public async Task ExecuteAsync_TheOptionsLeaveOneCipherSuite_OffersThatOneAlone()
     {
