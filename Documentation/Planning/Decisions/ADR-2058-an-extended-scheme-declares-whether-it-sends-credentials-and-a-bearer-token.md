@@ -25,4 +25,4 @@ is connected. The declaration test lists every scheme, so a new one has to decid
 ## Consequences
 
 A netrc file whose `default` entry matches every host now stops `dns` too, as it stops `coap`. `mqtt5` declares one answer for its
-three schemes: only `mqtt5+ws` has a field for a bearer token, and `mqtt5` and `mqtt5s` still drop it.
+three schemes: only `mqtt5+ws` has a field for a bearer token, so `mqtt5` and `mqtt5s` refuse it with exit 4 themselves (BL-7725).
