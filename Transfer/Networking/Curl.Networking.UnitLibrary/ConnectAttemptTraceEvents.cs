@@ -78,6 +78,9 @@ internal sealed class ConnectAttemptTraceEvents(
     private TimeSpan? _secondFamilyTimeout;
     private bool _secondFamilyStartedOnTime;
 
+    // The timers of the wait the last opened socket started, until that wait is written.
+    private List<(string Name, TimeSpan Remaining)>? _timersOfTheWait;
+
     /// <summary>Gets a value indicating whether the <c>[HAPPY-EYEBALLS]</c> lines are written.</summary>
     public bool TracesHappyEyeballs => tracesHappyEyeballs;
 
@@ -128,11 +131,11 @@ internal sealed class ConnectAttemptTraceEvents(
         return timers;
     }
 
-    /// <summary>Writes the poll round in which the second family's delay ran out.</summary>
+    /// <summary>Writes the wait in which the second family's delay ran out.</summary>
     public void SecondFamilyDue()
     {
         _secondFamilyStartedOnTime = true;
-        WritePollRound();
+        WriteWait();
         foreach (var attempt in _ongoing)
         {
             WriteTcp($"not connected yet on fd={attempt.Descriptor}");
@@ -143,7 +146,7 @@ internal sealed class ConnectAttemptTraceEvents(
     }
 
     /// <summary>
-    /// Writes the poll round in which the attempt at <paramref name="remoteEndPoint" /> failed, before
+    /// Writes the wait in which the attempt at <paramref name="remoteEndPoint" /> failed, before
     /// the race's <c>connect to ... failed</c> line.
     /// </summary>
     /// <param name="remoteEndPoint">Where the attempt went.</param>
@@ -151,7 +154,7 @@ internal sealed class ConnectAttemptTraceEvents(
     public void AttemptFailing(IPEndPoint remoteEndPoint, IPEndPoint? localEndPoint = null)
     {
         WriteHeldLines(remoteEndPoint, localEndPoint);
-        WritePollRound();
+        WriteWait();
         WriteTcp($"poll/select error on fd={Find(remoteEndPoint).Descriptor}");
     }
 
@@ -167,7 +170,7 @@ internal sealed class ConnectAttemptTraceEvents(
     }
 
     /// <summary>
-    /// Writes the poll round in which the attempt at <paramref name="remoteEndPoint" /> connected,
+    /// Writes the wait in which the attempt at <paramref name="remoteEndPoint" /> connected,
     /// the closing of every other attempt still running, and the filter's <c>Connected to</c> line.
     /// </summary>
     /// <param name="remoteEndPoint">Where the winning attempt went.</param>
@@ -175,7 +178,7 @@ internal sealed class ConnectAttemptTraceEvents(
     public void AttemptConnected(IPEndPoint remoteEndPoint, IPEndPoint? localEndPoint = null)
     {
         WriteHeldLines(remoteEndPoint, localEndPoint);
-        WritePollRound();
+        WriteWait();
         var winner = Find(remoteEndPoint);
         WriteHappyEyeballs($"attempt [CHAIN]...[!TCP]<fd={winner.Descriptor}>");
         foreach (var attempt in _ongoing)
@@ -212,9 +215,18 @@ internal sealed class ConnectAttemptTraceEvents(
     }
 
     /// <summary>
-    /// Writes the lines still held for an attempt that never ended, such as one the connect timeout cancelled.
+    /// Writes the lines still held for an attempt that never ended, such as one the connect timeout cancelled, and the wait it ended in.
     /// </summary>
     public void RaceEnded()
+    {
+        WriteHeldLinesOfARunningAttempt();
+        if (_timersOfTheWait is not null)
+        {
+            WriteWait();
+        }
+    }
+
+    private void WriteHeldLinesOfARunningAttempt()
     {
         if (_awaitingLocalEnd is { } awaiting)
         {
@@ -320,7 +332,7 @@ internal sealed class ConnectAttemptTraceEvents(
         var descriptor = FirstSocketDescriptor + _attempts;
         _ongoing.Add((remoteEndPoint, descriptor, _attempts));
         // An earlier attempt still dialling gets its line now, before this one's socket lines.
-        RaceEnded();
+        WriteHeldLinesOfARunningAttempt();
         // Only curl's Winsock build says so (cf-socket.c).
         if (runsOnWindows)
         {
@@ -334,46 +346,37 @@ internal sealed class ConnectAttemptTraceEvents(
         }
 
         WriteChecked();
-        WriteFirstWait();
-        WriteWaitAfterSecondFamilyDue();
+        _timersOfTheWait = TimersOfTheWait();
         _attempts++;
     }
 
-    // After the first attempt the multi waits on its nearest timer: the second family's delay, set
-    // here, or the connect timeout. Volatile values are written from the configured delays (ADR-0357).
-    private void WriteFirstWait()
+    // The timers the multi waits on once the attempt's socket is open. Volatile values are written from the configured delays
+    // (ADR-0357). Once the second family started on time, the -m and connect timeouts are the only timers left, with the second
+    // family's delay gone from each.
+    private List<(string Name, TimeSpan Remaining)> TimersOfTheWait() => _attempts switch
     {
-        if (_attempts != 0)
-        {
-            return;
-        }
+        0 => TimersOfTheFirstWait(),
+        1 when _secondFamilyStartedOnTime => [.. GivenTimers().Select(timer => (timer.Name, timer.Remaining - _secondFamilyTimeout!.Value))],
+        _ => [],
+    };
 
-        var pending = new List<(string Name, TimeSpan Remaining)>();
-        if (_secondFamilyTimeout is { } secondFamily)
-        {
-            WriteHappyEyeballs($"next HAPPY_EYEBALLS timeout in {(long)secondFamily.TotalMilliseconds}ms");
-            WriteTimer(HappyEyeballsTimer, $"set for {Microseconds(secondFamily)}us");
-            pending.Add((HappyEyeballsTimer, secondFamily));
-        }
-
-        pending.AddRange(GivenTimers());
-        WriteWait(pending);
-    }
-
-    // Once the second family started on time, the -m and connect timeouts are the only timers left,
-    // with the second family's delay gone from each.
-    private void WriteWaitAfterSecondFamilyDue()
+    // The second family's delay, whose timer is set and named here, and the timeouts given.
+    private List<(string Name, TimeSpan Remaining)> TimersOfTheFirstWait()
     {
-        if (_attempts == 1 && _secondFamilyStartedOnTime)
+        if (_secondFamilyTimeout is not { } secondFamily)
         {
-            WriteWait([.. GivenTimers().Select(timer => (timer.Name, timer.Remaining - _secondFamilyTimeout!.Value))]);
+            return GivenTimers();
         }
+
+        WriteHappyEyeballs($"next HAPPY_EYEBALLS timeout in {(long)secondFamily.TotalMilliseconds}ms");
+        WriteTimer(HappyEyeballsTimer, $"set for {Microseconds(secondFamily)}us");
+        return [(HappyEyeballsTimer, secondFamily), .. GivenTimers()];
     }
 
     // curl's multi writes each pending timer's "expires in" line when it is traced, nearest first, then
     // names the nearest as the one that "gives multi timeout", in milliseconds rounded up (measured,
     // BL-1210 and BL-1258 Notes).
-    private void WriteWait(List<(string Name, TimeSpan Remaining)> pending)
+    private void WriteTimers(List<(string Name, TimeSpan Remaining)> pending)
     {
         if (pending.Count == 0)
         {
@@ -395,6 +398,15 @@ internal sealed class ConnectAttemptTraceEvents(
 
     // curl 8.24.0 names its timers in microseconds followed by "us" (measured, BL-7523).
     private static long Microseconds(TimeSpan timeout) => (long)timeout.TotalMicroseconds;
+
+    // The wait that ends here: the multi collects the sockets to poll, then reads its timers (curl 8.24.0, BL-7710). It is
+    // written only as it ends, because the DNS filter's lines, which curl writes before it, come once the attempt has started.
+    private void WriteWait()
+    {
+        WritePollRound();
+        WriteTimers(_timersOfTheWait ?? []);
+        _timersOfTheWait = null;
+    }
 
     private void WritePollRound()
     {
