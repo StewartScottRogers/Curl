@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: `Http3RefusalOf` did not read `context.Http.OverUnixSocket`. Now exit 96 as `--http3-only` (ADR-1812, amended). Test in `ExtendedConnectTransferHookTests`. Built curl: the repro is exit 96 and a UDP logger gets nothing.
 
 ## Log
 
