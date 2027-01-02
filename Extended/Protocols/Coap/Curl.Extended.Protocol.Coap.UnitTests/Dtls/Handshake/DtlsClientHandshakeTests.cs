@@ -50,8 +50,8 @@ public sealed class DtlsClientHandshakeTests
         DtlsHandshakeFragment[] hellos = [.. channel.Sent.Take(2).Select(HandshakeFragmentOf)];
         Assert.AreEqual((ushort)0, hellos[0].Header.MessageSequence);
         Assert.AreEqual((ushort)1, hellos[1].Header.MessageSequence);
-        CollectionAssert.AreEqual(DtlsClientHello.Encode(server.ClientRandom, [], Host), hellos[0].Body);
-        CollectionAssert.AreEqual(DtlsClientHello.Encode(server.ClientRandom, server.Cookie, Host), hellos[1].Body);
+        CollectionAssert.AreEqual(DtlsClientHello.Encode(server.ClientRandom, [], Host, DtlsClientHello.CipherSuites), hellos[0].Body);
+        CollectionAssert.AreEqual(DtlsClientHello.Encode(server.ClientRandom, server.Cookie, Host, DtlsClientHello.CipherSuites), hellos[1].Body);
     }
 
     [TestMethod]

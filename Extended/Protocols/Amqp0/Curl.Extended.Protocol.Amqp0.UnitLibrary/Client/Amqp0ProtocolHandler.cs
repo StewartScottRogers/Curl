@@ -13,7 +13,7 @@ namespace Curl.Extended.Protocol.Amqp0.Client;
 public sealed class Amqp0ProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
 
     private const string SecureScheme = "amqps";
 

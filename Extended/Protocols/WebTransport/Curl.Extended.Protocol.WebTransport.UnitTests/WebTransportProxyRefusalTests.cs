@@ -24,7 +24,7 @@ public sealed class WebTransportProxyRefusalTests
         var connector = new FakeDatagramConnector(null);
         var tunnels = new TunnelOpeningConnector();
 
-        TransferResult result = await new WebTransportProtocolHandler(connector, null!, tunnels).ExecuteAsync(Context(Socks4Proxy));
+        TransferResult result = await new WebTransportProtocolHandler(connector, new AcceptingTlsProvider(), tunnels).ExecuteAsync(Context(Socks4Proxy));
 
         Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
         Assert.AreEqual("webtransport:// cannot go through the proxy 127.0.0.1:27605: WebTransport runs over QUIC on UDP, which reaches a proxy only through an HTTP proxy's CONNECT-UDP, a SOCKS5 proxy's UDP ASSOCIATE or --masque; give an HTTP or SOCKS5 proxy, --masque, or --noproxy to connect directly", result.ErrorMessage);
@@ -37,7 +37,7 @@ public sealed class WebTransportProxyRefusalTests
     {
         var connector = new FakeDatagramConnector(null);
 
-        TransferResult result = await new WebTransportProtocolHandler(connector, null!).ExecuteAsync(Context(Proxy));
+        TransferResult result = await new WebTransportProtocolHandler(connector, new AcceptingTlsProvider()).ExecuteAsync(Context(Proxy));
 
         Assert.AreEqual(CurlExitCode.Proxy, result.ExitCode);
         Assert.IsEmpty(connector.Opens);
@@ -49,7 +49,7 @@ public sealed class WebTransportProxyRefusalTests
         var connector = new FakeDatagramConnector(null);
         var tunnels = new TunnelOpeningConnector();
 
-        TransferResult result = await new WebTransportProtocolHandler(connector, null!, tunnels).ExecuteAsync(Context(Proxy));
+        TransferResult result = await new WebTransportProtocolHandler(connector, new AcceptingTlsProvider(), tunnels).ExecuteAsync(Context(Proxy));
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual("CONNECT-UDP tunnel failed, response 403", result.ErrorMessage);
@@ -68,7 +68,7 @@ public sealed class WebTransportProxyRefusalTests
         var connector = new FakeDatagramConnector(null);
         var tunnels = new TunnelOpeningConnector();
 
-        TransferResult result = await new WebTransportProtocolHandler(connector, null!, tunnels).ExecuteAsync(Context(socks5));
+        TransferResult result = await new WebTransportProtocolHandler(connector, new AcceptingTlsProvider(), tunnels).ExecuteAsync(Context(socks5));
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.IsEmpty(connector.Opens);
@@ -82,7 +82,7 @@ public sealed class WebTransportProxyRefusalTests
     {
         var connector = new ProxyDatagramConnector();
 
-        TransferResult result = await new WebTransportProtocolHandler(connector, null!).ExecuteAsync(Context(Proxy));
+        TransferResult result = await new WebTransportProtocolHandler(connector, new AcceptingTlsProvider()).ExecuteAsync(Context(Proxy));
 
         Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
         Assert.AreEqual(1, connector.Opens);

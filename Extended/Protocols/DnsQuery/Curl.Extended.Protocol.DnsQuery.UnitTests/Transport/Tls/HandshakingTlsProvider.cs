@@ -9,6 +9,11 @@ namespace Curl.Extended.Protocol.DnsQuery.UnitTests.Transport.Tls;
 /// </summary>
 internal sealed class HandshakingTlsProvider : ITlsProvider
 {
+    /// <summary>Gets what the TLS options leave a QUIC handshake: OpenSSL's suites and no certificate, unless a test says otherwise.</summary>
+    public Func<OwnHandshakeTerms> QuicTerms { get; init; } = () => OwnHandshakeTerms.Allowed([0x1302, 0x1303, 0x1301], _ => null);
+
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTerms();
+
     public ConnectResult? Failure { get; init; }
 
     public Action OnHandshake { get; init; } = () => { };

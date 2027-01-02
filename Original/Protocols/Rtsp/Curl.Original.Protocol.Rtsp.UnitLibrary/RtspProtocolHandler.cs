@@ -115,6 +115,12 @@ public sealed class RtspProtocolHandler(
 
     private RtspRequestPlan plan = RtspRequestPlan.For(requestSettings);
 
+    /// <summary>
+    /// Gets a value indicating whether <c>-B</c> converts a request body's line endings, as libcurl's builds off
+    /// Windows do (BL-7709). The default is the platform's.
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
 
@@ -431,13 +437,30 @@ public sealed class RtspProtocolHandler(
 
         byte[] requestHead = FormatHead(context, options, session, authorization);
         events.ReportRequestHeader(requestHead);
-        byte[] request = [.. requestHead, .. plan.SentBody];
+        byte[] request = [.. requestHead, .. await BodyAsSentAsync(context).ConfigureAwait(false)];
         if (await SendAsync(connection, request, events, context.CancellationToken).ConfigureAwait(false) is { } sendFailure)
         {
             return new(sendFailure, null);
         }
 
         return await ReadReplyAsync(connection, context, session, options, request.Length, authorization).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The body bytes that follow the request head: the plan's, each bare line feed converted to CRLF under <c>-B</c>
+    /// off Windows. The <c>Content-Length</c> stays the unconverted body's, as libcurl 8.24.0 sends it (BL-7709).
+    /// </summary>
+    private async ValueTask<byte[]> BodyAsSentAsync(ITransferContext context)
+    {
+        if (!context.UseAscii || !ConvertsAsciiUploads)
+        {
+            return plan.SentBody;
+        }
+
+        using var converted = new MemoryStream();
+        using var source = new CrlfUploadStream(new MemoryStream(plan.SentBody));
+        await source.CopyToAsync(converted, context.CancellationToken).ConfigureAwait(false);
+        return converted.ToArray();
     }
 
     /// <summary>

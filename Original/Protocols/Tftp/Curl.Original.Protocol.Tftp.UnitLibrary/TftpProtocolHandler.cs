@@ -155,6 +155,13 @@ public sealed class TftpProtocolHandler(
     /// </summary>
     internal bool WordsSocksFailureAsOnWindows { get; init; } = OperatingSystem.IsWindows();
 
+    /// <summary>
+    /// Gets a value indicating whether a <c>netascii</c> upload (<c>-B</c> or <c>;mode=netascii</c>) has its line
+    /// endings converted as <c>--crlf</c> converts them, as curl's builds off Windows do (BL-7709). The default is
+    /// the platform's.
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
     private string SocksProxyFailureMessage =>
         WordsSocksFailureAsOnWindows ? WindowsSocksProxyFailureMessage : PosixSocksProxyFailureMessage;
 
@@ -306,12 +313,13 @@ public sealed class TftpProtocolHandler(
         }
     }
 
-    // Uploads the stream, declaring its length before --crlf converts it, as curl does.
-    private static ValueTask<TransferResult> UploadAsync(
+    // Uploads the stream, declaring its length before --crlf or netascii converts it, as curl does.
+    private ValueTask<TransferResult> UploadAsync(
         ITransferContext context, IDatagramChannel channel, Stream upload, long startTimestamp, TftpTimeLimits limits, TftpRequestFile file)
     {
         var declaredSize = upload.CanSeek ? upload.Length - upload.Position : 0;
-        var sent = context.ConvertLineEndings ? new CrlfUploadStream(upload) : upload;
+        var converts = context.ConvertLineEndings || (file.IsNetascii && ConvertsAsciiUploads);
+        var sent = converts ? new CrlfUploadStream(upload) : upload;
         return new TftpUpload(context, channel, sent, declaredSize, startTimestamp, limits).RunAsync(file);
     }
 

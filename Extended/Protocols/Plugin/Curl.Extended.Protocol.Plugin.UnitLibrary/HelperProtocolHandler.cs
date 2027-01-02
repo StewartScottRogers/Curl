@@ -13,7 +13,7 @@ namespace Curl.Extended.Protocol.Plugin;
 public sealed class HelperProtocolHandler(IReadOnlyDictionary<string, string> programs, IHelperProcessStarter starter) : IAuthorizationRefusingProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [.. programs.Keys];

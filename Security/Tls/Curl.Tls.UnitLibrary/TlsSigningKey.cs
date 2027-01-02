@@ -24,6 +24,29 @@ public abstract class TlsSigningKey
             : throw new ArgumentException($"This key cannot sign with signature scheme 0x{scheme:x4}.", nameof(scheme));
     }
 
+    /// <summary>
+    /// Returns whether this key can sign a TLS 1.3 CertificateVerify with <paramref name="scheme" /> and the salt TLS signs
+    /// RSA-PSS with, which <see cref="CanSign(ushort)" /> leaves out, as OpenSSL finds that out only when it signs.
+    /// </summary>
+    /// <param name="scheme">The signature scheme code point.</param>
+    /// <returns><see langword="true" /> when the scheme fits the key.</returns>
+    public bool CanSignTls13(ushort scheme) => CanSignWithTlsSalt(TlsSignatureScheme.FindRule(scheme));
+
+    /// <summary>Returns whether this key can sign a TLS 1.2 CertificateVerify with <paramref name="scheme" />, with the salt TLS signs RSA-PSS with.</summary>
+    /// <param name="scheme">The signature scheme code point.</param>
+    /// <returns><see langword="true" /> when the scheme fits the key.</returns>
+    public bool CanSignTls12(ushort scheme) => CanSignWithTlsSalt(TlsSignatureScheme.FindTls12Rule(scheme));
+
+    /// <summary>Signs <paramref name="content" /> with the TLS 1.2 scheme <paramref name="scheme" />.</summary>
+    /// <param name="scheme">A scheme <see cref="CanSignTls12" /> accepts.</param>
+    /// <param name="content">The content to sign: every handshake message so far.</param>
+    /// <returns>The signature.</returns>
+    /// <exception cref="ArgumentException">The key cannot sign with the scheme.</exception>
+    public byte[] SignTls12(ushort scheme, byte[] content) =>
+        CanSignTls12(scheme)
+            ? Sign(TlsSignatureScheme.FindTls12Rule(scheme)!, content)
+            : throw new ArgumentException($"This key cannot sign with TLS 1.2 signature scheme 0x{scheme:x4}.", nameof(scheme));
+
     /// <summary>Returns whether this key can sign by <paramref name="rule" />; a missing rule signs nothing.</summary>
     internal bool CanSign(TlsSignatureRule? rule) => rule is not null && Fits(rule);
 
@@ -36,6 +59,8 @@ public abstract class TlsSigningKey
     /// ends the handshake.
     /// </summary>
     internal virtual bool RequiresLongerSaltThan(TlsSignatureRule rule) => false;
+
+    private bool CanSignWithTlsSalt(TlsSignatureRule? rule) => rule is not null && Fits(rule) && !RequiresLongerSaltThan(rule);
 
     private protected abstract bool Fits(TlsSignatureRule rule);
 

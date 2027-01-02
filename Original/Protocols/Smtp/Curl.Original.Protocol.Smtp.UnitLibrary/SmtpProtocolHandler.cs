@@ -141,6 +141,12 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
     /// </summary>
     public bool TracesStateMachine { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether <c>-B</c> converts an upload's line endings as <c>--crlf</c> does, as curl's
+    /// builds off Windows do (BL-7709). The default is the platform's.
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException">
     /// <paramref name="context" /> is <see langword="null" />.
@@ -354,7 +360,10 @@ public sealed class SmtpProtocolHandler : IProtocolHandler
     private async ValueTask<(TransferResult Result, long? ConnectPhaseEnded, long? UpgradeHandshakeEnded)> RunSessionAsync(
         SmtpControlChannel channel, ITransferContext context, SmtpConnectPhaseLimit connectPhase, string domain, bool implicitTls, ConnectionOpenedEvent? opened, SmtpKeptConnection kept, long connectionNumber)
     {
-        var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase);
+        var session = new SmtpSession(channel, tlsProvider, saslAuthenticator, context, domain, implicitTls, commandLineText, opened, kept, connectPhase)
+        {
+            ConvertsUploadLineEndings = context.ConvertLineEndings || (context.UseAscii && ConvertsAsciiUploads),
+        };
         await using (session.ConfigureAwait(false))
         {
             TransferResult result;

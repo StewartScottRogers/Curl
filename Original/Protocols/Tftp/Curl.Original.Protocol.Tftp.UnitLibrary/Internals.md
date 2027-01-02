@@ -31,7 +31,9 @@ which a byte stream cannot express. The tests in the matching `.UnitTests` proje
   error-code field is the last block acknowledged (download) or sent (upload); an ERROR as the
   first reply is answered with nothing (curl 8.24.0, BL-7133).
 - Upload (`-T`) with curl 8.21.0's default write request (`tsize` = the upload's
-  length before any `--crlf` conversion, or 0 when it cannot seek; `blksize 512`, `timeout` as for a download), each
+  length before any line-ending conversion, or 0 when it cannot seek; `blksize 512`, `timeout` as for a download).
+  `--crlf`, and off Windows a `netascii` upload (`-B` or `;mode=netascii`, not `;mode=octet`), sends each bare line
+  feed as CRLF (curl 8.24.0, BL-7709). Each
   DATA block sent after the previous block's ACK to the endpoint that ACK came from, an
   OACK taken as ACK 0 with its `blksize`, and a zero-length last block when the length
   is an exact multiple of the block size (so an empty upload is one empty DATA 1).

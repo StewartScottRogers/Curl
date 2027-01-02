@@ -291,6 +291,13 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _verification.VerifyChain(certificates, targetHost);
 
     /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+        _handBuiltProvider.Value.TermsOfOwnTls12Handshake(runnableCipherSuites);
+
+    /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_options, _matchesSchannelBuild);
+
+    /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
 
     /// <inheritdoc />

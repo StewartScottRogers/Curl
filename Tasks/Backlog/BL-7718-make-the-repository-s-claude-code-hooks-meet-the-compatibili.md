@@ -28,6 +28,8 @@ Standards/Compatibility.md in the ohreallymedia repository (commit 4c9629c), app
 
 ## Notes
 
+- 2027-01-01 (broadcast from ohreallymedia): point 3 of its Standards/Compatibility.md now names the off switch: `%LOCALAPPDATA%\darkfactory\tools-off` (without LOCALAPPDATA, `~/.local/share/darkfactory/tools-off`). Every tool of ours reads it.
+
 ## Log
 
 - 2027-01-01: Created.

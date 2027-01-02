@@ -5,10 +5,17 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 /// <summary>
 /// A TLS provider that only verifies chains, as curl's trust settings would for a self-signed server
 /// certificate: it rejects every chain with exit 60, unless <paramref name="insecure" /> (<c>-k</c>)
-/// accepts them all. It records the chain and host it was asked about.
+/// accepts them all. It records the chain and host it was asked about. Its TLS options leave every cipher suite and give
+/// no client certificate, unless <see cref="Terms" /> says otherwise.
 /// </summary>
 internal sealed class TrustSettingTlsProvider(bool insecure) : ITlsProvider
 {
+    /// <summary>Gets what the TLS options leave a handshake, for the suites it can run.</summary>
+    public Func<IReadOnlyList<ushort>, OwnHandshakeTerms> Terms { get; init; } = suites => OwnHandshakeTerms.Allowed(suites, _ => null);
+
+    /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => Terms(runnableCipherSuites);
+
     /// <summary>Gets the certificates of the last chain verified.</summary>
     public IReadOnlyList<ReadOnlyMemory<byte>> VerifiedCertificates { get; private set; } = [];
 

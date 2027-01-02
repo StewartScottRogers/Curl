@@ -43,6 +43,13 @@ public sealed class ForwardProxyAwareTlsProvider(ITlsProvider origin, ITlsProvid
     public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) =>
         origin.VerifyServerCertificateChain(certificates, targetHost);
 
+    /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+        origin.TermsOfOwnTls12Handshake(runnableCipherSuites);
+
+    /// <inheritdoc />
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => origin.TermsOfOwnQuicHandshake();
+
     /// <summary>Runs every handshake as one with an HTTPS proxy, so <c>-v</c> names the proxy's certificate as such.</summary>
     /// <param name="proxy">The proxy's provider.</param>
     private sealed class ProxyHandshakeTlsProvider(IHandshakeReportingTlsProvider proxy) : ITlsProvider
@@ -58,5 +65,12 @@ public sealed class ForwardProxyAwareTlsProvider(ITlsProvider origin, ITlsProvid
 
         public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) =>
             proxy.VerifyServerCertificateChain(certificates, targetHost);
+
+        /// <inheritdoc />
+        public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+            proxy.TermsOfOwnTls12Handshake(runnableCipherSuites);
+
+        /// <inheritdoc />
+        public OwnHandshakeTerms TermsOfOwnQuicHandshake() => proxy.TermsOfOwnQuicHandshake();
     }
 }

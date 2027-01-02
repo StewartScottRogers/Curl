@@ -96,6 +96,15 @@ internal sealed class DtlsTestServer : IDisposable
     /// <summary>Gets or sets whether the server echoes extended_master_secret (RFC 7627) and derives its master secret from the session hash.</summary>
     public bool EchoExtendedMasterSecret { get; set; }
 
+    /// <summary>Gets or sets the signature schemes of the CertificateRequest the server sends; <see langword="null" />, the default, sends none.</summary>
+    public IReadOnlyList<ushort>? RequestedClientSignatureSchemes { get; set; }
+
+    /// <summary>Gets the certificates of the client's Certificate message, empty when it held none; <see langword="null" /> when the client sent no such message.</summary>
+    public IReadOnlyList<byte[]>? ClientCertificateChain { get; private set; }
+
+    /// <summary>Gets the scheme of the client's CertificateVerify, once its signature has verified with the first certificate's key.</summary>
+    public ushort? VerifiedClientSignatureScheme { get; private set; }
+
     /// <summary>Gets the ServerHello random the server sent.</summary>
     public byte[] ServerRandom { get; private set; } = [];
 
@@ -188,6 +197,12 @@ internal sealed class DtlsTestServer : IDisposable
             return ReceiveClientHello(messageSequence, body);
         }
 
+        if (type is HandshakeType.Certificate or HandshakeType.CertificateVerify)
+        {
+            ReceiveClientAuthentication(type, messageSequence, body);
+            return [];
+        }
+
         if (type != HandshakeType.ClientKeyExchange || keyShare is null)
         {
             throw new InvalidOperationException($"The test server did not expect handshake message {type}.");
@@ -210,6 +225,27 @@ internal sealed class DtlsTestServer : IDisposable
         unprotector = new DtlsRecordUnprotector(keys.ClientWrite, 1, bulkCipher);
         protector = new DtlsRecordProtector(keys.ServerWrite, 1, bulkCipher);
         return [];
+    }
+
+    /// <summary>Takes the client's Certificate, and its CertificateVerify over the transcript so far (RFC 5246 sections 7.4.6 and 7.4.8); a retransmitted one changes nothing.</summary>
+    private void ReceiveClientAuthentication(HandshakeType type, ushort messageSequence, byte[] body)
+    {
+        if (type == HandshakeType.Certificate && ClientCertificateChain is null)
+        {
+            ClientCertificateChain = Tls12CertificateMessage.Decode(body).Value.CertificateList;
+            transcript.AddRange(HandshakeFragmentOf(type, messageSequence, body));
+        }
+        else if (type == HandshakeType.CertificateVerify && VerifiedClientSignatureScheme is null)
+        {
+            Tls12CertificateVerify verify = Tls12CertificateVerify.Decode(body, hasSignatureAlgorithm: true).Value;
+            if (!Handshake.DtlsServerKeyExchangeSignature.Verify(ClientCertificateChain![0], verify.SignatureAlgorithm!.Value, [.. transcript], verify.Signature))
+            {
+                throw new InvalidOperationException("The client's CertificateVerify does not match the handshake transcript.");
+            }
+
+            VerifiedClientSignatureScheme = verify.SignatureAlgorithm;
+            transcript.AddRange(HandshakeFragmentOf(type, messageSequence, body));
+        }
     }
 
     /// <summary>Reads the ClientHello's random and cookie: version, random, session_id, cookie (RFC 6347 section 4.2.1).</summary>
@@ -243,8 +279,13 @@ internal sealed class DtlsTestServer : IDisposable
             HandshakeRecord(HandshakeType.ServerHello, BodyOf(hello.Encode())),
             HandshakeRecord(HandshakeType.Certificate, BodyOf(new Tls12CertificateMessage([CertificateDer]).Encode())),
             HandshakeRecord(HandshakeType.ServerKeyExchange, BodyOf(keyExchange.Encode())),
-            HandshakeRecord(HandshakeType.ServerHelloDone, []),
         ];
+        if (RequestedClientSignatureSchemes is { } schemes)
+        {
+            records.Add(HandshakeRecord(HandshakeType.CertificateRequest, BodyOf(new Tls12CertificateRequest([1, 64], schemes, [[0x30, 0x00]]).Encode())));
+        }
+
+        records.Add(HandshakeRecord(HandshakeType.ServerHelloDone, []));
         return Emit(DtlsServerFlight.ServerHello, records);
     }
 

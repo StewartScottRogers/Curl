@@ -163,4 +163,27 @@ public interface ITlsProvider
         ServerCertificateChainVerdict.Rejected(
             CurlExitCode.PeerFailedVerification,
             "This TLS provider cannot verify a certificate chain apart from a handshake");
+
+    /// <summary>
+    /// Gives what the transfer's TLS options leave a protocol handler that runs a TLS 1.2 or DTLS 1.2 handshake itself (DTLS
+    /// for <c>coaps://</c>): the cipher suites it may offer and the client certificate it presents, or the refusal the
+    /// transfer ends with, so <c>--tlsv1.3</c>, <c>--tls-max</c>, <c>--ciphers</c> and <c>--cert</c> are never ignored (ADR-2054).
+    /// </summary>
+    /// <remarks>
+    /// By default the handshake is refused with <see cref="CurlExitCode.SslConnectError" /> (35), so a provider that
+    /// cannot tell the options apart from its own handshake never lets one run that may break them.
+    /// </remarks>
+    /// <param name="runnableCipherSuites">The TLS 1.2 cipher suites the handler can run, in its order of preference.</param>
+    /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
+    OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => OwnHandshakeTerms.Unknown();
+
+    /// <summary>
+    /// Gives what the transfer's TLS options leave a protocol handler that runs a QUIC handshake itself
+    /// (<c>webtransport://</c>, <c>dns://</c> with <c>--dns-transport quic</c>), as <c>--http3</c> reads them: the TLS 1.3 cipher
+    /// suites and groups it offers and the client certificate it presents, or the refusal the transfer ends with, so <c>--tls-max</c>,
+    /// <c>--curves</c>, <c>--ciphers</c>, <c>--tls13-ciphers</c> and <c>--cert</c> are never ignored (ADR-2057).
+    /// </summary>
+    /// <remarks>By default the handshake is refused, as <see cref="TermsOfOwnTls12Handshake" /> refuses one.</remarks>
+    /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
+    OwnHandshakeTerms TermsOfOwnQuicHandshake() => OwnHandshakeTerms.Unknown();
 }

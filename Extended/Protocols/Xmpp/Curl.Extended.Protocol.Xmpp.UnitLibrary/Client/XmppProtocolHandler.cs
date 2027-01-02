@@ -16,7 +16,7 @@ namespace Curl.Extended.Protocol.Xmpp.Client;
 internal sealed class XmppProtocolHandler(IConnector connector, ITlsProvider tlsProvider, Func<string> createClientNonce) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
 
     /// <summary>Creates the handler with random SCRAM client nonces.</summary>
     /// <param name="connector">Opens the connection to the server.</param>

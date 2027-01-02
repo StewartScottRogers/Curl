@@ -77,6 +77,9 @@ internal sealed class ImapSession(
     ImapConnectPhaseLimit connectPhase,
     bool resumesKept = false) : IAsyncDisposable
 {
+    /// <summary>Gets whether <c>-B</c> asks for an upload's line endings to be converted, as it does off Windows.</summary>
+    public bool ConvertsAsciiUploads { get; init; }
+
     private const string CapabilityCommand = "CAPABILITY";
 
     private const string StartTlsCommand = "STARTTLS";
@@ -582,7 +585,7 @@ internal sealed class ImapSession(
     /// </summary>
     private async ValueTask<TransferResult> AppendAsync(ImapUrlPath path, Stream upload)
     {
-        var append = new ImapAppend(channel, context);
+        var append = new ImapAppend(channel, context) { ConvertsAsciiUploads = ConvertsAsciiUploads };
         TransferResult result;
         try
         {

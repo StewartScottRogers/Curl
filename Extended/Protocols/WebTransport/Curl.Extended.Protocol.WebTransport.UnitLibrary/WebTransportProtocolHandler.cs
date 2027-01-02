@@ -19,14 +19,14 @@ namespace Curl.Extended.Protocol.WebTransport;
 public sealed class WebTransportProtocolHandler : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Cookie | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     // The dial for a transfer, or null when it would bypass the transfer's proxy.
     private readonly Func<ITransferContext, Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>>?> dialFor;
 
     /// <summary>Initializes a handler that dials through curl's datagram connector and judges certificates with curl's TLS.</summary>
     /// <param name="connector">Opens the UDP channel.</param>
-    /// <param name="tlsProvider">Judges the server's certificate chain.</param>
+    /// <param name="tlsProvider">Judges the server's certificate chain and says what the TLS options leave the QUIC handshake (ADR-2057).</param>
     /// <param name="tunnelConnector">
     /// curl's connector, which opens the CONNECT-UDP tunnel through an HTTP or HTTPS proxy and the UDP relay through a SOCKS5 one; <see langword="null" />, the
     /// default, for none, and every proxied transfer is then refused.
@@ -40,15 +40,9 @@ public sealed class WebTransportProtocolHandler : IProtocolHandler, IDeclaresReq
 
     private static Func<WebTransportRequest, ITransferEvents, CancellationToken, ValueTask<IMultiplexedConnection>> DialerOf(IDatagramConnector connector, ITlsProvider tlsProvider)
     {
-        WebTransportQuicDialer dialer = new(connector, CertificateVerifierFactory(tlsProvider), TimeProvider.System);
+        WebTransportQuicDialer dialer = new(connector, tlsProvider, TimeProvider.System);
         return (request, events, cancellationToken) => dialer.DialAsync(request, events, cancellationToken);
     }
-
-    /// <summary>Gives the factory that makes each host's certificate verifier over curl's TLS.</summary>
-    /// <param name="tlsProvider">Judges the server's certificate chain.</param>
-    /// <returns>The factory, taking the host name.</returns>
-    internal static Func<string, TlsProviderCertificateVerifier> CertificateVerifierFactory(ITlsProvider tlsProvider) =>
-        host => new TlsProviderCertificateVerifier(tlsProvider, host);
 
     /// <summary>Initializes a handler that dials with <paramref name="dial" />, so a test runs it over an in-memory connection.</summary>
     /// <param name="dial">Gives the HTTP/3 connection for a request.</param>

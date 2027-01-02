@@ -72,6 +72,23 @@ public sealed class HandshakeCertificateChecksTests
         Assert.IsNull(await new VerdictTlsProvider(ServerCertificateChainVerdict.Accepted).RefusalOfChecksAsync(Chain, Host, 853, ServerTransport.Udp, CancellationToken.None));
     }
 
+    [TestMethod]
+    public void TermsOfOwnTls12Handshake_UnderChecks_AreCurls()
+    {
+        using OwnHandshakeTerms terms = Checking(ServerCertificateChainVerdict.Accepted, new TransportHook(Dane, null)).TermsOfOwnTls12Handshake([0xC02B]);
+
+        Assert.AreEqual(CurlExitCode.SslCipher, terms.ExitCode);
+        Assert.AreEqual("0xC02B", terms.ErrorMessage);
+    }
+
+    [TestMethod]
+    public void TermsOfOwnQuicHandshake_UnderChecks_AreCurls()
+    {
+        using OwnHandshakeTerms terms = Checking(ServerCertificateChainVerdict.Accepted, new TransportHook(Dane, null)).TermsOfOwnQuicHandshake();
+
+        Assert.AreEqual(CurlExitCode.SslCertProblem, terms.ExitCode);
+    }
+
     private static ITlsProvider Checking(ServerCertificateChainVerdict curls, params ICertificateCheckHook[] hooks) =>
         CertificateCheckHooks.ActivatedBy(ExtensionOptionValues.None, [.. hooks.Select(hook => (Func<ExtensionOptionValues, ICertificateCheckHook?>)(_ => hook))])
             .TlsProviderOver(new VerdictTlsProvider(curls));
@@ -106,5 +123,10 @@ public sealed class HandshakeCertificateChecksTests
             throw new NotSupportedException();
 
         public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) => verdict;
+
+        public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+            OwnHandshakeTerms.Refused(CurlExitCode.SslCipher, $"0x{runnableCipherSuites[0]:X4}");
+
+        public OwnHandshakeTerms TermsOfOwnQuicHandshake() => OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, "quic");
     }
 }

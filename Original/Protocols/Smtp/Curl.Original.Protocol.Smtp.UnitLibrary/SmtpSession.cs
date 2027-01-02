@@ -56,6 +56,9 @@ internal sealed class SmtpSession(
     SmtpKeptConnection kept,
     SmtpConnectPhaseLimit connectPhase) : IAsyncDisposable
 {
+    /// <summary>Gets whether a message sent has each bare line feed converted to CRLF (<c>--crlf</c>, or <c>-B</c> off Windows).</summary>
+    public bool ConvertsUploadLineEndings { get; init; }
+
     private const int StartTlsAccepted = 220;
 
     private const string StartTlsKeyword = "STARTTLS";
@@ -162,7 +165,8 @@ internal sealed class SmtpSession(
         if (context.Upload is { } upload && context.Mail is { Recipients.Count: > 0 } mail)
         {
             var extensions = new SmtpMailExtensions(authenticated, Advertises(SizeKeyword), Advertises(SmtpUtf8Keyword));
-            return new SmtpMailTransaction(channel, context, extensions, commandLineText).SendAsync(upload, mail);
+            var transaction = new SmtpMailTransaction(channel, context, extensions, commandLineText) { ConvertsLineEndings = ConvertsUploadLineEndings };
+            return transaction.SendAsync(upload, mail);
         }
 
         return new SmtpCommandTransfer(channel, context, Advertises(SmtpUtf8Keyword), commandLineText).SendAsync(context.Mail ?? new MailRequestOptions());

@@ -14,7 +14,7 @@ registered by one line in `ExtensionCatalogue.cs` and described in `ExtensionDes
   `ProtocolHandlerServices.DatagramConnector` and `ProtocolHandlerServices.TlsProvider`, for `coap` and `coaps`.
 - `CoapProtocolHandler` sends a confirmable request (block-wise through `Blockwise/` when the payload or response needs it) to port 5683, 5684 for `coaps` (or the URL's port), over `Secure/` for `coaps`, and writes the
   response payload. A 4.xx or 5.xx response ends with exit 0, or exit 22 under `-f` and
-  `--fail-with-body`; `-i` writes `CoAP/1.0 c.dd` before the payload. It reports the opened UDP channel for `-v`'s
+  `--fail-with-body`; `-i` writes `CoAP/1.0 c.dd` before the payload. Credentials (`-u`, netrc, the URL's) and `--oauth2-bearer` are refused with exit 4 before anything is opened (ADR-2056). It reports the opened UDP channel for `-v`'s
   `Established connection` line and, for `coaps`, `SSL connection using DTLSv1.2 / <OpenSSL cipher name>` (ADR-1223).
 - `CoapRequest` gives the method (GET, POST with `-d`, PUT with `-T`, or `-X` GET, POST, PUT or DELETE; any other is
   exit 2) and the Uri-Host, Uri-Path and Uri-Query options (RFC 7252 section 6.4).
@@ -25,7 +25,7 @@ registered by one line in `ExtensionCatalogue.cs` and described in `ExtensionDes
 
 `Secure/` (namespace `Curl.Extended.Protocol.Coap.Secure`, ADR-1047) secures `coaps://` (RFC 7252 section 9.1):
 `DtlsDatagramChannel` runs the `Dtls/Handshake` client handshake over the UDP channel (which the handler disposes,
-whether or not the handshake succeeds) and then carries each CoAP datagram as one protected application data record, so `CoapExchange`,
+whether or not the handshake succeeds) within `CoapConnectLimit`, which holds the lookup and the handshake to `--connect-timeout`, 300 seconds by default, and ends them with exit 28 (ADR-2055), and then carries each CoAP datagram as one protected application data record, so `CoapExchange`,
 `Blockwise/` and `Observe/` run over it unchanged.
 
 `Observe/` (namespace `Curl.Extended.Protocol.Coap.Observe`, ADR-1064) observes a resource (RFC 7641):
@@ -98,17 +98,20 @@ Each throws `FormatException` for bytes the RFC does not allow.
 (RFC 6347 section 4.2.4, ADR-1061): `DtlsFlightRetransmitter` sends a flight's datagrams in order and
 resends them on a timer that starts at 1 second and doubles up to 60 seconds on the transfer's
 `TimeProvider`, stops when the peer's next flight starts, and throws `TimeoutException` after 12 resends
-(the handshake's caller turns it into exit 35).
+(the handshake's caller turns it into exit 35), unless `--connect-timeout` ends it first.
 
 `Dtls/Handshake/` (namespace `Curl.Extended.Protocol.Coap.Dtls.Handshake`, ADR-1078) runs the DTLS 1.2 client handshake
 (RFC 6347 section 4.2, RFC 5246 section 7.3):
 
-- `DtlsClientHandshake` sends a `DtlsClientHello` (TLS_ECDHE_ECDSA and TLS_ECDHE_RSA with AES-128-GCM, TLS_ECDHE_ECDSA with AES-128-CCM_8, secp256r1,
+- `DtlsClientHandshake` first asks `ITlsProvider.TermsOfOwnTls12Handshake` what the TLS options leave it (ADR-2054): a refusal (`--tls-max 1.1`, `--tlsv1.3`,
+  `--ciphers` naming no suite it runs, a `--cert` that does not load) ends with the terms' exit code and nothing sent. It sends a `DtlsClientHello`
+  (the suites the terms leave of TLS_ECDHE_ECDSA and TLS_ECDHE_RSA with AES-128-GCM and TLS_ECDHE_ECDSA with AES-128-CCM_8, secp256r1,
   server_name for a host name), again with a HelloVerifyRequest's cookie; takes ServerHello, Certificate,
-  ServerKeyExchange and ServerHelloDone through `DtlsHandshakeMessageReader` (message_seq order, fragments rebuilt,
+  ServerKeyExchange, an optional CertificateRequest and ServerHelloDone through `DtlsHandshakeMessageReader` (message_seq order, fragments rebuilt,
   repeats dropped); hands the chain to `ITlsProvider.VerifyServerCertificateChain` (a rejection fails with its exit
   code, 60 for an untrusted chain; `-k` accepts), then to the certificate checks (ADR-1695); checks the ECDHE signature with `DtlsServerKeyExchangeSignature`;
-  sends ClientKeyExchange, ChangeCipherSpec and the protected Finished and checks the server's Finished over the
+  sends, when asked, the `--cert` chain in fragments of at most 1200 bytes and a CertificateVerify (`DtlsClientAuthentication`; an empty Certificate when there is none,
+  exit 58 when its key fits no scheme the server accepts), ClientKeyExchange, ChangeCipherSpec and the protected Finished and checks the server's Finished over the
   transcript of section 4.2.6. Each flight goes through `DtlsFlightRetransmitter`; a fatal alert from the server ends
   the handshake at once, sending nothing more (section 4.2.7; a warning alert is ignored); every other failure is exit 35.
 - `DtlsClientSession` then sends and receives application data under epoch 1, dropping unprotected records,

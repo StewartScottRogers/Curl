@@ -21,10 +21,10 @@ namespace Curl.Extended.Protocol.Coap.Client;
 /// does, or with exit 22 under <c>-f</c> or <c>--fail-with-body</c>. <c>-i</c> writes the response code
 /// as a header line before the payload, and <c>-v</c> reports it. Under <c>--coap-observe</c> the request
 /// registers an observation and the handler writes each notification (RFC 7641, ADR-1064).
-/// <c>coaps://</c> runs the same requests over DTLS 1.2 to port 5684 (RFC 7252 section 9.1, ADR-1042). Through an HTTP
+/// <c>coaps://</c> runs the same requests over DTLS 1.2 to port 5684 (RFC 7252 section 9.1, ADR-1042), connecting within <c>--connect-timeout</c> (ADR-2055). Through an HTTP
 /// or HTTPS proxy (<c>-x</c>, <c>ALL_PROXY</c>) the datagrams go in a CONNECT-UDP tunnel (RFC 9298, BL-6468), through a
 /// SOCKS5 proxy through its UDP relay (RFC 1928 section 7, BL-6469); through a SOCKS4 proxy without <c>--masque</c> the
-/// transfer is refused with exit 97 and sends nothing (ADR-1546).
+/// transfer is refused with exit 97 and sends nothing (ADR-1546). Credentials, which CoAP has no field for, are refused with exit 4 (ADR-2056).
 /// </summary>
 /// <param name="connector">Opens the datagram channel to the server.</param>
 /// <param name="randomBytes">Gives the given number of random bytes, for the Message ID, the token and the timeout's random factor.</param>
@@ -36,7 +36,7 @@ namespace Curl.Extended.Protocol.Coap.Client;
 internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     /// <summary>ACK_TIMEOUT (RFC 7252 section 4.8).</summary>
     public static readonly TimeSpan AcknowledgementTimeout = TimeSpan.FromSeconds(2);
@@ -50,7 +50,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (SslRequiredRefusal.RefusalOf(context, CoapRequest.SecureScheme) is { } refusal)
+        if ((SslRequiredRefusal.RefusalOf(context, CoapRequest.SecureScheme) ?? CredentialRefusal(context)) is { } refusal)
         {
             return refusal;
         }
@@ -75,6 +75,24 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         AcknowledgementTimeout + (AcknowledgementTimeout / 2 * random / byte.MaxValue);
 
     /// <summary>
+    /// Gives the failure for a transfer that carries credentials: CoAP has no user name, password or bearer token, so
+    /// leaving them out would let the user believe the request was authenticated (EXT-351, ADR-2056).
+    /// </summary>
+    /// <param name="context">The transfer.</param>
+    /// <returns>Exit 4 naming where the credentials come from, or <see langword="null" />.</returns>
+    private static TransferResult? CredentialRefusal(ITransferContext context)
+    {
+        if (context.Credentials is not null)
+        {
+            return TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support -u/--user, nor credentials from a netrc file or the URL: CoAP has no user name or password");
+        }
+
+        return context.Http?.BearerToken is null
+            ? null
+            : TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support --oauth2-bearer: CoAP has no field for a token");
+    }
+
+    /// <summary>
     /// Gives the failure for a transfer whose proxy the datagram connector would bypass: a proxy is selected
     /// (<c>-x</c>, <c>ALL_PROXY</c>) and the routed connector does not reach targets through one (a SOCKS4 proxy without
     /// <c>--masque</c>), so the request would go straight to the server (EXT-153, ADR-1546). Otherwise <see langword="null" />.
@@ -96,20 +114,21 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         }
 
         CoapMessage request = await RequestOfAsync(context).ConfigureAwait(false);
+        using var connectLimit = new CoapConnectLimit(context);
         int port = CoapRequest.PortOf(context.Url);
-        DatagramOpenResult open = await routed.OpenAsync(context.Url.IdnHost, port, context.CancellationToken).ConfigureAwait(false);
+        DatagramOpenResult open = await connectLimit.RunAsync(stop => routed.OpenAsync(context.Url.IdnHost, port, stop)).ConfigureAwait(false);
         var walk = new DatagramAddressWalk(open.Resolution);
         SocketException? firstRefusal = null;
         while (true)
         {
             try
             {
-                return await ExchangeOverOpenedAsync(context, open, walk, request, output).ConfigureAwait(false);
+                return await ExchangeOverOpenedAsync(context, connectLimit, open, walk, request, output).ConfigureAwait(false);
             }
             catch (SocketException refused) when (DatagramAddressWalk.IsPortUnreachable(refused))
             {
                 firstRefusal ??= refused;
-                open = await OpenNextAddressAsync(routed, walk, port, context.CancellationToken).ConfigureAwait(false) is { Channel: not null } reopened
+                open = await connectLimit.RunAsync(stop => OpenNextAddressAsync(routed, walk, port, stop)).ConfigureAwait(false) is { Channel: not null } reopened
                     ? reopened
                     : throw firstRefusal;
             }
@@ -124,7 +143,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
         walk.Next() is { } next ? await routed.OpenAsync(next.ToString(), port, cancellationToken).ConfigureAwait(false) : null;
 
     /// <summary>Runs the transfer over the channel <paramref name="open" /> gives, or fails with its exit code; a refused channel is recorded in <paramref name="walk" /> and the refusal rethrown.</summary>
-    private async ValueTask<TransferResult> ExchangeOverOpenedAsync(ITransferContext context, DatagramOpenResult open, DatagramAddressWalk walk, CoapMessage request, Stream output)
+    private async ValueTask<TransferResult> ExchangeOverOpenedAsync(ITransferContext context, CoapConnectLimit connectLimit, DatagramOpenResult open, DatagramAddressWalk walk, CoapMessage request, Stream output)
     {
         if (open.Channel is not { } transport)
         {
@@ -143,7 +162,7 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
             try
             {
                 return CoapRequest.IsSecure(context.Url)
-                    ? await SecureExchangeAsync(context, transport, request, output).ConfigureAwait(false)
+                    ? await SecureExchangeAsync(context, connectLimit, transport, request, output).ConfigureAwait(false)
                     : await ExchangeAsync(context, transport, request, output).ConfigureAwait(false);
             }
             catch (SocketException)
@@ -187,9 +206,10 @@ internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int
     }
 
     /// <summary>Runs the DTLS 1.2 handshake over <paramref name="transport" /> and the exchange over the secured channel (RFC 7252 section 9.1).</summary>
-    private async ValueTask<TransferResult> SecureExchangeAsync(ITransferContext context, IDatagramChannel transport, CoapMessage request, Stream output)
+    private async ValueTask<TransferResult> SecureExchangeAsync(ITransferContext context, CoapConnectLimit connectLimit, IDatagramChannel transport, CoapMessage request, Stream output)
     {
-        DtlsDatagramChannel secured = await DtlsDatagramChannel.OpenAsync(transport, tlsProvider, context.Url.IdnHost, CoapRequest.PortOf(context.Url), context.TimeProvider, context.CancellationToken).ConfigureAwait(false);
+        DtlsDatagramChannel secured = await connectLimit.RunAsync(stop => DtlsDatagramChannel.OpenAsync(transport, tlsProvider, context.Url.IdnHost, CoapRequest.PortOf(context.Url), context.TimeProvider, stop)).ConfigureAwait(false);
+        connectLimit.Stop();
         await using (secured.ConfigureAwait(false))
         {
             context.Events.ReportInfo($"SSL connection using DTLSv1.2 / {secured.CipherName}");

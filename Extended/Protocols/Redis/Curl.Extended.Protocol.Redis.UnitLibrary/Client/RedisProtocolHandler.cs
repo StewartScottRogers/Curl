@@ -13,7 +13,7 @@ namespace Curl.Extended.Protocol.Redis.Client;
 internal sealed class RedisProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
 
     /// <summary>The port both schemes connect to when the URL names none, the redis URI scheme's default.</summary>
     internal const int DefaultPort = 6379;
