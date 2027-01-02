@@ -20,7 +20,7 @@ namespace Curl.Extended.Protocol.Kafka.Client;
 internal sealed class KafkaProtocolHandler(IConnector connector, Func<string>? nonceSource = null) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     /// <summary>The port <c>kafka://</c> connects to when the URL names none.</summary>
     internal const int DefaultPort = 9092;

@@ -26,11 +26,11 @@ public sealed class GrpcProtocolHandlerTests
     private static readonly string HiJson = "{\n  \"message\": \"Hi\"\n}\n";
 
     [TestMethod]
-    public void UnderstoodRequestOptions_Always_IsDataUploadFileAndHeader()
+    public void UnderstoodRequestOptions_Always_IsDataUploadFileHeaderAndCredentials()
     {
         var handler = new GrpcProtocolHandler(new ScriptedConnector(ConnectResult.Connected(new ScriptedConnection([]), null)));
 
-        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header, handler.UnderstoodRequestOptions);
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Credentials, handler.UnderstoodRequestOptions);
     }
 
     [TestMethod]

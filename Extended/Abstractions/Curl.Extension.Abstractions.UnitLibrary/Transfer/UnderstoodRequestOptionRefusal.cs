@@ -4,7 +4,7 @@ namespace Curl.Extension.Abstractions;
 
 /// <summary>
 /// Refuses, with exit 4 and before anything is connected, a request option the URL's scheme does not understand, so it
-/// is never silently ignored (ADR-1557, ADR-1765, ADR-2006).
+/// is never silently ignored (ADR-1557, ADR-1765, ADR-2006, ADR-2058).
 /// </summary>
 public static class UnderstoodRequestOptionRefusal
 {
@@ -20,6 +20,8 @@ public static class UnderstoodRequestOptionRefusal
         (RequestOptions.Append, "-a/--append", context => context.Append && context.Upload is not null),
         (RequestOptions.Quote, "-Q/--quote", context => context.QuoteCommands.Count > 0),
         (RequestOptions.Cookie, "-b/--cookie", context => context.Http?.CookieStrings is not null),
+        (RequestOptions.Credentials, "-u/--user, nor credentials from a netrc file or the URL", context => context.Credentials is not null),
+        (RequestOptions.BearerToken, "--oauth2-bearer", context => context.Http?.BearerToken is not null),
     ];
 
     /// <summary>Refuses the first option the transfer carries that is not among <paramref name="understood" />.</summary>

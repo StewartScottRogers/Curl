@@ -36,7 +36,7 @@ namespace Curl.Extended.Protocol.Coap.Client;
 internal sealed class CoapProtocolHandler(IDatagramConnector connector, Func<int, byte[]> randomBytes, ITlsProvider tlsProvider, IConnector? tunnelConnector = null) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Method | RequestOptions.Credentials | RequestOptions.BearerToken;
 
     /// <summary>ACK_TIMEOUT (RFC 7252 section 4.8).</summary>
     public static readonly TimeSpan AcknowledgementTimeout = TimeSpan.FromSeconds(2);

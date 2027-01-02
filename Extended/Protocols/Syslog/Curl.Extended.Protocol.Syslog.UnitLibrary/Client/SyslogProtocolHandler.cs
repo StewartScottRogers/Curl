@@ -17,7 +17,7 @@ namespace Curl.Extended.Protocol.Syslog.Client;
 internal sealed class SyslogProtocolHandler(ProtocolHandlerServices services, Func<string> hostName) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials;
 
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes { get; } = [SyslogUrl.Scheme, SyslogUrl.SecureScheme];

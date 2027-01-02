@@ -85,7 +85,7 @@ public sealed class MemcachedProtocolHandlerTests
     {
         var handler = new MemcachedProtocolHandler(new ScriptedMemcachedConnector(ConnectResult.Connected(new ScriptedMemcachedConnection(string.Empty))));
 
-        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile, handler.UnderstoodRequestOptions);
+        Assert.AreEqual(RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Credentials, handler.UnderstoodRequestOptions);
     }
 
     [TestMethod]

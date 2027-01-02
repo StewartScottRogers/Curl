@@ -17,7 +17,7 @@ namespace Curl.Extended.Protocol.Grpc.Client;
 internal sealed class GrpcProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header | RequestOptions.Credentials;
 
     /// <summary>The scheme of a call over TLS.</summary>
     public const string SecureScheme = "grpcs";
