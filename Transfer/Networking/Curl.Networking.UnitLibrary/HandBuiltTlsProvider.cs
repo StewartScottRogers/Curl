@@ -208,7 +208,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (loaded, certificateFailure) = LoadClientCertificate();
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : OwnTls12HandshakeTerms.With(suites, loaded!.Owned, loaded.Presented, loaded.Chooser);
+            : OwnTls12HandshakeTerms.With(suites, loaded!.Owned, loaded.Presented, loaded.Chooser, _options.RequiresCertificateStatusOfOwnHandshake ? _verification.RefusalOfStapledStatus : null);
     }
 
     /// <inheritdoc />

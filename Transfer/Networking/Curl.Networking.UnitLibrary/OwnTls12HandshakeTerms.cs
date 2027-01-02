@@ -35,12 +35,13 @@ internal static class OwnTls12HandshakeTerms
     /// <param name="owned">The loaded certificates, disposed with the terms; <see langword="null" /> when none was given.</param>
     /// <param name="presented">The one certificate to present, or <see langword="null" />.</param>
     /// <param name="chooser">Chooses among the store's certificates at the CertificateRequest, or <see langword="null" />.</param>
+    /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, or <see langword="null" /> to ask for none.</param>
     /// <returns>The terms, or exit 58 when a certificate was given and cannot be presented.</returns>
-    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser)
+    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, IDisposable? owned, TlsClientCertificate? presented, TlsClientCertificateChooser? chooser, StapledStatusRefusal? refusalOfStapledStatus = null)
     {
         if (chooser is not null)
         {
-            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned);
+            return OwnHandshakeTerms.Allowed(suites, authorities => OwnTls12HandshakeClientCertificate.Of(chooser(authorities)), owned, refusalOfStapledStatus: refusalOfStapledStatus);
         }
 
         if (owned is not null && presented is null)
@@ -49,7 +50,7 @@ internal static class OwnTls12HandshakeTerms
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, ClientCertificateUnusable);
         }
 
-        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned);
+        return OwnHandshakeTerms.Allowed(suites, _ => OwnTls12HandshakeClientCertificate.Of(presented), owned, refusalOfStapledStatus: refusalOfStapledStatus);
     }
 
     private static bool AllowsTls12(TlsClientOptions options) =>

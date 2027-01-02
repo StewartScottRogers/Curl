@@ -16,9 +16,9 @@
   been sent by then.
 - The judge is the code `--http3` uses: the issuer is looked for in the verified chain, and under `-k` no response is good enough.
 - On Windows too the option is checked, as over `--http3`, although Schannel ignores it over TCP.
-  `TlsClientOptions.RequiresCertificateStatusOfOwnQuicHandshake` carries it there, because `RequireCertificateStatus` is off in that build.
+  `TlsClientOptions.RequiresCertificateStatusOfOwnHandshake` carries it there, because `RequireCertificateStatus` is off in that build.
 - The message names the reason, such as `No OCSP response received`, and not `--http3`'s general `Failed to connect to` line.
 
 ## Consequences
 
-`coaps://` runs a DTLS handshake of its own, which these terms do not cover.
+`coaps://` runs a DTLS handshake of its own, which ADR-2063 covers.

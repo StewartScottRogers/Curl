@@ -138,7 +138,7 @@ internal static class QuicTlsOptions
         var (certificate, certificateFailure) = LoadClientCertificate(options, matchesSchannelBuild);
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnQuicHandshake ? refusalOfStapledStatus : null);
+            : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnHandshake ? refusalOfStapledStatus : null);
     }
 
     // The groups a handler's hello offers, which is the OpenSSL build's in both builds.

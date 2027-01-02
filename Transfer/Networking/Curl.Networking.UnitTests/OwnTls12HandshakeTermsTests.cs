@@ -39,6 +39,18 @@ public sealed class OwnTls12HandshakeTermsTests
     }
 
     [TestMethod]
+    [DataRow(Schannel)]
+    [DataRow(OpenSsl)]
+    public void Terms_CertStatus_HoldAJudgeOfTheStapledResponseInBothBuilds(bool matchesSchannelBuild)
+    {
+        using OwnHandshakeTerms asked = Terms(new TlsClientOptions { RequiresCertificateStatusOfOwnHandshake = true }, matchesSchannelBuild);
+        using OwnHandshakeTerms without = Terms(new TlsClientOptions(), matchesSchannelBuild);
+
+        Assert.IsNotNull(asked.RefusalOfStapledStatus);
+        Assert.IsNull(without.RefusalOfStapledStatus);
+    }
+
+    [TestMethod]
     [DataRow(Schannel, TlsVersion.SystemDefault, TlsVersion.Tls11, false)]
     [DataRow(OpenSsl, TlsVersion.SystemDefault, TlsVersion.Tls11, false)]
     [DataRow(Schannel, TlsVersion.SystemDefault, TlsVersion.Tls10, false)]

@@ -154,7 +154,7 @@ public sealed class QuicTlsOptionsTests
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         using X509Certificate2 certificate = new CertificateRequest("CN=client", key, HashAlgorithmName.SHA256).CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1));
         byte[] pem = System.Text.Encoding.ASCII.GetBytes(certificate.ExportCertificatePem() + "\n" + key.ExportPkcs8PrivateKeyPem());
-        TlsClientOptions asked = new() { RequiresCertificateStatusOfOwnQuicHandshake = true };
+        TlsClientOptions asked = new() { RequiresCertificateStatusOfOwnHandshake = true };
 
         using OwnHandshakeTerms terms = Terms(asked, matchesSchannelBuild);
         using OwnHandshakeTerms withCertificate = Terms(asked with { ClientCertificateBlob = pem }, matchesSchannelBuild);
@@ -177,7 +177,7 @@ public sealed class QuicTlsOptionsTests
         TlsClientOptions options = new(Insecure: insecure)
         {
             CaCertificateBlob = System.Text.Encoding.ASCII.GetBytes(pki.Ca.ExportCertificatePem()),
-            RequiresCertificateStatusOfOwnQuicHandshake = true,
+            RequiresCertificateStatusOfOwnHandshake = true,
         };
         ITlsProvider[] providers =
         [
@@ -188,10 +188,12 @@ public sealed class QuicTlsOptionsTests
         foreach (ITlsProvider provider in providers)
         {
             using OwnHandshakeTerms terms = provider.TermsOfOwnQuicHandshake();
+            using OwnHandshakeTerms dtlsTerms = provider.TermsOfOwnTls12Handshake([0xC02B]);
 
             // The server sends its leaf alone: the issuer is found in the chain that verified (ADR-1795).
             IReadOnlyList<byte[]> sent = insecure ? pki.Chain : [pki.Leaf.RawData];
             Assert.AreEqual(refusal, terms.RefusalOfStapledStatus!(sent, "localhost", staple), provider.GetType().Name);
+            Assert.AreEqual(refusal, dtlsTerms.RefusalOfStapledStatus!(sent, "localhost", staple), provider.GetType().Name);
         }
     }
 

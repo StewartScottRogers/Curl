@@ -39,8 +39,11 @@ internal static class DtlsClientHello
         _ => "ECDHE-ECDSA-AES128-GCM-SHA256",
     };
 
-    /// <summary>Writes the ClientHello body offering <paramref name="cipherSuites" />, with <paramref name="cookie" />, empty before a HelloVerifyRequest.</summary>
-    public static byte[] Encode(byte[] random, byte[] cookie, string targetHost, IReadOnlyList<ushort> cipherSuites)
+    /// <summary>
+    /// Writes the ClientHello body offering <paramref name="cipherSuites" />, with <paramref name="cookie" />, empty before a HelloVerifyRequest,
+    /// asking for a stapled OCSP response (RFC 6066 section 8) when <paramref name="requestsStatus" /> is set.
+    /// </summary>
+    public static byte[] Encode(byte[] random, byte[] cookie, string targetHost, IReadOnlyList<ushort> cipherSuites, bool requestsStatus = false)
     {
         List<byte> body = [.. UInt16(DtlsRecordHeader.Dtls12Version), .. random, 0, (byte)cookie.Length, .. cookie];
         body.AddRange(UInt16((ushort)(2 * cipherSuites.Count)));
@@ -51,7 +54,7 @@ internal static class DtlsClientHello
 
         body.AddRange([1, 0]);
         List<byte> extensions = [];
-        foreach (TlsExtension extension in ExtensionsFor(targetHost))
+        foreach (TlsExtension extension in ExtensionsFor(targetHost, requestsStatus))
         {
             extensions.AddRange([.. UInt16((ushort)extension.Type), .. UInt16((ushort)extension.Data.Length), .. extension.Data]);
         }
@@ -61,7 +64,7 @@ internal static class DtlsClientHello
     }
 
     /// <summary>Gives the extensions the ClientHello carries; server_name only for a host name, not an IP address (RFC 6066 section 3).</summary>
-    public static List<TlsExtension> ExtensionsFor(string targetHost)
+    public static List<TlsExtension> ExtensionsFor(string targetHost, bool requestsStatus = false)
     {
         List<TlsExtension> extensions =
         [
@@ -73,6 +76,11 @@ internal static class DtlsClientHello
         if (!IPAddress.TryParse(targetHost, out _))
         {
             extensions.Add(ServerNameExtension.EncodeHostName(targetHost));
+        }
+
+        if (requestsStatus)
+        {
+            extensions.Add(StatusRequestExtension.EncodeOcspRequest(new OcspStatusRequest([], [])));
         }
 
         return extensions;

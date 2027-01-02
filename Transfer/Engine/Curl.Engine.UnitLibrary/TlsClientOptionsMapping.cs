@@ -106,7 +106,7 @@ internal static class TlsClientOptionsMapping
             origin.KeyBlob,
             tls.ResumesOnlyFtpControlSession)
         {
-            RequiresCertificateStatusOfOwnQuicHandshake = tls.VerifyStatus,
+            RequiresCertificateStatusOfOwnHandshake = tls.VerifyStatus,
         };
         return WithStatusCheckedUnderHttp3(options, tls.VerifyStatus, httpVersion, OperatingSystem.IsWindows());
     }

@@ -265,10 +265,10 @@ public sealed record TlsClientOptions(
     public bool UsesNativeCaStore { get; init; }
 
     /// <summary>
-    /// Gets whether <c>--cert-status</c> is given, whatever the build makes of it over TCP. A handler's own QUIC handshake checks the
-    /// status in both builds, as <c>--http3</c> does (ADR-2061); <see cref="RequireCertificateStatus" /> decides every other handshake.
+    /// Gets whether <c>--cert-status</c> is given, whatever the build makes of it over TCP. A handler's own QUIC or DTLS handshake checks the
+    /// status in both builds, as <c>--http3</c> does (ADR-2061, ADR-2063); <see cref="RequireCertificateStatus" /> decides every other handshake.
     /// </summary>
-    public bool RequiresCertificateStatusOfOwnQuicHandshake { get; init; }
+    public bool RequiresCertificateStatusOfOwnHandshake { get; init; }
 
     /// <summary>Gets what the system's <c>openssl.cnf</c> holds the OpenSSL build to where no option says otherwise (ADR-1879).</summary>
     internal OpenSslSystemPolicy SystemPolicy { get; init; } = OpenSslSystemPolicy.None;

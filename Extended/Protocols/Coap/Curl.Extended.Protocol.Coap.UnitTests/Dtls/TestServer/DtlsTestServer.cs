@@ -96,6 +96,12 @@ internal sealed class DtlsTestServer : IDisposable
     /// <summary>Gets or sets whether the server echoes extended_master_secret (RFC 7627) and derives its master secret from the session hash.</summary>
     public bool EchoExtendedMasterSecret { get; set; }
 
+    /// <summary>Gets or sets the OCSP response the server staples in a CertificateStatus after its Certificate; <see langword="null" />, the default, sends none.</summary>
+    public byte[]? StapledOcspResponse { get; set; }
+
+    /// <summary>Gets whether the last accepted ClientHello asked for a stapled OCSP response.</summary>
+    public bool ClientAskedForStatus { get; private set; }
+
     /// <summary>Gets or sets the signature schemes of the CertificateRequest the server sends; <see langword="null" />, the default, sends none.</summary>
     public IReadOnlyList<ushort>? RequestedClientSignatureSchemes { get; set; }
 
@@ -266,6 +272,7 @@ internal sealed class DtlsTestServer : IDisposable
         }
 
         ClientRandom = body[2..(2 + RandomLength)];
+        ClientAskedForStatus = body.AsSpan().IndexOf((byte[])[0x00, 0x05, 0x00, 0x05, 0x01, 0x00, 0x00, 0x00, 0x00]) >= 0;
         transcript.AddRange(HandshakeFragmentOf(HandshakeType.ClientHello, messageSequence, body));
         ServerRandom = RandomNumberGenerator.GetBytes(RandomLength);
         keyShare = EcdhKeyShare.Generate(TlsNamedGroup.Secp256r1);
@@ -278,8 +285,14 @@ internal sealed class DtlsTestServer : IDisposable
         [
             HandshakeRecord(HandshakeType.ServerHello, BodyOf(hello.Encode())),
             HandshakeRecord(HandshakeType.Certificate, BodyOf(new Tls12CertificateMessage([CertificateDer]).Encode())),
-            HandshakeRecord(HandshakeType.ServerKeyExchange, BodyOf(keyExchange.Encode())),
         ];
+        if (StapledOcspResponse is { } staple)
+        {
+            records.Add(HandshakeRecord(HandshakeType.CertificateStatus, StatusRequestExtension.EncodeOcspResponse(staple).Data));
+        }
+
+        records.Add(HandshakeRecord(HandshakeType.ServerKeyExchange, BodyOf(keyExchange.Encode())));
+
         if (RequestedClientSignatureSchemes is { } schemes)
         {
             records.Add(HandshakeRecord(HandshakeType.CertificateRequest, BodyOf(new Tls12CertificateRequest([1, 64], schemes, [[0x30, 0x00]]).Encode())));
