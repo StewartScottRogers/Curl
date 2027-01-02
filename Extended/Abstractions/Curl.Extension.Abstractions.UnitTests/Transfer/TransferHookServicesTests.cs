@@ -12,6 +12,7 @@ public sealed class TransferHookServicesTests
 
         Assert.AreSame(given.Connector, services.Connector);
         Assert.AreSame(given.Listener, services.Listener);
+        Assert.AreSame(given.Connector, services.TransferConnector);
     }
 
     [TestMethod]

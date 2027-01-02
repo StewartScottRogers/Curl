@@ -289,12 +289,16 @@ public sealed class ManagedCurlEngine : ICurlEngine
     internal static ProtocolDispatcher CreateDispatcher(EasyOptions options, ManagedEngineSharedState shared, ICookieStore? cookieStore, IHttp2PushSink? pushSink = null, HandleRtspSession? rtspSession = null, WsPerformConnection? webSocketPerformConnection = null, Func<ProtocolHandlerServices, IEnumerable<IProtocolHandler>>? extensionHandlers = null, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor = null)
     {
         LateBoundConnector hooksConnector = new();
+        LateBoundConnector hooksTransferConnector = new();
         IConnectionListener listener = ListenerOf(options, shared);
-        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector }, extensionHooksFor);
+        EngineExtensionHooks hooks = ExtensionHooksOf(new EngineExtensionTransfer(options, hooksConnector, listener) { ProxySelector = shared.ProxySelector, TransferConnector = hooksTransferConnector }, extensionHooksFor);
         CurlTransports transports = CreateTransports(options, shared, hooks);
         IConnector connector = PrerequestConnector.Over(PoolOf(transports, transports.TcpConnector, options.Callbacks, shared), options.Callbacks.Prerequest);
         hooks.LendTunnelToCertificateChecks?.Invoke(connector, transports.ConnectionHookTlsProvider, transports.UdpDatagramConnector);
         hooksConnector.Bind(EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, OverTls(hooks.ExtensionRequestConnectorOver, transports.ConnectionHookTlsProvider)), hooks.CertificateCheckingConnectorOver));
+        Func<IConnector, IConnector>? hookConnectorOver = OverTls(hooks.ConnectorOver, transports.ConnectionHookTlsProvider);
+        IConnector transferConnector = EngineComposition.ThroughExtension(connector, hookConnectorOver);
+        hooksTransferConnector.Bind(EngineComposition.ThroughExtension(transferConnector, hooks.CertificateCheckingConnectorOver));
         return new ProtocolDispatcher(EngineComposition.CreateProtocolHandlers(
             connector,
             transports.UdpDatagramConnector,
@@ -319,7 +323,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
             socketWait: shared.SocketWait,
             extensionHandlers: extensionHandlers,
             extensionTransferHooks: hooks.HandlerHooks,
-            extensionConnector: OverTls(hooks.ConnectorOver, transports.ConnectionHookTlsProvider),
+            extensionConnector: hookConnectorOver is null ? null : _ => transferConnector,
             extensionDatagramConnector: connector => EngineComposition.ThroughExtension(EngineComposition.ThroughExtension(connector, hooks.DatagramConnectorOver), hooks.ResolverRefusalNamingDatagramConnectorOver),
             extensionResolver: hooks.ResolverOver,
             extensionCertificateConnector: hooks.CertificateCheckingConnectorOver,
@@ -342,7 +346,7 @@ public sealed class ManagedCurlEngine : ICurlEngine
     private static EngineExtensionHooks ExtensionHooksOf(EngineExtensionTransfer transfer, Func<EngineExtensionTransfer, EngineExtensionHooks>? extensionHooksFor) =>
         extensionHooksFor is null ? EngineExtensionHooks.None : extensionHooksFor(transfer);
 
-    /// <summary>Hands curl's TLS provider (ADR-1055) to what gives a connection hook's connector over curl's, for the transfer or for the extensions' own requests (ADR-1815).</summary>
+    /// <summary>Hands curl's TLS provider (ADR-1055) to what gives a connection hook's connector over curl's, for the transfer, for the extensions' own requests (ADR-1815) or for the hooks that carry the transfer (ADR-2064).</summary>
     /// <param name="connectorOver">What gives the hook's connector, or <see langword="null" /> without a connection hook.</param>
     /// <param name="tlsProvider">The transfer's TLS provider.</param>
     /// <returns>What gives the hook's connector, or <see langword="null" /> without a connection hook, so curl's connector stays.</returns>

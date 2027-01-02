@@ -9,7 +9,7 @@ namespace Curl.Extension.WebSocketExtendedConnect.Option;
 
 /// <summary>
 /// Opens a ws or wss transfer's WebSocket with extended CONNECT over HTTP/2 (<c>h2</c>, RFC 8441) or HTTP/3
-/// (<c>h3</c>, RFC 9220, wss only) on a connection from the host's connector, and runs it with
+/// (<c>h3</c>, RFC 9220, wss only) on a connection from the connector the transfer goes over (ADR-2064), and runs it with
 /// <see cref="ExtendedConnectSession" />; any other transfer goes on unchanged. The request carries the options' header
 /// fields and goes through the transfer's proxy; an option it cannot carry fails the transfer before anything is
 /// connected (<see cref="ExtendedConnectOptionFields" />, ADR-1812).
@@ -34,8 +34,8 @@ internal sealed class ExtendedConnectTransferHook(string version, IWebSocketRand
 
         return version switch
         {
-            "h2" => new(OpenOverHttp2Async(context, services.Connector, secure)),
-            "h3" => new(OpenOverHttp3Async(context, services.Connector, secure)),
+            "h2" => new(OpenOverHttp2Async(context, services.TransferConnector, secure)),
+            "h3" => new(OpenOverHttp3Async(context, services.TransferConnector, secure)),
             _ => ValueTask.FromResult(TransferResult.Failure(CurlExitCode.FailedInit, $"--ws-extended-connect takes h2 or h3, not \"{version}\"")),
         };
     }
