@@ -19,6 +19,18 @@ public sealed class VirtualMachineSocketExtensionTests
     }
 
     [TestMethod]
+    public async Task Activate_WithAVsockAddress_GivesAHookThatRefusesEveryDatagramSocket()
+    {
+        IConnectionHook hook = VirtualMachineSocketExtension.Activate(ValuesOf("host:8080"), new FakeVirtualMachineSocketOpener())!;
+
+        DatagramOpenResult result = await hook.DatagramConnectorOver(null!).OpenAsync("127.0.0.1", 514, CancellationToken.None);
+
+        Assert.IsNull(result.Channel);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("--vm-socket carries a byte stream only, so UDP to 127.0.0.1 port 514 is not sent", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task Activate_WithAVsockAddress_GivesAHookWhoseConnectorOpensThatAddress()
     {
         FakeVirtualMachineSocketOpener opener = new();

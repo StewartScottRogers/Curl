@@ -18,6 +18,11 @@ internal sealed class VirtualMachineSocketConnectionHook(VirtualMachineSocketAdd
     /// <summary>Gets <see langword="true" />: every connection opens the one socket, whatever host is asked for.</summary>
     public bool ReachesOneEndpointOnly => true;
 
+    /// <summary>Refuses every datagram socket: nothing is sent over IP beside the stream (ADR-2062).</summary>
+    /// <param name="curlDatagramConnector">The datagram connector curl would use; set aside.</param>
+    /// <returns>The refusing datagram connector.</returns>
+    public IDatagramConnector DatagramConnectorOver(IDatagramConnector curlDatagramConnector) => new VirtualMachineSocketDatagramConnector();
+
     /// <inheritdoc />
     public IConnector ConnectorOver(IConnector curlConnector) => new VirtualMachineSocketConnector(address, opener);
 

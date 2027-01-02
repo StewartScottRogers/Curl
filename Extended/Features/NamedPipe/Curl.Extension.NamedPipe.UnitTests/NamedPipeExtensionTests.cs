@@ -19,6 +19,18 @@ public sealed class NamedPipeExtensionTests
     }
 
     [TestMethod]
+    public async Task Activate_WithAPipeName_GivesAHookThatRefusesEveryDatagramSocket()
+    {
+        IConnectionHook hook = NamedPipeExtension.Activate(ValuesOf(@"\\.\pipe\docker_engine"), new FakeNamedPipeOpener())!;
+
+        DatagramOpenResult result = await hook.DatagramConnectorOver(null!).OpenAsync("127.0.0.1", 69, CancellationToken.None);
+
+        Assert.IsNull(result.Channel);
+        Assert.AreEqual(CurlExitCode.CouldntConnect, result.ExitCode);
+        Assert.AreEqual("--npipe carries a byte stream only, so UDP to 127.0.0.1 port 69 is not sent", result.ErrorMessage);
+    }
+
+    [TestMethod]
     public async Task Activate_WithAPipeName_GivesAHookWhoseConnectorOpensThatPipe()
     {
         FakeNamedPipeOpener opener = new();
