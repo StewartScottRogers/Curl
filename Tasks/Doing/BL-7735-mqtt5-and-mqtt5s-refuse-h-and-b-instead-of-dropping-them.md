@@ -22,11 +22,13 @@ Found while fixing BL-7725. Read from the code, not measured: only `Mqtt5WebSock
 
 ## Acceptance criteria
 
-- [ ] `-H` and `-b` on `mqtt5` and `mqtt5s` are exit 4 and open no connection.
-- [ ] `mqtt5+ws` still sends both.
-- [ ] Focused unit tests pin both.
+- [x] `-H` and `-b` on `mqtt5` and `mqtt5s` are exit 4 and open no connection.
+- [x] `mqtt5+ws` still sends both.
+- [x] Focused unit tests pin both.
 
 ## Notes
+
+Cause: the scheme handler declared Header and Cookie for all three schemes. `mqtt5` and `mqtt5s` now refuse both with exit 4 (ADR-2058, amended). Tests in `Mqtt5BearerTokenTests`.
 
 ## Log
 
