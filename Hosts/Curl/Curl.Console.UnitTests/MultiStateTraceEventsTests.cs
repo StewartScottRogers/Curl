@@ -253,6 +253,35 @@ public sealed class MultiStateTraceEventsTests
     }
 
     [TestMethod]
+    public void TheConnectsWaitUnderAConnectTimeout_PutsThePollSetBeforeTheTimersAndTheWaitAfterThem()
+    {
+        // curl 8.24.0 on Windows, -sS -v --trace-config network --connect-timeout 5 (measured, BL-7710).
+        CallRecordingEvents inner = new();
+        MultiStateTraceEvents events = new(inner, TimeProvider.System, () => 0, new Curl.Engine.TransferTimers(null, TimeSpan.FromSeconds(5)), runsOnWindows: true);
+        events.ReportInfo("  Trying 127.0.0.1:47823...");
+        inner.Calls.Clear();
+
+        events.ReportInfo("[TCP] cf_socket_open() -> 0, fd=440");
+        events.ReportInfo("[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks");
+        events.ReportInfo("[TIMER] [CONNECTTIMEOUT] expires in 5000000us");
+        events.ReportInfo("[TIMER] [CONNECTTIMEOUT] gives multi timeout in 5000ms");
+        events.ReportInfo("[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=440>");
+
+        string[] expected =
+            [
+                "Info [TCP] cf_socket_open() -> 0, fd=440",
+                "Info [HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
+                "Info [MULTI] [CONNECTING] pollset[fd=440 OUT], timeouts=1",
+                "Info [TIMER] [CONNECTTIMEOUT] expires in 5000000us",
+                "Info [TIMER] [CONNECTTIMEOUT] gives multi timeout in 5000ms",
+                "Info [MULTI] [CONNECTING] multi_wait(fds=1, timeout=1000) tinternal=5000",
+                "Info [HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=440>",
+            ];
+        Diagnostics.Assert("recorded calls", string.Join(" | ", expected), string.Join(" | ", inner.Calls));
+        CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
     public void TheMeasuredReusedConnection_WritesCurlsLinesAndNoConnectGroupAndTakesNoConnectionNumber()
     {
         // curl 8.21.0, -s -v --trace-config multi, the second of two URLs on one kept-alive connection

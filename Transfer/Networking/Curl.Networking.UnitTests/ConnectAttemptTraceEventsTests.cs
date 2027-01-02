@@ -225,11 +225,11 @@ public sealed class ConnectAttemptTraceEventsTests
         CollectionAssert.IsSubsetOf(subset, inner.Calls);
         var timeoutAt = inner.Calls.IndexOf("[HAPPY-EYEBALLS] next HAPPY_EYEBALLS timeout in 200ms");
         Diagnostics.Act("line after the timeout line", inner.Calls[timeoutAt + 1]);
-        Diagnostics.Act("second line after the timeout line", inner.Calls[timeoutAt + 2]);
+        Diagnostics.Act("third line after the timeout line", inner.Calls[timeoutAt + 3]);
         Diagnostics.Assert("line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] set for 200000us", inner.Calls[timeoutAt + 1]);
         Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] set for 200000us", inner.Calls[timeoutAt + 1]);
-        Diagnostics.Assert("second line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 2]);
-        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 2]);
+        Diagnostics.Assert("third line after the timeout line", "[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 3]);
+        Assert.AreEqual("[TIMER] [HAPPY_EYEBALLS] gives multi timeout in 200ms", inner.Calls[timeoutAt + 3]);
         var connectedAt = inner.Calls.IndexOf("[HAPPY-EYEBALLS] Connected to localhost (127.0.0.1) port 48763");
         Diagnostics.Act("line before Connected", inner.Calls[connectedAt - 1]);
         Diagnostics.Assert("line after Connected", "[TIMER] [HAPPY_EYEBALLS] cleared", inner.Calls[connectedAt + 1]);
@@ -358,6 +358,7 @@ public sealed class ConnectAttemptTraceEventsTests
 
         events.ConnectStarting();
         events.ReportInfo("  Trying 127.0.0.1:48763...");
+        events.RaceEnded();
         Diagnostics.Act("calls", Lines(inner.Calls));
 
         var expected = new[]
@@ -416,6 +417,7 @@ public sealed class ConnectAttemptTraceEventsTests
 
         events.RaceStarting(TimeSpan.FromMilliseconds(200));
         events.ReportInfo("  Trying [::1]:48763...");
+        events.RaceEnded();
         Diagnostics.Act("last call", inner.Calls[^1]);
 
         Diagnostics.Assert("last call", "[TIMER] [CONNECTTIMEOUT] gives multi timeout in 101ms", inner.Calls[^1]);
@@ -521,6 +523,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "[TCP] cf_socket_open() -> 0, fd=3",
             "[TCP] local address 0.0.0.0 port 0",
             "a later line",
+            "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
         };
         Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
         CollectionAssert.AreEqual(expected, inner.Calls);
