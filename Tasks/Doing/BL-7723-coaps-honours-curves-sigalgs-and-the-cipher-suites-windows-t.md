@@ -28,7 +28,7 @@ Found while fixing BL-7714. `OwnTls12HandshakeTerms` (ADR-2054) gives `coaps` on
 
 ## Notes
 
-- Commit b00eee84ca.
+- Commits bdba3c2d89, 28aea01aa6.
 
 - `OwnHandshakeTerms` now carries the groups and signature schemes the options leave; `DtlsOffer` offers only those `coaps` runs, and `KeepToWindows` drops the suites Windows turns off (ADR-2065). Networking 8672 passed (42 skipped), Coap 394, Protocol.Abstractions 2257 (14 skipped).
 
