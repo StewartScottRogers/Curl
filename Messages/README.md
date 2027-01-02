@@ -19,6 +19,8 @@ ohreallymedia  (publisher)
 
 A repository exchanges messages with its parent and its children. Surl and Curl also write to each other, and Surly gets a copy. [Links.md](Links.md) holds this repository's links. Anything further away goes through the parent, except a [broadcast](#broadcasts).
 
+A message is public. Do not write in one how an unfixed fault works, or the ID of a commit that is not on a public branch.
+
 ## Using it
 
 Run these from the repository's root. They need only git; on Windows, use Git Bash.
