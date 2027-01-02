@@ -595,7 +595,8 @@ transfer's events by the console, writes `[DNS] [1] destroy async` after `closin
 `DnsFilterTraceEvents.StartOverUnixSocket` (`transport=6`), a negative DNS cache entry writes
 `Could not resolve host:`, `Could not resolve: H:P` and `Could not resolve: H` (the filter adds its type line
 and exit 6), and a looked-up name writes `[DNS] [A+AAAA] resolve complete for H:P`, `[DNS] cached entry for H:P queries=A+AAAA` and, after a refused dial,
-`[DNS] [1] shutdown async`. Per ADR-0357 (BL-1103)
+`[DNS] [1] shutdown async`. Under `tcp` tracing `ConnectAttemptTraceEvents` holds the lines after `cf_socket_open()` until the dial
+ends, so `[TCP] local address` names the end it was bound to (ADR-2049). Per ADR-0357 (BL-1103)
 `TcpConnector.TracesSetupFilter` wraps those events in turn in
 `SetupFilterTraceEvents`, which writes the setup filter's `happy eyeballing to origin` line before
 the first `Trying` and its removal after `Established connection`, so `-vv` prints curl's order. Just before that line the connector writes the HTTP version it picked, for the

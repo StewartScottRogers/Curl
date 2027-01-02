@@ -162,8 +162,8 @@ public sealed class ConnectResult
     /// <summary>
     /// Gets how many times a proxy that closed its connection after a <c>407</c> had the connector
     /// dial again ("Connect me again please"), each of which curl 8.23.0 counts in
-    /// <c>%{num_connects}</c> besides the connection that opened the tunnel (measured, STD-377);
-    /// <c>0</c> when no dial was repeated and for a failed connect.
+    /// <c>%{num_connects}</c> besides the connection that opened the tunnel (measured, STD-377), a
+    /// failed connect's too (BL-7706); <c>0</c> when no dial was repeated.
     /// </summary>
     public int ReconnectCount { get; private set; }
 

@@ -130,7 +130,17 @@ public sealed class LdapProtocolHandlerProxyConnectFailTests
         TransferResult result = await new LdapProtocolHandler(connector, LdapDialect.WinLdap).ExecuteAsync(context);
 
         Assert.AreEqual(TransferResult.Failure(CurlExitCode.CouldntResolveHost, FirstConnectOnlyConnector.Failure), result);
-        CollectionAssert.AreEqual(new[] { FirstConnectOnlyConnector.Failure, "shutting down connection #0" }, events.Lines);
+        // curl writes its LDAP lines before ldap_init, so before WinLDAP connects (BL-7700).
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                LdapVerboseLines.WinLdapVendor,
+                LdapVerboseLines.Url(context.Url),
+                LdapVerboseLines.Establishing(false),
+                FirstConnectOnlyConnector.Failure,
+                "shutting down connection #0",
+            },
+            events.Lines);
     }
 
     private static TransferContext ContextOf(

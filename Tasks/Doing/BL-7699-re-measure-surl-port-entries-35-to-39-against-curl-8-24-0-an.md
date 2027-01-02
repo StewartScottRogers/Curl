@@ -44,6 +44,8 @@ the `tests/data` files at tags `curl-8_21_0` and `curl-8_24_0`).
 - Entry 39 (`--no-clobber` with `.1` to `.100` taken): both exit 0 and write `.101`. The limit of 100 is gone
   after 8.21.0; 8.24.0's test1683 sets `CURL_MAX_CLOBBER=100` on a debug build to get exit 23, and is on the ratchet.
 
+Stopped 2027-01-01 at the factory's close. Its commits reached GitHub with the factory-close push and have not been through CI. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

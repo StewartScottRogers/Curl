@@ -21,10 +21,12 @@ namespace Curl.Networking;
 /// </summary>
 /// <remarks>
 /// curl's volatile values are produced as ADR-0357 records: socket descriptors are numbered from
-/// <see cref="FirstSocketDescriptor" /> per connect, the local address written as a socket opens is
-/// its family's unspecified address and port <c>0</c>, as .NET binds the local end only as it
-/// connects (ADR-0100), and each wake-up of the race writes one poll round, where curl repeats its
-/// <c>not connected yet</c> and <c>adjust_pollset</c> lines once per poll of the system.
+/// <see cref="FirstSocketDescriptor" /> per connect, and each wake-up of the race writes one poll round,
+/// where curl repeats its <c>not connected yet</c> and <c>adjust_pollset</c> lines once per poll of the
+/// system. curl writes the <c>local address</c> line as a socket opens; .NET tells the local end only once
+/// the dial ends, so under <c>tcp</c> tracing every line after <c>cf_socket_open()</c> is held until then,
+/// and the address and port are written in their place (ADR-2049). An attempt that fails, is cancelled, or
+/// is still dialling when the next one opens is written with its family's unspecified address and port <c>0</c>.
 /// </remarks>
 /// <param name="inner">The transfer's own events.</param>
 /// <param name="host">The host the connection dials, after any <c>--connect-to</c> mapping.</param>
@@ -86,6 +88,9 @@ internal sealed class ConnectAttemptTraceEvents(
     private const string FirstDnsResultPrefix = "[DNS] get 0th result ";
     private readonly Queue<string> _heldDnsResults = new();
 
+    // The attempt whose local address line is not written yet, with the lines that follow it.
+    private (IPEndPoint RemoteEndPoint, List<string> Lines)? _awaitingLocalEnd;
+
     /// <summary>
     /// Notes that the race has a second family, started after <paramref name="timeout" />, which
     /// curl names after the first attempt's <c>checked connect attempts</c> line.
@@ -142,8 +147,10 @@ internal sealed class ConnectAttemptTraceEvents(
     /// the race's <c>connect to ... failed</c> line.
     /// </summary>
     /// <param name="remoteEndPoint">Where the attempt went.</param>
-    public void AttemptFailing(IPEndPoint remoteEndPoint)
+    /// <param name="localEndPoint">The end its socket was bound to, when the failure tells it.</param>
+    public void AttemptFailing(IPEndPoint remoteEndPoint, IPEndPoint? localEndPoint = null)
     {
+        WriteHeldLines(remoteEndPoint, localEndPoint);
         WritePollRound();
         WriteTcp($"poll/select error on fd={Find(remoteEndPoint).Descriptor}");
     }
@@ -164,8 +171,10 @@ internal sealed class ConnectAttemptTraceEvents(
     /// the closing of every other attempt still running, and the filter's <c>Connected to</c> line.
     /// </summary>
     /// <param name="remoteEndPoint">Where the winning attempt went.</param>
-    public void AttemptConnected(IPEndPoint remoteEndPoint)
+    /// <param name="localEndPoint">The end its socket was bound to.</param>
+    public void AttemptConnected(IPEndPoint remoteEndPoint, IPEndPoint? localEndPoint = null)
     {
+        WriteHeldLines(remoteEndPoint, localEndPoint);
         WritePollRound();
         var winner = Find(remoteEndPoint);
         WriteHappyEyeballs($"attempt [CHAIN]...[!TCP]<fd={winner.Descriptor}>");
@@ -202,6 +211,50 @@ internal sealed class ConnectAttemptTraceEvents(
         WriteHappyEyeballs("baller 0: result=7");
     }
 
+    /// <summary>
+    /// Writes the lines still held for an attempt that never ended, such as one the connect timeout cancelled.
+    /// </summary>
+    public void RaceEnded()
+    {
+        if (_awaitingLocalEnd is { } awaiting)
+        {
+            WriteHeldLines(awaiting.RemoteEndPoint, null);
+        }
+    }
+
+    // Writes the local address line of the attempt awaiting one, from localEndPoint when that attempt is the one
+    // that ended, then the lines held behind it.
+    private void WriteHeldLines(IPEndPoint endedAttempt, IPEndPoint? localEndPoint)
+    {
+        if (_awaitingLocalEnd is not { } awaiting)
+        {
+            return;
+        }
+
+        _awaitingLocalEnd = null;
+        var ownEnd = awaiting.RemoteEndPoint.Equals(endedAttempt) ? localEndPoint : null;
+        var localEnd = ownEnd ?? UnspecifiedEndOf(awaiting.RemoteEndPoint.AddressFamily);
+        WriteTcp($"local address {localEnd.Address} port {localEnd.Port}");
+        foreach (var line in awaiting.Lines)
+        {
+            inner.ReportInfo(line);
+        }
+    }
+
+    private static IPEndPoint UnspecifiedEndOf(AddressFamily family) =>
+        new(family == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any, 0);
+
+    private void Write(string line)
+    {
+        if (_awaitingLocalEnd is { } awaiting)
+        {
+            awaiting.Lines.Add(line);
+            return;
+        }
+
+        inner.ReportInfo(line);
+    }
+
     /// <inheritdoc />
     public void ReportInfo(string text)
     {
@@ -214,14 +267,14 @@ internal sealed class ConnectAttemptTraceEvents(
 
         if (!text.StartsWith(TryingPrefix, StringComparison.Ordinal))
         {
-            inner.ReportInfo(text);
+            Write(text);
             return;
         }
 
         var remoteEndPoint = IPEndPoint.Parse(text[TryingPrefix.Length..^TryingSuffix.Length]);
         WriteAttemptStarting(remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6);
         WriteHappyEyeballs("attempt [CHAIN]...[!TCP]");
-        inner.ReportInfo(text);
+        Write(text);
         WriteSocketOpened(remoteEndPoint);
     }
 
@@ -258,7 +311,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         while (count-- > 0 && _heldDnsResults.TryDequeue(out var line))
         {
-            inner.ReportInfo(line);
+            Write(line);
         }
     }
 
@@ -266,7 +319,8 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         var descriptor = FirstSocketDescriptor + _attempts;
         _ongoing.Add((remoteEndPoint, descriptor, _attempts));
-        var unspecified = remoteEndPoint.AddressFamily == AddressFamily.InterNetworkV6 ? IPAddress.IPv6Any : IPAddress.Any;
+        // An earlier attempt still dialling gets its line now, before this one's socket lines.
+        RaceEnded();
         // Only curl's Winsock build says so (cf-socket.c).
         if (runsOnWindows)
         {
@@ -274,7 +328,11 @@ internal sealed class ConnectAttemptTraceEvents(
         }
 
         WriteTcp($"cf_socket_open() -> 0, fd={descriptor}");
-        WriteTcp($"local address {unspecified} port 0...");
+        if (tracesTcp)
+        {
+            _awaitingLocalEnd = (remoteEndPoint, []);
+        }
+
         WriteChecked();
         WriteFirstWait();
         WriteWaitAfterSecondFamilyDue();
@@ -357,7 +415,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         if (tracesHappyEyeballs)
         {
-            inner.ReportInfo($"[HAPPY-EYEBALLS] {text}");
+            Write($"[HAPPY-EYEBALLS] {text}");
         }
     }
 
@@ -365,7 +423,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         if (tracesTimer)
         {
-            inner.ReportInfo($"[TIMER] [{name}] {text}");
+            Write($"[TIMER] [{name}] {text}");
         }
     }
 
@@ -373,7 +431,7 @@ internal sealed class ConnectAttemptTraceEvents(
     {
         if (tracesTcp)
         {
-            inner.ReportInfo($"[TCP] {text}");
+            Write($"[TCP] {text}");
         }
     }
 

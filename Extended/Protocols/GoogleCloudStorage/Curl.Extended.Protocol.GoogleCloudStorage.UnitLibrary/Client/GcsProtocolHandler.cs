@@ -14,6 +14,7 @@ namespace Curl.Extended.Protocol.GoogleCloudStorage.Client;
 /// unauthenticated, for public objects. A region other than <c>auto</c> is named in curl's own
 /// <c>--aws-sigv4 provider1:provider2:region:service</c> form (ADR-1191). The server is <see cref="GcsEndpoint"/>; the requests are <see cref="GcsOperations"/>.
 /// An object name or query that is not valid UTF-8 once percent-decoded ends with exit 3 before any connection (ADR-1429).
+/// So does a URL that names a port: its host is the bucket (ADR-2048).
 /// </summary>
 /// <param name="connector">Opens each connection.</param>
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
@@ -29,6 +30,11 @@ internal sealed class GcsProtocolHandler(IConnector connector, Func<string, stri
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.Url.Port >= 0)
+        {
+            return TransferResult.Failure(CurlExitCode.UrlMalformat, "A gs:// URL takes no port, its host is the bucket: name another server with STORAGE_EMULATOR_HOST");
+        }
+
         if (ObjectNameOf(context.Url) is not { } objectName)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, "The Cloud Storage object name in the URL is not valid UTF-8");

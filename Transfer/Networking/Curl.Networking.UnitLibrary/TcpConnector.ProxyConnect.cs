@@ -128,7 +128,7 @@ public sealed partial class TcpConnector
                 new ConnectTimings(started, nameResolved, null, null)).ConfigureAwait(false);
             if (result is not null)
             {
-                var ended = WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(reconnects);
+                var ended = WithTimingsWhenFailedWithout(result, new ConnectTimings(started, nameResolved, timeProvider.GetTimestamp(), null)).WithReconnectCount(RedialsThatConnected(reconnects, unansweredChallenges.Value!));
                 var (statusCode, headerCount) = lastWrittenReply.Value;
                 return WithChallengesNeverAnswered(ended, unansweredChallenges.Value!, new ConnectReply(statusCode, headerCount, replyHeadBytes.Value));
             }
@@ -143,6 +143,11 @@ public sealed partial class TcpConnector
             answersChallenge = true;
         }
     }
+
+    // curl counts a redial that connected, whatever became of its CONNECT (BL-7706). One whose answer never left did not
+    // connect, so it is not counted (BL-7644).
+    private static int RedialsThatConnected(int reconnects, IReadOnlyList<string> unanswered) =>
+        unanswered.Count > 0 ? reconnects - 1 : reconnects;
 
     // A 407 whose answer never left, connecting again having failed, ended the tunnel too, so the handle's next transfer
     // answers it (BL-7641). curl 8.24.0 still reports that 407's status, header lines and bytes, and counts the

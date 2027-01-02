@@ -42,12 +42,13 @@ public sealed class McpServerProcessStarter : IMcpServerProcessStarter
     }
 
     /// <summary>Builds the start info of the program <paramref name="command"/> names, by its full path: a bare name would be looked for in the current directory first.</summary>
-    /// <exception cref="InvalidOperationException">No <c>PATH</c> directory holds the server.</exception>
-    internal ProcessStartInfo FindStartInfo(string command, IReadOnlyList<string> arguments, bool pipesStandardError) =>
-        BuildStartInfo(
-            programs.Find(command) ?? throw new InvalidOperationException("no directory in PATH holds a program of that name"),
-            arguments,
-            pipesStandardError);
+    /// <exception cref="InvalidOperationException">No <c>PATH</c> directory holds the server, or it is a batch file and an argument is unsafe for cmd.exe.</exception>
+    internal ProcessStartInfo FindStartInfo(string command, IReadOnlyList<string> arguments, bool pipesStandardError)
+    {
+        var program = programs.Find(command) ?? throw new InvalidOperationException("no directory in PATH holds a program of that name");
+        McpBatchArgumentRefusal.RefuseUnsafeArguments(program, arguments);
+        return BuildStartInfo(program, arguments, pipesStandardError);
+    }
 
     /// <summary>Builds the start info: no shell (the streams cannot be redirected through one), input and output redirected, error only when <paramref name="pipesStandardError"/>.</summary>
     internal static ProcessStartInfo BuildStartInfo(string command, IReadOnlyList<string> arguments, bool pipesStandardError)

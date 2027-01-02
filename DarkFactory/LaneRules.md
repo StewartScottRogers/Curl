@@ -173,3 +173,5 @@ interactive only: give it `lane: no`, say why under Notes, and move it to Backlo
 - Edit `bin/`, `obj/`, `.vs/` or `data/`; hand-edit generated migration files.
 - Add a NuGet package or change a quality threshold (block and ask Stewart instead).
 - Change `RunClaude.cmd` or `hrdrClaudeNative.cmd`.
+- Build, unpack, copy or scan on this computer any file Windows Defender detects, or a variant of one, without Stewart having
+  been told which alerts will appear and having said yes; click Allow or Restore; or change Defender settings.

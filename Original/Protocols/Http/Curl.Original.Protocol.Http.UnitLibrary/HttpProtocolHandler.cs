@@ -309,6 +309,15 @@ public sealed partial class HttpProtocolHandler(
     /// </summary>
     public Action? ContinueWaitEnds { get; init; }
 
+    /// <summary>
+    /// Whether <c>-B</c> converts a request body's line endings as <c>--crlf</c> does, as curl does everywhere
+    /// but on Windows (BL-7705).
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
+    private bool ConvertsUploadLineEndings(ITransferContext context) =>
+        context.ConvertLineEndings || (context.UseAscii && ConvertsAsciiUploads);
+
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException"><paramref name="context" /> is <see langword="null" />.</exception>
     /// <exception cref="OperationCanceledException">
@@ -320,7 +329,7 @@ public sealed partial class HttpProtocolHandler(
 
         long started = context.TimeProvider.GetTimestamp();
         HttpRequestOptions options = OptionsOf(context);
-        HttpRequestFraming framing = HttpRequestFraming.Of(options, HttpRequestHeadFormatter.CustomHeadersOf(options.Headers, options), context.NoBody, context.Upload, context.ResumeFrom, context.RangeText, context.ResumeUploadFromUnknownOffset, context.ConvertLineEndings);
+        HttpRequestFraming framing = HttpRequestFraming.Of(options, HttpRequestHeadFormatter.CustomHeadersOf(options.Headers, options), context.NoBody, context.Upload, context.ResumeFrom, context.RangeText, context.ResumeUploadFromUnknownOffset, ConvertsUploadLineEndings(context));
         HttpAuthRequest authRequest = OriginAuthRequestOf(context, options, framing);
         ProxyEndpoint? forwardProxy = ForwardProxyOf(context.Url, options);
         HttpAuthRequest? proxyAuthRequest = ProxyAuthRequestOrNull(authRequest, forwardProxy, options.ProxyAuthSchemePicked);

@@ -10,7 +10,8 @@ namespace Curl.Extended.Protocol.S3.Client;
 /// <c>/</c> it lists the keys under it, otherwise it downloads the object. Where it connects and how it signs come from
 /// <see cref="S3Configuration"/> and <see cref="S3Endpoint"/>; the requests are <see cref="S3Operations"/>. What it cannot
 /// send it refuses with exit 4 before any connection (<see cref="S3RequestMethod"/>, <see cref="S3ByteRangeRefusal"/>). A key
-/// or query that is not valid UTF-8 once percent-decoded ends with exit 3 before any connection (ADR-1429).
+/// or query that is not valid UTF-8 once percent-decoded ends with exit 3 before any connection (ADR-1429), and so does
+/// a URL that names a port: its host is the bucket (ADR-2048).
 /// </summary>
 /// <param name="connector">Opens each connection.</param>
 /// <param name="environment">Gives an environment variable's value, or <see langword="null"/> when it is unset.</param>
@@ -27,6 +28,11 @@ internal sealed class S3ProtocolHandler(IConnector connector, Func<string, strin
     public async ValueTask<TransferResult> ExecuteAsync(ITransferContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.Url.Port >= 0)
+        {
+            return TransferResult.Failure(CurlExitCode.UrlMalformat, "An s3:// URL takes no port, its host is the bucket: name another server with AWS_ENDPOINT_URL");
+        }
+
         if (KeyOf(context.Url) is not { } key)
         {
             return TransferResult.Failure(CurlExitCode.UrlMalformat, "The S3 object key in the URL is not valid UTF-8");

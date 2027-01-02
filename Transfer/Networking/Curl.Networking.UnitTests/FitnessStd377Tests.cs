@@ -44,6 +44,23 @@ public sealed partial class TcpConnectorTests
     }
 
     [TestMethod]
+    [DataRow(DigestChallengeClosingWithBody, CurlExitCode.CouldntConnect)]
+    [DataRow("", CurlExitCode.RecvError)]
+    [DataRow("garbage\r\n\r\n", CurlExitCode.WeirdServerReply)]
+    public async Task ConnectAsync_RefusedAfterAClosing407_StillReportsTheRedialInReconnectCount(string secondReply, CurlExitCode expectedExit)
+    {
+        var first = new ScriptedConnection(Encoding.Latin1.GetBytes(DigestChallengeClosingWithBody));
+        var second = new ScriptedConnection(Encoding.Latin1.GetBytes(secondReply));
+        var third = new ScriptedConnection([]);
+        var (connector, _) = CreateAuthenticatingConnector(HttpAuthSchemes.Digest, first, second, third);
+
+        var result = await ConnectLoggedAsync(connector, AuthenticatingTarget);
+
+        Assert.AreEqual(expectedExit, result.ExitCode);
+        Assert.AreEqual(1, result.ReconnectCount);
+    }
+
+    [TestMethod]
     public async Task ConnectAsync_WhenNoDialIsRepeated_ReportsNoReconnects()
     {
         var connection = new ScriptedConnection(Encoding.Latin1.GetBytes(EstablishedReply));

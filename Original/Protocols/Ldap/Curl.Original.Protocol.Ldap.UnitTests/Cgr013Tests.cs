@@ -41,6 +41,45 @@ public sealed class Cgr013Tests
     }
 
     [TestMethod]
+    [DataRow("ldap://127.0.0.1:21900/dc=test", CurlExitCode.NotBuiltIn, DisplayName = "--ssl-reqd")]
+    [DataRow("ldap://127.0.0.1:21900/dc=test??bogus", CurlExitCode.UrlMalformat, DisplayName = "a refused URL")]
+    public async Task ExecuteAsync_WinLdapRefusingBeforeLdapInit_OpensNoConnectionBesideCurlsOwn(string url, CurlExitCode exitCode)
+    {
+        // Surl port entry 34: curl 8.24.0 for Windows opens one connection here (BL-7700).
+        var connector = new RecordingConnector(ConnectResult.Connected(new ScriptedConnection()));
+        var handler = new LdapProtocolHandler(connector, LdapDialect.WinLdap, new FakeLogonTokenSource(0), null);
+        var context = new TransferContext
+        {
+            Url = CurlUrl.Parse(url),
+            Output = new MemoryStream(),
+            SslLevel = TransportSecurityLevel.Required,
+        };
+
+        TransferResult result = await handler.ExecuteAsync(context);
+
+        Assert.AreEqual(exitCode, result.ExitCode);
+        Assert.HasCount(1, connector.Targets);
+    }
+
+    [TestMethod]
+    public async Task ExecuteAsync_WinLdapRefusedUrlOnCurlsOwnConnection_SendsNothing()
+    {
+        // ldaps with -u: WinLDAP binds on curl's own connection, so the refusal closes it (BL-7700).
+        var connection = new ScriptedConnection();
+
+        TransferResult result = await Handler(LdapDialect.WinLdap, connection, null).ExecuteAsync(new TransferContext
+        {
+            Url = CurlUrl.Parse("ldaps://127.0.0.1:21900/dc=test??bogus"),
+            Output = new MemoryStream(),
+            Credentials = new NetworkCredential("cn=admin", "secret"),
+        });
+
+        Assert.AreEqual(CurlExitCode.UrlMalformat, result.ExitCode);
+        Assert.IsEmpty(connection.Sent);
+        Assert.IsTrue(connection.IsDisposed);
+    }
+
+    [TestMethod]
     public async Task ExecuteAsync_WinLdapWithSslTry_BindsInPlaintextAsWinLdapDoes()
     {
         var connection = new ScriptedConnection();

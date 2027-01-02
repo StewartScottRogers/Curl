@@ -31,6 +31,8 @@ DarkFactory/SessionLanes/Handover.md, 2026-12-31: the test hung for 2 minutes in
 - Left over, read from the code and not reproduced: a datagram still arriving from the handshake can make `accept` wake the loop again just as the receive throws, losing the one failure the same way. The test now uses `QuicTestLiveChannel.BreakReceives`, which fails that receive and every later one.
 - 200 runs of each row (UDP and tunnel) passed in a row, by a temporary repeating test not committed.
 
+Stopped 2027-01-01 at the factory's close. Its work is on master and tagged v1.0.3. Next: close it when a green CI run covers it (DarkFactory/SessionLanes/Handover.md).
+
 ## Log
 
 - 2027-01-01: Created.

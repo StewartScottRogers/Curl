@@ -51,7 +51,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "  Trying 127.0.0.1:48763...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
-            "[TCP] local address 0.0.0.0 port 0...",
+            "[TCP] local address 0.0.0.0 port 0",
             "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
@@ -91,7 +91,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "  Trying [::1]:48763...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
-            "[TCP] local address :: port 0...",
+            "[TCP] local address :: port 0",
             "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
             "[HAPPY-EYEBALLS] next HAPPY_EYEBALLS timeout in 200ms",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
@@ -107,7 +107,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "  Trying 127.0.0.1:48763...",
             "[TCP] Set TCP_KEEP* on fd=4",
             "[TCP] cf_socket_open() -> 0, fd=4",
-            "[TCP] local address 0.0.0.0 port 0...",
+            "[TCP] local address 0.0.0.0 port 0",
             "[HAPPY-EYEBALLS] checked connect attempts: 2 ongoing, 0 inconclusive",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=4",
@@ -149,7 +149,7 @@ public sealed class ConnectAttemptTraceEventsTests
             "  Trying 127.0.0.1:1...",
             "[TCP] Set TCP_KEEP* on fd=3",
             "[TCP] cf_socket_open() -> 0, fd=3",
-            "[TCP] local address 0.0.0.0 port 0...",
+            "[TCP] local address 0.0.0.0 port 0",
             "[HAPPY-EYEBALLS] checked connect attempts: 1 ongoing, 0 inconclusive",
             "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
             "[HAPPY-EYEBALLS] adjust_pollset -> 0, 1 socks",
@@ -463,6 +463,65 @@ public sealed class ConnectAttemptTraceEventsTests
         Diagnostics.Act("calls", Lines(inner.Calls));
 
         var expected = new[] { "  Trying 127.0.0.1:48763..." };
+        Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
+        CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
+    public void LocalAddressLine_NamesTheEndTheAttemptConnectedFrom_InItsPlace()
+    {
+        // curl 8.24.0 -v --trace-config tcp writes "local address 127.0.0.1 port 62773" after cf_socket_open (BL-7707).
+        var inner = new CountingTransferEvents();
+        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: false, tracesTcp: true);
+
+        events.ReportInfo("  Trying 127.0.0.1:48763...");
+        events.AttemptConnected(IPv4, new IPEndPoint(IPAddress.Loopback, 62773));
+        Diagnostics.Act("calls", Lines(inner.Calls));
+
+        var expected = new[]
+        {
+            "  Trying 127.0.0.1:48763...",
+            "[TCP] cf_socket_open() -> 0, fd=3",
+            "[TCP] local address 127.0.0.1 port 62773",
+            "[TCP] adjust_pollset, !connected, POLLOUT fd=3",
+            "[TCP] connected on fd=3",
+        };
+        Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
+        CollectionAssert.AreEqual(expected, inner.Calls);
+    }
+
+    [TestMethod]
+    public void LocalAddressLine_OfAFailedBoundAttempt_NamesTheBoundEnd()
+    {
+        var inner = new CountingTransferEvents();
+        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: false, tracesTcp: true);
+
+        events.ReportInfo("  Trying 127.0.0.1:48763...");
+        events.AttemptFailing(IPv4, new IPEndPoint(IPAddress.Any, 49000));
+        Diagnostics.Act("calls", Lines(inner.Calls));
+
+        CollectionAssert.Contains(inner.Calls, "[TCP] local address 0.0.0.0 port 49000");
+    }
+
+    [TestMethod]
+    public void RaceEnded_WritesTheLinesHeldForAnAttemptThatNeverEnded_Once()
+    {
+        var inner = new CountingTransferEvents();
+        var events = new ConnectAttemptTraceEvents(inner, "127.0.0.1", tracesHappyEyeballs: false, tracesTcp: true);
+
+        events.ReportInfo("  Trying 127.0.0.1:48763...");
+        events.ReportInfo("a later line");
+        events.RaceEnded();
+        events.RaceEnded();
+        Diagnostics.Act("calls", Lines(inner.Calls));
+
+        var expected = new[]
+        {
+            "  Trying 127.0.0.1:48763...",
+            "[TCP] cf_socket_open() -> 0, fd=3",
+            "[TCP] local address 0.0.0.0 port 0",
+            "a later line",
+        };
         Diagnostics.Diff("calls", Lines(expected), Lines(inner.Calls));
         CollectionAssert.AreEqual(expected, inner.Calls);
     }

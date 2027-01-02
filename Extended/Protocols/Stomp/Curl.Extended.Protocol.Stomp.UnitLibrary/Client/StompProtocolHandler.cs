@@ -14,7 +14,7 @@ namespace Curl.Extended.Protocol.Stomp.Client;
 internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHandler, IDeclaresRequestOptions
 {
     /// <inheritdoc />
-    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile;
+    public RequestOptions UnderstoodRequestOptions => RequestOptions.Data | RequestOptions.UploadFile | RequestOptions.Header;
 
     /// <summary>The port <c>stomp://</c> connects to when the URL names none.</summary>
     internal const int DefaultPort = 61613;
@@ -45,15 +45,43 @@ internal sealed class StompProtocolHandler(IConnector connector) : IProtocolHand
             return TransferResult.Failure(CurlExitCode.UrlMalformat, StompClientMessages.NoDestination);
         }
 
-        string? field = LineBreakField(VirtualHostOf(context.Http?.Headers), context.Credentials);
-        if (field is not null)
+        if (RefusalOfConnectOrHeaders(context) is { } unsendable)
         {
-            return TransferResult.Failure(CurlExitCode.UrlMalformat, $"STOMP {field} holds a line break");
+            return unsendable;
         }
+
 
         return UrlPercentDecoding.Utf8TextOf(DestinationPath(path)) is { } destination
             ? await WholeResultTransfer.RunAsync(context, output => TransferAsync(context, destination, output)).ConfigureAwait(false)
             : TransferResult.Failure(CurlExitCode.UrlMalformat, StompClientMessages.DestinationNotUtf8);
+    }
+
+    /// <summary>Refuses, before connecting, a <c>CONNECT</c> value holding a line break (exit 3) and a <c>-H</c> no frame carries (exit 4).</summary>
+    private static TransferResult? RefusalOfConnectOrHeaders(ITransferContext context)
+    {
+        if (LineBreakField(VirtualHostOf(context.Http?.Headers), context.Credentials) is { } field)
+        {
+            return TransferResult.Failure(CurlExitCode.UrlMalformat, $"STOMP {field} holds a line break");
+        }
+
+        return SendsNothingFor(context.Http)
+            ? TransferResult.Failure(CurlExitCode.NotBuiltIn, $"{context.Url.Scheme}:// does not support -H/--header other than host: and content-type:")
+            : null;
+    }
+
+    /// <summary>
+    /// True when a user's <c>-H</c> is one no frame carries, so it would be silently ignored (ADR-2047): any but <c>host</c>,
+    /// <c>content-type</c> and the <c>Accept</c> line <c>--json</c> adds. Headers a transfer hook added are not the user's.
+    /// </summary>
+    private static bool SendsNothingFor(Curl.Protocol.Abstractions.HttpRequestOptions? http) =>
+        http is not null && http.Headers.SkipLast(http.ExtensionHeaderCount).Any(header => !IsHeaderStompReads(header));
+
+    private static bool IsHeaderStompReads(string header)
+    {
+        string name = header.Split(':', ';')[0].Trim();
+        return name.Equals("host", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("content-type", StringComparison.OrdinalIgnoreCase)
+            || header == "Accept: application/json";
     }
 
     /// <summary>
