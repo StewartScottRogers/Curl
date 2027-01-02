@@ -29,3 +29,4 @@ Found while fixing BL-7724. `HandBuiltTlsProvider.TermsOfOwnTls12Handshake` call
 ## Log
 
 - 2027-01-02: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: 2cfb9923.
