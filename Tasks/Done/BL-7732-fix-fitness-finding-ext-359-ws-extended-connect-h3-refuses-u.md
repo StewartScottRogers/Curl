@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/WebSocketExtendedConnect]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7732 — Fix fitness finding EXT-359: --ws-extended-connect h3 refuses --unix-socket
 
@@ -33,3 +33,4 @@ Commit b406fd38be, a471e0140d. Cause: `Http3RefusalOf` did not read `context.Htt
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

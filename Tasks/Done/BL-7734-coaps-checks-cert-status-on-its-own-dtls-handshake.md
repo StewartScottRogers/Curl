@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap/Curl.Extended.Protocol.Coap.UnitLibrary, Transfer/Networking/Curl.Networking.UnitLibrary/OwnTls12HandshakeTerms.cs]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7734 — coaps checks --cert-status on its own DTLS handshake
 
@@ -34,3 +34,4 @@ Commit 67b56f8ba4. Cause: `TermsOfOwnTls12Handshake` gave no judge and the DTLS 
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 8d97b91c 888c4033 4dcb4cdd.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

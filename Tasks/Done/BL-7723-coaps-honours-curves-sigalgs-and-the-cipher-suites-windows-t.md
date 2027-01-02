@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Coap, Transfer/Networking, Protocols/Abstractions/Curl.Protocol.Abstractions.UnitLibrary/OwnHandshakeTerms.cs]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7723 — coaps honours --curves, --sigalgs and the cipher suites Windows turns off
 
@@ -36,3 +36,4 @@ Found while fixing BL-7714. `OwnTls12HandshakeTerms` (ADR-2054) gives `coaps` on
 
 - 2027-01-01: Created.
 - 2027-01-02: Backlog -> Doing. Criteria at claim: ec651c45 8d4e16ce 278e267a.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

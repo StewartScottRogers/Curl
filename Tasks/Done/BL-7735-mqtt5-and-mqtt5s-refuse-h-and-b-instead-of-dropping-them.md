@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Mqtt5SchemeHandler.cs]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7735 — mqtt5 and mqtt5s refuse -H and -b instead of dropping them
 
@@ -34,3 +34,4 @@ Commit b0b492b5bf. Cause: the scheme handler declared Header and Cookie for all 
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: c2339da9 9d3735de 4dcb4cdd.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

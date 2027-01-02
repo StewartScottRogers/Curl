@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/DnsQuery/Curl.Extended.Protocol.DnsQuery.UnitTests]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7736 — Hold the DNS over QUIC late acknowledgement test to an injected clock
 
@@ -34,3 +34,4 @@ Failed once on 2027-01-01 with `ERR_IDLE_CLOSE` after 53 s, in a run where every
 
 - 2027-01-01: Created.
 - 2027-01-02: Backlog -> Doing. Criteria at claim: 91f8845c.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

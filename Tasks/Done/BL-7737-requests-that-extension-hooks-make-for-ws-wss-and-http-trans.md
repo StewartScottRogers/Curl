@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Abstractions, Extended/Features/WebSocketExtendedConnect, Extended/Features/WebSocketRepl, Hosts/Curl/Curl.Console/CurlComposition.cs, Hosts/Curl/Curl.Console.UnitTests/ExtensionConnectionHookTests.cs, Hosts/Api/Curl.Api/Composition/ExtensionHookActivation.cs, Transfer/Engine]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7737 — Requests that extension hooks make for ws, wss and http transfers go over --npipe and --vm-socket, not beside them
 
@@ -38,3 +38,4 @@ Found while fixing BL-7731. Measured with the built curl: `--npipe \\.\pipe\nosu
 
 - 2027-01-01: Created.
 - 2027-01-02: Backlog -> Doing. Criteria at claim: 0740d9dd 77059865 4dcb4cdd.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

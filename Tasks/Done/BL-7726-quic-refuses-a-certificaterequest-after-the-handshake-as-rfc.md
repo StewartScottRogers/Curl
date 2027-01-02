@@ -8,7 +8,7 @@ depends-on: []
 touches: [Wire/Quic, Security/Tls]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7726 — QUIC refuses a CertificateRequest after the handshake, as RFC 9001 section 4.4 requires
 
@@ -37,3 +37,4 @@ Found while fixing BL-7721. `QuicClientSettings.CreateOpenSslTlsSettings` offers
 
 - 2027-01-01: Created.
 - 2027-01-02: Backlog -> Doing. Criteria at claim: dd600cfa 7a9e6d71.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed

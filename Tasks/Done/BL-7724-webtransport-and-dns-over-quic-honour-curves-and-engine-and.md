@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7724 — webtransport and DNS over QUIC honour --engine and send the issuer of --cert found in --cacert
 
@@ -37,3 +37,4 @@ Found while fixing BL-7721. `QuicTlsOptions.TermsOfOwnHandshake` (ADR-2057) leav
 
 - 2027-01-01: Created.
 - 2027-01-02: Backlog -> Doing. Criteria at claim: ac7882d3 78da8fa5 278e267a.
+- 2027-01-02: Doing -> Done. CI run 53285970645 passed
