@@ -22,7 +22,8 @@ it belongs there. The host makes `CURL_MCP_ROOT` the process's current directory
 curl's relative paths resolve inside it (ADR-0575).
 
 Standard output is the protocol channel: nothing else may write to it. Every log line goes to
-standard error through `McpStandardErrorLog`.
+standard error through `McpStandardErrorLog`. `tools/call` has a time limit (`McpToolCallTimeLimit`) and a guard
+(`McpToolOffLineGuard`) that `CurlMcpHost.CreateHandlers` composes (ADR-2073).
 
 The server is hand-written (ADR-0799): the protocol core is `Curl.Mcp.Protocol.UnitLibrary`, the tool
 adapters are in `Tools/` and the host is `McpStdioHost`. This project references no package.

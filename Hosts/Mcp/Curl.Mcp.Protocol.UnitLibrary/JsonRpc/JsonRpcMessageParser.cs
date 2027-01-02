@@ -42,7 +42,15 @@ public sealed class JsonRpcMessageParser
 
         using (document)
         {
-            return ReadMessage(document.RootElement);
+            try
+            {
+                return ReadMessage(document.RootElement);
+            }
+            catch (InvalidOperationException)
+            {
+                // A string escaping a lone surrogate parses, but cannot be read or compared (BL-7719).
+                return new JsonRpcInvalidMessage(InvalidRequest, null);
+            }
         }
     }
 
@@ -56,6 +64,12 @@ public sealed class JsonRpcMessageParser
         if (!root.TryGetProperty("id", out JsonElement idElement))
         {
             return ReadCall(root, null);
+        }
+
+        if (idElement.ValueKind == JsonValueKind.String)
+        {
+            // Read now, so an id that cannot be written back is refused here and not where it is answered.
+            _ = idElement.GetString();
         }
 
         return idElement.ValueKind is JsonValueKind.String or JsonValueKind.Number

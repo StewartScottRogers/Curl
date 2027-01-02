@@ -25,7 +25,8 @@ unchanged, the extended schemes the host injects as `ExtendedProtocols`, and the
 `McpUrlParts` (an absent part is `null`), flags by `CurlUrlFlags` name, and a refused URL or part
 is an `McpToolFailure.UrlRefused` naming the `CurlUrlCode`; a URL or `scheme` part with one of the extended
 schemes the host injects is set with `NonSupportScheme` added, so it needs no flag (ADR-1181); it answers with an
-`McpParseUrlToolResult` or `McpBuildUrlToolResult`. The later tasks of `Documentation/Planning/Curl-Mcp.md` add the rest.
+`McpParseUrlToolResult` or `McpBuildUrlToolResult`. `McpToolCallTimeLimit` reads
+`CURL_MCP_CALL_TIMEOUT_SECONDS` (ADR-2073). The later tasks of `Documentation/Planning/Curl-Mcp.md` add the rest.
 
 Base class library only; this library references no package. Reference
 `Curl.Api.UnitLibrary`, and `Curl.Cli.UnitLibrary` for its option table's rows (ADR-0564);

@@ -13,6 +13,8 @@ which reads one line, and `JsonRpcResponseWriter`, which writes a response, thro
 source-generated `JsonRpcJsonContext`. The Model Context Protocol
 types and server logic live here, and [`Curl.Mcp`](../Curl.Mcp) uses them; they replaced the
 `ModelContextProtocol` and `Microsoft.Extensions.Hosting` packages (ADR-0799).
+`Tools/ToolsCallHandler` limits the time of each call and asks an `IMcpToolCallGuard`,
+`McpToolOffLineGuard`, whether the tools are off line (ADR-2073).
 
 ## Rules
 

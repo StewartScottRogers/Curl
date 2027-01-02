@@ -18,12 +18,15 @@ public sealed class McpInitializeHandler : IMcpMethodHandler
 
     private readonly IReadOnlyList<IMcpCapabilityContributor> _capabilities;
 
+    private readonly IReadOnlyList<IMcpClientListener> _clientListeners;
+
     /// <summary>Initializes a new instance of the <see cref="McpInitializeHandler" /> class.</summary>
     /// <param name="serverInfo">The server's name and version.</param>
-    /// <param name="handlers">The server's other handlers; those that are <see cref="IMcpCapabilityContributor" /> give the capabilities.</param>
+    /// <param name="handlers">The server's other handlers; those that are <see cref="IMcpCapabilityContributor" /> give the capabilities, and those that are <see cref="IMcpClientListener" /> are told the client.</param>
     public McpInitializeHandler(McpServerInfo serverInfo, IEnumerable<IMcpMethodHandler> handlers)
     {
         _serverInfo = serverInfo;
+        _clientListeners = [.. handlers.OfType<IMcpClientListener>()];
         _capabilities = [.. handlers.OfType<IMcpCapabilityContributor>().OrderBy(contributor => contributor.CapabilityName, StringComparer.Ordinal)];
     }
 
@@ -35,8 +38,27 @@ public sealed class McpInitializeHandler : IMcpMethodHandler
     {
         string clientVersion = ReadProtocolVersion(parameters);
         string version = SupportedProtocolVersions.Contains(clientVersion) ? clientVersion : SupportedProtocolVersions[^1];
+        TellClientListeners(parameters!.Value);
         return ValueTask.FromResult(WriteResult(version));
     }
+
+    private void TellClientListeners(JsonElement parameters)
+    {
+        if (!parameters.TryGetProperty("clientInfo", out JsonElement info) || info.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        string client = $"{ReadText(info, "name")} {ReadText(info, "version")}";
+        foreach (IMcpClientListener listener in _clientListeners)
+        {
+            listener.IdentifyClient(client);
+        }
+    }
+
+    // The raw JSON text, so a string no .NET string can hold (a lone surrogate) is still read.
+    private static string ReadText(JsonElement info, string name) =>
+        info.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetRawText().Trim('"') : string.Empty;
 
     private static string ReadProtocolVersion(JsonElement? parameters)
     {

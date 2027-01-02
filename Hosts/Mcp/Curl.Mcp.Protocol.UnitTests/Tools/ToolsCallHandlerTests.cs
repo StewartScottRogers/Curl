@@ -103,7 +103,7 @@ public sealed class ToolsCallHandlerTests
 
         await Assert.ThrowsExactlyAsync<OperationCanceledException>(async () => await Handler(tool).HandleAsync(Json("""{"name":"slow"}"""), cancellation.Token));
 
-        Assert.AreEqual(cancellation.Token, tool.LastCancellationToken);
+        Assert.IsTrue(tool.LastCancellationToken.IsCancellationRequested);
     }
 
     [TestMethod]

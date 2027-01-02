@@ -8,7 +8,7 @@ output, using the Model Context Protocol (MCP). Any MCP client can use it: GitHu
 Code and Visual Studio, Claude, and others.
 
 It is a thin host. The tool logic lives in [`Curl.Mcp.UnitLibrary`](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Mcp/Curl.Mcp.UnitLibrary/README.md) (base class library only);
-this project holds the Microsoft MCP SDK wiring and the packing. Design: ADR-0548 and
+this project holds the host wiring and the packing. Design: ADR-0548, ADR-0799, ADR-2073 and
 `Documentation/Planning/Curl-Mcp.md`. It sits beside the other hosts, [Curl.Console](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Curl/Curl.Console/README.md) (the `curl` executable, whose `--ai-help` text it serves as MCP resources) and [Curl.Api](https://github.com/StewartScottRogers/Curl/blob/master/Hosts/Api/Curl.Api/README.md). Terms are those of the [Glossary](https://github.com/StewartScottRogers/Curl/blob/master/Documentation/Wiki/Glossary.md).
 
 ## Run it
@@ -47,6 +47,7 @@ The `--ai-help` Markdown, so an agent can look up any option:
 | `CURL_MCP_ROOT` | yes, to touch any file | Every file curl reads or writes must lie inside this directory. An absolute path of an existing folder on a disk; the server stops at start-up, naming the variable, if it is set to anything else, a Windows device path such as `\\.\pipe\` included. |
 | `CURL_MCP_SOCKETS` | no | The named pipes and Unix sockets the `curl` tool may connect through with `--npipe`, `--unix-socket` and `--abstract-unix-socket`, separated as `PATH` is (`;` on Windows, `:` elsewhere). An entry matches a name equal to it, letter for letter; an entry ending in `*` matches every name it starts. Unset, every pipe and socket is refused. See ADR-1627. |
 | `CURL_MCP_MAX_RESPONSE_BYTES` | no | The most bytes of output a tool returns; 1048576 when unset. A positive whole number; anything else stops the server at start-up. |
+| `CURL_MCP_CALL_TIMEOUT_SECONDS` | no | The most seconds one tool call may take; 300 when unset. A whole number from 1 to 86400; anything else stops the server at start-up. |
 
 ## File access is confined
 
@@ -70,6 +71,38 @@ local service - the Docker engine's `\\.\pipe\docker_engine` or `/var/run/docker
 `CURL_MCP_SOCKETS=\\.\pipe\my-app-*` lets it use every pipe whose name starts so.
 
 When a tool's output exceeds `CURL_MCP_MAX_RESPONSE_BYTES` it is cut and the result says so.
+
+## When something goes wrong
+
+The server answers a fault instead of disturbing the client (ADR-2073).
+
+- Each tool call may take 300 seconds, or `CURL_MCP_CALL_TIMEOUT_SECONDS`. A call that runs longer is answered with a
+  tool error and abandoned; a `curl` tool run cannot be stopped from outside and may go on in the background.
+- A tool that crashes answers a tool error. A message that is not valid JSON-RPC is dropped or answered with an error,
+  and the server keeps serving.
+- After three tool calls that crashed or ran past the limit, every tool call answers that the tools are off line. Delete
+  `curl-mcp-failures` from the `darkfactory` folder below to try again; a new server or client version does the same.
+
+### Turn it off
+
+Create the empty file `%LOCALAPPDATA%\darkfactory\tools-off` (without `LOCALAPPDATA`,
+`~/.local/share/darkfactory/tools-off`) to turn off all darkfactory tools, this one included; delete it to turn them on
+again. No restart is needed. To turn off only this server, remove its entry from the client's MCP configuration.
+
+### Go back one release
+
+Put the version before the one you run into the client's configuration, for example `"args":
+["Surly.Curl.Mcp@1.0.4", "--yes"]`. For an installed tool the one command is
+`dotnet tool update -g Surly.Curl.Mcp --version 1.0.4 --allow-downgrade`.
+
+## Tested on
+
+| Host | Release | What was checked |
+| --- | --- | --- |
+| Claude Code | 2.1.358, on Windows | `claude mcp list` starts the server and reports it connected. |
+
+No other host release has been tried: not the two Claude Code releases before this one, and not VS Code or Visual Studio.
+The tool calls themselves are tested by this repository's tests, not through a host.
 
 ## Set it up in an editor
 

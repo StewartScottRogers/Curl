@@ -86,6 +86,9 @@ internal sealed class McpStdioClient : IAsyncDisposable
     private static McpStdioClient Start(ProcessStartInfo startInfo, string root)
     {
         startInfo.Environment[McpConfinementRoot.VariableName] = root;
+
+        // The server reads the darkfactory tools-off switch here, so a test never meets the computer's own.
+        startInfo.Environment["LOCALAPPDATA"] = Path.Combine(root, "local-app-data");
         Process process = Process.Start(startInfo) ?? throw new InvalidOperationException("Curl.Mcp did not start.");
         McpStdioClient client = new(process);
         process.ErrorDataReceived += (_, line) => client.AppendStandardError(line.Data);

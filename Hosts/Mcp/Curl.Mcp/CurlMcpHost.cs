@@ -62,13 +62,19 @@ internal static class CurlMcpHost
     /// </summary>
     /// <param name="root">The folder every file the <c>curl</c> tool touches must lie in.</param>
     /// <param name="cap">The most bytes a tool returns.</param>
-    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>, which turns Curl's extensions off at <c>0</c>.</param>
+    /// <param name="readEnvironmentVariable">Reads <c>CURL_EXTENSIONS</c>, which turns Curl's extensions off at <c>0</c>, <c>CURL_MCP_CALL_TIMEOUT_SECONDS</c>, and where the <see cref="McpToolOffLineGuard" />'s folder is.</param>
     /// <param name="logFailure">Receives one line for each exception a tool throws.</param>
     /// <returns>The five handlers.</returns>
     internal static IEnumerable<IMcpMethodHandler> CreateHandlers(McpConfinementRoot root, McpResponseCap cap, Func<string, string?> readEnvironmentVariable, Action<string> logFailure)
     {
         McpServerRegistry registry = CreateRegistry(root, cap, readEnvironmentVariable, ExtendedProtocolHandlers.Create);
-        return [new ToolsListHandler(registry), new ToolsCallHandler(registry, logFailure), new ResourcesListHandler(registry), new ResourcesReadHandler(registry), new LoggingSetLevelMcpHandler()];
+        ToolsCallHandler toolsCall = new(
+            registry,
+            logFailure,
+            McpToolCallTimeLimit.FromEnvironment(readEnvironmentVariable),
+            TimeProvider.System,
+            new McpToolOffLineGuard(McpToolOffLineGuard.FolderFromEnvironment(readEnvironmentVariable), ServerInfo.Version, logFailure));
+        return [new ToolsListHandler(registry), toolsCall, new ResourcesListHandler(registry), new ResourcesReadHandler(registry), new LoggingSetLevelMcpHandler()];
     }
 
     /// <summary>
