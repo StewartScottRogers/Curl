@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport, Extended/Protocols/DnsQuery, Extended/Protocols/Syslog]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7722 — webtransport, dns and syslog refuse -u instead of dropping it
 
@@ -35,3 +35,4 @@ Commit 7061791135, ADR-2058. `dns` dropped `-u` and `--oauth2-bearer`; both are 
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: b4f999b6 b33bb5f4.
+- 2027-01-01: Doing -> Done. CI run 53235487176 passed

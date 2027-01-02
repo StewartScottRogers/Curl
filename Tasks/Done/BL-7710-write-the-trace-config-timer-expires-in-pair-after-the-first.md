@@ -8,7 +8,7 @@ depends-on: []
 touches: [Transfer/Networking]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7710 — Write the --trace-config timer expires-in pair after the first pollset round, as curl 8.24.0 does
 
@@ -34,3 +34,4 @@ Writing the round as the socket opens, the first suggestion, put it before the D
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 830279a3.
+- 2027-01-01: Doing -> Done. CI run 53235487176 passed

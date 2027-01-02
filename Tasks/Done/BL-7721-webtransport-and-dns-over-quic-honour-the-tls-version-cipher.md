@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport, Extended/Protocols/DnsQuery]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7721 — webtransport and DNS over QUIC honour the TLS version, cipher and --cert options
 
@@ -41,3 +41,4 @@ Reproduced first: all three options ended 7 against a closed port. The built cur
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 99314ba9 50763fc6 c14f6fdb 278e267a.
+- 2027-01-01: Doing -> Done. CI run 53235487176 passed
