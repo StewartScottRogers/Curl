@@ -11,7 +11,7 @@ namespace Curl.Extended.Protocol.WebTransport.Session;
 /// Dials the QUIC connection a WebTransport session runs on (ADR-1089): ALPN <c>h3</c> and a non-zero
 /// <c>max_datagram_frame_size</c> (draft-ietf-webtrans-http3-16 section 3.1, RFC 9221 section 3), with
 /// curl's other transport parameters. The handshake keeps to the transfer's TLS options: their cipher suites, their client
-/// certificate, and no handshake at all when they rule TLS 1.3 out (ADR-2057).
+/// certificate, the stapled OCSP response <c>--cert-status</c> requires (ADR-2061), and no handshake at all when they rule TLS 1.3 out (ADR-2057).
 /// </summary>
 /// <param name="connector">Opens the UDP channel, resolving the host as curl does.</param>
 /// <param name="tlsProvider">Judges the server's certificate chain and says what the TLS options leave the handshake.</param>
@@ -153,7 +153,7 @@ internal sealed class WebTransportQuicDialer(IDatagramConnector connector, ITlsP
 
         channel.ConnectToServer();
         TlsProviderCertificateVerifier verifier = new(tlsProvider, request.Host);
-        QuicHandshakeUnderTerms handshake = new(terms);
+        QuicHandshakeUnderTerms handshake = new(terms, request.Host);
         QuicClientConnectionState state = new(handshake.SettingsFrom(CreateQuicSettings(request.Host)), SystemTlsRandomSource.Instance, verifier, timeProvider);
         Exception refusal;
         try

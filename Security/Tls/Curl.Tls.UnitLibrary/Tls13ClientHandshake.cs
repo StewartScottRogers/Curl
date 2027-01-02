@@ -158,6 +158,9 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// </summary>
     public OcspStapleOutcome? CertificateStatus { get; private set; }
 
+    /// <summary>Gets the DER OCSP response the server stapled to its certificate, or <see langword="null" />.</summary>
+    public byte[]? OcspResponse { get; private set; }
+
     /// <summary>Gets a value indicating whether the server sent a CertificateRequest, during the handshake or after it.</summary>
     public bool ClientCertificateRequested => requestedSchemes is not null;
 
@@ -960,6 +963,8 @@ public sealed class Tls13ClientHandshake : IDisposable
     /// <summary>Hands the chain to the verifier, then with <c>--cert-status</c> checks the response stapled to the leaf.</summary>
     private TlsAlertDescription? VerifyServerCertificates(byte[]? ocspResponse)
     {
+        OcspResponse = ocspResponse;
+
         // RFC 9849 section 6.1.6: after a rejection the server is authenticated as the public name.
         string? name = ech is { Rejected: true } ? ech.Config.PublicName : settings.ServerName;
         ServerCertificateVerdict verdict = verifier.Verify(new ServerCertificateChain(ServerCertificates, name, ocspResponse)

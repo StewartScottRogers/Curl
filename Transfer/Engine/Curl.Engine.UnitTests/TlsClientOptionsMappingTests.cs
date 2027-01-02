@@ -419,18 +419,18 @@ public sealed class TlsClientOptionsMappingTests
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
-    public void FromCommandLine_CertStatusOnOpenSslBuild_SetsRequireCertificateStatusOnly()
+    public void FromCommandLine_CertStatusOnOpenSslBuild_RequiresTheStatusAndNothingElse()
     {
-        Assert.AreEqual(Expect(new TlsClientOptions(RequireCertificateStatus: true)), Map("--cert-status", Url));
+        Assert.AreEqual(Expect(new TlsClientOptions(RequireCertificateStatus: true) { RequiresCertificateStatusOfOwnQuicHandshake = true }), Map("--cert-status", Url));
     }
 
     // curl 8.22.0's Schannel build ignores --cert-status: a server stapling no OCSP response
-    // answers exit 0 with its body (measured, ADR-0795).
+    // answers exit 0 with its body (measured, ADR-0795). A handler's own QUIC handshake still checks it (ADR-2061).
     [TestMethod]
     [OSCondition(OperatingSystems.Windows)]
-    public void FromCommandLine_CertStatusOnSchannelBuild_IsIgnored()
+    public void FromCommandLine_CertStatusOnSchannelBuild_IsIgnoredOverTcp()
     {
-        Assert.AreEqual(Expect(new TlsClientOptions()), Map("--cert-status", Url));
+        Assert.AreEqual(Expect(new TlsClientOptions { RequiresCertificateStatusOfOwnQuicHandshake = true }), Map("--cert-status", Url));
     }
 
     // --http3 falling back to TCP is curl's LibreSSL build, the only one on Windows with --http3, so blocked UDP does not turn
@@ -441,7 +441,7 @@ public sealed class TlsClientOptionsMappingTests
     [DataRow("--http3-only")]
     public void FromCommandLine_CertStatusUnderHttp3OnSchannelBuild_RequiresTheStatusOverTcp(string httpVersionOption)
     {
-        Assert.AreEqual(Expect(new TlsClientOptions(RequireCertificateStatus: true)), Map(httpVersionOption, "--cert-status", Url));
+        Assert.AreEqual(Expect(new TlsClientOptions(RequireCertificateStatus: true) { RequiresCertificateStatusOfOwnQuicHandshake = true }), Map(httpVersionOption, "--cert-status", Url));
     }
 
     [TestMethod]
@@ -489,6 +489,16 @@ public sealed class TlsClientOptionsMappingTests
 
         Diagnostics.Act("QUIC settings", overQuic);
         Assert.AreEqual(overTcp with { RequireCertificateStatus = verifyStatus }, overQuic);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Of_VerifyStatus_ReachesAHandlersOwnQuicHandshakeInBothBuilds_Adr2061(bool verifyStatus)
+    {
+        TlsClientOptions mapped = TlsClientOptionsMapping.Of(new EasyTlsOptions { VerifyStatus = verifyStatus }, useAlpn: true, sslSessionsFile: null, HttpVersion.Http11);
+
+        Assert.AreEqual(verifyStatus, mapped.RequiresCertificateStatusOfOwnQuicHandshake);
     }
 
     // CURL_CA_BUNDLE and its like on Windows, read over QUIC alone (measured with curl 8.24.0, ADR-1896).
