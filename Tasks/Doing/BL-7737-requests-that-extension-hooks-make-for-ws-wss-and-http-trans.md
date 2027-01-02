@@ -31,3 +31,4 @@ Found while fixing BL-7731. Measured with the built curl: `--npipe \\.\pipe\nosu
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: 0740d9dd 77059865 4dcb4cdd.
