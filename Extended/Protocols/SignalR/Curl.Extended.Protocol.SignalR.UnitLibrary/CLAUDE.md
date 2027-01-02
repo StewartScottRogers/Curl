@@ -10,7 +10,7 @@ The SignalR client extension (ADR-0999, ADR-1032). Namespace `Curl.Extended.Prot
   `NegotiateResponse`; `SignalRUrls` builds the negotiate URL and the WebSocket URL with its `id`.
 - `Json/`: `JsonFieldReading` and `JsonObjectFields` read JSON with `Utf8JsonReader`, keeping each value's text.
 - `Transport/`: the client flow over `IConnection` (ADR-1038). `FurtherRequestFields` signs every request after the first anew (ADR-1888). `SignalRNegotiator` posts the negotiate request,
-  follows one redirect and gives a `NegotiatedWebSocketEndpoint`; `SignalRWebSocketUpgrade` sends RFC 6455's client
+  follows one redirect, unless `--proto-redir` (exit 1) or `--ssl-reqd` (exit 64, ADR-1752) excludes where it leads (EXT-360), and gives a `NegotiatedWebSocketEndpoint`; `SignalRWebSocketUpgrade` sends RFC 6455's client
   handshake and checks the `101`; `SignalRWebSocketSession` sends records as masked text frames and reads them back,
   answering Ping and Close, writes under a semaphore. `HttpRequestWriter`, `HttpResponseReader` and `BufferedConnectionReader` are its own
   HTTP/1.1 (Content-Length, chunked, read to close); every failure is a `SignalRTransportException`.
