@@ -803,7 +803,8 @@ internal static class CurlComposition
     private static ExtensionTlsTrust TlsTrustOf(CommandLineOptions options) =>
         new(
             options.Insecure, options.CaCertificateFile, options.CaCertificateDirectory, options.SkipRevocationCheck, options.PinnedPublicKey,
-            options.ProxyInsecure, options.ProxyCaCertificateFile, options.ProxyCaCertificateDirectory, options.ProxyPinnedPublicKey);
+            options.ProxyInsecure, options.ProxyCaCertificateFile, options.ProxyCaCertificateDirectory, options.ProxyPinnedPublicKey,
+            options.RevocationCheckBestEffort, options.RequireCertificateStatus, options.CertificateRevocationListFile, options.ProxyCertificateRevocationListFile);
 
     private static ExtensionClientCertificates ClientCertificatesOf(CommandLineOptions options) =>
         new(
