@@ -27,7 +27,7 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Notes
 
-Cause: `Http3RefusalOf` did not read `context.Http.OverUnixSocket`. Now exit 96 as `--http3-only` (ADR-1812, amended). Test in `ExtendedConnectTransferHookTests`. Built curl: the repro is exit 96 and a UDP logger gets nothing.
+Commit b406fd38be, a471e0140d. Cause: `Http3RefusalOf` did not read `context.Http.OverUnixSocket`. Now exit 96 as `--http3-only` (ADR-1812, amended). Test in `ExtendedConnectTransferHookTests`. Built curl: the repro is exit 96 and a UDP logger gets nothing.
 
 ## Log
 

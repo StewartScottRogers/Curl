@@ -27,7 +27,7 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Notes
 
-Cause: `webtransport` was missing from `ProxySelector.HttpsProxySchemes` (ADR-1297, amended). Test: `ProxySelectorHttpsExtensionSchemeTests` row `webtransport`. Built curl: with HTTPS_PROXY=http://127.0.0.1:9 the repro is exit 7 and a UDP listener gets no datagram; with --noproxy '*' datagrams reach the listener directly (checked against a silent listener, not a WebTransport server).
+Commit 064b56a8dc. Cause: `webtransport` was missing from `ProxySelector.HttpsProxySchemes` (ADR-1297, amended). Test: `ProxySelectorHttpsExtensionSchemeTests` row `webtransport`. Built curl: with HTTPS_PROXY=http://127.0.0.1:9 the repro is exit 7 and a UDP listener gets no datagram; with --noproxy '*' datagrams reach the listener directly (checked against a silent listener, not a WebTransport server).
 
 ## Log
 

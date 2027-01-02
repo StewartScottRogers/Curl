@@ -28,7 +28,7 @@ Found while fixing BL-7727 (ADR-2061). Read from the code, not measured: the Coa
 
 ## Notes
 
-Cause: `TermsOfOwnTls12Handshake` gave no judge and the DTLS client asked for no `status_request`. Both done (ADR-2063); the option property is renamed `RequiresCertificateStatusOfOwnHandshake`. Tests: `DtlsClientHandshakeTests` (no staple is exit 91 with no application data; a good one completes; unasked one fails), `OwnTls12HandshakeTermsTests`, `QuicTlsOptionsTests`. Verified against the in-memory DTLS server only; no real CoAPS server with stapling was measured.
+Commit 67b56f8ba4. Cause: `TermsOfOwnTls12Handshake` gave no judge and the DTLS client asked for no `status_request`. Both done (ADR-2063); the option property is renamed `RequiresCertificateStatusOfOwnHandshake`. Tests: `DtlsClientHandshakeTests` (no staple is exit 91 with no application data; a good one completes; unasked one fails), `OwnTls12HandshakeTermsTests`, `QuicTlsOptionsTests`. Verified against the in-memory DTLS server only; no real CoAPS server with stapling was measured.
 
 ## Log
 
