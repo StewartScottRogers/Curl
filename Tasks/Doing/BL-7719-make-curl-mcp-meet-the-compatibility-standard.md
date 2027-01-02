@@ -32,3 +32,4 @@ Standards/Compatibility.md in the ohreallymedia repository (commit 4c9629c), app
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-02: Backlog -> Doing. Criteria at claim: 677a8935 0bf7251f.
