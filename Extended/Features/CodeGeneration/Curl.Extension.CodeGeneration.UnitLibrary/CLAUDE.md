@@ -11,6 +11,7 @@ shared layers it brings.
   transfer runs unchanged.
 - `GeneratedRequest` reads the method, URL, fields, body and redirect settings from a transfer.
 - `LeftOutSettings` names what the code does not reproduce (ADR-2008); a new request setting is written or named there.
+- Code that sends a `Cookie` field never follows a redirect and says so, because neither client keeps the field from another host (ADR-2059).
 - `CSharpProgram` and `PowerShellScript` write the two files; `CodeFile` pairs a path with its writer.
 
 Tested against the HttpClient and Invoke-RestMethod documentation, not against curl. Held to the four quality
