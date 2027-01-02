@@ -76,6 +76,11 @@ internal static class PowerShellScript
             text.Append("# Left out: ").Append(omission).Append('\n');
         }
 
+        if (WithholdsRedirects(request))
+        {
+            text.Append("# Left out: ").Append(GeneratedRequest.CookieRedirectOmission).Append('\n');
+        }
+
         text.Append("Invoke-RestMethod -Uri ").Append(Literal(request.Url));
         text.Append(WebRequestMethods.TryGetValue(request.Method, out var name) ? " -Method " + name : " -CustomMethod " + Literal(request.Method));
         AppendHeaders(text, request);
@@ -84,8 +89,10 @@ internal static class PowerShellScript
             .Append(" -SkipHeaderValidation -SkipHttpErrorCheck\n");
     }
 
+    private static bool WithholdsRedirects(GeneratedRequest request) => request.FollowsAnyRedirect && request.CarriesCookie;
+
     private static int MaximumRedirection(GeneratedRequest request) =>
-        !request.FollowRedirects ? 0 : request.MaxRedirects < 0 ? int.MaxValue : request.MaxRedirects;
+        !request.FollowRedirects || request.CarriesCookie ? 0 : request.MaxRedirects < 0 ? int.MaxValue : request.MaxRedirects;
 
     private static void AppendHeaders(StringBuilder text, GeneratedRequest request)
     {

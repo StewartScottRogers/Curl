@@ -55,6 +55,19 @@ internal sealed record GeneratedRequest(
     internal const string TimeConditionCheckOmission =
         "curl also drops a response body whose Last-Modified does not meet -z; this code writes every body.";
 
+    /// <summary>
+    /// What a command line that follows redirects with a cookie leaves out: curl keeps the cookie from any other scheme, host
+    /// or port, while <c>HttpClient</c> and <c>Invoke-RestMethod</c> send it wherever a redirect leads (EXT-356, ADR-2059).
+    /// </summary>
+    internal const string CookieRedirectOmission =
+        "curl follows redirects (-L) and sends the cookie to no other host; this code would send it there, so it follows no redirect.";
+
+    /// <summary>Gets a value indicating whether curl follows this request's redirects: <c>-L</c> without <c>--max-redirs 0</c>.</summary>
+    internal bool FollowsAnyRedirect => FollowRedirects && MaxRedirects != 0;
+
+    /// <summary>Gets a value indicating whether the request has a <c>Cookie</c> field, from <c>-b</c> or <c>-H</c>.</summary>
+    internal bool CarriesCookie => Headers.Any(header => header.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Gets why the code must send nothing at all, or <see langword="null" /> when it can send this request.</summary>
     internal string? Refusal { get; init; }
 

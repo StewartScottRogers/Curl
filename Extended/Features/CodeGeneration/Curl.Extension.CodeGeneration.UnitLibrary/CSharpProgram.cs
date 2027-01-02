@@ -42,7 +42,7 @@ internal static class CSharpProgram
             return text.Append("throw new NotSupportedException(").Append(Literal(refusal)).Append(");\n").ToString();
         }
 
-        AppendHandler(text, requests[0]);
+        AppendHandler(text, requests);
         text.Append("using var client = new HttpClient(handler);\n")
             .Append("using var output = Console.OpenStandardOutput();\n");
         foreach (var request in requests)
@@ -53,17 +53,28 @@ internal static class CSharpProgram
         return text.ToString();
     }
 
-    private static void AppendHandler(StringBuilder text, GeneratedRequest first)
+    // The requests share one handler, so a cookie on any of them keeps it from following redirects (ADR-2059).
+    private static void AppendHandler(StringBuilder text, IReadOnlyList<GeneratedRequest> requests)
     {
-        var follows = first.FollowRedirects && first.MaxRedirects != 0;
-        text.Append("using var handler = new HttpClientHandler\n{\n")
-            .Append("    AllowAutoRedirect = ").Append(follows ? "true" : "false").Append(",\n");
+        var first = requests[0];
+        var sendsCookie = requests.Any(request => request.CarriesCookie);
+        if (first.FollowsAnyRedirect && sendsCookie)
+        {
+            text.Append("// Left out: ").Append(GeneratedRequest.CookieRedirectOmission).Append('\n');
+        }
+
+        text.Append("using var handler = new HttpClientHandler\n{\n");
+        AppendRedirectSettings(text, first, follows: first.FollowsAnyRedirect && !sendsCookie);
+        text.Append("    AutomaticDecompression = DecompressionMethods.").Append(first.Compressed ? "All" : "None").Append(",\n};\n");
+    }
+
+    private static void AppendRedirectSettings(StringBuilder text, GeneratedRequest first, bool follows)
+    {
+        text.Append("    AllowAutoRedirect = ").Append(follows ? "true" : "false").Append(",\n");
         if (follows && first.MaxRedirects > 0)
         {
             text.Append("    MaxAutomaticRedirections = ").Append(first.MaxRedirects.ToString(CultureInfo.InvariantCulture)).Append(",\n");
         }
-
-        text.Append("    AutomaticDecompression = DecompressionMethods.").Append(first.Compressed ? "All" : "None").Append(",\n};\n");
     }
 
     /// <summary>Gives <paramref name="value" /> as a C# string literal.</summary>
