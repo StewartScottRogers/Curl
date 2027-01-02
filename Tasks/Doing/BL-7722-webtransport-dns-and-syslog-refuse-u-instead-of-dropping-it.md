@@ -30,3 +30,4 @@ Found while fixing BL-7717 (EXT-351), the same fault in `coap` (ADR-2056). No so
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: b4f999b6 b33bb5f4.
