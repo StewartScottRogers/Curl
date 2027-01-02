@@ -21,6 +21,7 @@ public sealed class ProxySelectorHttpsExtensionSchemeTests
     [DataRow("grpcs")]
     [DataRow("socketios")]
     [DataRow("signalrs")]
+    [DataRow("webtransport")]
     public void TryFindProxyVariable_HttpsCarriedScheme_ReadsVariablesInOrder(string scheme)
     {
         string[] all = [scheme + "_proxy", (scheme + "_proxy").ToUpperInvariant(), "https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY"];
