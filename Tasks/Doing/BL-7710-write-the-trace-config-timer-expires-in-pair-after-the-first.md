@@ -29,3 +29,4 @@ Second half of STD-564 in BL-7707. Measured on curl 8.24.0 for Windows: the pair
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 830279a3.
