@@ -22,10 +22,12 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 
 ## Acceptance criteria
 
-- [ ] A focused unit test fails without the fix and passes with it.
-- [ ] The finding's acceptance check in the report is met.
+- [x] A focused unit test fails without the fix and passes with it.
+- [x] The finding's acceptance check in the report is met.
 
 ## Notes
+
+Cause: `webtransport` was missing from `ProxySelector.HttpsProxySchemes` (ADR-1297, amended). Test: `ProxySelectorHttpsExtensionSchemeTests` row `webtransport`. Built curl: with HTTPS_PROXY=http://127.0.0.1:9 the repro is exit 7 and a UDP listener gets no datagram; with --noproxy '*' datagrams reach the listener directly (checked against a silent listener, not a WebTransport server).
 
 ## Log
 
