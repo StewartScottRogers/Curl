@@ -1,20 +1,20 @@
 ---
-id: BL-7730
-title: Fix fitness finding EXT-357: --cache-dir answers only requests whose --require-sct, --mldsa-verify and --dane checks the stored answer passed
+id: BL-7727
+title: Fix fitness finding EXT-354: webtransport honours --cert-status
 priority: High
 assignee: Claude
 pipeline: direct
 depends-on: []
-touches: [Extended/Features/HttpCache]
+touches: [Extended/Protocols/WebTransport]
 requirement: none
 created: 2027-01-01
 completed:
 ---
-# BL-7730 — Fix fitness finding EXT-357: --cache-dir answers only requests whose --require-sct, --mldsa-verify and --dane checks the stored answer passed
+# BL-7727 — Fix fitness finding EXT-354: webtransport honours --cert-status
 
 ## Goal
 
-A cache hit never skips a certificate check the request asks for.
+webtransport exits 91 and sends no data when --cert-status is given and the server staples no good OCSP response.
 
 ## Context
 
@@ -30,3 +30,4 @@ Surly DockerServerTests/reports/Curl-Fitness-Review-2027-01-01T1739.md (commit f
 ## Log
 
 - 2027-01-01: Created.
+- 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
