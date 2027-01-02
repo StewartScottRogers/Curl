@@ -126,8 +126,7 @@ public sealed class QuicDialer
         };
     }
 
-    // The system's openssl.cnf sets one for every context, a QUIC one too (ADR-1879).
-    private int SecurityLevel => _matchesSchannelBuild ? 0 : OpenSslSecurityLevel.OfSystem(_options);
+    private int SecurityLevel => QuicTlsOptions.SecurityLevel(_options, _matchesSchannelBuild);
 
     /// <summary>Gets the hashed directory trusted beside <c>--cacert</c>, or <see langword="null" /> on the Windows build, which has none (ADR-1866).</summary>
     internal string? DefaultCaCertificateDirectory => _verification.DefaultCaCertificateDirectory;
@@ -292,9 +291,9 @@ public sealed class QuicDialer
             request.Target.Events.ReportInfo($"  Trying {endPoint}...");
         }
 
-        if (CeilingExcludesTls13)
+        if (QuicTlsOptions.ExcludesTls13(_options))
         {
-            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, "QUIC needs TLS 1.3, which the TLS version ceiling excludes.") { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
+            var noVersion = new QuicHandshakeFailure(CurlExitCode.SslConnectError, QuicTlsOptions.VersionRuledOut) { EndsWithFailedToConnect = true, ClosingWords = WordsOf(CurlExitCode.CouldntConnect) };
             return Failed(request, endPoint, noVersion);
         }
 
@@ -516,7 +515,7 @@ public sealed class QuicDialer
     private (Tls13ClientSettings? Tls, X509Certificate2? ClientCertificate, MultiplexedConnectResult? Failure) PrepareTlsSettings(QuicDialRequest request, IPEndPoint endPoint)
     {
         var targetHost = request.Target.Host;
-        var (suites, cipherFailure) = SelectCipherSuites();
+        var (suites, cipherFailure) = QuicTlsOptions.SelectCipherSuites(_options);
         if (cipherFailure is not null)
         {
             return (null, null, Failed(request, endPoint, RefusedCipherSetting(cipherFailure)));
@@ -530,19 +529,15 @@ public sealed class QuicDialer
             return (null, null, CurvesRefusal(request, endPoint, curvesFailure));
         }
 
-        var (certificate, certificateFailure) = ClientCertificateLoader.LoadAsOpenSslBuild(
-            _options,
-            SecurityLevel,
-            _matchesSchannelBuild ? ClientCertificateLibrary.LibreSsl : ClientCertificateLibrary.OpenSsl);
+        var (certificate, certificateFailure) = QuicTlsOptions.LoadClientCertificate(_options, _matchesSchannelBuild);
         if (certificateFailure is not null)
         {
             return (null, null, Failed(request, endPoint, new QuicHandshakeFailure(certificateFailure.ExitCode, certificateFailure.ErrorMessage!) { EndsWithFailedToConnect = true }));
         }
 
-
         var tls = groups! with
         {
-            CipherSuites = suites ?? profile.CipherSuites,
+            CipherSuites = suites,
             ClientCertificate = HandBuiltTlsProvider.ToTlsClientCertificate(certificate),
         };
         return (AskingForTheStatus(tls), certificate, null);
@@ -602,27 +597,6 @@ public sealed class QuicDialer
                 KeyShareGroups = applied.KeyShareGroups,
                 SignatureAlgorithms = _options.SystemPolicy.SignatureAlgorithms is null ? profile.SignatureAlgorithms : applied.SignatureAlgorithms,
             }, null);
-    }
-
-    // QUIC carries TLS 1.3 only, so a --tls-max (or --tlsv1.0/1.1/1.2 ceiling) below it leaves no
-    // version to offer: curl 8.23.0's --http3-only ends in exit 35 "SSL connect error" (BL-6572, STD-385).
-    private bool CeilingExcludesTls13 => _options.MaximumVersion is TlsVersion.Tls10 or TlsVersion.Tls11 or TlsVersion.Tls12;
-
-    // --ciphers and --tls13-ciphers as the OpenSSL build reads them (ADR-0011), cut to the
-    // TLS 1.3 suites QUIC protects packets with; a list leaving none is exit 59 with
-    // HandBuiltTlsProvider's message.
-    private (IReadOnlyList<ushort>? Suites, string? FailureMessage) SelectCipherSuites()
-    {
-        var (suites, failureMessage) = OpenSslCipherSuites.Select(_options.Ciphers, _options.Tls13Ciphers, _options.SystemPolicy);
-        if (suites is null)
-        {
-            return (null, failureMessage);
-        }
-
-        ushort[] offered = [.. suites.Select(suite => (ushort)suite).Where(QuicPacketProtection.CanProtect)];
-        return offered.Length == 0
-            ? (null, OpenSslCipherSuites.Unapplied(_options.Ciphers, _options.Tls13Ciphers))
-            : (offered, null);
     }
 
     // The verifier over the --cacert or system anchors and the --crlfile lists, and the --cert certificate with the

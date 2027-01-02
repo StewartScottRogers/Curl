@@ -54,7 +54,7 @@ none, in both providers (`SslStreamTlsProvider.ToCertificateSelection`, and the 
 `AutomaticClientCertificateChoice` as `Curl.Tls`'s `TlsClientCertificateChooser`, BL-6423, BL-6614,
 ADR-1605); `HandBuiltTlsProviderTests.CertificateStatus` drives it against `Fakes/Tls13Server`,
 a copy of `Curl.Tls.UnitTests`' in-memory TLS 1.3 server and OCSP response builder. Both
-implement `ITlsProviderWithWarnings`. Both answer `TermsOfOwnTls12Handshake`, for a handler that runs a TLS 1.2 or DTLS 1.2
+implement `ITlsProviderWithWarnings`. Both answer `TermsOfOwnQuicHandshake`, for a handler that runs a QUIC handshake itself (`webtransport`, `--dns-transport quic`), through `QuicTlsOptions`, which also reads the version, cipher and `--cert` options for `QuicDialer` (ADR-2057), and `TermsOfOwnTls12Handshake`, for a handler that runs a TLS 1.2 or DTLS 1.2
 handshake itself (`coaps`), through `OwnTls12HandshakeTerms`: the suites `--ciphers` leaves and the `--cert` certificate to sign with,
 or the refusal of a version range without TLS 1.2 (ADR-2054). `HandBuiltTlsProvider` runs `TlsClientConnection` (one
 ClientHello offering TLS 1.3 and TLS 1.2, TLS 1.2 the default minimum, ADR-0205) for a range

@@ -10,11 +10,11 @@ namespace Curl.Extended.Protocol.Coap.Dtls.Handshake;
 /// </summary>
 internal sealed class DtlsClientAuthentication
 {
-    private readonly ITls12ClientCertificate? certificate;
+    private readonly IOwnHandshakeClientCertificate? certificate;
 
     private readonly ushort signatureScheme;
 
-    private DtlsClientAuthentication(ITls12ClientCertificate? certificate, ushort signatureScheme)
+    private DtlsClientAuthentication(IOwnHandshakeClientCertificate? certificate, ushort signatureScheme)
     {
         this.certificate = certificate;
         this.signatureScheme = signatureScheme;
@@ -28,7 +28,7 @@ internal sealed class DtlsClientAuthentication
     /// <param name="terms">The transfer's TLS options.</param>
     /// <returns>The answer.</returns>
     /// <exception cref="CoapException">The certificate fits none of the server's schemes, exit 58: going on without it would drop <c>--cert</c> without a word.</exception>
-    public static DtlsClientAuthentication AnswerTo(Tls12CertificateRequest request, Tls12HandshakeTerms terms)
+    public static DtlsClientAuthentication AnswerTo(Tls12CertificateRequest request, OwnHandshakeTerms terms)
     {
         if (terms.ClientCertificateFor(request.CertificateAuthorities) is not { } certificate)
         {

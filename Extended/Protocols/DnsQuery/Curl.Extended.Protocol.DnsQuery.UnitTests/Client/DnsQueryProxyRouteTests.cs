@@ -168,7 +168,7 @@ public sealed class DnsQueryProxyRouteTests
     }
 
     private static DnsQueryProtocolHandler HandlerOver(ScriptedDnsServer server) =>
-        new(new ProtocolHandlerServices(server, server, null!, null!), () => [], _ => [0x12, 0x34]);
+        new(new ProtocolHandlerServices(server, server, new HandshakingTlsProvider(), null!), () => [], _ => [0x12, 0x34]);
 
     private static TransferContext ContextOf(string url, ITransferEvents events, ProxyEndpoint? proxy = null) =>
         new() { Url = CurlUrl.Parse(url), Output = new MemoryStream(), Proxy = proxy ?? Proxy, Events = events, TimeProvider = new ImmediateTimeProvider() };
