@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/NamedPipe, Extended/Features/VirtualMachineSocket]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7731 — Fix fitness finding EXT-358: --npipe and --vm-socket refuse a UDP transfer instead of sending it over IP
 
@@ -33,3 +33,4 @@ Commit ccff3f1c9a. Cause: both hooks replaced the stream connector only. Each no
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-02: Doing -> Done. CI run 53258828697 passed

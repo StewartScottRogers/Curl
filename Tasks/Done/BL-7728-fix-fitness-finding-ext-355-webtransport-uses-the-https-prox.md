@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-02
 ---
 # BL-7728 — Fix fitness finding EXT-355: webtransport uses the HTTPS_PROXY environment variable
 
@@ -33,3 +33,4 @@ Commit 064b56a8dc. Cause: `webtransport` was missing from `ProxySelector.HttpsPr
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-02: Doing -> Done. CI run 53258828697 passed
