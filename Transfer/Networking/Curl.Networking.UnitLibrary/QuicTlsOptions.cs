@@ -115,9 +115,15 @@ internal static class QuicTlsOptions
     /// <param name="options">The options as given, not narrowed by Windows' settings for Schannel, which LibreSSL does not read.</param>
     /// <param name="matchesSchannelBuild">Whether the Windows build is matched.</param>
     /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, which the terms hold only under <c>--cert-status</c>.</param>
-    /// <returns>The terms, or the refusal: exit 35 for the version, 59 for the cipher suites or the curves, 58 for the certificate.</returns>
-    internal static OwnHandshakeTerms TermsOfOwnHandshake(TlsClientOptions options, bool matchesSchannelBuild, StapledStatusRefusal refusalOfStapledStatus)
+    /// <param name="issuers">Adds the issuer its trust anchors list to the <c>--cert</c> certificate, as <c>--http3</c> does (ADR-1735); <see langword="null" /> adds none.</param>
+    /// <returns>The terms, or the refusal: exit 53 or 66 for <c>--engine</c>, 35 for the version, 59 for the cipher suites or the curves, 58 for the certificate.</returns>
+    internal static OwnHandshakeTerms TermsOfOwnHandshake(TlsClientOptions options, bool matchesSchannelBuild, StapledStatusRefusal refusalOfStapledStatus, ServerCertificateVerification? issuers = null)
     {
+        if (OpenSslEngineLoad.Failure(options.Engine, matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        {
+            return OwnHandshakeTerms.Refused(engineExitCode, engineMessage);
+        }
+
         if (ExcludesTls13(options))
         {
             return OwnHandshakeTerms.Refused(CurlExitCode.SslConnectError, VersionRuledOut);
@@ -138,7 +144,8 @@ internal static class QuicTlsOptions
         var (certificate, certificateFailure) = LoadClientCertificate(options, matchesSchannelBuild);
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnHandshake ? refusalOfStapledStatus : null);
+            : With(suites, groups, certificate, options.RequiresCertificateStatusOfOwnHandshake ? refusalOfStapledStatus : null,
+                presented => issuers?.WithIssuerFromItsAnchors(presented, SecurityLevel(options, matchesSchannelBuild)) ?? presented);
     }
 
     // The groups a handler's hello offers, which is the OpenSSL build's in both builds.
@@ -160,8 +167,9 @@ internal static class QuicTlsOptions
     /// <param name="groups">The groups to offer.</param>
     /// <param name="certificate">The loaded certificate, disposed with the terms; <see langword="null" /> when none was given.</param>
     /// <param name="refusalOfStapledStatus">Judges the stapled OCSP response, or <see langword="null" /> to ask for none.</param>
+    /// <param name="completeChain">Gives the chain to send for the certificate; <see langword="null" /> sends it as loaded.</param>
     /// <returns>The terms, or exit 58 when a certificate was given and its key cannot sign.</returns>
-    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, OfferedTlsGroups? groups, X509Certificate2? certificate, StapledStatusRefusal? refusalOfStapledStatus)
+    internal static OwnHandshakeTerms With(IReadOnlyList<ushort> suites, OfferedTlsGroups? groups, X509Certificate2? certificate, StapledStatusRefusal? refusalOfStapledStatus, Func<TlsClientCertificate, TlsClientCertificate>? completeChain = null)
     {
         if (certificate is null)
         {
@@ -174,6 +182,7 @@ internal static class QuicTlsOptions
             return OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, OwnTls12HandshakeTerms.ClientCertificateUnusable);
         }
 
-        return OwnHandshakeTerms.Allowed(suites, _ => new OwnQuicHandshakeClientCertificate(presented), certificate, groups, refusalOfStapledStatus);
+        TlsClientCertificate sent = completeChain?.Invoke(presented) ?? presented;
+        return OwnHandshakeTerms.Allowed(suites, _ => new OwnQuicHandshakeClientCertificate(sent), certificate, groups, refusalOfStapledStatus);
     }
 }

@@ -214,7 +214,7 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     }
 
     /// <inheritdoc />
-    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild, _verification.RefusalOfStapledStatus);
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild, _verification.RefusalOfStapledStatus, _verification);
 
     /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);

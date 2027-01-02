@@ -31,5 +31,5 @@ and run the handshake through `QuicHandshakeUnderTerms`.
 
 ## Consequences
 
-`--engine` and the signature algorithms of the system's `openssl.cnf` are not part of the terms yet, and the certificate goes without an issuer found in `--cacert`, which
-`--http3` adds in the OpenSSL build (ADR-1735).
+`--engine` fails the terms and the certificate goes with the issuer found in `--cacert`, as for `--http3` (ADR-1735; BL-7724). The signature
+algorithms of the system's `openssl.cnf` are not part of the terms.

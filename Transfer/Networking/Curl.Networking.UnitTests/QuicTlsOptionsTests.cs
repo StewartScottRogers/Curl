@@ -228,6 +228,18 @@ public sealed class QuicTlsOptionsTests
         Assert.IsTrue(proxy.IsRefused);
     }
 
+    // BL-7724: --engine fails a handler's own QUIC handshake as it fails --http3, and the Schannel build ignores it.
+    [TestMethod]
+    [DataRow("nosuch", false, CurlExitCode.SslEngineNotFound)]
+    [DataRow("dynamic", false, CurlExitCode.SslEngineInitFailed)]
+    [DataRow("nosuch", true, CurlExitCode.Ok)]
+    public void TermsOfOwnHandshake_AnEngine_FailsAsForHttp3(string engine, bool matchesSchannelBuild, CurlExitCode expected)
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions { Engine = engine }, matchesSchannelBuild);
+
+        Assert.AreEqual(expected, terms.ExitCode);
+    }
+
     private static OwnHandshakeTerms Terms(TlsClientOptions options, bool matchesSchannelBuild) =>
         QuicTlsOptions.TermsOfOwnHandshake(options, matchesSchannelBuild, static (_, _, _) => "judged");
 }

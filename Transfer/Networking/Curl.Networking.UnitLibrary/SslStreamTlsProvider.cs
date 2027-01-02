@@ -295,7 +295,7 @@ public sealed class SslStreamTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         _handBuiltProvider.Value.TermsOfOwnTls12Handshake(runnableCipherSuites);
 
     /// <inheritdoc />
-    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_options, _matchesSchannelBuild, _verification.RefusalOfStapledStatus);
+    public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_options, _matchesSchannelBuild, _verification.RefusalOfStapledStatus, _verification);
 
     /// <inheritdoc />
     public ITlsProvider TrustedFor(ConnectTarget target) => TcpConnector.TrustedAs(target, this);
