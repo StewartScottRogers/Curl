@@ -361,6 +361,25 @@ public sealed class CurlRequestExtensionOptionsTests
         Assert.IsTrue(values.TlsTrust.SkipRevocationCheck);
         Assert.IsFalse(values.TlsTrust.ProxyInsecure);
         Assert.AreEqual("sha256//x", values.TlsTrust.ProxyPinnedPublicKey);
+        Assert.IsFalse(values.TlsTrust.RevocationCheckBestEffort);
+    }
+
+    [TestMethod]
+    public void ValuesOf_TheRevocationSettingsOfTheTransfer_ReachTheHooksValues()
+    {
+        EasyOptions options = new()
+        {
+            Tls = new()
+            {
+                VerifyStatus = true,
+                Origin = new() { RevocationListFile = "o.crl", SslOptions = Curl.Api.Options.Tls.SslOptions.RevokeBestEffort },
+                Proxy = new() { RevocationListFile = "p.crl" },
+            },
+        };
+
+        Assert.AreEqual(
+            new ExtensionTlsTrust(RevocationCheckBestEffort: true, RequiresCertificateStatus: true, CertificateRevocationListFile: "o.crl", ProxyCertificateRevocationListFile: "p.crl"),
+            ExtensionHookActivation.ValuesOf(options).TlsTrust);
     }
 
     [TestMethod]

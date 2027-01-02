@@ -26,7 +26,8 @@ It references only `Curl.Extension.Abstractions.UnitLibrary` and the shared laye
   `0700` and each entry `0600` (EXT-193, ADR-1594).
 - `ContentDecodingIdentity` makes `--compressed`, `--tr-encoding` and `--raw` part of the key, so a body is served only to a request that decodes it the same way (EXT-243, ADR-1741).
 - `ClientCertificateIdentity` makes the TLS client certificates (`--cert`, `--key`, `--proxy-cert`) part of the credential material (EXT-163, ADR-1541).
-- `TlsTrustIdentity` makes the TLS trust settings (`-k`, `--cacert`, `--capath`, `--ssl-no-revoke`, `--pinnedpubkey` and the proxy's) part of the key material, so a response fetched with `-k` is not served to a request that verifies (EXT-178, ADR-1567).
+- `TlsTrustIdentity` makes the TLS trust settings (`-k`, `--cacert`, `--capath`, `--ssl-no-revoke`, `--ssl-revoke-best-effort`, `--cert-status`, `--crlfile`, `--pinnedpubkey` and the proxy's) part of the key material, so a response fetched with `-k` is not served to a request that verifies (EXT-178, ADR-1567).
+- `CertificateCheckIdentity` does the same for the other extensions' certificate checks (`--require-sct`, `--mldsa-verify`, `--dane`); a new certificate check option is added to its list (EXT-357, ADR-2060).
 - `CacheControlDirectives`, `DeltaSeconds`, `HttpDate` and `HttpHeaderValues` parse the fields
   those rules read.
 

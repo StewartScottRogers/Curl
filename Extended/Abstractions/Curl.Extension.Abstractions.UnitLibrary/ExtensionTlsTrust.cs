@@ -16,6 +16,10 @@ namespace Curl.Extension.Abstractions;
 /// <param name="ProxyCaCertificateFile">The <c>--proxy-cacert</c> file, or <see langword="null" />.</param>
 /// <param name="ProxyCaCertificateDirectory">The <c>--proxy-capath</c> directory, or <see langword="null" />.</param>
 /// <param name="ProxyPinnedPublicKey">The <c>--proxy-pinnedpubkey</c> value, or <see langword="null" />.</param>
+/// <param name="RevocationCheckBestEffort"><see langword="true" /> under <c>--ssl-revoke-best-effort</c>: the Schannel build accepts a certificate whose revocation status it cannot learn.</param>
+/// <param name="RequiresCertificateStatus"><see langword="true" /> under <c>--cert-status</c>: the server must staple a good OCSP response.</param>
+/// <param name="CertificateRevocationListFile">The <c>--crlfile</c> file, or <see langword="null" />.</param>
+/// <param name="ProxyCertificateRevocationListFile">The <c>--proxy-crlfile</c> file, or <see langword="null" />.</param>
 public sealed record ExtensionTlsTrust(
     bool Insecure = false,
     string? CaCertificateFile = null,
@@ -25,4 +29,8 @@ public sealed record ExtensionTlsTrust(
     bool ProxyInsecure = false,
     string? ProxyCaCertificateFile = null,
     string? ProxyCaCertificateDirectory = null,
-    string? ProxyPinnedPublicKey = null);
+    string? ProxyPinnedPublicKey = null,
+    bool RevocationCheckBestEffort = false,
+    bool RequiresCertificateStatus = false,
+    string? CertificateRevocationListFile = null,
+    string? ProxyCertificateRevocationListFile = null);
