@@ -30,7 +30,7 @@ try {
     [Console]::Error.WriteLine("heavy: slot $($slot + 1) of $count after waiting $([int]$waited.Elapsed.TotalSeconds) s")
     [Diagnostics.Process]::GetCurrentProcess().PriorityClass = 'BelowNormal'   # child processes inherit it
     $env:GIT_DIR = $null
-    $env:MSBUILDDISABLENODEREUSE = '1'; $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'
+    $env:MSBUILDDISABLENODEREUSE = '1'; $env:DOTNET_CLI_USE_MSBUILD_SERVER = '0'; $env:UseSharedCompilation = 'false'   # no server keeps memory afterwards
     Set-Location -LiteralPath $Dir
     $global:LASTEXITCODE = 0
     & ([scriptblock]::Create($Command))

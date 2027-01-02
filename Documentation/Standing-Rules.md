@@ -18,6 +18,8 @@ A new rule goes here, not only into the notes of the computer it was given on.
   background command of the session.
 - At most seven lanes, and three heavy commands at once on a large computer (`Invoke-HeavyCommand.ps1`). Fewer when it slows down or
   memory use passes about 90%.
+- Start no new lane while free memory is under 8 GB, and run one test or mutation run at a time per session
+  (Chief of Staff, 2027-01-02). Do not stop another session's processes.
 - Pick the cheapest model that does the job: Haiku for look-ups, Sonnet for routine work, Opus for design, security, cryptography and
   problems that resisted a first try.
 - Product code changes need a task on the board. Configuration, documents and git work do not.
