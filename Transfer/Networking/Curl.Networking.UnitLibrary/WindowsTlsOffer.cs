@@ -15,6 +15,9 @@ namespace Curl.Networking;
 /// <param name="Failure">Schannel's refusal when nothing is left to offer, otherwise <see langword="null" />.</param>
 internal sealed record WindowsTlsOffer(ClientHelloProfile Profile, TlsClientOptions Options, ConnectResult? Failure)
 {
+    /// <summary>Gets the options before the build's range or Windows narrowed them, which a QUIC handshake keeps to (ADR-2057).</summary>
+    internal TlsClientOptions OptionsAsGiven { get; private init; } = Options;
+
     /// <summary>Gets the length in bits of the shortest RSA key a server may have for an RSA key exchange.</summary>
     internal int MinimumRsaKeyExchangeBits { get; private init; }
 
@@ -112,6 +115,7 @@ internal sealed record WindowsTlsOffer(ClientHelloProfile Profile, TlsClientOpti
         var allowed = policy ?? WindowsTlsPolicy.None;
         return Of(ClientHelloProfile.Schannel, SchannelAlgorithmList.WithLegacyCredentialRange(options, matchesSchannelBuild), allowed) with
         {
+            OptionsAsGiven = options,
             MinimumRsaKeyExchangeBits = allowed.MinimumRsaKeyExchangeBits,
         };
     }

@@ -30,7 +30,7 @@ public sealed class CoapsTlsOptionsTests
         DtlsTestServerChannel channel = new(server);
         var output = new MemoryStream();
 
-        TransferResult result = await ExecuteAsync(channel, output, _ => Tls12HandshakeTerms.Refused(exitCode, message));
+        TransferResult result = await ExecuteAsync(channel, output, _ => OwnHandshakeTerms.Refused(exitCode, message));
 
         Assert.AreEqual(exitCode, result.ExitCode);
         Assert.AreEqual(message, result.ErrorMessage);
@@ -44,7 +44,7 @@ public sealed class CoapsTlsOptionsTests
         using DtlsTestServer server = Server();
         DtlsTestServerChannel channel = new(server);
 
-        TransferResult result = await ExecuteAsync(channel, new MemoryStream(), _ => Tls12HandshakeTerms.Allowed([DtlsClientHello.EcdheEcdsaWithAes128GcmSha256], _ => null));
+        TransferResult result = await ExecuteAsync(channel, new MemoryStream(), _ => OwnHandshakeTerms.Allowed([DtlsClientHello.EcdheEcdsaWithAes128GcmSha256], _ => null));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         byte[] hello = channel.Sent.First()[(DtlsRecordHeader.HeaderLength + DtlsHandshakeHeader.HeaderLength)..];
@@ -56,7 +56,7 @@ public sealed class CoapsTlsOptionsTests
     {
         using DtlsTestServer server = Server();
 
-        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), _ => Tls12HandshakeTerms.Allowed([DtlsClientHello.EcdheRsaWithAes128GcmSha256], _ => null));
+        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), _ => OwnHandshakeTerms.Allowed([DtlsClientHello.EcdheRsaWithAes128GcmSha256], _ => null));
 
         Assert.AreEqual(CurlExitCode.SslConnectError, result.ExitCode);
         StringAssert.Contains(result.ErrorMessage, "0xC02B");
@@ -74,7 +74,7 @@ public sealed class CoapsTlsOptionsTests
         FakeTls12ClientCertificate certificate = new(furtherCertificateLength);
         var output = new MemoryStream();
 
-        TransferResult result = await ExecuteAsync(channel, output, suites => Tls12HandshakeTerms.Allowed(suites, _ => certificate, certificate));
+        TransferResult result = await ExecuteAsync(channel, output, suites => OwnHandshakeTerms.Allowed(suites, _ => certificate, certificate));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         CollectionAssert.AreEqual(Hello, output.ToArray());
@@ -93,7 +93,7 @@ public sealed class CoapsTlsOptionsTests
         DtlsTestServerChannel channel = new(server);
         FakeTls12ClientCertificate certificate = new(3000);
 
-        TrustSettingTlsProvider provider = new(insecure: true) { Terms = suites => Tls12HandshakeTerms.Allowed(suites, _ => certificate, certificate) };
+        TrustSettingTlsProvider provider = new(insecure: true) { Terms = suites => OwnHandshakeTerms.Allowed(suites, _ => certificate, certificate) };
 
         using DtlsClientSession session = await new DtlsClientHandshake(channel, provider, "h", 5684, new StarvedChannelTimeProvider(channel)).RunAsync(CancellationToken.None);
 
@@ -106,7 +106,7 @@ public sealed class CoapsTlsOptionsTests
     {
         using DtlsTestServer server = Server(ServerSchemes);
 
-        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), suites => Tls12HandshakeTerms.Allowed(suites, _ => null));
+        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), suites => OwnHandshakeTerms.Allowed(suites, _ => null));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode, result.ErrorMessage);
         Assert.IsEmpty(server.ClientCertificateChain!);
@@ -120,7 +120,7 @@ public sealed class CoapsTlsOptionsTests
         FakeTls12ClientCertificate certificate = new();
         var output = new MemoryStream();
 
-        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), output, suites => Tls12HandshakeTerms.Allowed(suites, _ => certificate, certificate));
+        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), output, suites => OwnHandshakeTerms.Allowed(suites, _ => certificate, certificate));
 
         Assert.AreEqual(CurlExitCode.SslCertProblem, result.ExitCode);
         Assert.AreEqual(0, output.Length);
@@ -134,7 +134,7 @@ public sealed class CoapsTlsOptionsTests
         using DtlsTestServer server = Server();
         FakeTls12ClientCertificate certificate = new();
 
-        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), suites => Tls12HandshakeTerms.Allowed(suites, _ => certificate, certificate));
+        TransferResult result = await ExecuteAsync(new DtlsTestServerChannel(server), new MemoryStream(), suites => OwnHandshakeTerms.Allowed(suites, _ => certificate, certificate));
 
         Assert.AreEqual(CurlExitCode.Ok, result.ExitCode);
         Assert.IsNull(server.ClientCertificateChain);
@@ -150,7 +150,7 @@ public sealed class CoapsTlsOptionsTests
         },
     };
 
-    private static async Task<TransferResult> ExecuteAsync(DtlsTestServerChannel channel, Stream output, Func<IReadOnlyList<ushort>, Tls12HandshakeTerms> terms)
+    private static async Task<TransferResult> ExecuteAsync(DtlsTestServerChannel channel, Stream output, Func<IReadOnlyList<ushort>, OwnHandshakeTerms> terms)
     {
         var handler = new CoapProtocolHandler(
             new ScriptedDatagramConnector(DatagramOpenResult.Opened(channel)),

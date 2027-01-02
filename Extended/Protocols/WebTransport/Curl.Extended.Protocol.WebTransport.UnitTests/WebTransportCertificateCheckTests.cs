@@ -52,7 +52,7 @@ public sealed class WebTransportCertificateCheckTests
         using QuicTestServer server = new();
         QuicTestChannel channel = new(server);
         CheckHook hook = new(() => ValueTask.FromResult<string?>(null));
-        WebTransportQuicDialer dialer = new(new FakeDatagramConnector(channel), WebTransportProtocolHandler.CertificateVerifierFactory(TlsProviderUnder(hook)), TimeProvider.System);
+        WebTransportQuicDialer dialer = new(new FakeDatagramConnector(channel), TlsProviderUnder(hook), TimeProvider.System);
 
         await using IMultiplexedConnection connection = await dialer.DialAsync(WebTransportRequest.Of(CurlUrl.Parse(Url), null), CancellationToken.None);
 

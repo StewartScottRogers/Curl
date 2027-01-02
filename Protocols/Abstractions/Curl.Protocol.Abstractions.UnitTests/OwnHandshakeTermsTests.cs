@@ -1,13 +1,16 @@
 namespace Curl.Protocol.Abstractions;
 
-/// <summary>Pins <see cref="Tls12HandshakeTerms" />, and that a provider that does not give them refuses the handshake (ADR-2054).</summary>
+/// <summary>Pins <see cref="OwnHandshakeTerms" />, and that a provider that does not give them refuses the handshake (ADR-2054).</summary>
 [TestClass]
-public sealed class Tls12HandshakeTermsTests
+public sealed class OwnHandshakeTermsTests
 {
     [TestMethod]
-    public void TermsOfOwnTls12Handshake_NotOverridden_RefuseWithExit35()
+    [DataRow(false, DisplayName = "TLS 1.2")]
+    [DataRow(true, DisplayName = "QUIC")]
+    public void TermsOfOwnHandshake_NotOverridden_RefuseWithExit35(bool isQuic)
     {
-        using Tls12HandshakeTerms terms = ((ITlsProvider)new PlainTlsProvider()).TermsOfOwnTls12Handshake([0xC02B]);
+        ITlsProvider provider = new PlainTlsProvider();
+        using OwnHandshakeTerms terms = isQuic ? provider.TermsOfOwnQuicHandshake() : provider.TermsOfOwnTls12Handshake([0xC02B]);
 
         Assert.IsTrue(terms.IsRefused);
         Assert.AreEqual(CurlExitCode.SslConnectError, terms.ExitCode);
@@ -21,7 +24,7 @@ public sealed class Tls12HandshakeTermsTests
     {
         ushort[] suites = [0xC02B, 0xC02F];
 
-        using Tls12HandshakeTerms terms = Tls12HandshakeTerms.Allowed(suites, _ => null);
+        using OwnHandshakeTerms terms = OwnHandshakeTerms.Allowed(suites, _ => null);
 
         Assert.IsFalse(terms.IsRefused);
         Assert.AreEqual(CurlExitCode.Ok, terms.ExitCode);
@@ -30,18 +33,20 @@ public sealed class Tls12HandshakeTermsTests
     }
 
     [TestMethod]
-    public void Dispose_WithCertificates_DisposesThem()
+    public void Dispose_WithCertificates_DisposesThemAndGivesNoneAfterwards()
     {
         MemoryStream certificates = new();
+        OwnHandshakeTerms terms = OwnHandshakeTerms.Allowed([], _ => throw new AssertFailedException("asked for a disposed certificate"), certificates);
 
-        Tls12HandshakeTerms.Allowed([], _ => null, certificates).Dispose();
+        terms.Dispose();
 
         Assert.IsFalse(certificates.CanRead);
+        Assert.IsNull(terms.ClientCertificateFor([]));
     }
 
     [TestMethod]
     public void Refused_WithExitCodeOk_Throws() =>
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Tls12HandshakeTerms.Refused(CurlExitCode.Ok, "none"));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => OwnHandshakeTerms.Refused(CurlExitCode.Ok, "none"));
 
     private sealed class PlainTlsProvider : ITlsProvider
     {

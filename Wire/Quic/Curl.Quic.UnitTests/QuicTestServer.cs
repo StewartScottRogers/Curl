@@ -32,6 +32,9 @@ internal sealed class QuicTestServer : IDisposable
     /// <summary>Gets the cipher suite the server chooses.</summary>
     public ushort CipherSuite { get; init; } = 0x1301;
 
+    /// <summary>Gets the signature schemes the server asks for a client certificate with; empty to ask for none.</summary>
+    public IReadOnlyList<ushort> ClientSignatureSchemes { get; init; } = [];
+
     /// <summary>Gets the versions a Version Negotiation packet lists in answer to the first Initial, or <see langword="null" /> to answer it normally.</summary>
     public IReadOnlyList<uint>? VersionNegotiation { get; init; }
 
@@ -194,9 +197,8 @@ internal sealed class QuicTestServer : IDisposable
                 Answer();
             }
         }
-        else if (space == handshake && bytes.Length > 0)
+        else if (space == handshake && bytes.Length > 0 && tls!.ReceiveClientFlight(bytes))
         {
-            tls!.ReceiveClientFinished(bytes);
             ClientFinishedReceived = true;
             AfterHandshake();
         }
@@ -210,7 +212,7 @@ internal sealed class QuicTestServer : IDisposable
             return;
         }
 
-        tls = new QuicTestTlsServer(CipherSuite);
+        tls = new QuicTestTlsServer(CipherSuite) { ClientSignatureSchemes = ClientSignatureSchemes };
         QuicTransportParameters parameters = new()
         {
             OriginalDestinationConnectionId = OriginalDestinationConnectionId,

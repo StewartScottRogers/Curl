@@ -35,17 +35,6 @@ public sealed class TlsProviderCertificateVerifierTests
     public void Verify_NullChain_Throws() =>
         Assert.ThrowsExactly<ArgumentNullException>(() => new TlsProviderCertificateVerifier(new ChainJudgingTlsProvider(ServerCertificateChainVerdict.Accepted), "doq.example").Verify(null!));
 
-    [TestMethod]
-    public void CertificateVerifierFactory_MakesAVerifierForTheHostOverTheProvider()
-    {
-        var provider = new ChainJudgingTlsProvider(ServerCertificateChainVerdict.Accepted);
-
-        TlsProviderCertificateVerifier verifier = WebTransportProtocolHandler.CertificateVerifierFactory(provider)("wt.example");
-        verifier.Verify(new ServerCertificateChain([[1]], null, null));
-
-        Assert.AreEqual("wt.example", provider.TargetHost);
-    }
-
     private sealed class ChainJudgingTlsProvider(ServerCertificateChainVerdict verdict) : ITlsProvider
     {
         public IReadOnlyList<ReadOnlyMemory<byte>>? Certificates { get; private set; }

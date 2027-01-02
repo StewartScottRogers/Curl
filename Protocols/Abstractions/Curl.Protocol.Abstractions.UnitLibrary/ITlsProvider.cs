@@ -175,8 +175,15 @@ public interface ITlsProvider
     /// </remarks>
     /// <param name="runnableCipherSuites">The TLS 1.2 cipher suites the handler can run, in its order of preference.</param>
     /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
-    Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
-        Tls12HandshakeTerms.Refused(
-            CurlExitCode.SslConnectError,
-            "This TLS provider cannot say what the TLS options allow apart from a handshake");
+    OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) => OwnHandshakeTerms.Unknown();
+
+    /// <summary>
+    /// Gives what the transfer's TLS options leave a protocol handler that runs a QUIC handshake itself
+    /// (<c>webtransport://</c>, <c>dns://</c> with <c>--dns-transport quic</c>), as <c>--http3</c> reads them: the TLS 1.3 cipher
+    /// suites and groups it offers and the client certificate it presents, or the refusal the transfer ends with, so <c>--tls-max</c>,
+    /// <c>--curves</c>, <c>--ciphers</c>, <c>--tls13-ciphers</c> and <c>--cert</c> are never ignored (ADR-2057).
+    /// </summary>
+    /// <remarks>By default the handshake is refused, as <see cref="TermsOfOwnTls12Handshake" /> refuses one.</remarks>
+    /// <returns>The terms, which the caller disposes once the handshake is over.</returns>
+    OwnHandshakeTerms TermsOfOwnQuicHandshake() => OwnHandshakeTerms.Unknown();
 }

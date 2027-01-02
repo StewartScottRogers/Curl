@@ -63,7 +63,7 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     /// <exception cref="CoapException">The handshake failed; <see cref="CoapException.ExitCode" /> says why.</exception>
     public async ValueTask<DtlsClientSession> RunAsync(CancellationToken cancellationToken)
     {
-        using Tls12HandshakeTerms terms = tlsProvider.TermsOfOwnTls12Handshake(DtlsClientHello.CipherSuites);
+        using OwnHandshakeTerms terms = tlsProvider.TermsOfOwnTls12Handshake(DtlsClientHello.CipherSuites);
         if (terms.IsRefused)
         {
             throw new CoapException(terms.ExitCode, terms.ErrorMessage!);
@@ -129,7 +129,7 @@ internal sealed class DtlsClientHandshake(IDatagramChannel channel, ITlsProvider
     }
 
     /// <summary>Checks the server's hello flight, then sends the key exchange and Finished and checks the server's Finished (RFC 5246 sections 7.4.1.3 to 7.4.9).</summary>
-    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, Tls12HandshakeTerms terms, CancellationToken cancellationToken)
+    private async ValueTask<DtlsClientSession> ExchangeKeysAsync(List<DtlsHandshakeMessage> serverFlight, OwnHandshakeTerms terms, CancellationToken cancellationToken)
     {
         Tls12CertificateRequest? certificateRequest = TakeServerFlight(serverFlight);
         ServerHello hello = Decoded(ServerHello.Decode(serverFlight[0].Body), HandshakeType.ServerHello);

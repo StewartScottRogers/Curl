@@ -24,7 +24,7 @@ references only `Curl.Extension.Abstractions.UnitLibrary` and the shared layers 
   seconds, TCP retry when TC is set), `Tcp/DnsTcpTransport` (two-octet length prefix), `Tls/DnsTlsTransport` (DNS
   over TLS, RFC 7858: port 853, the TLS provider's handshake, then TCP's framing), `Quic/DnsQuicTransport` (DNS
   over QUIC, RFC 9250: port 853, ALPN `doq`, the next resolved address after a closed port as UDP does, one stream with Message ID 0 and FIN, the certificate judged by the TLS
-  provider through `Quic/DnsQuicCertificateVerifier`) and `Https/DnsHttpsTransport` (DNS over HTTPS, RFC 8484: port 443,
+  provider through `Quic/DnsQuicCertificateVerifier`, and the handshake held to the TLS options, ADR-2057) and `Https/DnsHttpsTransport` (DNS over HTTPS, RFC 8484: port 443,
   the TLS provider's handshake offering ALPN `h2` then `http/1.1`; under `h2` `DohHttp2Exchange` POSTs the query on one HTTP/2 stream over `DohConnectionStream`, otherwise `DohRequest`'s HTTP/1.1 POST to `/dns-query` and `DohResponseReader`'s read of the
   200 `application/dns-message` body, chunked, by `Content-Length` or to the connection's end; `DohResponseHead` parses
   the status line and headers). A DoH connection that fails is worded as `DnsTcpTransport` words it, exit 55 on a

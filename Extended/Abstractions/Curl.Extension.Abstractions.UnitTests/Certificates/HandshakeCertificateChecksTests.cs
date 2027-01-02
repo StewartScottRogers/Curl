@@ -75,10 +75,18 @@ public sealed class HandshakeCertificateChecksTests
     [TestMethod]
     public void TermsOfOwnTls12Handshake_UnderChecks_AreCurls()
     {
-        using Tls12HandshakeTerms terms = Checking(ServerCertificateChainVerdict.Accepted, new TransportHook(Dane, null)).TermsOfOwnTls12Handshake([0xC02B]);
+        using OwnHandshakeTerms terms = Checking(ServerCertificateChainVerdict.Accepted, new TransportHook(Dane, null)).TermsOfOwnTls12Handshake([0xC02B]);
 
         Assert.AreEqual(CurlExitCode.SslCipher, terms.ExitCode);
         Assert.AreEqual("0xC02B", terms.ErrorMessage);
+    }
+
+    [TestMethod]
+    public void TermsOfOwnQuicHandshake_UnderChecks_AreCurls()
+    {
+        using OwnHandshakeTerms terms = Checking(ServerCertificateChainVerdict.Accepted, new TransportHook(Dane, null)).TermsOfOwnQuicHandshake();
+
+        Assert.AreEqual(CurlExitCode.SslCertProblem, terms.ExitCode);
     }
 
     private static ITlsProvider Checking(ServerCertificateChainVerdict curls, params ICertificateCheckHook[] hooks) =>
@@ -116,7 +124,9 @@ public sealed class HandshakeCertificateChecksTests
 
         public ServerCertificateChainVerdict VerifyServerCertificateChain(IReadOnlyList<ReadOnlyMemory<byte>> certificates, string targetHost) => verdict;
 
-        public Tls12HandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
-            Tls12HandshakeTerms.Refused(CurlExitCode.SslCipher, $"0x{runnableCipherSuites[0]:X4}");
+        public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites) =>
+            OwnHandshakeTerms.Refused(CurlExitCode.SslCipher, $"0x{runnableCipherSuites[0]:X4}");
+
+        public OwnHandshakeTerms TermsOfOwnQuicHandshake() => OwnHandshakeTerms.Refused(CurlExitCode.SslCertProblem, "quic");
     }
 }

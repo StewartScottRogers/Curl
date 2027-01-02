@@ -189,6 +189,10 @@ public static class TlsSignatureScheme
 
     internal static TlsSignatureRule? FindRule(ushort scheme) => Rules.GetValueOrDefault(scheme);
 
+    /// <summary>Returns the TLS 1.3 scheme that signs by <paramref name="rule" />, or <see langword="null" /> for a rule only TLS 1.2 and below have.</summary>
+    internal static ushort? FindScheme(TlsSignatureRule rule) =>
+        Rules.Where(entry => entry.Value == rule).Select(entry => (ushort?)entry.Key).FirstOrDefault();
+
     internal static TlsSignatureRule? FindTls12Rule(ushort scheme) => Tls12Rules.GetValueOrDefault(scheme);
 
     /// <summary>
