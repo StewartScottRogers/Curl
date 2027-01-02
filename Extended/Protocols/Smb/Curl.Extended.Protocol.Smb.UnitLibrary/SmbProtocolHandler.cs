@@ -77,6 +77,12 @@ public sealed class SmbProtocolHandler : IUploadLengthCheckingProtocolHandler, I
     /// <inheritdoc />
     public IReadOnlyCollection<string> SupportedSchemes => Schemes;
 
+    /// <summary>
+    /// Gets a value indicating whether an upload under <c>-B</c> has its line endings converted as <c>--crlf</c>
+    /// converts them, as curl's builds off Windows do (BL-7720). The default is the platform's.
+    /// </summary>
+    internal bool ConvertsAsciiUploads { get; init; } = !OperatingSystem.IsWindows();
+
     /// <inheritdoc />
     /// <exception cref="ArgumentNullException">
     /// <paramref name="context" /> is <see langword="null" />.
@@ -218,7 +224,12 @@ public sealed class SmbProtocolHandler : IUploadLengthCheckingProtocolHandler, I
 
         TransferResult result = context.Upload is { CanSeek: false }
             ? TransferResult.Failure(CurlExitCode.SendError, SmbMessages.UploadSizeUnknown)
-            : await new SmbFileTransfer(connection, reader, userId, context) { ReceiveCount = receiveCount, ServerTakesUnicode = establisher.ServerTakesUnicode }
+            : await new SmbFileTransfer(connection, reader, userId, context)
+            {
+                ReceiveCount = receiveCount,
+                ServerTakesUnicode = establisher.ServerTakesUnicode,
+                ConvertsUploadLineEndings = context.ConvertLineEndings || (context.UseAscii && ConvertsAsciiUploads),
+            }
                 .TransferAsync(context.Url.IdnHost, path)
                 .ConfigureAwait(false);
         return (result, false);

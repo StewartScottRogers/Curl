@@ -56,6 +56,13 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
     /// <summary>Gets a value indicating whether the server offered <c>CAP_UNICODE</c>, so a name outside ASCII goes as UTF-16LE.</summary>
     public bool ServerTakesUnicode { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether an upload is sent through <see cref="CrlfUploadStream" />, for <c>--crlf</c>,
+    /// or <c>-B</c> off Windows. The bytes sent still number the source's own length, so the converted stream's
+    /// end is cut off, as curl's is (ADR-2070).
+    /// </summary>
+    public bool ConvertsUploadLineEndings { get; init; }
+
     /// <summary>Connects to the share, downloads or uploads the file and disconnects.</summary>
     /// <param name="hostName">The host name the transfer connected to, sent in the tree connect.</param>
     /// <param name="path">The share and file the URL names.</param>
@@ -255,20 +262,27 @@ internal sealed class SmbFileTransfer(IConnection connection, SmbMessageReader r
             ? TransferResult.Failure(exitCode, SmbMessages.BadDownloadResume)
             : TransferResult.Failure(exitCode, SmbMessages.RangeNotDelivered);
 
-    // Writes the source from where it stands to its end into the file from fileOffset on, one
-    // piece of at most SmbWriteRequest.MaxDataLength bytes per request, each from where the
-    // server's count of bytes written so far ends; the handler has checked the source can seek.
+    // Writes as many bytes as the source holds from where it stands into the file from fileOffset
+    // on, one piece of at most SmbWriteRequest.MaxDataLength bytes per request; the handler has
+    // checked the source can seek. An unconverted piece is read from where the server's count of
+    // bytes written so far ends. A converted stream cannot seek, so it is read straight through,
+    // as curl's is.
     private async ValueTask<(TransferResult Outcome, bool FrameRefused)> WriteFileAsync(ushort treeId, ushort fileId, Stream upload, long fileOffset)
     {
         long start = upload.Position;
         long size = Math.Max(0, upload.Length - start);
         byte[] buffer = new byte[SmbWriteRequest.MaxDataLength];
         long written = 0;
+        Stream source = ConvertsUploadLineEndings ? new CrlfUploadStream(upload) : upload;
         while (true)
         {
             int dataLength = (int)Math.Min(size - written, SmbWriteRequest.MaxDataLength);
-            upload.Position = start + written;
-            int read = await upload.ReadAtLeastAsync(buffer.AsMemory(0, dataLength), dataLength, throwOnEndOfStream: false, context.CancellationToken)
+            if (source.CanSeek)
+            {
+                source.Position = start + written;
+            }
+
+            int read = await source.ReadAtLeastAsync(buffer.AsMemory(0, dataLength), dataLength, throwOnEndOfStream: false, context.CancellationToken)
                 .ConfigureAwait(false);
             if (read == 0 && dataLength > 0)
             {
