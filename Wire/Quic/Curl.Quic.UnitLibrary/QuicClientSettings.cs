@@ -58,6 +58,7 @@ public sealed record QuicClientSettings
         KeyShareGroups = ClientHelloProfile.LibreSsl.KeyShareGroups,
         OffersGroupsAsLibreSsl = true,
         LongestCertificateBody = LongestLibreSslCertificateBody,
+        PassesOverUninvitedCertificateRequest = true,
         SignatureAlgorithms = ClientHelloProfile.LibreSsl.SignatureAlgorithms,
         ApplicationProtocols = CurlApplicationProtocols,
         ExtensionOrder =

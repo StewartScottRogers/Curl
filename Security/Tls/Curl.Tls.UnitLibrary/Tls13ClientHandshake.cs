@@ -443,9 +443,12 @@ public sealed class Tls13ClientHandshake : IDisposable
         _ => ExpectedPostHandshakeType(arrived),
     };
 
-    /// <summary>RFC 8446 section 4.6.2: a CertificateRequest may follow the handshake only once <c>post_handshake_auth</c> was offered.</summary>
+    /// <summary>
+    /// RFC 8446 section 4.6.2: a CertificateRequest may follow the handshake only once <c>post_handshake_auth</c> was offered,
+    /// unless <see cref="Tls13ClientSettings.PassesOverUninvitedCertificateRequest" /> passes it over.
+    /// </summary>
     private HandshakeType ExpectedPostHandshakeType(HandshakeType arrived) =>
-        arrived == HandshakeType.CertificateRequest && WasOffered(TlsExtensionType.PostHandshakeAuth)
+        arrived == HandshakeType.CertificateRequest && (WasOffered(TlsExtensionType.PostHandshakeAuth) || settings.PassesOverUninvitedCertificateRequest)
             ? HandshakeType.CertificateRequest
             : HandshakeType.NewSessionTicket;
 
@@ -822,6 +825,12 @@ public sealed class Tls13ClientHandshake : IDisposable
 
     private TlsAlertDescription? ReceiveCertificateRequest(byte[] body, byte[] encoded, Tls13HandshakeOutputBuilder output)
     {
+        // Only a client that passes uninvited requests over lets one this far: it is neither read nor answered.
+        if (state == State.Connected && !WasOffered(TlsExtensionType.PostHandshakeAuth))
+        {
+            return null;
+        }
+
         TlsDecodeResult<CertificateRequest> decoded = CertificateRequest.Decode(body);
         if (!decoded.Succeeded)
         {
