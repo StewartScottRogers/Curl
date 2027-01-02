@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/Mqtt5/Curl.Extended.Protocol.Mqtt5.UnitLibrary/Mqtt5SchemeHandler.cs]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7725 — mqtt5 and mqtt5s refuse --oauth2-bearer instead of dropping it
 
@@ -35,3 +35,4 @@ amended). Commit "fix(mqtt5): BL-7725". Measured: exit 4 for both with no connec
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 7eef3e57 7a26fd76 4dcb4cdd.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed

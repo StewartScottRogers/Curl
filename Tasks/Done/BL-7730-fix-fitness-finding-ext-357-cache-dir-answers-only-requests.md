@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/HttpCache]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7730 — Fix fitness finding EXT-357: --cache-dir answers only requests whose --require-sct, --mldsa-verify and --dane checks the stored answer passed
 
@@ -37,3 +37,4 @@ Measured: after `-k --cache-dir cm` stored the answer and a repeat hit it, each 
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed

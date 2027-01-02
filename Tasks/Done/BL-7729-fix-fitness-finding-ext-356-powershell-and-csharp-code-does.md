@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Features/CodeGeneration]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7729 — Fix fitness finding EXT-356: --powershell and --csharp code does not send the cookie to another host on a redirect
 
@@ -37,3 +37,4 @@ never contacted the second.
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed

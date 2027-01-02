@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/WebTransport]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7727 — Fix fitness finding EXT-354: webtransport honours --cert-status
 
@@ -38,3 +38,4 @@ A good staple is covered by unit tests only. `coaps` has the same gap (BL-7734).
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed

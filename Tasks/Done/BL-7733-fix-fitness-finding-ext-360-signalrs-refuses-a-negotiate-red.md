@@ -8,7 +8,7 @@ depends-on: []
 touches: [Extended/Protocols/SignalR]
 requirement: none
 created: 2027-01-01
-completed:
+completed: 2027-01-01
 ---
 # BL-7733 — Fix fitness finding EXT-360: signalrs refuses a negotiate redirect to http:// under --ssl-reqd or --proto-redir =https
 
@@ -37,3 +37,4 @@ neither it got the negotiate request and the access token, as before.
 
 - 2027-01-01: Created.
 - 2027-01-01: Backlog -> Doing. Criteria at claim: 0fa67024 d3edcb24.
+- 2027-01-01: Doing -> Done. CI run 53254674850 passed
