@@ -22,10 +22,14 @@ Found while fixing BL-7717 (EXT-351), the same fault in `coap` (ADR-2056). No so
 
 ## Acceptance criteria
 
-- [ ] `-u user:password` on each scheme is exit 4 before anything is connected, or is sent where the protocol has a field for it.
-- [ ] Focused unit tests pin each scheme.
+- [x] `-u user:password` on each scheme is exit 4 before anything is connected, or is sent where the protocol has a field for it.
+- [x] Focused unit tests pin each scheme.
 
 ## Notes
+
+Commit f4b377be29, ADR-2058. `dns` dropped `-u` and `--oauth2-bearer`; both are now exit 4. Two premises did not hold: `webtransport` already sends both as `authorization` on its CONNECT (now pinned), and `syslog` already refused `-u` with exit 4, but dropped the token.
+
+`RequestOptions` gained `Credentials` and `BearerToken`, so composition refuses what a scheme does not declare. That also makes `amqp`, `amqp1`, `grpc`, `memcached`, `nats`, `redis`, `smb`, `stomp` and `xmpp` refuse the token they dropped. `mqtt5` and `mqtt5s` still drop it (BL-7725).
 
 ## Log
 

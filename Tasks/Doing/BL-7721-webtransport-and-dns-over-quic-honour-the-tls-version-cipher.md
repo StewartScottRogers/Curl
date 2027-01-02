@@ -22,12 +22,20 @@ Found while fixing BL-7714 and BL-7715 (EXT-348, EXT-349), the same fault in `co
 
 ## Acceptance criteria
 
-- [ ] `--tls-max 1.2` fails both before anything is sent, and a `--cert` file that does not exist is exit 58.
-- [ ] `--tls13-ciphers` limits the suites offered where the matched curl build honours it.
-- [ ] A valid `--cert` is sent when the server asks for one, or the transfer is refused.
-- [ ] Focused unit tests pin each.
+- [x] `--tls-max 1.2` fails both before anything is sent, and a `--cert` file that does not exist is exit 58.
+- [x] `--tls13-ciphers` limits the suites offered where the matched curl build honours it.
+- [x] A valid `--cert` is sent when the server asks for one, or the transfer is refused.
+- [x] Focused unit tests pin each.
 
 ## Notes
+
+Commit 63726d51d0, ADR-2057. Also covers fitness findings EXT-352 (`--ciphers`, `--tls13-ciphers`, `--curves`, `--tls-max`) and EXT-353 (`--cert`), which Surly measured while this was open.
+
+Cause: `WebTransportQuicDialer` and `DnsQuicTransport` took only the certificate verdict from the TLS provider. `ITlsProvider.TermsOfOwnQuicHandshake` now gives the suites, groups and client certificate the options leave, or the refusal, read by `QuicTlsOptions`, which `QuicDialer` shares. ADR-2054's `Tls12HandshakeTerms` is now `OwnHandshakeTerms`.
+
+Reproduced first: all three options ended 7 against a closed port. The built curl now gives, on both schemes, 35 for `--tls-max 1.2`, 59 for `--ciphers`, `--tls13-ciphers` and `--curves NOPE`, and 58 for `--cert nosuch.pem`, the exit codes its `--http3-only` gives. A valid `--cert` is proved against the in-memory QUIC server only, which checks the signature; not against a real server.
+
+`--dns-over-quic` was checked and left alone: like `--doh-url` it takes only the trust settings (ADR-1810). Left out: `--engine` and the issuer from `--cacert` (BL-7724). Found beside it: BL-7726.
 
 ## Log
 

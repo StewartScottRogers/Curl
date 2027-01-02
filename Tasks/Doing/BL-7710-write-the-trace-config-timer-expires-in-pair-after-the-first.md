@@ -22,9 +22,13 @@ Second half of STD-564 in BL-7707. Measured on curl 8.24.0 for Windows: the pair
 
 ## Acceptance criteria
 
-- [ ] A unit test pins the order measured from curl 8.24.0 under --trace-config network.
+- [x] A unit test pins the order measured from curl 8.24.0 under --trace-config network.
 
 ## Notes
+
+Commit 80a4bdaa08. Measured with curl 8.24.0 on Windows, `--trace-config network` with and without `--connect-timeout` and `-m`, one address, two families, and a refused port: after the socket opens come the DNS lines, `adjust_pollset`, `[MULTI] pollset`, the `expires in` lines, `gives multi timeout`, then `multi_wait`.
+
+Writing the round as the socket opens, the first suggestion, put it before the DNS lines. Instead each wait is written as it ends, so the timer lines of a connect that hangs appear when it ends. `MultiStateTraceEvents` now puts its two lines around the timers. Tests: `ConnectWaitTraceOrderTests`, `MultiStateTraceEventsTests`. Not changed: a second address tried after a refusal still writes no timer lines, where curl repeats them.
 
 ## Log
 
