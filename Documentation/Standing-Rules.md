@@ -31,6 +31,9 @@ A new rule goes here, not only into the notes of the computer it was given on.
   Defender detects, or a variant of one, unless Stewart has first been told which alerts will appear and has said yes. Use a container
   or a GitHub runner. Nobody clicks Allow or Restore on a quarantined item, and nobody changes Defender settings.
 
+- No agent creates, moves or deletes the tools-off switch (`darkfactory\tools-off`), except a test in its own temporary folder
+  (Chief of Staff, 2027-01-01).
+
 ## Git
 - Never `git stash`: all worktrees share the stashes. Commit work in progress, or use a second worktree.
 - Keep the main checkout clean. Edit code and file tasks in a worktree, and push task files within minutes.
