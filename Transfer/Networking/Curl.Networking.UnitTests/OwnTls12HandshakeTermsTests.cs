@@ -229,6 +229,25 @@ public sealed class OwnTls12HandshakeTermsTests
         Assert.AreEqual(expected, terms.ExitCode);
     }
 
+    // BL-7738: --engine is loaded before anything else is read, as for https and QUIC.
+    [TestMethod]
+    [DataRow("bogus", CurlExitCode.SslEngineNotFound, OpenSslEngineLoad.EngineNotFoundMessage)]
+    [DataRow("dynamic", CurlExitCode.SslEngineInitFailed, OpenSslEngineLoad.DynamicEngineFailedMessage)]
+    public void Terms_AnEngineInTheOpenSslBuild_RefusesBeforeTheListsAreRead(string engine, CurlExitCode exitCode, string message)
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions(Ciphers: "NOPE") { Engine = engine }, OpenSsl);
+
+        Assert.AreEqual((exitCode, message), (terms.ExitCode, terms.ErrorMessage));
+    }
+
+    [TestMethod]
+    public void Terms_AnEngineInTheSchannelBuild_IsIgnored()
+    {
+        using OwnHandshakeTerms terms = Terms(new TlsClientOptions { Engine = "bogus" }, Schannel);
+
+        Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
+    }
+
     [TestMethod]
     public void Terms_ASuiteWindowsTurnsOff_IsNotOffered()
     {

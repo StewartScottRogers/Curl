@@ -251,6 +251,34 @@ public sealed class ClientCertificateIssuerTests
         }
     }
 
+    // BL-7738: a handler's own TLS 1.2 or DTLS 1.2 handshake sends the issuer too.
+    [TestMethod]
+    [DataRow(false, 2, DisplayName = "OpenSSL build")]
+    [DataRow(true, 1, DisplayName = "Schannel build")]
+    public void TermsOfOwnTls12Handshake_ACertWhoseIssuerTheCaCertHolds_PresentsTheIssuerInTheOpenSslBuild(bool matchesSchannelBuild, int sent)
+    {
+        var directory = Directory.CreateTempSubdirectory("curl-own-tls12-issuer-").FullName;
+        try
+        {
+            using var withKey = s_client.CopyWithPrivateKey(_clientKey);
+            var certificate = Path.Combine(directory, "client.p12");
+            var authorities = Path.Combine(directory, "ca.pem");
+            File.WriteAllBytes(certificate, withKey.Export(X509ContentType.Pkcs12, "x"));
+            File.WriteAllText(authorities, s_root.ExportCertificatePem() + "\n" + s_intermediate.ExportCertificatePem());
+            var options = new TlsClientOptions(CaCertificateFile: authorities, ClientCertificate: certificate, CertificateType: "P12", Passphrase: "x");
+            var provider = new HandBuiltTlsProvider(options, matchesSchannelBuild, TimeProvider.System, new FakeClientCertificateStore(), SystemTlsRandomSource.Instance);
+
+            using var terms = provider.TermsOfOwnTls12Handshake([0xC02F]);
+
+            Assert.IsFalse(terms.IsRefused, terms.ErrorMessage);
+            Assert.HasCount(sent, terms.ClientCertificateFor([])!.CertificateChain);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
     [TestMethod]
     public void WithIssuerFromItsAnchors_AnUnreadableCaCert_GivesTheCertificateAsLoaded()
     {

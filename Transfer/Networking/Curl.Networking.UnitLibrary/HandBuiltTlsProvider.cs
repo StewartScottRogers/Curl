@@ -199,6 +199,11 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
     public OwnHandshakeTerms TermsOfOwnTls12Handshake(IReadOnlyList<ushort> runnableCipherSuites)
     {
         ArgumentNullException.ThrowIfNull(runnableCipherSuites);
+        if (OpenSslEngineLoad.Failure(_options.Engine, _matchesSchannelBuild) is var (engineExitCode, engineMessage))
+        {
+            return OwnHandshakeTerms.Refused(engineExitCode, engineMessage);
+        }
+
         var (suites, suiteFailure) = OwnTls12HandshakeTerms.SelectCipherSuites(_options, _matchesSchannelBuild, _windowsOffer.Failure, runnableCipherSuites);
         var (allowed, windowsFailure) = OwnTls12HandshakeTerms.KeepToWindows(suites, _matchesSchannelBuild, _windowsOffer.Profile);
         var (offer, offerFailure) = OwnTls12HandshakeTerms.SelectGroupsAndSignatureSchemes(_options, _matchesSchannelBuild, _windowsOffer.Profile);
@@ -210,8 +215,12 @@ public sealed class HandBuiltTlsProvider : IHandshakeReportingTlsProvider, ITlsP
         var (loaded, certificateFailure) = LoadClientCertificate();
         return certificateFailure is not null
             ? OwnHandshakeTerms.Refused(certificateFailure.ExitCode, certificateFailure.ErrorMessage!)
-            : OwnTls12HandshakeTerms.With(allowed, loaded!.Owned, loaded.Presented, loaded.Chooser, _options.RequiresCertificateStatusOfOwnHandshake ? _verification.RefusalOfStapledStatus : null, offer);
+            : OwnTls12HandshakeTerms.With(allowed, loaded!.Owned, WithIssuerForOwnHandshake(loaded.Presented), loaded.Chooser, _options.RequiresCertificateStatusOfOwnHandshake ? _verification.RefusalOfStapledStatus : null, offer);
     }
+
+    // As for https, the OpenSSL build sends a lone --cert certificate with the issuer its trust anchors list (ADR-1735).
+    private TlsClientCertificate? WithIssuerForOwnHandshake(TlsClientCertificate? presented) =>
+        presented is null ? null : _verification.WithIssuerFromItsAnchors(presented, OpenSslSecurityLevel.Of(_options));
 
     /// <inheritdoc />
     public OwnHandshakeTerms TermsOfOwnQuicHandshake() => QuicTlsOptions.TermsOfOwnHandshake(_windowsOffer.OptionsAsGiven, _matchesSchannelBuild, _verification.RefusalOfStapledStatus, _verification);
