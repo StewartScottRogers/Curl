@@ -115,7 +115,8 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
             context.Progress.ReportTransferStarted();
             return negotiation;
         }, requestFields, context.Http?.SendsCredentialsToOtherOrigins ?? false,
-            (url, fields) => FurtherRequestFields.SignedFor(context, "POST", url, fields));
+            (url, fields) => FurtherRequestFields.SignedFor(context, "POST", url, fields),
+            context.Http);
         NegotiatedWebSocketEndpoint endpoint = await negotiator.NegotiateAsync(EndpointUrlOf(context.Url), context.CancellationToken);
         await using IConnection connection = await OpenAsync(endpoint.WebSocketUrl, context, context.CancellationToken);
         // The negotiator was given fields, so the endpoint it answers has them.
@@ -142,7 +143,8 @@ public sealed class SignalRProtocolHandler(IConnector connector, IWebSocketRando
             Events = context.Events,
             DiagnosticLog = context.DiagnosticLog,
         };
-        ConnectResult result = await connector.ConnectAsync(target, cancellationToken).ConfigureAwait(false);
+        // A negotiate redirect may leave TLS, which --ssl-reqd refuses before the connection is opened (ADR-1752, EXT-360).
+        ConnectResult result = await new SslRequiredConnector(connector, context).ConnectAsync(target, cancellationToken).ConfigureAwait(false);
         return result.Connection ?? throw new SignalRConnectException(result);
     }
 }

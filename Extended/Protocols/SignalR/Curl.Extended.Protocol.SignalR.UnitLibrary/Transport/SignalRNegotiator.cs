@@ -1,5 +1,6 @@
 using Curl.Extended.Protocol.SignalR.Negotiate;
 using Curl.Protocol.Abstractions;
+using HttpRequestOptions = Curl.Protocol.Abstractions.HttpRequestOptions;
 
 namespace Curl.Extended.Protocol.SignalR.Transport;
 
@@ -12,17 +13,19 @@ namespace Curl.Extended.Protocol.SignalR.Transport;
 /// <param name="requestFields">The fields curl's options add to each request, or <see langword="null"/> for none.</param>
 /// <param name="signRedirectedRequest">Given the URL and fields of the <c>POST</c> a redirect asks for, gives the fields it sends
 /// (<see cref="FurtherRequestFields"/>), or <see langword="null"/> to send them unchanged.</param>
+/// <param name="redirectOptions">Its <c>--proto-redir</c> bounds the scheme a redirect may lead to; <see langword="null"/> for curl's default.</param>
 /// <param name="sendsCredentialsToOtherOrigins"><c>--location-trusted</c>: keep the user's <c>Authorization</c> and <c>Cookie</c> on a redirect to another scheme, host or port.</param>
 internal sealed class SignalRNegotiator(
     Func<Uri, CancellationToken, ValueTask<IConnection>> openConnection,
     IReadOnlyList<KeyValuePair<string, string>>? requestFields = null,
     bool sendsCredentialsToOtherOrigins = false,
-    Func<Uri, IReadOnlyList<KeyValuePair<string, string>>, IReadOnlyList<KeyValuePair<string, string>>>? signRedirectedRequest = null)
+    Func<Uri, IReadOnlyList<KeyValuePair<string, string>>, IReadOnlyList<KeyValuePair<string, string>>>? signRedirectedRequest = null,
+    HttpRequestOptions? redirectOptions = null)
 {
     /// <summary>Negotiates with the endpoint at <paramref name="endpointUrl"/>.</summary>
     /// <exception cref="SignalRTransportException">
     /// The status is not 2xx, the server answered with an error, redirected twice, gave a redirect URL that is not
-    /// absolute, or offers no WebSockets transport.
+    /// absolute or whose scheme <c>--proto-redir</c> excludes, or offers no WebSockets transport.
     /// </exception>
     /// <exception cref="SignalRWireFormatException">The body is not a negotiate response.</exception>
     public async Task<NegotiatedWebSocketEndpoint> NegotiateAsync(Uri endpointUrl, CancellationToken cancellationToken)
@@ -34,6 +37,7 @@ internal sealed class SignalRNegotiator(
         }
 
         Uri redirectUrl = TryReadHttpUrl(response.Url) ?? throw new SignalRTransportException($"The negotiate response redirected to a URL that is not absolute: {response.Url}");
+        ThrowWhenRedirectProtocolDisabled(redirectUrl);
 
         // Like -L without --location-trusted: another scheme, host or port gets none of the user's Authorization or Cookie (BL-5311, BL-5377).
         IReadOnlyList<KeyValuePair<string, string>>? redirectFields = FieldsForRedirect(endpointUrl, redirectUrl);
@@ -41,6 +45,15 @@ internal sealed class SignalRNegotiator(
         return redirected.IsRedirect
             ? throw new SignalRTransportException("The negotiate response redirected a second time.")
             : WebSocketEndpoint(redirectUrl, redirected, response.AccessToken, redirectFields);
+    }
+
+    // Before anything is sent there: the redirected POST carries the server's access token (EXT-360).
+    private void ThrowWhenRedirectProtocolDisabled(Uri redirectUrl)
+    {
+        if (!(redirectOptions ?? new HttpRequestOptions()).AllowsRedirectTo(redirectUrl.Scheme))
+        {
+            throw new SignalRTransportException(HttpRequestOptions.RedirectProtocolDisabledMessage(redirectUrl.Scheme), CurlExitCode.UnsupportedProtocol);
+        }
     }
 
     private IReadOnlyList<KeyValuePair<string, string>>? FieldsForRedirect(Uri endpointUrl, Uri redirectUrl) =>
