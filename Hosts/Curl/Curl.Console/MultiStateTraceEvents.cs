@@ -52,12 +52,15 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
         ];
     }
 
-    /// <summary>The socket descriptor the poll lines name when no <c>[TCP] connected on fd=</c> line is traced.</summary>
+    /// <summary>The socket descriptor the poll lines name when no <c>[TCP]</c> line names one.</summary>
     public const string DefaultSocketDescriptor = "3";
 
     private const string TcpConnectedPrefix = "[TCP] connected on fd=";
 
-    // Happy eyeballing's line naming the attempt that answered, which curl writes after the connect's poll lines.
+    // A socket opening names the descriptor the multi polls before the attempt is answered.
+    private const string TcpSocketOpenedPrefix = "[TCP] cf_socket_open() -> 0, fd=";
+
+    // Happy eyeballing's line naming the attempt that answered, which curl writes after the connect's wait.
     private const string AnsweredAttemptPrefix = "[HAPPY-EYEBALLS] attempt [CHAIN]...[!TCP]<fd=";
 
     // The first stream of a new HTTP/2 and of a new HTTP/3 connection; curl writes its [DO] lines before it (BL-7335).
@@ -75,6 +78,10 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     /// <summary>Stands for the connection opened event, which <c>-v</c> writes as <c>Established connection</c>.</summary>
     private const string ConnectionOpenedAnchor = "\0connection opened";
 
+    private const string TimerPrefix = "[TIMER] ";
+    private const string TimerExpiryInfix = " expires in ";
+    private const string WaitTimeoutInfix = " gives multi timeout in ";
+
     /// <summary>Stands for the connection's <c>left intact</c> or <c>shutting down connection</c> line.</summary>
     private const string TransferEndAnchor = "\0transfer end";
 
@@ -82,14 +89,17 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private const string ConnectToFailedInfix = " failed: ";
     private const string FailedToConnectPrefix = "Failed to connect to ";
 
-    /// <summary>The index of the group whose poll lines a failed connect writes before it fails.</summary>
-    private const int ConnectPolledMilestone = 3;
+    /// <summary>The index of the group that names the sockets the connect's wait polls.</summary>
+    private const int ConnectPollSetMilestone = 3;
+
+    /// <summary>The index of the group whose line starts the connect's wait, which a failed connect writes before it fails.</summary>
+    private const int ConnectPolledMilestone = 4;
 
     /// <summary>The index of the group that names the connected filter chain reduced to its sockets.</summary>
-    private const int ReducedChainMilestone = 5;
+    private const int ReducedChainMilestone = 6;
 
     /// <summary>The index of the first group a reused connection writes after its own lines: the request's.</summary>
-    private const int RequestSentMilestone = 7;
+    private const int RequestSentMilestone = 8;
 
     /// <summary>The lines of a group that writes none on one side of its line.</summary>
     private static readonly Func<string[]> None = Fixed();
@@ -163,7 +173,8 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
             new(["[DNS] [A+AAAA] created ", "[DNS] [A] created ", "[DNS] [AAAA] created "], ConnectionCreatedLines),
             new(["[DNS] [A+AAAA] cf_dns_start", "[DNS] [A] cf_dns_start", "[DNS] [AAAA] cf_dns_start"], Fixed("[MULTI] [CONNECT] Curl_conn_setup() -> 0", "[MULTI] [CONNECT] -> [CONNECTING]")),
             new(["[SETUP] happy eyeballing", "[DNS] get ", "[HAPPY-EYEBALLS] init ip ballers", "  Trying "], NameLookedUpLines),
-            new([AnsweredAttemptPrefix, TcpConnectedPrefix], ConnectPolledLines),
+            new([AnsweredAttemptPrefix, TcpConnectedPrefix], ConnectPollSetLines),
+            new([AnsweredAttemptPrefix, TcpConnectedPrefix], ConnectWaitLines),
             new([ConnectionOpenedAnchor], ConnectedLines, ConnectedChainLines),
             new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], ReducedChainLines),
             new([Http2FirstStreamPrefix, Http3FirstStreamPrefix], Fixed("[MULTI] [DO] xfer_setup: want_recv=1, want_send=1")),
@@ -194,17 +205,42 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
             FollowConnectFailure(text);
         }
 
+        if (IsConnectWaitTimer(text))
+        {
+            WriteConnectWaitTimer(text);
+            return;
+        }
+
         List<string> after = Advance(AnchorOf(text));
         WriteTerminatingLine(text);
         inner.ReportInfo(text);
         Write(after);
     }
 
+    // curl traces the poll set of the connect's wait, reads its timers, and then waits (curl 8.24.0, BL-7710).
+    private void WriteConnectWaitTimer(string text)
+    {
+        PassThrough(ConnectPollSetMilestone);
+        inner.ReportInfo(text);
+        if (text.Contains(WaitTimeoutInfix, StringComparison.Ordinal))
+        {
+            PassThrough(ConnectPolledMilestone);
+        }
+    }
+
+    private bool IsConnectWaitTimer(string text) =>
+        next is ConnectPollSetMilestone or ConnectPolledMilestone
+        && StartsWith(text, TimerPrefix) && (text.Contains(TimerExpiryInfix, StringComparison.Ordinal) || text.Contains(WaitTimeoutInfix, StringComparison.Ordinal));
+
     private void TrackSocketDescriptor(string text)
     {
         if (StartsWith(text, TcpConnectedPrefix))
         {
             socketDescriptor = text[TcpConnectedPrefix.Length..];
+        }
+        else if (StartsWith(text, TcpSocketOpenedPrefix))
+        {
+            socketDescriptor = text[TcpSocketOpenedPrefix.Length..];
         }
         else if (StartsWith(text, AnsweredAttemptPrefix))
         {
@@ -413,9 +449,13 @@ internal sealed class MultiStateTraceEvents : ITransferEvents
     private string[] NameLookedUpLines() =>
         [Added("CONNECTING", "NAMELOOKUP")];
 
-    private string[] ConnectPolledLines() =>
+    private string[] ConnectPollSetLines() =>
     [
         Invariant($"[MULTI] [CONNECTING] pollset[fd={socketDescriptor} OUT], timeouts={timers.Count}"),
+    ];
+
+    private string[] ConnectWaitLines() =>
+    [
         Invariant($"[MULTI] [CONNECTING] multi_wait(fds={waitedDescriptors}, timeout=1000) tinternal={timers.InternalTimeout}"),
     ];
 
